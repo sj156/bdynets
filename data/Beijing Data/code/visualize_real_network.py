@@ -18,6 +18,7 @@ DEFAULT_OUT_DIR = PROCESSED_DIR / "visualizations"
 DEFAULT_RUNS_DIR = DEFAULT_OUT_DIR / "runs"
 DEFAULT_OSM_GEOMETRY_FILE = PROCESSED_DIR / "osm_matched_edge_geometry.csv"
 TIME_WEIGHTED_OCCUPANCY_FILE = PROCESSED_DIR / "edge_time_weighted_occupancy_nonzero.csv"
+XIJT_CAPACITY_FILE = PROCESSED_DIR / "edge_xijt_capacity_estimates.csv"
 MPL_CACHE_DIR = PROCESSED_DIR / ".matplotlib"
 TIME_BIN_MINUTES = 5
 MPL_CACHE_DIR.mkdir(parents=True, exist_ok=True)
@@ -53,10 +54,10 @@ METRIC_CONFIG = {
         "style_max": 1.0,
     },
     "saturation": {
-        "label": "v/c",
-        "title": "Capacity Saturation Ratio",
+        "label": "x_ijt load",
+        "title": "x_ijt Relative Load Ratio",
         "unit": "ratio",
-        "description": "5-minute entering vehicles converted to hourly flow divided by link capacity",
+        "description": "x_ijt divided by a regression-calibrated capacity estimate for the same x_ijt sampling method",
         "style_max": 1.0,
     },
 }
@@ -68,6 +69,14 @@ CONGESTION_COLOR_STOPS = [
     {"min": 0.6, "label": "60%", "color": "#fdd349"},
     {"min": 0.8, "label": "80%", "color": "#f46d43"},
     {"min": 1.0, "label": "100%+", "color": "#b2182b"},
+]
+
+RELATIVE_LOAD_COLOR_STOPS = [
+    {"min": 0.0, "label": "0%", "color": "#2c7bb6"},
+    {"min": 0.2, "label": "20%", "color": "#00a6ca"},
+    {"min": 0.4, "label": "40%", "color": "#28a745"},
+    {"min": 0.6, "label": "60%", "color": "#f46d43"},
+    {"min": 0.8, "label": "80%+", "color": "#b2182b"},
 ]
 
 
@@ -296,65 +305,6 @@ def network_features(links: pd.DataFrame, coords: dict[int, tuple[float, float]]
     return features
 
 
-def flow_features(
-    links: pd.DataFrame,
-    coords: dict[int, tuple[float, float]],
-    time_bin: int,
-    metric: str,
-) -> list[dict[str, object]]:
-    flow, flow_basis = read_metric_flow(metric)
-    flow = flow[flow["time_bin"] == time_bin]
-    if flow.empty:
-        return []
-
-    flow = enrich_flow_metrics(flow, links)
-    cfg = metric_config(metric)
-
-    features: list[dict[str, object]] = []
-    for row in flow.itertuples(index=False):
-        u = int(row.from_node_id)
-        v = int(row.to_node_id)
-        if u not in coords or v not in coords:
-            continue
-        geometry = getattr(row, "map_geometry", None)
-        if not geometry:
-            geometry = [coords[u], coords[v]]
-        x_ijt = float(row.x_ijt)
-        value = metric_value(row, metric)
-        features.append(
-            {
-                "type": "Feature",
-                "geometry": {
-                    "type": "LineString",
-                    "coordinates": [[round(float(lon), 7), round(float(lat), 7)] for lon, lat in geometry],
-                },
-                "properties": {
-                    "edge_index": int(row.edge_index),
-                    "edge_id": str(row.edge_id),
-                    "from_node_id": u,
-                    "to_node_id": v,
-                    "x_ijt": x_ijt,
-                    "flow_basis": flow_basis,
-                    "vehicle_minutes": None if not hasattr(row, "vehicle_minutes") else round(float(row.vehicle_minutes), 6),
-                    "entry_vehicles": None if not hasattr(row, "entry_vehicles") else round(float(row.entry_vehicles), 6),
-                    "metric": metric,
-                    "metric_label": cfg["label"],
-                    "metric_value": round(value, 6),
-                    "density_veh_per_km_lane": round(float(row.density_veh_per_km_lane), 6),
-                    "storage_capacity_veh": round(float(row.storage_capacity_veh), 3),
-                    "congestion_index": round(float(row.congestion_index), 6),
-                    "link_type_name": None if pd.isna(row.link_type_name) else str(row.link_type_name),
-                    "length_km": None if pd.isna(row.length) else round(float(row.length), 4),
-                    "lanes": None if pd.isna(row.number_of_lanes) else int(row.number_of_lanes),
-                    "jam_density": None if pd.isna(row.jam_density) else round(float(row.jam_density), 3),
-                    "start_min": int(row.start_min),
-                    "end_min": int(row.end_min),
-                },
-            }
-        )
-    return features
-
-
 def write_leaflet_html(
     out_path: Path,
     title: str,
@@ -511,7 +461,7 @@ def compact_metric_value(value: float, metric: str) -> int | float:
 
 
 def metric_uses_time_weighted_occupancy(metric: str) -> bool:
-    return metric in {"density", "congestion", "saturation"} and TIME_WEIGHTED_OCCUPANCY_FILE.exists()
+    return metric in {"density", "congestion"} and TIME_WEIGHTED_OCCUPANCY_FILE.exists()
 
 
 def read_metric_flow(metric: str) -> tuple[pd.DataFrame, str]:
@@ -527,9 +477,9 @@ def read_metric_flow(metric: str) -> tuple[pd.DataFrame, str]:
 def flow_basis_labels(metric: str, flow_basis: str) -> dict[str, str]:
     if metric == "saturation":
         return {
-            "total_label": "进入车辆合计",
-            "vehicle_label": "进入车辆",
-            "summary_label": "进入量",
+            "total_label": "x_ijt 合计",
+            "vehicle_label": "x_ijt",
+            "summary_label": "x_ijt",
         }
     if flow_basis == "time_weighted_occupancy":
         return {
@@ -571,6 +521,12 @@ def enrich_flow_metrics(flow: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame
         on=["edge_index", "from_node_id", "to_node_id"],
         how="inner",
     )
+    if XIJT_CAPACITY_FILE.exists():
+        capacity = pd.read_csv(
+            XIJT_CAPACITY_FILE,
+            usecols=["edge_index", "capacity_xijt", "model_capacity_xijt", "observed_max_xijt", "capacity_basis"],
+        )
+        flow = flow.merge(capacity, on="edge_index", how="left")
 
     if "avg_vehicles" in flow.columns:
         vehicle_count = flow["avg_vehicles"].astype(float)
@@ -593,6 +549,18 @@ def enrich_flow_metrics(flow: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame
         flow["flow_rate_vph_from_xijt"]
         / flow["lane_capacity_in_vhc_per_hour"].astype(float).clip(lower=1e-6)
     )
+    if "capacity_xijt" in flow.columns:
+        xijt_capacity = flow["capacity_xijt"].astype(float).clip(lower=1.0)
+        raw_xijt = flow["x_ijt"].astype(float)
+        if "avg_vehicles" in flow.columns and "entry_vehicles" in flow.columns:
+            raw_xijt = flow["entry_vehicles"].astype(float)
+        flow["xijt_saturation"] = raw_xijt / xijt_capacity
+    else:
+        flow["capacity_xijt"] = np.nan
+        flow["model_capacity_xijt"] = np.nan
+        flow["observed_max_xijt"] = np.nan
+        flow["capacity_basis"] = ""
+        flow["xijt_saturation"] = flow["capacity_ratio_from_xijt"]
     return flow
 
 
@@ -604,7 +572,7 @@ def metric_column(metric: str) -> str:
     if metric == "congestion":
         return "congestion_index"
     if metric == "saturation":
-        return "capacity_ratio_from_xijt"
+        return "xijt_saturation"
     raise ValueError(f"Unsupported metric: {metric}")
 
 
@@ -622,7 +590,6 @@ def write_dynamic_leaflet_html(
     bounds: tuple[float, float, float, float],
     links: pd.DataFrame,
     coords: dict[int, tuple[float, float]],
-    initial_time_bin: int,
     metric: str,
 ) -> None:
     config = tile_config(tile)
@@ -650,9 +617,7 @@ def write_dynamic_leaflet_html(
     flow = enrich_flow_metrics(flow, links)
 
     time_bins = [int(v) for v in sorted(flow["time_bin"].unique())]
-    if initial_time_bin not in time_bins and time_bins:
-        initial_time_bin = time_bins[0]
-    initial_index = time_bins.index(initial_time_bin) if initial_time_bin in time_bins else 0
+    initial_index = 0
     metric_col = metric_column(metric)
     max_value = compact_metric_value(flow[metric_col].max(), metric) if not flow.empty else 1
     style_max = cfg["style_max"]
@@ -662,24 +627,31 @@ def write_dynamic_leaflet_html(
         legend_title = "储车占用率色阶"
         legend_subtitle = "平均占用 / 拥堵储车能力"
     elif metric == "saturation":
-        display_metric_name = "饱和度"
-        legend_title = "饱和度色阶"
-        legend_subtitle = "5分钟进入量折算流率 / 通行能力"
+        display_metric_name = "相对负载"
+        legend_title = "相对负载色阶"
+        legend_subtitle = "x_ijt / 回归估计经验容量"
     else:
         display_metric_name = str(cfg["label"])
         legend_title = f"{display_metric_name} 色阶"
         legend_subtitle = str(cfg["unit"])
-    color_stops_json = json.dumps(CONGESTION_COLOR_STOPS, separators=(",", ":"))
+    color_stops = RELATIVE_LOAD_COLOR_STOPS if metric == "saturation" else CONGESTION_COLOR_STOPS
+    color_scale_max = 0.8 if metric == "saturation" else 1.0
+    color_stops_json = json.dumps(color_stops, separators=(",", ":"))
     if metric in {"congestion", "saturation"}:
-        legend_segment_width = 100 / len(CONGESTION_COLOR_STOPS)
+        legend_segment_width = 100 / len(color_stops)
         legend_gradient = "linear-gradient(to right, " + ", ".join(
             f"{stop['color']} {idx * legend_segment_width:.4g}% {(idx + 1) * legend_segment_width:.4g}%"
-            for idx, stop in enumerate(CONGESTION_COLOR_STOPS)
+            for idx, stop in enumerate(color_stops)
         ) + ")"
-        legend_tick_html = "".join(f"<span>{stop['label']}</span>" for stop in CONGESTION_COLOR_STOPS)
+        legend_tick_html = "".join(f"<span>{stop['label']}</span>" for stop in color_stops)
     else:
         legend_gradient = "linear-gradient(to right, hsl(215, 92%, 48%), hsl(155, 92%, 48%), hsl(70, 92%, 48%), hsl(0, 92%, 48%))"
         legend_tick_html = f"<span>0</span><span>{max_value} {cfg['unit']}</span>"
+    high_load_threshold = 0.8 if metric == "saturation" else 1.0
+    high_load_label = "高负载 ≥80%" if metric == "saturation" else "超过 100%"
+    high_load_phrase = "达到高负载" if metric == "saturation" else "超过 100%"
+    duration_title = "持续高负载" if metric == "saturation" else "持续拥堵"
+    duration_subtitle = "连续达到 80% 相对负载的时间" if metric == "saturation" else "连续超过 100% 的时间"
 
     flow_by_bin: dict[str, list[list[int | float]]] = {}
     duration_by_bin: dict[str, list[list[int]]] = {}
@@ -689,8 +661,11 @@ def write_dynamic_leaflet_html(
     for time_bin, group in flow.groupby("time_bin", sort=True):
         key = str(int(time_bin))
         values = group[["edge_index", metric_col]].to_numpy()
-        congested_edges = int((group[threshold_col] >= 1.0).sum())
-        congested_edge_ids = set(int(edge_index) for edge_index in group.loc[group[threshold_col] >= 1.0, "edge_index"])
+        congested_edges = int((group[threshold_col] >= high_load_threshold).sum())
+        congested_edge_ids = set(
+            int(edge_index)
+            for edge_index in group.loc[group[threshold_col] >= high_load_threshold, "edge_index"]
+        )
         duration_counter = {
             edge_index: duration + 1
             for edge_index, duration in duration_counter.items()
@@ -1017,7 +992,7 @@ def write_dynamic_leaflet_html(
     <div class="mode-tabs" role="group" aria-label="地图视图模式">
       <button class="mode-button active" type="button" data-mode="current">{display_metric_name}</button>
       <button class="mode-button" type="button" data-mode="delta">较上一片变化</button>
-      <button class="mode-button" type="button" data-mode="duration">持续拥堵</button>
+      <button class="mode-button" type="button" data-mode="duration">{duration_title}</button>
     </div>
     <div class="summary" id="autoSummary"></div>
     <div class="controls">
@@ -1030,7 +1005,7 @@ def write_dynamic_leaflet_html(
         <div class="stat"><span class="label">{total_value_label}</span><span class="value" id="totalLabel"></span></div>
         <div class="stat"><span class="label">平均{display_metric_name}</span><span class="value" id="meanLabel"></span></div>
         <div class="stat"><span class="label">最大{display_metric_name}</span><span class="value" id="maxLabel"></span></div>
-        <div class="stat"><span class="label">超过 100%</span><span class="value" id="jamLabel"></span></div>
+        <div class="stat"><span class="label">{high_load_label}</span><span class="value" id="jamLabel"></span></div>
         <div class="stat"><span class="label">95 分位</span><span class="value" id="p95Label"></span></div>
       </div>
     </div>
@@ -1067,8 +1042,12 @@ def write_dynamic_leaflet_html(
     const displayMetricName = {json.dumps(display_metric_name, ensure_ascii=False)};
     const vehicleValueLabel = {json.dumps(vehicle_value_label, ensure_ascii=False)};
     const summaryValueLabel = {json.dumps(summary_value_label, ensure_ascii=False)};
+    const highLoadThreshold = {json.dumps(high_load_threshold)};
+    const highLoadLabel = {json.dumps(high_load_label, ensure_ascii=False)};
+    const highLoadPhrase = {json.dumps(high_load_phrase, ensure_ascii=False)};
     const totalEdges = {visible_edge_count};
     const congestionStops = {color_stops_json};
+    const colorScaleMax = {json.dumps(color_scale_max)};
     const tileLayers = {tile_layers_json};
     const majorRoads = new Set(["快速路", "主干路", "次干路", "一级公路", "二级公路", "收费高速路"]);
     const timeBinMinutes = {TIME_BIN_MINUTES};
@@ -1080,7 +1059,7 @@ def write_dynamic_leaflet_html(
         legendTitle: {json.dumps(legend_title, ensure_ascii=False)},
         legendSubtitle: {json.dumps(legend_subtitle, ensure_ascii=False)},
         legendGradient: {json.dumps(legend_gradient)},
-        legendTicks: {json.dumps([stop["label"] for stop in CONGESTION_COLOR_STOPS], ensure_ascii=False)}
+        legendTicks: {json.dumps([stop["label"] for stop in color_stops], ensure_ascii=False)}
       }},
       delta: {{
         label: "较上一片变化",
@@ -1091,10 +1070,10 @@ def write_dynamic_leaflet_html(
         legendTicks: ["-50pp", "0", "+50pp+"]
       }},
       duration: {{
-        label: "持续拥堵",
+        label: {json.dumps(duration_title, ensure_ascii=False)},
         listLabel: "持续最久",
-        legendTitle: "持续拥堵",
-        legendSubtitle: "连续超过 100% 的时间",
+        legendTitle: {json.dumps(duration_title, ensure_ascii=False)},
+        legendSubtitle: {json.dumps(duration_subtitle, ensure_ascii=False)},
         legendGradient: "linear-gradient(to right, #fdd349 0%, #f46d43 52%, #b2182b 100%)",
         legendTicks: ["5min", "30min", "60min+"]
       }}
@@ -1180,7 +1159,7 @@ def write_dynamic_leaflet_html(
 
     function metricIntensity(value) {{
       const v = Math.max(0, Number(value || 0));
-      if (ratioMetricKeys.has(metricKey)) return Math.min(1, v);
+      if (ratioMetricKeys.has(metricKey)) return Math.min(1, v / colorScaleMax);
       return fixedStyleMax ? Math.min(1, v / fixedStyleMax) : Math.min(1, Math.log1p(v) / Math.log1p(maxValue || 1));
     }}
 
@@ -1378,10 +1357,10 @@ def write_dynamic_leaflet_html(
         const durations = [...activeValues.values()].map(Number);
         const maxDuration = durations.length ? Math.max(...durations) : 0;
         const longEdges = durations.filter((value) => value >= 6).length;
-        autoSummary.textContent = `${{timeText}} 当前有 ${{Number(meta.congested_edges).toLocaleString()}} 条路段超过 100%；最长连续拥堵 ${{formatDuration(maxDuration)}}，其中 ${{longEdges.toLocaleString()}} 条已持续 30 分钟以上。`;
+        autoSummary.textContent = `${{timeText}} 当前有 ${{Number(meta.congested_edges).toLocaleString()}} 条路段${{highLoadPhrase}}；最长连续${{highLoadLabel}} ${{formatDuration(maxDuration)}}，其中 ${{longEdges.toLocaleString()}} 条已持续 30 分钟以上。`;
         return;
       }}
-      autoSummary.textContent = `${{timeText}} 有 ${{Number(meta.active_edges).toLocaleString()}} 条路段出现${{summaryValueLabel}}，其中 ${{Number(meta.congested_edges).toLocaleString()}} 条超过 100%；平均${{displayMetricName}} ${{formatMetric(meta.mean_metric)}}，95 分位 ${{formatMetric(meta.p95_metric)}}。`;
+      autoSummary.textContent = `${{timeText}} 有 ${{Number(meta.active_edges).toLocaleString()}} 条路段出现 ${{summaryValueLabel}}，其中 ${{Number(meta.congested_edges).toLocaleString()}} 条${{highLoadPhrase}}；平均${{displayMetricName}} ${{formatMetric(meta.mean_metric)}}，95 分位 ${{formatMetric(meta.p95_metric)}}。`;
     }}
 
     function setFrame(index) {{
@@ -1601,7 +1580,7 @@ def make_run_dir(args: argparse.Namespace) -> Path:
         geometry = f"osmgeom-{args.unmatched_geometry}"
     filtering = "filtered" if args.exclude_link_types else "alllinks"
     animation = "with-video" if not args.skip_animation else "html-only"
-    default_name = f"{timestamp}_{args.tile}_{args.metric}_{geometry}_{filtering}_{dynamic}_{animation}_t{args.time_bin}"
+    default_name = f"{timestamp}_{args.tile}_{args.metric}_{geometry}_{filtering}_{dynamic}_{animation}"
     run_name = safe_name(args.run_name) if args.run_name else safe_name(default_name)
     out_dir = DEFAULT_RUNS_DIR / run_name
     suffix = 2
@@ -1631,7 +1610,6 @@ def write_run_readme(
         "",
         f"- Tile/base map: `{args.tile}`",
         f"- Metric: `{args.metric}` - {cfg['description']}",
-        f"- Time bin for static map: `{args.time_bin}`",
         f"- Dynamic HTML: `{bool(args.dynamic_html)}`",
         f"- Animation/video generated: `{not args.skip_animation}`",
         f"- Geometry source: `{args.geometry_source}` ({geometry_note})",
@@ -1655,8 +1633,8 @@ def write_run_readme(
             "## Notes",
             "",
             "- `congestion` is calculated as time-weighted average vehicles divided by `(length_km * number_of_lanes * jam_density)` when `edge_time_weighted_occupancy_nonzero.csv` is available.",
-            "- `saturation` is calculated as 5-minute entering vehicles converted to hourly flow divided by `lane_capacity_in_vhc_per_hour`; it is usually the better main-map metric for period-based flow data.",
-            "- This avoids dividing a period-total vehicle count by an instantaneous storage capacity.",
+            "- `saturation` is calculated as `x_ijt / capacity_xijt`, where `capacity_xijt` comes from `edge_xijt_capacity_estimates.csv` and is calibrated to the same interval-presence sampling method as `x_ijt`.",
+            "- This keeps the original `x_ijt` signal while avoiding division by an incompatible hourly flow capacity or instantaneous storage capacity.",
             "- If `geometry_source` is `osm-matched`, unmatched roads are either hidden or drawn as original straight model segments depending on `unmatched_geometry`.",
             "- HTML map files need network access for Leaflet and online map tiles.",
             "",
@@ -1712,7 +1690,6 @@ def parse_link_types(text: str | None) -> set[str]:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Visualize the processed Beijing road network and x_ijt flows.")
     parser.add_argument("--tile", choices=["osm", "amap", "amap-satellite", "amap-satellite-labels"], default="amap")
-    parser.add_argument("--time-bin", type=int, default=107)
     parser.add_argument("--frame-step", type=int, default=12, help="Use every Nth 5-minute bin for video frames.")
     parser.add_argument("--max-frames", type=int, default=24, help="Limit rendered frames. Use 0 for all selected bins.")
     parser.add_argument("--video-fps", type=int, default=6)
@@ -1746,32 +1723,8 @@ def main() -> None:
     bounds = map_bounds(nodes)
     used_osm_geometry_count = int((links.get("geometry_source_used", pd.Series(dtype=str)) == "osm-matched").sum())
 
-    static_png = write_static_preview(args.out_dir, nodes, segments, args.tile)
-
     geometry_suffix = "_osmgeom" if args.geometry_source == "osm-matched" else ""
-    network_html = args.out_dir / f"road_network_leaflet_{args.tile}{geometry_suffix}.html"
-    write_leaflet_html(
-        network_html,
-        "Beijing Road Network",
-        args.tile,
-        bounds,
-        network_features(links, coords),
-        flow_layer=False,
-        metric=args.metric,
-    )
-
     prefix = flow_output_prefix(args.metric)
-    flow_html = args.out_dir / f"{prefix}_leaflet_time_bin_{args.time_bin}_{args.tile}{geometry_suffix}.html"
-    write_leaflet_html(
-        flow_html,
-        f"{metric_config(args.metric)['title']}, Time Bin {args.time_bin}",
-        args.tile,
-        bounds,
-        flow_features(links, coords, args.time_bin, args.metric),
-        flow_layer=True,
-        metric=args.metric,
-    )
-
     dynamic_html = None
     if args.dynamic_html:
         dynamic_html = args.out_dir / f"{prefix}_dynamic_leaflet_{args.tile}{geometry_suffix}.html"
@@ -1782,7 +1735,6 @@ def main() -> None:
             bounds,
             links,
             coords,
-            args.time_bin,
             args.metric,
         )
 
@@ -1799,9 +1751,6 @@ def main() -> None:
             args.video_fps,
         )
 
-    print(f"static_png={static_png}")
-    print(f"network_html={network_html}")
-    print(f"flow_html={flow_html}")
     if dynamic_html:
         print(f"dynamic_html={dynamic_html}")
     if frames_dir:
@@ -1810,9 +1759,6 @@ def main() -> None:
         print(f"video={video_path}")
 
     output_paths = {
-        "static coordinate preview": static_png,
-        "network HTML": network_html,
-        "single time-bin metric HTML": flow_html,
         "dynamic metric HTML": dynamic_html,
         "animation frames directory": frames_dir,
         "animation video": video_path,
