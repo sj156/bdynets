@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Build an hourly PeMS speed map for the Los Angeles area."""
+"""Build a 5-minute PeMS speed map for the Los Angeles area."""
 
 from __future__ import annotations
 
+import base64
 import csv
 import json
 import math
@@ -15,23 +16,26 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
+APRIL = ROOT / "data" / "April"
 PROCESSED = ROOT / "processed"
 MAP = ROOT / "map"
 
-START = pd.Timestamp("2026-01-01 00:00:00")
-END = pd.Timestamp("2026-06-30 23:00:00")
+START = pd.Timestamp("2026-04-01 00:00:00")
+END = pd.Timestamp("2026-04-30 23:55:00")
 INITIAL_TIME = pd.Timestamp("2026-04-01 16:00:00")
 LANE_TYPE = "ML"
 DISTRICTS = ("07", "08", "12")
 
-OUTPUT_HTML = MAP / "la_area_freeway_speeds_2026_h1.html"
-OUTPUT_JSON = PROCESSED / "la_area_freeway_speeds_2026_h1.json"
-OUTPUT_SUMMARY = PROCESSED / "la_area_freeway_speeds_2026_h1_summary.csv"
-OUTPUT_STATIONS = PROCESSED / "la_area_stations_2026_h1.csv"
-OUTPUT_LINKS = PROCESSED / "la_area_speed_links_2026_h1.csv"
+OUTPUT_HTML = MAP / "la_area_freeway_speeds_2026_04_5min.html"
+OUTPUT_JSON = PROCESSED / "la_area_freeway_speeds_2026_04_5min.json"
+OUTPUT_SUMMARY = PROCESSED / "la_area_freeway_speeds_2026_04_5min_summary.csv"
+OUTPUT_STATIONS = PROCESSED / "la_area_stations_2026_04_5min.csv"
+OUTPUT_LINKS = PROCESSED / "la_area_speed_links_2026_04_5min.csv"
 
 META_PATTERN = re.compile(r"^d(?P<district>\d{2})_text_meta_(?P<date>\d{4}_\d{2}_\d{2})\.txt$")
-HOUR_PATTERN = re.compile(r"^d(?P<district>\d{2})_text_station_hour_(?P<year>\d{4})_(?P<month>\d{2})\.txt$")
+FIVE_MIN_PATTERN = re.compile(
+    r"^d(?P<district>\d{2})_text_station_5min_(?P<year>\d{4})_(?P<month>\d{2})_(?P<day>\d{2})\.txt$"
+)
 
 METADATA_COLUMNS = [
     "ID",
@@ -54,11 +58,11 @@ METADATA_COLUMNS = [
     "User_ID_4",
 ]
 
-HOUR_COLUMNS = [
+FIVE_MIN_COLUMNS = [
     "timestamp",
     "station",
     "district",
-    "route",
+    "freeway",
     "direction",
     "lane_type",
     "station_length",
@@ -67,31 +71,26 @@ HOUR_COLUMNS = [
     "total_flow",
     "average_occupancy",
     "average_speed",
-    "delay_35",
-    "delay_40",
-    "delay_45",
-    "delay_50",
-    "delay_55",
-    "delay_60",
 ]
 
 for lane in range(1, 9):
-    HOUR_COLUMNS.extend(
+    FIVE_MIN_COLUMNS.extend(
         [
+            f"lane{lane}_samples",
             f"lane{lane}_flow",
             f"lane{lane}_average_occupancy",
             f"lane{lane}_average_speed",
+            f"lane{lane}_observed",
         ]
     )
 
-USE_HOUR_COLUMNS = [
+USE_FIVE_MIN_COLUMNS = [
     "timestamp",
     "station",
     "district",
-    "route",
+    "freeway",
     "direction",
     "lane_type",
-    "samples",
     "average_speed",
 ]
 
@@ -196,31 +195,41 @@ def speed_color(value: float | None) -> str:
     return "#f01818"
 
 
+def encode_speed_values(values: np.ndarray) -> str:
+    encoded = bytearray()
+    for value in values:
+        if not np.isfinite(value):
+            encoded.append(255)
+        else:
+            encoded.append(max(0, min(100, int(round(float(value))))))
+    return base64.b64encode(encoded).decode("ascii")
+
+
 def build_speed_matrix(meta: pd.DataFrame) -> tuple[list[str], np.ndarray]:
-    time_index = pd.date_range(START, END, freq="h")
+    time_index = pd.date_range(START, END, freq="5min")
     station_ids = sorted(meta["station"].unique(), key=lambda value: int(value))
     station_pos = {station: i for i, station in enumerate(station_ids)}
     speed = np.full((len(time_index), len(station_ids)), np.nan, dtype=np.float32)
 
     valid_stations = set(station_ids)
     start_ns = START.value
-    one_hour_ns = pd.Timedelta(hours=1).value
+    five_min_ns = pd.Timedelta(minutes=5).value
     max_idx = len(time_index)
 
-    for path in sorted(RAW.glob("d*_text_station_hour_2026_*.txt")):
-        if not HOUR_PATTERN.match(path.name):
+    for path in sorted(APRIL.glob("D*/d*_text_station_5min_2026_04_*.txt")):
+        if not FIVE_MIN_PATTERN.match(path.name):
             continue
         print(f"Reading {path.name}")
         for chunk in pd.read_csv(
             path,
             header=None,
-            names=HOUR_COLUMNS,
-            usecols=USE_HOUR_COLUMNS,
+            names=FIVE_MIN_COLUMNS,
+            usecols=USE_FIVE_MIN_COLUMNS,
             dtype={
                 "timestamp": "string",
                 "station": "string",
                 "district": "string",
-                "route": "string",
+                "freeway": "string",
                 "direction": "string",
                 "lane_type": "string",
             },
@@ -235,8 +244,7 @@ def build_speed_matrix(meta: pd.DataFrame) -> tuple[list[str], np.ndarray]:
                 continue
 
             chunk["average_speed"] = pd.to_numeric(chunk["average_speed"], errors="coerce")
-            chunk["samples"] = pd.to_numeric(chunk["samples"], errors="coerce").fillna(0)
-            chunk = chunk[(chunk["samples"] > 0) & chunk["average_speed"].between(1, 100)].copy()
+            chunk = chunk[chunk["average_speed"].between(1, 100)].copy()
             if chunk.empty:
                 continue
 
@@ -247,7 +255,7 @@ def build_speed_matrix(meta: pd.DataFrame) -> tuple[list[str], np.ndarray]:
 
             chunk = chunk.loc[valid_times].copy()
             times = times.loc[valid_times]
-            time_pos = ((times.astype("int64") - start_ns) // one_hour_ns).astype(int)
+            time_pos = ((times.astype("int64") - start_ns) // five_min_ns).astype(int)
             in_range = (time_pos >= 0) & (time_pos < max_idx)
             if not in_range.any():
                 continue
@@ -309,7 +317,7 @@ def build_links(meta: pd.DataFrame, station_ids: list[str], speed_matrix: np.nda
                     [round(float(a.latitude), 7), round(float(a.longitude), 7)],
                     [round(float(b.latitude), 7), round(float(b.longitude), 7)],
                 ],
-                "values": [None if not np.isfinite(v) else int(round(float(v))) for v in values],
+                "values": encode_speed_values(values),
             }
             links.append(link)
             rows.append({k: v for k, v in link.items() if k not in {"coords", "values"}})
@@ -339,9 +347,10 @@ def build_station_markers(meta: pd.DataFrame, station_ids: list[str], speed_matr
 
 
 def build_summary(time_labels: list[str], links: list[dict]) -> list[dict]:
+    decoded_values = [base64.b64decode(link["values"]) for link in links]
     rows = []
     for idx, label in enumerate(time_labels):
-        values = [link["values"][idx] for link in links if link["values"][idx] is not None]
+        values = [values[idx] for values in decoded_values if values[idx] != 255]
         rows.append(
             {
                 "time": label,
@@ -360,7 +369,7 @@ def build_html(payload: dict) -> str:
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>LA Area Freeway Speeds 2026 H1</title>
+  <title>LA Area Freeway Speeds 2026 April 5-Minute</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <style>
     html, body {{ height: 100%; margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #172033; }}
@@ -426,7 +435,7 @@ def build_html(payload: dict) -> str:
   <div id="map"></div>
   <aside>
     <h1>LA Area Freeway Speeds</h1>
-    <div class="sub">PeMS Station Hour · Jan-Jun 2026 · D7/D8/D12</div>
+    <div class="sub">PeMS Station 5-Minute · April 2026 · D7/D8/D12</div>
     <div class="field">
       <span>Time</span>
       <div class="time-row">
@@ -437,7 +446,7 @@ def build_html(payload: dict) -> str:
       <div id="timeText"></div>
     </div>
     <div class="stats">
-      <div class="stat"><b id="segmentCount"></b><span>segments</span></div>
+      <div class="stat"><b id="segmentCount"></b><span>road links</span></div>
       <div class="stat"><b id="avgSpeed"></b><span>avg speed</span></div>
       <div class="stat"><b id="stationCount">{payload["summary"]["stations"]:,}</b><span>ML stations</span></div>
       <div class="stat"><b id="districtText">D7/D8/D12</b><span>districts</span></div>
@@ -463,13 +472,19 @@ def build_html(payload: dict) -> str:
   <div class="legend-info">
     <div>Time: <b id="legendTime"></b></div>
     <div>Average: <b id="legendAvg"></b></div>
-    <div>Segments: <b id="legendSegments"></b></div>
-    <div>Data: <b>Station Hour</b></div>
+    <div>Road links: <b id="legendSegments"></b></div>
+    <div>Data: <b>Station 5-Minute</b></div>
   </div>
 </div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const data = {payload_json};
+for (const link of data.links) {{
+  const raw = atob(link.values);
+  const values = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i += 1) values[i] = raw.charCodeAt(i);
+  link.values = values;
+}}
 const colors = {{
   high: "#16a43a",
   c55: "#7ad151",
@@ -496,7 +511,7 @@ let playing = false;
 let timer = null;
 
 function speedColor(value) {{
-  if (value == null || Number.isNaN(value)) return colors.missing;
+  if (value == null || value === 255 || Number.isNaN(value)) return colors.missing;
   if (value >= 60) return colors.high;
   if (value >= 55) return colors.c55;
   if (value >= 50) return colors.c50;
@@ -504,6 +519,11 @@ function speedColor(value) {{
   if (value >= 40) return colors.c40;
   if (value >= 35) return colors.c35;
   return colors.low;
+}}
+
+function speedAt(link, index) {{
+  const value = link.values[index];
+  return value === 255 ? null : value;
 }}
 
 function directionSide(direction) {{
@@ -561,11 +581,13 @@ function drawMap() {{
     if (style.casingWeight > 0) {{
       L.polyline(coords, {{ color: "#1f3329", weight: style.casingWeight, opacity: 0.32, lineCap: "round", lineJoin: "round", interactive: false }}).addTo(casingLayer);
     }}
-    const value = link.values[activeTime];
+    const value = speedAt(link, activeTime);
     const line = L.polyline(coords, {{ color: speedColor(value), weight: style.flowWeight, opacity: style.opacity, lineCap: "round", lineJoin: "round" }}).addTo(speedLayer);
-    line._values = link.values;
     line._link = link;
-    line.bindPopup(() => `<div class="popup"><b>${{link.freeway}} ${{link.direction}}</b><br>${{link.from_station}} → ${{link.to_station}}<br>${{data.timeLabels[activeTime]}}<br>Speed: ${{link.values[activeTime] ?? "NA"}} mph</div>`);
+    line.bindPopup(() => {{
+      const popupValue = speedAt(link, activeTime);
+      return `<div class="popup"><b>${{link.freeway}} ${{link.direction}}</b><br>${{link.from_station}} → ${{link.to_station}}<br>${{data.timeLabels[activeTime]}}<br>Speed: ${{popupValue ?? "NA"}} mph</div>`;
+    }});
   }}
   updateTime(false);
 }}
@@ -589,13 +611,13 @@ function updateTime(restyle = true) {{
   let count = 0;
   if (restyle) {{
     speedLayer.eachLayer(line => {{
-      const value = line._values[activeTime];
+      const value = speedAt(line._link, activeTime);
       line.setStyle({{ color: speedColor(value) }});
       if (value != null && Number.isFinite(value)) {{ total += value; count += 1; }}
     }});
   }} else {{
     for (const link of data.links) {{
-      const value = link.values[activeTime];
+      const value = speedAt(link, activeTime);
       if (value != null && Number.isFinite(value)) {{ total += value; count += 1; }}
     }}
   }}
@@ -643,9 +665,9 @@ drawMap();
 
 def main() -> int:
     ensure_dirs()
-    time_index = pd.date_range(START, END, freq="h")
+    time_index = pd.date_range(START, END, freq="5min")
     time_labels = [ts.strftime("%Y-%m-%d %H:%M") for ts in time_index]
-    initial_index = int((INITIAL_TIME - START) / pd.Timedelta(hours=1))
+    initial_index = int((INITIAL_TIME - START) / pd.Timedelta(minutes=5))
 
     meta = read_metadata()
     station_ids, speed_matrix = build_speed_matrix(meta)
@@ -653,7 +675,7 @@ def main() -> int:
     stations = build_station_markers(meta, station_ids, speed_matrix)
 
     payload = {
-        "source": "PeMS Station Hour",
+        "source": "PeMS Station 5-Minute",
         "timeLabels": time_labels,
         "initialIndex": initial_index,
         "center": [34.03, -117.82],
@@ -675,7 +697,7 @@ def main() -> int:
 
     print(f"ML metadata stations: {len(meta):,}")
     print(f"Stations with speed data: {len(stations):,}")
-    print(f"Hourly time steps: {len(time_labels):,}")
+    print(f"5-minute time steps: {len(time_labels):,}")
     print(f"Speed links: {len(links):,}")
     print(f"Wrote {OUTPUT_HTML}")
     print(f"Wrote {OUTPUT_JSON}")
