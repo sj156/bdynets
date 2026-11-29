@@ -1,0 +1,4 @@
+"method","decision","test_MAE","test_deviance","cross_TP","cross_FP","cross_precision","cross_recall","cross_both_signs","cross_both_signs_fraction","self_TP","self_FP","self_both_signs","cross_effect_RMSE"
+"gls-dynamic","continuous",1.1273367359006,1.17611111224982,58,812,0.0666666666666667,1,58,1,2,28,2,0.0320378498233909
+"gls-dynamic","paired_1se",1.12446180156868,1.17422469137061,58,88,0.397260273972603,1,58,1,2,3,2,0.0319604143653966
+"gls-dynamic","tolerance_007",1.13303389399826,1.19170010632051,58,3,0.950819672131147,1,58,1,2,0,2,0.0280274599534117

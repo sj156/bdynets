@@ -1,0 +1,5 @@
+"replicate","rho","method","retrospective_length","n_changes","break_after_response","first_post_response","absolute_count_error","nearest_absolute_error","hausdorff"
+"1","0.15","native","450","1","232","233","0","82","82"
+"1","0.2","native","450","0","","","1","NA","NA"
+"1","0.25","native","450","0","","","1","NA","NA"
+"1","0.3","native","450","0","","","1","NA","NA"

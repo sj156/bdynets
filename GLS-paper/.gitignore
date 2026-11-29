@@ -2,3 +2,4 @@
 .RData
 output/
 results/
+__pycache__/

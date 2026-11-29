@@ -5,6 +5,7 @@
 *.Rcheck/
 bdynets_*.tar.gz
 graphMoDE_*.tar.gz
+/results/sign-reversal/
 
 # Retired root litr/bookdown build output
 /_book/

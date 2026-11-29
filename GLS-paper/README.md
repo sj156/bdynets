@@ -97,19 +97,20 @@ use, set `BDYNETS_GWNET_MODEL` to the checksum-verified
 
 ## Cases for collaborator review
 
-The three study reports combine GLS and competitor fits on the same synthetic datasets. The repository includes short execution checks and a manuscript-size paired pilot for Study 3. The full studies are designed for 50 replicates per condition. Their reports give the number of matched panels and the Monte Carlo standard error for each estimable comparison.
+Studies 1–3 compare methods on shared synthetic panels and are designed for 50 replicates per condition. Their reports give the number of matched panels and the Monte Carlo standard error for each estimable comparison. Study 4 archives one sign-reversal panel at each of four signal strengths and supplies commands to run 100 independent replicates per strength.
 
 | Case | Scientific question | Walkthrough | Rendered example |
 | --- | --- | --- | --- |
 | [1. Error in the supplied graph](study1-README.md) | How does forecast or recovery loss change when a known fraction of true PNAR edges is rewired? | [Rmd](reports/01-graph-error.Rmd) | [HTML](reports/01-graph-error.html) |
 | [2. Directed grid, two manuscript subsections](experiments/directed-grid/README.md) | How does signal strength affect forecasting, and how do distance and time variation affect recovery? | [Multi-panel guide](study2-README.md) · [Rmd](reports/02-sparse-grid.Rmd) | [Multi-panel smoke report](reports/02-sparse-grid.html) |
 | [3. Upstream surges](study3-README.md) | Does the first observation of an upstream event improve the next downstream forecast when propagation is present? | [Rmd](reports/03-surges.Rmd) | [Full-size paired pilot](experiments/03-surges/reference/pilot-001/report.html) · [Smoke report](reports/03-surges.html) |
+| [4. Sign reversal](experiments/04-sign-reversal/README.md) | Can GLS recover a reversal and retain predictive accuracy after edge selection? | [Study driver](experiments/04-sign-reversal/run_study.py) | [Forecasts](experiments/04-sign-reversal/reference/pilot-001/figures/GLS-sign-reversal-forecasts.pdf) · [Edge recovery](experiments/04-sign-reversal/reference/pilot-001/figures/GLS-sign-reversal-pilot.pdf) |
 | Divvy | Forecast departures on six training-selected origin–destination links during the bundled Chicago day | [Rmd](reports/divvy.Rmd) | [HTML](reports/divvy.html) |
 | PeMS | Forecast five-minute flow at four adjacent US-101 northbound stations during the bundled California day | [Rmd](reports/pems.Rmd) | [HTML](reports/pems.html) |
 
 ## Run the three experiments
 
-The six [study drivers](tools) share the package's fitting, forecasting and scoring functions. Running either arm without arguments prints its plan. Use one arm to generate the data, then run both arms on the saved panels. Either arm can collect their paired scores and render one joint report. The example runs one short graph-error condition from the repository root.
+Studies 1–3 share the package's fitting, forecasting and scoring functions through six [study drivers](tools). Running either arm without arguments prints its plan. Use one arm to generate the data, then run both arms on the saved panels. Either arm can collect their paired scores and render one joint report. The example runs one short graph-error condition from the repository root. Study 4 has a [separate driver for the sign-reversal benchmarks and figures](experiments/04-sign-reversal/README.md).
 
 ```sh
 RESULTS="$PWD/GLS-paper/results/graph-error-smoke"

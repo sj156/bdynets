@@ -1,7 +1,8 @@
 # Install this checkout and its required R dependencies, or check an installation.
 # From R, source this file and call setup_gls_environment() at the repository root.
 setup_gls_environment <- function(repo_root = ".", check = FALSE,
-                                  repos = getOption("repos"), directed_grid = FALSE) {
+                                  repos = getOption("repos"), directed_grid = FALSE,
+                                  sign_reversal = FALSE) {
   pkg <- normalizePath(file.path(repo_root, "bdynets"), winslash = "/", mustWork = TRUE)
   description <- read.dcf(file.path(pkg, "DESCRIPTION"))
   stopifnot(description[1L, "Package"] == "bdynets")
@@ -12,6 +13,10 @@ setup_gls_environment <- function(repo_root = ".", check = FALSE,
   deps <- setdiff(trimws(sub("[(].*$", "", entries)), c("R", ""))
   deps <- union(deps, c("processx", "parallelly"))
   if (directed_grid) deps <- union(deps, "glmnet")
+  has_glmnet_52 <- function() {
+    path <- find.package("glmnet", quiet = TRUE)
+    length(path) == 1L && read.dcf(file.path(path, "DESCRIPTION"), fields = "Version")[1L] == "5.2"
+  }
 
   if (!check) {
     if ("bdynets" %in% loadedNamespaces())
@@ -25,16 +30,19 @@ setup_gls_environment <- function(repo_root = ".", check = FALSE,
     lib <- normalizePath(lib, winslash = "/")
     .libPaths(c(lib, .libPaths()))
 
+    if (!length(repos)) repos <- c(CRAN = "https://cloud.r-project.org")
+    repos[repos == "@CRAN@"] <- "https://cloud.r-project.org"
+    if (sign_reversal && !has_glmnet_52()) deps <- union(setdiff(deps, "glmnet"), "remotes")
     missing <- deps[!vapply(deps, requireNamespace, logical(1), quietly = TRUE)]
     if (length(missing)) {
-      if (!length(repos)) repos <- c(CRAN = "https://cloud.r-project.org")
-      repos[repos == "@CRAN@"] <- "https://cloud.r-project.org"
       utils::install.packages(missing, lib = lib, repos = repos, dependencies = NA)
       missing <- missing[!vapply(missing, requireNamespace, logical(1), quietly = TRUE)]
       if (length(missing))
         stop("Could not load required dependencies: ", paste(missing, collapse = ", "),
              call. = FALSE)
     }
+    if (sign_reversal && !has_glmnet_52())
+      remotes::install_version("glmnet", version = "5.2", lib = lib, repos = repos, upgrade = "never")
 
     # R CMD INSTALL runs in a child process. Pass along libraries added in R.
     old_libs <- Sys.getenv("R_LIBS", unset = NA_character_)
@@ -56,6 +64,8 @@ setup_gls_environment <- function(repo_root = ".", check = FALSE,
   installed <- getNamespaceVersion("bdynets")
   if (directed_grid && !requireNamespace("glmnet", quietly = TRUE))
     stop("Run GLS-paper/setup_environment.R --directed-grid to install glmnet for the grid study.")
+  if (sign_reversal && (!has_glmnet_52() || !requireNamespace("glmnet", quietly = TRUE)))
+    stop("Run GLS-paper/setup_environment.R --sign-reversal to install glmnet 5.2.")
   if (installed != description[1L, "Version"])
     stop("Loaded bdynets ", installed, "; checkout version is ", description[1L, "Version"],
          ". Run setup again from a fresh R session.", call. = FALSE)
@@ -85,9 +95,10 @@ setup_gls_environment <- function(repo_root = ".", check = FALSE,
 
 if (sys.nframe() == 0L) {
   args <- commandArgs(trailingOnly = TRUE)
-  if (any(!args %in% c("--check", "--directed-grid")))
-    stop("Usage: Rscript GLS-paper/setup_environment.R [--check] [--directed-grid]", call. = FALSE)
+  if (any(!args %in% c("--check", "--directed-grid", "--sign-reversal")))
+    stop("Usage: Rscript GLS-paper/setup_environment.R [--check] [--directed-grid] [--sign-reversal]", call. = FALSE)
   script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
   root <- dirname(dirname(normalizePath(gsub("~+~", " ", script, fixed = TRUE), mustWork = TRUE)))
-  setup_gls_environment(root, check = "--check" %in% args, directed_grid = "--directed-grid" %in% args)
+  setup_gls_environment(root, check = "--check" %in% args, directed_grid = "--directed-grid" %in% args,
+                        sign_reversal = "--sign-reversal" %in% args)
 }

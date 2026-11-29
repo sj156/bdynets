@@ -88,16 +88,16 @@ For BC, the forecast mean is 25.1 vehicles and the 95% count interval is 20–34
 
 </details>
 
-Each replicated study compares GLS and its competitors on the same 50 saved
-datasets per condition. Use a driver with no arguments to inspect the default
-plan, then follow the study guide to generate the panels once, fit the two
-method groups, and read their joint HTML report.
+Each study compares forecasts on the same saved panel across methods. Studies
+1–3 have a 50-replicate design. Study 4 includes the sign-reversal pilot and
+commands for 100 independent panels per signal strength.
 
 | Replicated study | Question |
 | --- | --- |
 | [Study 1 · Graph error](GLS-paper/study1-README.md) | How do forecasts and link recovery change when the supplied graph is inaccurate? |
 | [Study 2 · Directed grid](GLS-paper/experiments/directed-grid/README.md) | How does predictive accuracy change with signal strength, and when can GLS recover distant or time-varying effects? |
 | [Study 3 · Upstream surges](GLS-paper/study3-README.md) | When does an upstream count improve the next downstream forecast? |
+| [Study 4 · Sign reversal](GLS-paper/experiments/04-sign-reversal/README.md) | Can GLS recover effects that change sign, and how does selecting edges affect forecasts? |
 
 - **Directed-grid results.** The two manuscript subsections share a road network. The first compares forecasts across signal strengths; the second pairs static and dynamic effects at two propagation distances. [Manuscript results and commands](GLS-paper/experiments/directed-grid/README.md) · [Multi-panel protocol](GLS-paper/study2-README.md)
 - **Paper application (Divvy).** The Chicago Divvy study uses three-hour counts on projected bike routes. Reproducing its results requires the archived inputs, fitted draws, and selection scripts. [Divvy replication guide](GLS-paper/REPLICATION.md#divvy-experiment-archive)
