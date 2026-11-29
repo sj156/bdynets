@@ -28,11 +28,13 @@ setup_gls_environment()
 
 For the 50-replicate comparisons, see the guides to [graph error](study1-README.md),
 [coefficient recovery](study2-README.md) and [upstream surges](study3-README.md).
-The directed-grid launcher below reproduces the original manuscript illustration.
+The manuscript's directed-grid simulation includes a signal-strength comparison and a paired distance-by-dynamics comparison. [Shared guide and result tables](experiments/directed-grid/README.md)
 
 ## Directed-grid simulation
 
-The [simulation launcher](run_simulation.R) uses the package's
+### Signal strength and predictive benchmarking
+
+The [signal-strength launcher](experiments/directed-grid/signal-strength/run.R) uses the package's
 [directed-grid data generator](../bdynets/R/gls-simulation.R) and
 [study functions](../bdynets/R/gls-study-api.R). The full profile uses the
 settings in `gls_study_control("full")`. These commands preview the workload,
@@ -47,9 +49,11 @@ Rscript --vanilla GLS-paper/run_simulation.R --action=report --output="$HOME/gls
 The study saves `GLS_simulation_summary.rds`, the configuration, posterior draws,
 tables, figures and benchmark inputs. Begin with `tables/predictive_performance.csv`
 for test accuracy and `tables/pair_selection.csv` for recovery of the simulated
-relationships. The launcher includes the PNAR comparisons. The sa-PGSS, STGCN
-and Graph WaveNet fits require the separate Simulation 1 benchmark sources.
-See the [model and benchmark settings](../bdynets/GLS.md).
+relationships. The launcher includes PNAR(1) and PNAR(2). Use the saved counts for sa-PGSS, STGCN and Graph WaveNet and collect all seven predictions. [Benchmark commands and archived scores](experiments/directed-grid/README.md#signal-strength-and-predictive-benchmarking)
+
+### Propagation distance and coefficient dynamics
+
+The six-condition manuscript panel uses matched signal across four main conditions, Graph-Laplace shrinkage and validation-selected DSS. The guide includes the frozen results, data generator, full three-chain fits and the external forecast comparisons. The multi-panel protocol has separate seeds, RMS calibration and fit settings. [Manuscript panel](experiments/directed-grid/README.md#propagation-distance-and-coefficient-dynamics) · [Multi-panel drivers](study2-README.md)
 
 ## Prepared-data application
 

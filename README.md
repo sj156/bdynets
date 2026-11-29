@@ -96,10 +96,10 @@ method groups, and read their joint HTML report.
 | Replicated study | Question |
 | --- | --- |
 | [Study 1 · Graph error](GLS-paper/study1-README.md) | How do forecasts and link recovery change when the supplied graph is inaccurate? |
-| [Study 2 · Sparse directed grid](GLS-paper/study2-README.md) | Which signed, time-varying lag effects can GLS recover? |
+| [Study 2 · Directed grid](GLS-paper/experiments/directed-grid/README.md) | How does predictive accuracy change with signal strength, and when can GLS recover distant or time-varying effects? |
 | [Study 3 · Upstream surges](GLS-paper/study3-README.md) | When does an upstream count improve the next downstream forecast? |
 
-- **Directed-grid illustration.** Run the directed-grid experiment and its forecast benchmarks. [Simulation 1 instructions](GLS-paper/REPLICATION.md#directed-grid-simulation)
+- **Directed-grid results.** The two manuscript subsections share a road network. The first compares forecasts across signal strengths; the second pairs static and dynamic effects at two propagation distances. [Manuscript results and commands](GLS-paper/experiments/directed-grid/README.md) · [Multi-panel protocol](GLS-paper/study2-README.md)
 - **Paper application (Divvy).** The Chicago Divvy study uses three-hour counts on projected bike routes. Reproducing its results requires the archived inputs, fitted draws, and selection scripts. [Divvy replication guide](GLS-paper/REPLICATION.md#divvy-experiment-archive)
 - **Traffic application walkthroughs.** Forecast Chicago bike departures or California freeway counts from one day of source records and compare models on a held-out window. [Divvy report](GLS-paper/reports/divvy.Rmd) · [PeMS report](GLS-paper/reports/pems.Rmd) · [Preparation scripts and rendered reports](GLS-paper/README.md#cases-for-collaborator-review)
 - **Use your own data.** Fit GLS to a count matrix, graph, and covariates. [Prepared-data example](GLS-paper/REPLICATION.md#prepared-data-application)

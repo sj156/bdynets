@@ -1,6 +1,6 @@
-# Study 2 — Sparse directed grid
+# Study 2 — Multi-panel protocol for the directed grid
 
-Can GLS recover the size and timing of a signed lag effect when its source is distant or its coefficient changes over time? A known generating path lets us distinguish accurate forecasts from accurate coefficient estimates.
+The manuscript's directed-grid simulation has two subsections: a signal-strength forecast comparison and a distance-by-dynamics comparison. This guide describes the separate 50-replicate protocol for the second question. Its generator calibrates to specified RMS targets and its physical models use distance weights. For the exact one-panel Graph-Laplace fits and external benchmarks, use the [two-subsection manuscript guide](experiments/directed-grid/README.md).
 
 ## Design and methods
 

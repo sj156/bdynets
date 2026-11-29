@@ -102,7 +102,7 @@ The three study reports combine GLS and competitor fits on the same synthetic da
 | Case | Scientific question | Walkthrough | Rendered example |
 | --- | --- | --- | --- |
 | [1. Error in the supplied graph](study1-README.md) | How does forecast or recovery loss change when a known fraction of true PNAR edges is rewired? | [Rmd](reports/01-graph-error.Rmd) | [HTML](reports/01-graph-error.html) |
-| [2. Sparse directed grid](study2-README.md) | How well do physical graph shrinkage, time variation and validation-selected sparsification recover lag effects? | [Rmd](reports/02-sparse-grid.Rmd) | [HTML](reports/02-sparse-grid.html) |
+| [2. Directed grid, two manuscript subsections](experiments/directed-grid/README.md) | How does signal strength affect forecasting, and how do distance and time variation affect recovery? | [Multi-panel guide](study2-README.md) · [Rmd](reports/02-sparse-grid.Rmd) | [Multi-panel smoke report](reports/02-sparse-grid.html) |
 | [3. Upstream surges](study3-README.md) | Does the first observation of an upstream event improve the next downstream forecast when propagation is present? | [Rmd](reports/03-surges.Rmd) | [HTML](reports/03-surges.html) |
 | Divvy | Forecast departures on six training-selected origin–destination links during the bundled Chicago day | [Rmd](reports/divvy.Rmd) | [HTML](reports/divvy.html) |
 | PeMS | Forecast five-minute flow at four adjacent US-101 northbound stations during the bundled California day | [Rmd](reports/pems.Rmd) | [HTML](reports/pems.html) |
@@ -152,17 +152,16 @@ Dynamic general GLS fits support on-disk draw chunks, a checkpoint interval in *
 
 Set `--cores` to budget chain workers. A three-chain general GLS fit can use two workers, and `parallel_chains = FALSE` in the prepared control selects serial execution. Use one layer of parallelism at a time, or divide the available cores between simultaneous method jobs. General GLS supports Unix fork and Windows socket workers. The static comparison and older directed-grid launcher have their own worker settings. The result tables report the actual configuration and diagnostics for review.
 
-## Original directed-grid and prepared-data workflows
+## Directed-grid simulation and prepared-data workflows
 
 <a id="directed-grid-simulation"></a>
 
-**Run a small version of Simulation 1.** Preview its settings, then fit the
-directed-grid study. The run creates a new output directory, including
-`tables/predictive_performance.csv`. Use a fresh output name for a second fit.
+The manuscript's grid study has two subsections. The first varies signal strength and compares GLS with five external forecast methods. The second pairs propagation distance with coefficient dynamics. The commands below run a short execution check of the first and redraw the archived one-panel results of the second. The [directed-grid guide](experiments/directed-grid/README.md) gives both full runs and the benchmark sources.
 
 ```sh
-Rscript --vanilla GLS-paper/run_simulation.R --action=plan --profile=smoke --cores=1
-Rscript --vanilla GLS-paper/run_simulation.R --action=run --profile=smoke --cores=1 --output="$HOME/gls-grid-smoke"
+GRID=GLS-paper/experiments/directed-grid
+Rscript --vanilla "$GRID/signal-strength/run.R" --action=run --profile=smoke --cores=1 --output="$HOME/gls-grid-smoke"
+Rscript --vanilla "$GRID/paired-panel/run.R" report "$HOME/gls-grid-paired-report"
 ```
 
 <a id="prepared-data-application"></a>
@@ -170,7 +169,7 @@ Rscript --vanilla GLS-paper/run_simulation.R --action=run --profile=smoke --core
 
 | Analysis | Inputs |
 | --- | --- |
-| [Simulation 1 on a directed grid](REPLICATION.md#directed-grid-simulation) | The launcher generates counts and fits GLS, GLSS and the PNAR comparisons. |
+| [Directed-grid simulation](experiments/directed-grid/README.md) | Two designs, each with its own generated counts, model comparisons and reported results. |
 | [Fit GLS to prepared counts](REPLICATION.md#prepared-data-application) | Use the example data generator or supply your own counts, graph, covariates and time split. |
 | [Reproduce the Divvy manuscript result](REPLICATION.md#divvy-experiment-archive) | Requires the external projected Divvy data, archived fit and expanded DSS search that selected 970 relationships. |
 
