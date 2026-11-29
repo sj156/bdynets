@@ -1,0 +1,7 @@
+"method","chain","decision","retained_draws","cross_both_signs","cross_total","self_both_signs","self_total","tau_mean","network_RMS_mean"
+"dynamic_physical",1,"continuous",1000,58,58,2,2,0.00366610837739906,0.287984211028238
+"dynamic_physical",1,"pooled_paired_1se",1000,58,58,2,2,0.00366610837739906,0.287984211028238
+"dynamic_physical",2,"continuous",1000,58,58,2,2,0.00365627177132156,0.290050258659764
+"dynamic_physical",2,"pooled_paired_1se",1000,58,58,2,2,0.00365627177132156,0.290050258659764
+"dynamic_physical",3,"continuous",1000,58,58,2,2,0.00373360957488723,0.291664605096448
+"dynamic_physical",3,"pooled_paired_1se",1000,58,58,2,2,0.00373360957488723,0.291664605096448

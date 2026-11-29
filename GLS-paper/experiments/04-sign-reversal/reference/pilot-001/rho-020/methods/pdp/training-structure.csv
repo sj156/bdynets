@@ -1,0 +1,3 @@
+"method","group","train_length","n_changes","break_after_response","TP","FP","FN","precision","recall","joint_sign_recovery","pre_sign_recovery","post_sign_recovery","raw_effect_rmse"
+"native","cross","300","0","","0","0","58","NA","0","0","0","0","0.0516397779494322"
+"native","self","300","0","","0","0","2","NA","0","0","0","0","0.0516397779494322"

@@ -1,16 +1,17 @@
 # Replicated count-network experiments
 
-The [manuscript's directed-grid simulation](directed-grid/README.md) combines the signal-strength and distance-by-dynamics designs. For the separate multi-panel workflows below, each study has a GLS driver and a competitor driver. Generate the synthetic datasets once per study, then give both drivers the same output directory. For each condition and replicate they read the same saved counts, graph, truth and chronological split. The collector matches their scores by condition and replicate.
+The [manuscript's directed-grid simulation](directed-grid/README.md) combines the signal-strength and distance-by-dynamics designs. Studies 1–3 each have a GLS driver and a competitor driver. Generate the datasets once and give both drivers the same output directory so that they read the same counts, graph, truth and chronological split. Study 4 uses one driver to generate shared sign-reversal panels, fit the methods and collect scores by replicate.
 
 | Study | GLS arm | Competitor arm |
 | --- | --- | --- |
 | 1. Graph error | [study1-gls.R](../tools/study1-gls.R) runs GLS with graph-informed, restricted and flat specifications | [study1-competitors.R](../tools/study1-competitors.R) runs pooled PNAR |
 | 2. Sparse directed grid | [study2-gls.R](../tools/study2-gls.R) runs graph-informed, static and flat GLS | [study2-competitors.R](../tools/study2-competitors.R) runs Poisson lasso |
 | 3. Directed surges | [study3-gls.R](../tools/study3-gls.R) runs graph-informed and own-history GLS | [study3-competitors.R](../tools/study3-competitors.R) runs targetwise PNAR, sa-PGSS and Graph WaveNet |
+| 4. Sign reversal | [Study driver](04-sign-reversal/run_study.py) runs full-edge GLS and its validation-selected projection, GLSS | The same driver runs Poisson lasso, PNAR(1), PNAR(2), sa-PGSS, Graph WaveNet and the structural PDP benchmark |
 
-The study guides give the design, method assignments, runnable commands and result locations. [Study 1](../study1-README.md) · [Study 2](../study2-README.md) · [Study 3](../study3-README.md)
+The study guides give the design, method assignments, runnable commands and result locations. [Study 1](../study1-README.md) · [Study 2](../study2-README.md) · [Study 3](../study3-README.md) · [Study 4](04-sign-reversal/README.md)
 
-## Shared options
+## Shared options for Studies 1–3
 
 The default action is `plan`. Generate common panels with `--action=data`, fit each arm with `--action=run`, and collect both arms with `--action=report`. The study guides use `--output="$PWD/GLS-paper/results"` from the repository root for all three steps. Use `--data-root` when frozen panels are stored on another volume. The two arms can fit in either order. Full runs default to replicate IDs 1–50. For job-level parallelism, pass a subset such as `--replicate=1:5` or `--replicate=1,3` to each fitting job. The smoke and pilot profiles default to one replicate and use independent random streams.
 
@@ -26,13 +27,13 @@ Cached fits include the R runtime, RNG, numerical libraries, and installed packa
 
 All arms call the installed `bdynets` package for common calculations. The [evaluation helpers](../../bdynets/man/gls_evaluation_helpers.Rd) standardize count lags on training rows, summarize Poisson predictive draws, and score forecasts and coefficient recovery. Study scripts supply the event windows and groups of links. Studies and applications use the [atomic file writer](../../bdynets/man/bdynets_atomic_write.Rd) for shared outputs.
 
-## Data generation and comparison
+## Data generation and comparison for Studies 1–3
 
 In Studies 1 and 2, full GLS uses physical distance affinity across all ordered pairs. In Study 3, full GLS learns the Graph-Laplace weight on the supplied network. `gls-flat` uses constant affinity, `gls-restricted` uses supplied one-hop neighbors plus self, and `gls-own` uses only the self lag. Each dynamic fit supplies the continuous prediction, a `-dss` decision (smallest graph within one paired block standard error of the validation minimum), and a `-tolerance` decision (smallest graph within 0.7% of continuous validation deviance). Structural summaries for the continuous prediction use a marginal posterior RMS exceedance probability above 0.5 at amplitude 0.01. DSS summaries use positive retained trajectory multipliers. Coefficient metrics compare posterior-mean trajectories on the training-scaled lag scale. Every method forecasts sequentially one step ahead. For the replicated grid, each frozen candidate graph is then evaluated on the test window with common forecast draws, reported in `support-path.csv`. All choices still refer exclusively to validation.
 
 Graph WaveNet needs NumPy and PyTorch. Set `BDYNETS_PYTHON` to the Python executable and `BDYNETS_GWNET_MODEL` to the pinned upstream `model.py` for offline use. Without an upstream file the adapter attempts a checksum-verified download pinned to the source commit. Its output supplies point forecasts. The edgewise sa-PGSS benchmark uses the documented particle filter and validation tuning.
 
-## Results
+## Results for Studies 1–3
 
 The shared generator writes `panels.csv` with the scenario, replicate, seed, relative panel path and checksum. Each generated panel contains the counts, actual intensities, known coefficients, splits, prehistory, graph and design-specific event or graph truth. Every job records its identity, panel checksum, seed, R session and elapsed time. The collector writes `jobs.csv` (all scheduled method jobs, including pending full-profile replicates), `failures.csv` (failed or pending jobs), `comparison.csv` (one row per metric/window/method/replicate), `paired-replicates.csv` and `paired.csv`. Paired estimates give method minus reference. The independent panel is the unit for Monte Carlo standard errors. Counts of finite and nonfinite differences retain information about divergent fits. Scores for empty windows or undefined precision/recall are missing. See the saved validation path and MCMC diagnostics in each fit directory; smoke-budget chains provide execution checks.
 
