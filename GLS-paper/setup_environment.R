@@ -1,7 +1,7 @@
 # Install this checkout and its required R dependencies, or check an installation.
 # From R, source this file and call setup_gls_environment() at the repository root.
 setup_gls_environment <- function(repo_root = ".", check = FALSE,
-                                  repos = getOption("repos")) {
+                                  repos = getOption("repos"), directed_grid = FALSE) {
   pkg <- normalizePath(file.path(repo_root, "bdynets"), winslash = "/", mustWork = TRUE)
   description <- read.dcf(file.path(pkg, "DESCRIPTION"))
   stopifnot(description[1L, "Package"] == "bdynets")
@@ -10,6 +10,7 @@ setup_gls_environment <- function(repo_root = ".", check = FALSE,
   fields <- intersect(c("Depends", "Imports", "LinkingTo"), colnames(description))
   entries <- strsplit(paste(description[1L, fields], collapse = ","), ",", fixed = TRUE)[[1L]]
   deps <- setdiff(trimws(sub("[(].*$", "", entries)), c("R", ""))
+  if (directed_grid) deps <- union(deps, "glmnet")
 
   if (!check) {
     if ("bdynets" %in% loadedNamespaces())
@@ -50,6 +51,8 @@ setup_gls_environment <- function(repo_root = ".", check = FALSE,
     stop("Cannot load bdynets. Run GLS-paper/setup_environment.R without --check to install it.",
          call. = FALSE)
   installed <- getNamespaceVersion("bdynets")
+  if (directed_grid && !requireNamespace("glmnet", quietly = TRUE))
+    stop("Run GLS-paper/setup_environment.R --directed-grid to install glmnet for the grid study.")
   if (installed != description[1L, "Version"])
     stop("Loaded bdynets ", installed, "; checkout version is ", description[1L, "Version"],
          ". Run setup again from a fresh R session.", call. = FALSE)
@@ -75,9 +78,9 @@ setup_gls_environment <- function(repo_root = ".", check = FALSE,
 
 if (sys.nframe() == 0L) {
   args <- commandArgs(trailingOnly = TRUE)
-  if (length(args) && !identical(args, "--check"))
-    stop("Usage: Rscript GLS-paper/setup_environment.R [--check]", call. = FALSE)
+  if (any(!args %in% c("--check", "--directed-grid")))
+    stop("Usage: Rscript GLS-paper/setup_environment.R [--check] [--directed-grid]", call. = FALSE)
   script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
-  root <- dirname(dirname(normalizePath(script, mustWork = TRUE)))
-  setup_gls_environment(root, check = identical(args, "--check"))
+  root <- dirname(dirname(normalizePath(gsub("~+~", " ", script, fixed = TRUE), mustWork = TRUE)))
+  setup_gls_environment(root, check = "--check" %in% args, directed_grid = "--directed-grid" %in% args)
 }

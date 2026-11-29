@@ -1,6 +1,6 @@
 # Replicated count-network experiments
 
-Each study has a GLS driver and a competitor driver. Generate the synthetic datasets once per study, then give both drivers the same output directory. For each condition and replicate they read the same saved counts, graph, truth and chronological split. The collector matches their scores by condition and replicate.
+The [manuscript's directed-grid simulation](directed-grid/README.md) combines the signal-strength and distance-by-dynamics designs. For the separate multi-panel workflows below, each study has a GLS driver and a competitor driver. Generate the synthetic datasets once per study, then give both drivers the same output directory. For each condition and replicate they read the same saved counts, graph, truth and chronological split. The collector matches their scores by condition and replicate.
 
 | Study | GLS arm | Competitor arm |
 | --- | --- | --- |
@@ -34,4 +34,4 @@ Graph WaveNet needs NumPy and PyTorch. Set `BDYNETS_PYTHON` to the Python execut
 
 The shared generator writes `panels.csv` with the scenario, replicate, seed, relative panel path and checksum. Each generated panel contains the counts, actual intensities, known coefficients, splits, prehistory, graph and design-specific event or graph truth. Every job records its identity, panel checksum, seed, R session and elapsed time. The collector writes `jobs.csv` (all scheduled method jobs, including pending full-profile replicates), `failures.csv` (failed or pending jobs), `comparison.csv` (one row per metric/window/method/replicate), `paired-replicates.csv` and `paired.csv`. Paired estimates give method minus reference. The independent panel is the unit for Monte Carlo standard errors. Counts of finite and nonfinite differences retain information about divergent fits. Scores for empty windows or undefined precision/recall are missing. See the saved validation path and MCMC diagnostics in each fit directory; smoke-budget chains provide execution checks.
 
-The original manuscript grid launcher remains available at [its historical entry point](../run_simulation.R). It runs the earlier single realization at each signal using its original fit conventions. The replicated grid study uses the designs and decision rules above.
+For the reviewed manuscript panels, use the [two-subsection guide](directed-grid/README.md). The [original command](../run_simulation.R) still runs the signal-strength subsection.
