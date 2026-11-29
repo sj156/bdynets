@@ -97,13 +97,13 @@ use, set `BDYNETS_GWNET_MODEL` to the checksum-verified
 
 ## Cases for collaborator review
 
-The three study reports combine GLS and competitor fits on the same synthetic datasets. The bundled HTMLs show archived execution checks with one replicate per implemented condition. The full studies are designed for 50 replicates per condition. Their reports give the number of matched panels and the Monte Carlo standard error for each estimable comparison.
+The three study reports combine GLS and competitor fits on the same synthetic datasets. The repository includes short execution checks and a manuscript-size paired pilot for Study 3. The full studies are designed for 50 replicates per condition. Their reports give the number of matched panels and the Monte Carlo standard error for each estimable comparison.
 
 | Case | Scientific question | Walkthrough | Rendered example |
 | --- | --- | --- | --- |
 | [1. Error in the supplied graph](study1-README.md) | How does forecast or recovery loss change when a known fraction of true PNAR edges is rewired? | [Rmd](reports/01-graph-error.Rmd) | [HTML](reports/01-graph-error.html) |
 | [2. Directed grid, two manuscript subsections](experiments/directed-grid/README.md) | How does signal strength affect forecasting, and how do distance and time variation affect recovery? | [Multi-panel guide](study2-README.md) · [Rmd](reports/02-sparse-grid.Rmd) | [Multi-panel smoke report](reports/02-sparse-grid.html) |
-| [3. Upstream surges](study3-README.md) | Does the first observation of an upstream event improve the next downstream forecast when propagation is present? | [Rmd](reports/03-surges.Rmd) | [HTML](reports/03-surges.html) |
+| [3. Upstream surges](study3-README.md) | Does the first observation of an upstream event improve the next downstream forecast when propagation is present? | [Rmd](reports/03-surges.Rmd) | [Full-size paired pilot](experiments/03-surges/reference/pilot-001/report.html) · [Smoke report](reports/03-surges.html) |
 | Divvy | Forecast departures on six training-selected origin–destination links during the bundled Chicago day | [Rmd](reports/divvy.Rmd) | [HTML](reports/divvy.html) |
 | PeMS | Forecast five-minute flow at four adjacent US-101 northbound stations during the bundled California day | [Rmd](reports/pems.Rmd) | [HTML](reports/pems.html) |
 

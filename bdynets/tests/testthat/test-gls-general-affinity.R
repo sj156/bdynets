@@ -90,6 +90,20 @@ test_that("general GLS learns the Graph-Laplace affinity on the candidate subset
   expect_true(all(is.finite(fit_loading_only$tau) & fit_loading_only$tau > 0))
 })
 
+test_that("Graph-Laplace uses the supplied links for a graph without road endpoints", {
+  # The source and target form one component; the third series is isolated.
+  A <- matrix(0, 3L, 3L)
+  A[2L, 1L] <- 1
+  graph <- gls_graph(data.frame(name = c("source", "target", "control")), A)
+  pairs <- gls_all_pairs(graph)
+  rho <- 0.9
+  feature <- .gls_study_make_graph_laplace_feature(graph, pairs, rho)
+  adjacency <- matrix(c(0,1,0, 1,0,0, 0,0,0), 3L, 3L)
+  expect_equal(unname(attr(feature, "edge_adjacency")), adjacency)
+  correlation <- stats::cov2cor(solve(diag(1 + rowSums(adjacency)) - rho * adjacency))
+  expect_equal(attr(feature, "raw_score"), correlation[cbind(pairs$target, pairs$source)])
+})
+
 test_that("general affinity controls reject unsupported model settings", {
   expect_error(gls_control(affinity_model = "unknown"), "affinity_model")
   expect_error(gls_control(graph_laplace_rho0 = -0.1), "graph_laplace_rho0")
