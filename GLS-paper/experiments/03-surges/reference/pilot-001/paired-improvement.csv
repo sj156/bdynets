@@ -1,0 +1,5 @@
+"local","method","reference","window","generated_ids","paired_n","gain_off","gain_on","on_minus_off","mcse"
+"off","gls","gls-own","first",1,1,0.0622637411662303,7.9027366185463,7.84047287738007,NA
+"off","gls-dss","gls-own","first",1,1,0.0797793755963205,7.83842197446003,7.75864259886371,NA
+"on","gls","gls-own","first",1,1,-1.3979217429766,-0.350224902059701,1.0476968409169,NA
+"on","gls-dss","gls-own","first",1,1,-0.00944474722180111,0.100779225841698,0.1102239730635,NA

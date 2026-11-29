@@ -15,6 +15,7 @@ The source experiences repeated unannounced surges. The target may have independ
 
 ```{r setup, include=FALSE}
 source("report.R", local = TRUE)
+source("../experiments/03-surges/summarize.R", local = TRUE)
 x <- read_experiment(params$results, "03-surges")
 ```
 
@@ -30,10 +31,39 @@ report_panels(x)
 
 ## Forecast comparison
 
-The table gives method minus own-history GLS on target count MAE in the first bin after an upstream onset. Negative differences indicate a smaller error after the source becomes observable. With one matched dataset the Monte Carlo standard error is unavailable.
+The first table gives count MAE in the first bin after an upstream onset, averaged over available panels. Smaller values indicate more accurate forecasts.
+
+```{r first-mae, echo=FALSE}
+first_scores <- subset(x$scores, window == "first" & metric == "mae" & is.finite(value) &
+                         method %in% c("gls-own", "gls", "gls-dss", "pnar", "sa-pgss", "graph-wavenet"))
+if (nrow(first_scores)) {
+  average <- aggregate(value ~ method + scenario, first_scores, mean)
+  wide <- reshape(average, idvar = "method", timevar = "scenario", direction = "wide")
+  names(wide) <- sub("^value[.]", "", names(wide))
+  knitr::kable(wide, digits = 3, row.names = FALSE)
+}
+```
+
+The paired table gives method minus own-history GLS on the same counts. Negative differences indicate a smaller error after the source becomes observable. With one matched dataset the Monte Carlo standard error is unavailable.
 
 ```{r primary, echo=FALSE}
 primary_report(x, "gls-own", "first", "mae")
+```
+
+## Does observed transmission improve the first forecast?
+
+Within each transmission condition the gain is own-history GLS MAE minus full GLS MAE, in counts. Subtracting the gain with transmission off from the gain with transmission on measures how much additional first-step improvement accompanies a real upstream effect. Positive values favor use of the upstream history. Each contrast pairs the same replicate across both conditions.
+
+```{r transmission-contrast, echo=FALSE}
+generated <- unique(x$jobs[is.finite(x$jobs$seed), c("scenario", "replicate", "seed")])
+timing <- subset(x$scores, metric == "mae")
+timing$mae <- timing$value
+contrasts <- paired_improvement(timing, generated)
+if (nrow(generated) && nrow(contrasts)) {
+  knitr::kable(contrasts[c("local", "method", "gain_off", "gain_on", "on_minus_off", "paired_n", "mcse")],
+    col.names = c("Local surge", "Full model", "Gain, off", "Gain, on", "On minus off",
+                  "Paired panels", "MCSE"), digits = 3, row.names = FALSE)
+}
 ```
 
 ## Timing of the downstream response
@@ -53,10 +83,38 @@ if (nrow(events)) {
 }
 ```
 
+## Which directions did DSS select?
+
+Each designated forward direction is truly active only in the transmission-on conditions. Other cross-links include reverse directions and can end at unaffected targets. The table gives mean selected counts per completed panel for the primary DSS fit.
+
+```{r selected-directions, echo=FALSE}
+recovery <- directional_selection(subset(x$scores, method == "gls-dss"))
+if (nrow(recovery)) {
+  by_group <- aggregate(selected ~ scenario + pair_group, recovery, mean)
+  by_condition <- reshape(by_group, idvar = "scenario", timevar = "pair_group", direction = "wide")
+  names(by_condition) <- sub("^selected[.]", "", names(by_condition))
+  knitr::kable(by_condition[c("scenario", "planted", "other-cross", "reverse", "unaffected")],
+    col.names = c("Condition", "Designated forward", "Other cross-links", "Reverse",
+                  "Into unaffected targets"), digits = 2, row.names = FALSE)
+}
+```
+
 ## Method completion
 
 ```{r status, echo=FALSE}
 report_status(x)
+```
+
+The network RMS summarizes the magnitude of the fitted network contribution. The study monitors split R-hat at 1.01 and effective sample size (ESS) at 400. The flags refer to MCMC draws within a fit. Uncertainty across datasets requires independent paired panels.
+
+```{r mcmc-diagnostics, echo=FALSE}
+gls_jobs <- subset(x$jobs, method %in% c("gls", "gls-own") & status == "complete")
+if (nrow(gls_jobs)) {
+  diagnostic <- diagnostic_flags(params$results, gls_jobs)
+  knitr::kable(diagnostic[c("scenario", "replicate", "method", "network_rhat", "network_ess", "flagged", "unavailable")],
+    col.names = c("Condition", "Panel", "Model", "Network R-hat", "Network ESS", "Flagged parameters",
+                  "Unavailable"), digits = 3, row.names = FALSE)
+}
 ```
 
 ```{r problems, echo=FALSE, results='asis'}

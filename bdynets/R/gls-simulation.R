@@ -24,8 +24,13 @@
   k <- nrow(edges)
   A_edge <- matrix(0, k, k,
     dimnames = list(target = edges$name, source = edges$name))
+  if (!all(c("from", "to") %in% names(edges))) {
+    # On a series-level graph, adjacency is supplied directly.
+    A_edge[] <- graph$A != 0 | t(graph$A) != 0
+    diag(A_edge) <- 0
+    return(A_edge)
+  }
   endpoints <- c(as.character(edges$from), as.character(edges$to))
-  if (!length(endpoints)) return(A_edge)
   endpoint_ids <- match(endpoints, unique(endpoints))
   incident <- split(rep(seq_len(k), length.out = length(endpoints)), endpoint_ids)
   for (ids in incident) A_edge[ids, ids] <- 1
