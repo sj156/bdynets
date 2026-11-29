@@ -60,6 +60,8 @@ proposal standard deviation adapted during warmup from
 zero rescaling steps.
 General fits record per-iteration counts and step sizes in
 \code{coefficient_trace}, and stop on a failed startup movement/stability check.
+\code{progress_every} is the iteration interval for chain progress messages.
+Set it to zero to disable these messages.
 \code{backend = "cpp"} (default) uses shared Rcpp rank-one FFBS for the main and
 general fits; \code{backend = "R"} uses their original FFBS. The separate
 \code{reference_backend} control retains the existing native C or R reference

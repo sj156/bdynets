@@ -44,6 +44,8 @@
 #' zero rescaling steps.
 #' General fits record per-iteration counts and step sizes in
 #' `coefficient_trace`, and stop on a failed startup movement/stability check.
+#' `progress_every` is the iteration interval for chain progress messages.
+#' Set it to zero to disable these messages.
 #' `backend = "cpp"` (default) uses shared Rcpp rank-one FFBS for the main and
 #' general fits; `backend = "R"` uses their original FFBS. The separate
 #' `reference_backend` control retains the existing native C or R reference
@@ -198,6 +200,10 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...) {
   missing <- setdiff(names(defaults), names(cfg))
   cfg[missing] <- defaults[missing]
   scalar <- function(x) is.numeric(x) && length(x) == 1L && is.finite(x)
+  interval <- cfg$progress_every
+  if (!scalar(interval) || interval < 0 || interval != floor(interval) ||
+      interval > .Machine$integer.max)
+    stop("progress_every must be a nonnegative integer.", call. = FALSE)
   if (!is.character(cfg$reference_backend) || length(cfg$reference_backend) != 1L ||
       !cfg$reference_backend %in% c("native", "R"))
     stop("reference_backend must be 'native' or 'R'.", call. = FALSE)

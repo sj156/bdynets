@@ -57,11 +57,24 @@ check_study_arms <- function() {
               identical(unname(tools::md5sum(file.path(panels_root,paths$path))),paths$panel_md5))
     cli(gls,"--action=run",scenario,paste0("--method=",competitors[i]),error="Choose from")
     cli(competitor,"--action=run",scenario,"--method=gls",error="Choose from")
-    cli(gls,"--action=run",scenario,"--method=gls")
+    gls_methods <- if (i == 2L) c("gls", "gls-static") else "gls"
+    log <- cli(gls, "--action=run", scenario, paste0("--method=", paste(gls_methods, collapse=",")))
+    stopifnot(!any(grepl("ETA remaining|coefficient blocks accepted:", log)))
+    rep_dir <- file.path(case_root, dirname(paths$path[1]))
+    fit <- readRDS(file.path(rep_dir, "gls", "fit.rds"))
+    stopifnot(identical(vapply(fit$chains, "[[", integer(1), "chain_id"), 1:4))
+    if (isTRUE(parallel::detectCores(logical=FALSE) >= 4L)) {
+      pids <- vapply(fit$chains, "[[", integer(1), "worker_pid")
+      stopifnot(length(unique(pids)) == 4L)
+    }
+    if (i == 2L) {
+      static <- readRDS(file.path(rep_dir, "gls-static", "static-draws.rds"))
+      stopifnot(identical(vapply(static$chains, "[[", integer(1), "chain_id"), 1:4))
+    }
     cli(competitor,"--action=run",scenario,paste0("--method=",competitors[i]))
-    for (method in c("gls",competitors[i])) {
+    for (method in c(gls_methods,competitors[i])) {
       job <- readRDS(file.path(case_root,dirname(paths$path[1]),method,"job.rds"))
-      entry <- if (method=="gls") gls else competitor
+      entry <- if (method %in% gls_methods) gls else competitor
       expected <- experiment_source_digest(src,c("methods.R","workflow.R","study.R",entry))
       stopifnot(identical(job$identity$code,expected),!anyNA(expected))
     }
@@ -72,7 +85,7 @@ check_study_arms <- function() {
               identical(input_hashes, tools::md5sum(file.path(panels_root,paths$path))))
     jobs <- read.csv(file.path(case_root,"jobs.csv"))
     selected <- jobs[jobs$status=="complete",]
-    stopifnot(setequal(selected$method,c("gls",competitors[i])),
+    stopifnot(setequal(selected$method,c(gls_methods,competitors[i])),
               all(selected$replicate==1L),all(selected$panel_md5==paths$panel_md5[1]))
     pairs <- read.csv(file.path(case_root,"paired-replicates.csv"))
     stopifnot(any(pairs$method=="gls" & pairs$reference==competitors[i]) ||

@@ -714,7 +714,8 @@ fit_chain <- function(Y, X, time_covariate, season_covariate, W, pairs, means, c
                 }
             }
         }
-        if (iter == 1L || iter%%cfg$progress_every == 0L || iter == cfg$n_iter) {
+        if (cfg$progress_every > 0L &&
+            (iter == 1L || iter %% cfg$progress_every == 0L || iter == cfg$n_iter)) {
             progress_with_eta(sprintf("%s; signal %.2f; chain %d", model_label, signal, chain_id), iter, cfg$n_iter, start)
         }
     }

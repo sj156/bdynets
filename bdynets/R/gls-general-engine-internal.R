@@ -374,7 +374,8 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
             .gls_commit_chain(record, checkpoint)
             rm(record)
         }
-        if (iter == 1L || iter%%cfg$progress_every == 0L || iter == cfg$n_iter) {
+        if (cfg$progress_every > 0L &&
+            (iter == 1L || iter %% cfg$progress_every == 0L || iter == cfg$n_iter)) {
             progress_with_eta(sprintf("general GLS; q=%.2f; chain %d", signal, chain_id), iter, cfg$n_iter, start)
             message(sprintf("  coefficient blocks accepted: %d/%d; pCN step: %.4g",
                 covariance_accepted, covariance_proposed, pcn_step))
