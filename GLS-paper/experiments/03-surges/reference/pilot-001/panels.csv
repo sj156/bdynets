@@ -1,0 +1,5 @@
+"case","profile","scenario","replicate","seed","path","panel_md5"
+"03-surges","pilot","local-off-transmit-off",1,400201215,"local-off-transmit-off/rep-00001/panel.rds","0415d276212b1c1124a9c859ae911f9c"
+"03-surges","pilot","local-off-transmit-on",1,400201215,"local-off-transmit-on/rep-00001/panel.rds","9ed096ac36d7d7b12ce6317ba3086a8e"
+"03-surges","pilot","local-on-transmit-off",1,400201215,"local-on-transmit-off/rep-00001/panel.rds","c84a779e5c7bf5fbf893c97b5ae2cfdf"
+"03-surges","pilot","local-on-transmit-on",1,400201215,"local-on-transmit-on/rep-00001/panel.rds","b75de95fa7ca0b0fea093128b6afbbd8"

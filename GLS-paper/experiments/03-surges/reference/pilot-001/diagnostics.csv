@@ -1,0 +1,9 @@
+"scenario","replicate","method","status","available","parameters","flagged","unavailable","max_rhat","min_ess","network_rhat","network_ess","network_pass"
+"local-off-transmit-off",1,"gls","complete",TRUE,1756,1300,0,3.19396412424364,38.7714949816238,1.0263503519597,228.466847745233,FALSE
+"local-off-transmit-off",1,"gls-own","complete",TRUE,99,81,0,1.76905402617144,38.7832495448581,1.04537722287935,283.42507454002,FALSE
+"local-off-transmit-on",1,"gls","complete",TRUE,1756,1294,0,1.24770287660055,27.9357117903382,1.01344759391052,259.205734751629,FALSE
+"local-off-transmit-on",1,"gls-own","complete",TRUE,99,94,0,4.02422330836263,17.7625495594144,1.03060033620968,237.392864200737,FALSE
+"local-on-transmit-off",1,"gls","complete",TRUE,1756,1665,0,3.69367222928563,41.8188846828335,1.00858105943365,264.405825169624,FALSE
+"local-on-transmit-off",1,"gls-own","complete",TRUE,99,93,0,3.12167192320274,33.3756244385287,1.00963932382914,255.054757527285,FALSE
+"local-on-transmit-on",1,"gls","complete",TRUE,1756,1733,0,4.45615970246124,32.315682966336,1.03673655128504,204.535386215541,FALSE
+"local-on-transmit-on",1,"gls-own","complete",TRUE,99,95,0,5.6878871637466,28.365783020766,1.06904955481607,113.874792396772,FALSE

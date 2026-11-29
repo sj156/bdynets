@@ -62,6 +62,8 @@ check_study_arms <- function() {
     stopifnot(!any(grepl("ETA remaining|coefficient blocks accepted:", log)))
     rep_dir <- file.path(case_root, dirname(paths$path[1]))
     fit <- readRDS(file.path(rep_dir, "gls", "fit.rds"))
+    expected_affinity <- if (i == 3L) "graph_laplace" else "fixed"
+    stopifnot(identical(fit$control$affinity_model, expected_affinity))
     stopifnot(identical(vapply(fit$chains, "[[", integer(1), "chain_id"), 1:4))
     if (isTRUE(parallel::detectCores(logical=FALSE) >= 4L)) {
       pids <- vapply(fit$chains, "[[", integer(1), "worker_pid")
