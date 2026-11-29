@@ -68,6 +68,10 @@ setup_gls_environment <- function(repo_root = ".", check = FALSE,
          call. = FALSE)
   }
   control <- bdynets::gls_control("smoke")
+  if (!all(c("discount_update", "local_prior_refresh") %in% names(control)))
+    stop("The loaded bdynets build lacks the Study 1 sampler. ",
+         "Run Rscript GLS-paper/setup_environment.R from this checkout to reinstall it.",
+         call. = FALSE)
   probe <- bdynets::poisson_discount_filter(c(1, 2))
   stopifnot(control$backend == "cpp", length(probe$filtered_mean) == 2L,
             all(is.finite(probe$filtered_mean)))

@@ -29,6 +29,10 @@
   if (RNGkind()[2L] == "Box-Muller" || any(RNGkind() == "user-supplied"))
     stop("Choose an R RNG whose full state is kept in .Random.seed (e.g. the default Inversion normal generator).",
          call. = FALSE)
+  # Optional general-sampler controls were absent from earlier checkpoints.
+  # Exclude their legacy settings from the signature for both fitting engines.
+  if (identical(inputs$control$local_prior_refresh, FALSE)) inputs$control$local_prior_refresh <- NULL
+  if (identical(inputs$control$discount_update, "conditional")) inputs$control$discount_update <- NULL
   settings <- list(format = 1L, data_control = digest::digest(inputs, algo = "sha256"),
     chunk_size = as.numeric(chunk_size), every = as.numeric(every),
     runtime = list(R.version$version.string, R.version$platform, RNGkind(),

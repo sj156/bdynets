@@ -386,7 +386,7 @@ run_experiment <- function(case,action,args,source_dir=NULL,runtime=NULL,planned
         save_atomic(status,path)
         ans <- tryCatch({
           fit_experiment_method(method,panel,profile,method_seed,method_dir,cores,
-                                checkpoint_every,chunk_size,resume,fit_id)
+                                checkpoint_every,chunk_size,resume,fit_id,case)
         },error=function(e)e)
         status$elapsed <- proc.time()[["elapsed"]]-started
         if(inherits(ans,"error")) {
