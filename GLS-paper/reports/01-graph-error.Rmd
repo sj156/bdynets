@@ -75,7 +75,7 @@ if (nrow(problems)) print(knitr::kable(problems[c("scenario", "replicate", "meth
 Generate all conditions once, then point both fitting arms to the same SSD directory. The full profile defaults to replicate IDs 1–50. The comparison collects both arms into this single study report.
 
 ```sh
-RESULTS="$HOME/bdynets-results/full"
+RESULTS="$PWD/GLS-paper/results"
 TOOLS=GLS-paper/tools
 Rscript "$TOOLS/study1-gls.R" --action=data --profile=full --output="$RESULTS"
 Rscript "$TOOLS/study1-gls.R" --action=run --profile=full --output="$RESULTS"
