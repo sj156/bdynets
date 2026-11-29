@@ -92,6 +92,73 @@ update_discount <- function(Y, H, offset, beta, cfg, current_discount = NULL,
     list(discount = cfg$discount_grid[j], ref = paths[[j]])
 }
 
+# All grid points share the PG observations. Projection onto the loading
+# vector leaves one unit-variance Gaussian observation per time. The
+# orthogonal residuals have the same density at every discount.
+.gls_discount_filter <- function(response, H, omega, W) {
+    nt <- nrow(response)
+    loadings <- matrix(H, nt, ncol(response))
+    weighted <- omega * loadings
+    h <- sqrt(rowSums(weighted * loadings))
+    score <- rowSums(weighted * response)
+    z <- numeric(nt)
+    observed <- h > 0
+    z[observed] <- score[observed] / h[observed]
+
+    n_grid <- ncol(W)
+    mean_path <- variance_path <- matrix(0, nt, n_grid)
+    m <- log_likelihood <- numeric(n_grid)
+    C <- rep(1, n_grid)  # beta_0 ~ N(0, 1)
+    for (t in seq_len(nt)) {
+        predicted <- C + W[t, ]
+        information <- h[t]^2 * predicted
+        innovation <- z[t] - h[t] * m
+        # Common normalization constants cancel in the categorical update.
+        log_likelihood <- log_likelihood - 0.5 * (log1p(information) +
+            innovation^2 / (1 + information))
+        C <- predicted / (1 + information)
+        m <- m + C * h[t] * innovation
+        mean_path[t, ] <- m
+        variance_path[t, ] <- C
+    }
+    list(log_likelihood = log_likelihood, mean = mean_path, variance = variance_path)
+}
+
+.gls_discount_ffbs <- function(filtered, W, j) {
+    nt <- nrow(W)
+    mean <- c(0, filtered$mean[, j])
+    variance <- c(1, filtered$variance[, j])
+    # At time t-1, condition its filtered state on the sampled state at t.
+    gain <- variance[seq_len(nt)] / (variance[seq_len(nt)] + W[, j])
+    sd <- sqrt(gain * W[, j])
+    noise <- rnorm(nt + 1L)
+    state <- numeric(nt + 1L)
+    state[nt + 1L] <- mean[nt + 1L] + sqrt(variance[nt + 1L]) * noise[nt + 1L]
+    for (t in rev(seq_len(nt))) {
+        state[t] <- mean[t] + gain[t] * (state[t + 1L] - mean[t]) + sd[t] * noise[t]
+    }
+    draw <- matrix(state[-1L], ncol = 1L)
+    attr(draw, "initial") <- state[1L]
+    draw
+}
+
+.gls_draw_discount_factor <- function(Y, H, offset, response, omega, cfg,
+                                      discount, ref, sample_discount) {
+    grid <- if (sample_discount) cfg$discount_grid else discount
+    paths <- lapply(grid, function(d) {
+        if (d == discount) ref else reference_path(Y, H, offset, d, cfg)
+    })
+    W <- do.call(cbind, lapply(paths, `[[`, "W"))
+    filtered <- .gls_discount_filter(response, H, omega, W)
+    j <- 1L
+    if (length(grid) > 1L) {
+        logp <- log(cfg$discount_prior) + filtered$log_likelihood
+        if (!all(is.finite(logp))) stop("Non-finite collapsed discount probabilities.")
+        j <- sample.int(length(grid), 1L, prob = exp(logp - max(logp)))
+    }
+    list(discount = grid[j], ref = paths[[j]], beta = .gls_discount_ffbs(filtered, W, j))
+}
+
 accept_reference <- function(Y, H, offset, beta, discount, ref, cfg) {
     proposed <- tryCatch(reference_path(Y, H, offset, discount, cfg), error = function(e) NULL)
     if (is.null(proposed)) return(list(accepted = FALSE, ref = ref))

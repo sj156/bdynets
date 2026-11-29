@@ -163,6 +163,25 @@ step during burn-in only. General fits use the supplied covariates. The default
 Use a positive `fixed_tau` to fix global shrinkage, or leave it at `NULL` to
 sample the global scale.
 
+For the graph-error experiment, the study driver passes the following sampler
+options to `gls_fit_general()` through its `control` argument.
+
+```r
+study1_control <- gls_control(
+  discount_grid = (90:99) / 100,
+  discount_prior = rep(0.10, 10),
+  discount_update = "collapsed",
+  local_prior_refresh = TRUE
+)
+```
+
+Each discount has prior probability 0.10. At each sweep the sampler multiplies
+each prior weight by the augmented-data likelihood with the factor path
+integrated out, normalizes the ten weights, and draws the discount. It then
+draws the factor path conditional on that value. The local refresh jointly
+proposes the local scale and coefficients for selected lag pairs. The study
+driver also sets the chain lengths for each arm. [Experiment 1 settings](../GLS-paper/study1-README.md)
+
 The main controls are `static_target_block_size=4L`,
 `static_pcn_initial_step=0.8`, `static_pcn_target_acceptance=0.25`, and the
 corresponding `static_pcn_adapt_rate`, `static_pcn_min_step`, and

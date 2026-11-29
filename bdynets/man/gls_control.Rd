@@ -33,6 +33,13 @@ half-Cauchy scale for discount fits. \code{factor_evolution = "unit"} restores u
 innovations; combine with \code{static_network = FALSE} for the legacy model.
 The implementation supports rank one and fixed graph affinities. Online
 assimilation uses one Polya-Gamma sweep per observation and is approximate.
+In general fits, \code{discount_update = "collapsed"} integrates the factor path
+out of the augmented Gaussian likelihood when sampling the discount, then
+draws the path by FFBS. The default \code{"conditional"} samples the discount
+given the current path. Both updates use the configured grid and prior.
+With this update, \code{local_prior_refresh = TRUE} also proposes new edge
+coefficients and local scales from their joint prior. It uses the count
+likelihood for each target and corrects for the shared factor covariance.
 General fits use the Simulation 1 target-block/pCN coefficient proposal.
 \code{reference_backend = "native"} uses the compiled rank-one reference filter;
 \code{"R"} retains the original bracketed R solver for numerical comparisons.

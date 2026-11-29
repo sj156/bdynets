@@ -17,6 +17,13 @@
 #' innovations; combine with `static_network = FALSE` for the legacy model.
 #' The implementation supports rank one and fixed graph affinities. Online
 #' assimilation uses one Polya-Gamma sweep per observation and is approximate.
+#' In general fits, `discount_update = "collapsed"` integrates the factor path
+#' out of the augmented Gaussian likelihood when sampling the discount, then
+#' draws the path by FFBS. The default `"conditional"` samples the discount
+#' given the current path. Both updates use the configured grid and prior.
+#' With this update, `local_prior_refresh = TRUE` also proposes new edge
+#' coefficients and local scales from their joint prior. It uses the count
+#' likelihood for each target and corrects for the shared factor covariance.
 #' General fits use the Simulation 1 target-block/pCN coefficient proposal.
 #' `reference_backend = "native"` uses the compiled rank-one reference filter;
 #' `"R"` retains the original bracketed R solver for numerical comparisons.
@@ -51,6 +58,7 @@
 #' `reference_backend` control retains the existing native C or R reference
 #' filter. Directed-grid study filtering and FFBS keep their own implementations.
 #' Small floating-point differences can change later seeded trajectories.
+#'
 #' @param profile One of `"default"`, `"quick"`, or `"smoke"`.
 #' @param ... Named settings replacing profile defaults.
 #' @return A validated list of GLS settings.
@@ -161,6 +169,8 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...) {
 .gls_general_sampler_defaults <- function(profile = "default") {
   list(
     reference_backend = "native",
+    discount_update = "conditional",
+    local_prior_refresh = FALSE,
     static_target_block_size = if (profile == "smoke") 1L else 4L,
     static_pcn_initial_step = if (profile == "smoke") 0.20 else 0.80,
     static_pcn_target_acceptance = 0.25,
@@ -207,6 +217,16 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...) {
   if (!is.character(cfg$reference_backend) || length(cfg$reference_backend) != 1L ||
       !cfg$reference_backend %in% c("native", "R"))
     stop("reference_backend must be 'native' or 'R'.", call. = FALSE)
+  if (!is.character(cfg$discount_update) || length(cfg$discount_update) != 1L ||
+      !cfg$discount_update %in% c("conditional", "collapsed"))
+    stop("discount_update must be 'conditional' or 'collapsed'.", call. = FALSE)
+  if (cfg$discount_update == "collapsed" && cfg$factor_evolution != "discount")
+    stop("Collapsed discount sampling requires discount factor evolution.", call. = FALSE)
+  if (!is.logical(cfg$local_prior_refresh) || length(cfg$local_prior_refresh) != 1L ||
+      is.na(cfg$local_prior_refresh))
+    stop("local_prior_refresh must be TRUE or FALSE.", call. = FALSE)
+  if (cfg$local_prior_refresh && cfg$discount_update != "collapsed")
+    stop("Local prior refresh requires the collapsed discount update.", call. = FALSE)
   block_size <- cfg$static_target_block_size
   if (!is.numeric(block_size) || length(block_size) != 1L || is.na(block_size) ||
       block_size < 1 || (is.finite(block_size) && block_size != floor(block_size)))
@@ -471,6 +491,8 @@ gls_fit <- function(
   Y <- .validate_count_matrix(Y)
   graph <- .validate_gls_graph(graph)
   control <- .validate_gls_control(control)
+  if (control$discount_update == "collapsed")
+    stop("Use gls_fit_general() for collapsed discount sampling.", call. = FALSE)
   if (!is.null(control$fixed_tau))
     stop("Use gls_fit_general() for fixed_tau.", call. = FALSE)
   if (control$affinity_model != "fixed")

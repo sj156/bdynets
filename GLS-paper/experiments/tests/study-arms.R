@@ -64,6 +64,12 @@ check_study_arms <- function() {
     fit <- readRDS(file.path(rep_dir, "gls", "fit.rds"))
     expected_affinity <- if (i == 3L) "graph_laplace" else "fixed"
     stopifnot(identical(fit$control$affinity_model, expected_affinity))
+    expected_grid <- if (i == 1L) (90:99) / 100 else bdynets::gls_control()$discount_grid
+    expected_update <- if (i == 1L) "collapsed" else bdynets::gls_control()$discount_update
+    stopifnot(identical(fit$control$discount_grid, expected_grid),
+              isTRUE(all.equal(fit$control$discount_prior, rep(1/length(expected_grid), length(expected_grid)))),
+              identical(fit$control$discount_update, expected_update),
+              identical(fit$control$local_prior_refresh, i == 1L))
     stopifnot(identical(vapply(fit$chains, "[[", integer(1), "chain_id"), 1:4))
     if (isTRUE(parallel::detectCores(logical=FALSE) >= 4L)) {
       pids <- vapply(fit$chains, "[[", integer(1), "worker_pid")

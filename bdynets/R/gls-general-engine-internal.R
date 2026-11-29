@@ -224,7 +224,11 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
     interweave_log_jump <- 0
     last_iteration <- 0L
     elapsed_before <- 0
-    if (checkpointing) state_names <- .gls_general_state_names(estimate_tau, learn_affinity)
+    local_refresh_edges <- local_refresh_blocks <- 0L
+    if (checkpointing) {
+        state_names <- .gls_general_state_names(estimate_tau, learn_affinity)
+        if (cfg$local_prior_refresh) state_names <- c(state_names, "local_refresh_edges", "local_refresh_blocks")
+    }
     if (!is.null(previous)) {
         last_iteration <- previous$iteration
         elapsed_before <- previous$elapsed
@@ -235,13 +239,16 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
         assign(".Random.seed", previous$rng, envir = .GlobalEnv)
         rm(previous)
     }
+    collapse_discount <- identical(cfg$discount_update, "collapsed")
     for (iter in seq.int(last_iteration + 1L, cfg$n_iter)) {
         iter_accepted <- iter_proposed <- 0L
         pcn_step <- exp(static_log_step)
         # H, offset and ref follow the last accepted coefficient state.
-        discount_update <- update_discount(Y, H, offset, beta, cfg,
-            current_discount = discount, current_ref = ref)
-        discount <- discount_update$discount; ref <- discount_update$ref
+        if (!collapse_discount) {
+            discount_update <- update_discount(Y, H, offset, beta, cfg,
+                current_discount = discount, current_ref = ref)
+            discount <- discount_update$discount; ref <- discount_update$ref
+        }
         eta <- offset + network_contribution(H, beta)
         zeta <- as.numeric(eta) - log(as.numeric(RNB))
         omega <- matrix(BayesLogit::rpg(length(zeta), h = as.numeric(Y) + as.numeric(RNB), z = zeta), TT, k)
@@ -250,7 +257,15 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
         prior_var <- v * u * affinity_sq
         if (any(!is.finite(prior_var) | prior_var <= 0)) stop("Non-finite shrinkage variance.")
         for (ss in seq_len(cfg$state_block_substeps)) {
-            beta <- ffbs_factor_identified(ystar - offset, H, omega, W = ref$W, backend = cfg$backend)
+            if (collapse_discount) {
+                # After refreshing omega, draw discount and path jointly before
+                # any coefficient update that conditions on the sampled path.
+                joint <- .gls_draw_discount_factor(Y, H, offset, ystar - offset,
+                    omega, cfg, discount, ref, sample_discount = ss == 1L)
+                discount <- joint$discount; ref <- joint$ref; beta <- joint$beta
+            } else {
+                beta <- ffbs_factor_identified(ystar - offset, H, omega, W = ref$W, backend = cfg$backend)
+            }
             block <- update_general_targets_with_reference(ystar, X, Q, Y, beta, omega,
                 pairs, prior_var, means, list(alpha = alpha, gamma = gamma, B = B, L = L),
                 discount, ref, pcn_step, cfg, ids, H = H, offset = offset)
@@ -288,8 +303,19 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
             u <- move$u
             accepted <- accepted + move$accepted
             proposed <- proposed + cfg$scale_move_steps
-            nu <- rinvgamma(P, 1, 1 + 1/u)
+            if (!cfg$local_prior_refresh) nu <- rinvgamma(P, 1, 1 + 1/u)
             xi <- rinvgamma(1, 1, 1/tau_prior_scale^2 + 1/v)
+        }
+        if (cfg$local_prior_refresh) {
+            local <- .gls_refresh_local(Y, RNB, X, pairs, ids, B, L, H, offset,
+                beta, discount, ref, v, u, affinity_sq, cfg)
+            B <- local$B; L <- local$L; H <- local$H; offset <- local$offset
+            ref <- local$ref; u <- local$u
+            local_refresh_edges <- local_refresh_edges + local$accepted_edges
+            local_refresh_blocks <- local_refresh_blocks + local$accepted_block
+            L2 <- B^2 + rowSums(L^2)/dynamic_scale(cfg)^2
+            # Local-scale auxiliaries were integrated out for the independence move.
+            nu <- rinvgamma(P, 1, 1 + 1/u)
         }
         if (learn_affinity) {
             chi_move <- .gls_study_update_chi(chi, affinity_features, L2, u, v,
@@ -396,6 +422,10 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
         interweave_mean_abs_log_jump = if (interweave_steps > 0L)
             interweave_log_jump/(as.double(interweave_steps) * cfg$n_iter) else NA_real_,
         elapsed = elapsed_before + as.numeric(difftime(Sys.time(), start, units = "secs")))
+    if (cfg$local_prior_refresh) {
+        metadata$local_refresh_edges <- local_refresh_edges
+        metadata$local_refresh_blocks <- local_refresh_blocks
+    }
     if (learn_affinity) {
         metadata$chi_acceptance <- chi_accepted/cfg$n_iter
         metadata$chi_final_step <- exp(chi_log_sd)
