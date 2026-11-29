@@ -10,6 +10,7 @@ setup_gls_environment <- function(repo_root = ".", check = FALSE,
   fields <- intersect(c("Depends", "Imports", "LinkingTo"), colnames(description))
   entries <- strsplit(paste(description[1L, fields], collapse = ","), ",", fixed = TRUE)[[1L]]
   deps <- setdiff(trimws(sub("[(].*$", "", entries)), c("R", ""))
+  deps <- union(deps, c("processx", "parallelly"))
   if (directed_grid) deps <- union(deps, "glmnet")
 
   if (!check) {
@@ -47,6 +48,8 @@ setup_gls_environment <- function(repo_root = ".", check = FALSE,
                            call. = FALSE)
   }
 
+  if (!requireNamespace("processx", quietly = TRUE) || !requireNamespace("parallelly", quietly = TRUE))
+    stop("Run GLS-paper/setup_environment.R to install the Study 1 scheduling dependencies.", call. = FALSE)
   if (!requireNamespace("bdynets", quietly = TRUE))
     stop("Cannot load bdynets. Run GLS-paper/setup_environment.R without --check to install it.",
          call. = FALSE)

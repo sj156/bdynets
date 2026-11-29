@@ -29,14 +29,18 @@ Rscript "$TOOLS/study1-gls.R" --action=plan --profile=full
 Rscript "$TOOLS/study1-competitors.R" --action=plan --profile=full
 
 Rscript "$TOOLS/study1-gls.R" --action=data --profile=full --output="$PANELS"
-Rscript "$TOOLS/study1-gls.R" --action=run --profile=full --data-root="$PANELS" --output="$RESULTS"
-Rscript "$TOOLS/study1-competitors.R" --action=run --profile=full --data-root="$PANELS" --output="$RESULTS"
+Rscript "$TOOLS/study1-gls.R" --action=run --profile=full --data-root="$PANELS" --output="$RESULTS" --cores=12
+Rscript "$TOOLS/study1-competitors.R" --action=run --profile=full --data-root="$PANELS" --output="$RESULTS" --cores=40
 Rscript "$TOOLS/study1-gls.R" --action=report --profile=full --data-root="$PANELS" --output="$RESULTS"
 ```
 
 Both fitting arms can run on machines that can read the generated data and write to the same result store. The full profile uses IDs 1–50. For a one-ID execution check, use `--profile=smoke` throughout, set `RESULTS="$PWD/GLS-paper/results/smoke/discount-10-collapsed"` and `PANELS="$RESULTS/panels"`. To inspect one condition, add `--scenario=T100-error25` to data generation and both fits. The report action collects the entire saved study.
 
-Every profile uses four chains per GLS MCMC fit. Each active chain runs in its own R process. Up to four chains run concurrently, capped by the physical cores available. Pass `--cores=2` on the GLS run to run two chains at a time. The fitting drivers print progress by replicate.
+Both drivers print the job plan before fitting. It lists the conditions, replicate IDs, methods, counts of new and saved fits, and the allocation of workers across datasets. Use `--action=plan` with the same options to preview the schedule.
+
+The driver detects the cores available to the current process, accounting for physical cores, job allocations and container limits. Omitting `--cores` uses the smaller of that count and four. Supplying `--cores=N` uses the smaller of that count and N. On a 12-core machine the GLS command above fits up to three datasets at once, with one worker per chain and four chains per fit. It runs the selected GLS methods in sequence within each dataset. The competitor command fits pooled PNAR on up to twelve datasets at once, using one worker per dataset.
+
+On a 40-core machine, the competitor command above starts up to 40 single-threaded pooled-PNAR workers for the 300 datasets. Each worker takes another dataset when it finishes. The same core budget supports ten concurrent four-chain GLS fits.
 
 To resume an interrupted fit, repeat the same run command with the original output directory and sampler settings. The GLS driver resumes committed MCMC checkpoints by default. A completed method job is reused after its input and fit identities are checked. Use the same installed R and package environment on workers that share the result store.
 
