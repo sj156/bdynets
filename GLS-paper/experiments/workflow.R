@@ -310,7 +310,7 @@ run_experiment <- function(case,action,args,source_dir=NULL,runtime=NULL,planned
   },finally=filelock::unlock(lock))
   signature <- experiment_job_identity(source_dir,spec,runtime,fit_sources)
   rep <- whole_number(get("replicate","1"))
-  cores <- whole_number(get("cores","1"))
+  cores <- min(4L, whole_number(get("cores","4")))
   chunk_size <- whole_number(get("chunk-size","100"))
   checkpoint_every <- whole_number(get("checkpoint-every","100"))
   resume <- match.arg(get("resume","true"),c("true","false"))=="true"

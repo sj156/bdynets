@@ -84,7 +84,7 @@ fit_experiment_method <- function(method,panel,profile,seed,dir,cores,checkpoint
   if (method=="gls-own") pairs <- pairs[pairs$target==pairs$source,,drop=FALSE]
   if (method=="gls-flat") pairs$affinity <- 1
   control <- bdynets::gls_control(if(profile=="smoke") "smoke" else "default",
-    seed=seed,n_chains=if(profile=="smoke") 1L else 3L, parallel_chains=cores>1L,
+    seed=seed, n_chains=4L, parallel_chains=cores>1L, progress_every=0L,
     n_iter=if(profile=="smoke") 16L else 5000L,burn_mcmc=if(profile=="smoke") 8L else 4000L,
     predictive_draws=if(profile=="smoke") 6L else 600L,
     dss_n_lambda=if(profile=="smoke") 5L else 100L,

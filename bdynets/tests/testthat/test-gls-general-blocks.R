@@ -117,8 +117,9 @@ test_that("unit evolution supports the loading-only block kernel and empty Q", {
   cfg <- gls_control("smoke", n_iter = 4L, burn_mcmc = 0L, n_chains = 1L,
     factor_evolution = "unit", static_network = FALSE, state_block_substeps = 1L,
     initial_tau = .5,
-    shrinkage_substeps = 1L, scale_move_steps = 1L, progress_every = 100L)
-  fit <- gls_fit_general(Y, graph, matrix(numeric(), 16, 0), train_rows = 1:12, control = cfg)
+    shrinkage_substeps = 1L, scale_move_steps = 1L, progress_every = 0L)
+  expect_silent(fit <- gls_fit_general(Y, graph, matrix(numeric(), 16, 0),
+    train_rows = 1:12, control = cfg))
   expect_equal(fit$B, matrix(0, 4, k^2))
   expect_equal(fit$covariance_acceptance, 1)
   expect_true(all(is.finite(fit$L)))

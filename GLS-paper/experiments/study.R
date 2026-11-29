@@ -46,6 +46,21 @@ study_arm_cli <- function(study, arm, entry, args) {
   action <- if (any(action_option)) sub("^--action=", "", args[action_option]) else "plan"
   actions <- c(plan = "plan", data = "generate", run = "fit", report = "report")
   if (!action %in% names(actions)) stop("Choose --action=plan, data, run or report")
+  if (action == "run" && arm == "gls") {
+    # Some BLAS libraries read their thread limit only when R starts.
+    # Forked chains inherit that state; socket workers inherit the environment.
+    limits <- c(OMP_NUM_THREADS = "1", OPENBLAS_NUM_THREADS = "1",
+                MKL_NUM_THREADS = "1", VECLIB_MAXIMUM_THREADS = "1",
+                BLIS_NUM_THREADS = "1", GOTO_NUM_THREADS = "1")
+    if (any(Sys.getenv(names(limits)) != limits)) {
+      do.call(Sys.setenv, as.list(limits))
+      # Preserve libraries selected by a project profile in the fresh session.
+      Sys.setenv(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))
+      status <- system2(file.path(R.home("bin"), "Rscript"),
+                        c("--vanilla", shQuote(entry), shQuote(args)))
+      quit(save = "no", status = status)
+    }
+  }
   run_study(shared, actions[[action]], args[!action_option], study, arm, entry)
 }
 

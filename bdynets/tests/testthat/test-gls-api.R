@@ -6,6 +6,7 @@ test_that("control profiles are validated", {
   expect_error(gls_control("smoke", 1), "must be named")
   expect_error(gls_control("smoke", factor_dim = 2), "factor_dim = 1")
   expect_error(gls_control("smoke", burn_mcmc = 80), "Require")
+  expect_error(gls_control("smoke", progress_every = -1L), "progress_every")
 })
 
 test_that("grid and nonlocal pair dictionary are coherent", {
@@ -39,13 +40,13 @@ test_that("tiny posterior fit supports diagnostics, DSS, and prediction", {
   Y <- matrix(rpois(12L * nrow(graph$edges), 5), 12L, nrow(graph$edges))
   control <- gls_control(
     "smoke", n_total = 12L, n_iter = 6L, burn_mcmc = 2L,
-    n_chains = 1L, thin = 1L, progress_every = 100L,
+    n_chains = 1L, thin = 1L, progress_every = 0L,
     shrinkage_substeps = 1L, state_block_substeps = 1L,
     scale_move_steps = 1L, predictive_draws = 2L,
     dss_validation_draws = 2L, dss_max_draws = 2L,
     dss_n_lambda = 3L
   )
-  fit <- gls_fit(Y, graph, train_rows = 1:8, control = control)
+  expect_silent(fit <- gls_fit(Y, graph, train_rows = 1:8, control = control))
   expect_s3_class(fit, "gls_fit")
   expect_equal(nrow(fit$alpha), 4L)
   diagnostics <- gls_diagnostics(fit)
