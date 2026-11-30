@@ -31,6 +31,12 @@ check_study_arms <- function() {
             identical(study_replicates("4:6,1","full"),c(4:6,1L)),
             inherits(try(study_replicates("51","full"),silent=TRUE),"try-error"),
             inherits(try(study_replicates("1:2,2","full"),silent=TRUE),"try-error"))
+  graph_error <- experiment_catalog[["01-graph-error"]]
+  stopifnot(identical(head(graph_error$methods, 4L), c("pooled-pnar","gls-restricted","gls","gls-flat")),
+            identical(graph_error$arms$competitors, c("pooled-pnar","pnar1","pnar2","poisson-lasso",
+                                                     "sa-pgss","stgcn","graph-wavenet")))
+  stopifnot(identical(experiment_catalog[[2L]]$methods, c("poisson-lasso","gls-static","gls","gls-flat")),
+            identical(experiment_catalog[[3L]]$methods, c("gls-own","gls","pnar","sa-pgss","graph-wavenet")))
   cases <- c("T100-error0","mixed-dynamic","local-on-transmit-on")
   competitors <- c("pooled-pnar","poisson-lasso","pnar")
   for (i in seq_along(cases)) {
@@ -47,6 +53,7 @@ check_study_arms <- function() {
       plan <- cli(entry,profile=NULL,output=plan_root)
       stopifnot(any(grepl("49, 50",plan)),any(grepl("Method jobs: ",plan)),
                 !file.exists(plan_root))
+      if (entry == competitor) stopifnot(paste("Method jobs:", c(2100L,300L,600L)[i]) %in% plan)
       subset_plan <- cli(entry,"--action=plan",scenario,"--replicate=1,3",output=NULL)
       stopifnot(any(subset_plan == "Replicate IDs: 1, 3"), any(subset_plan == "Shared panels: 2"))
     }
@@ -79,12 +86,18 @@ check_study_arms <- function() {
       static <- readRDS(file.path(rep_dir, "gls-static", "static-draws.rds"))
       stopifnot(identical(vapply(static$chains, "[[", integer(1), "chain_id"), 1:4))
     }
-    cli(competitor,"--action=run",scenario,paste0("--method=",competitors[i]))
-    for (method in c(gls_methods,competitors[i])) {
+    comparison_methods <- if (i == 1L) c("pooled-pnar","pnar1","pnar2","poisson-lasso","sa-pgss") else competitors[i]
+    cli(competitor,"--action=run",scenario,paste0("--method=",paste(comparison_methods,collapse=",")))
+    for (method in c(gls_methods,comparison_methods)) {
       job <- readRDS(file.path(case_root,dirname(paths$path[1]),method,"job.rds"))
       entry <- if (method %in% gls_methods) gls else competitor
       expected <- experiment_source_digest(src,c("methods.R","workflow.R","study.R",entry))
       stopifnot(identical(job$identity$code,expected),!anyNA(expected))
+      if (i == 1L && method %in% c("poisson-lasso", "sa-pgss")) {
+        artifact <- if (method == "poisson-lasso") "validation.csv" else "sa-pgss-tuning.rds"
+        stopifnot(identical(job$artifact_hashes, experiment_source_digest(file.path(rep_dir,method), artifact)),
+                  "study1-benchmarks.R" %in% names(job$identity$external$files))
+      }
     }
     if (i==2L) stopifnot(!any(file.exists(file.path(case_root,paths$path))))
     input_hashes <- tools::md5sum(file.path(panels_root,paths$path))
@@ -93,7 +106,7 @@ check_study_arms <- function() {
               identical(input_hashes, tools::md5sum(file.path(panels_root,paths$path))))
     jobs <- read.csv(file.path(case_root,"jobs.csv"))
     selected <- jobs[jobs$status=="complete",]
-    stopifnot(setequal(selected$method,c(gls_methods,competitors[i])),
+    stopifnot(setequal(selected$method,c(gls_methods,comparison_methods)),
               all(selected$replicate==1L),all(selected$panel_md5==paths$panel_md5[1]))
     pairs <- read.csv(file.path(case_root,"paired-replicates.csv"))
     stopifnot(any(pairs$method=="gls" & pairs$reference==competitors[i]) ||

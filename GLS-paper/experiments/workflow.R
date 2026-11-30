@@ -9,3 +9,4 @@ experiment_source_digest <- function(source_dir, files) {
   paths[files == "study.R"] <- "study-worker.R"
   setNames(file_digests(source_dir, paths), files)
 }
+source(file.path(dirname(workflow_file), "study1-benchmarks.R"), local = TRUE)
