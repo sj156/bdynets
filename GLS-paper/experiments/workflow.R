@@ -10,3 +10,4 @@ experiment_source_digest <- function(source_dir, files) {
   setNames(file_digests(source_dir, paths), files)
 }
 source(file.path(dirname(workflow_file), "study1-benchmarks.R"), local = TRUE)
+source(file.path(dirname(workflow_file), "01-graph-error", "design.R"), local = TRUE)
