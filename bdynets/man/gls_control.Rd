@@ -4,12 +4,26 @@
 \alias{gls_control}
 \title{Configure a GLS analysis}
 \usage{
-gls_control(profile = c("default", "quick", "smoke"), ...)
+gls_control(
+  profile = c("default", "quick", "smoke"),
+  ...,
+  discount_range = c(0.9, 0.99),
+  discount_grid = NULL
+)
 }
 \arguments{
 \item{profile}{One of \code{"default"}, \code{"quick"}, or \code{"smoke"}.}
 
 \item{...}{Named settings replacing profile defaults.}
+
+\item{discount_range}{Two increasing endpoints strictly between zero and one.
+The sampler uses ten equally spaced values including both endpoints.
+The default gives 0.90, 0.91, ..., 0.99.}
+
+\item{discount_grid}{Optional vector of distinct discount values strictly
+between zero and one. Supply either the exact grid or the range. A
+one-point grid fixes the discount. The prior puts equal mass on each point
+unless \code{discount_prior} is supplied.}
 }
 \value{
 A validated list of GLS settings.
@@ -78,4 +92,6 @@ Small floating-point differences can change later seeded trajectories.
 \examples{
 ctrl <- gls_control("smoke", n_iter = 40, burn_mcmc = 20)
 ctrl$n_iter
+gls_control(discount_range = c(0.85, 0.98))$discount_grid
+gls_control(discount_grid = c(0.85, 0.90, 0.97))$discount_prior
 }

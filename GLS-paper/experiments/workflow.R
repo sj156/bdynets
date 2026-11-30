@@ -7,7 +7,14 @@ experiment_source_digest <- function(source_dir, files) {
   paths <- files
   paths[files == "workflow.R"] <- "fit-workflow.R"
   paths[files == "study.R"] <- "study-worker.R"
-  setNames(file_digests(source_dir, paths), files)
+  hashes <- setNames(file_digests(source_dir, paths), files)
+  # This exact revision adds an optional Study 1 prior and pins the existing
+  # priors for other studies. Keep previously supported fits reusable. New
+  # priors also record the unaliased ./methods.R hash in their own identity.
+  updated <- files == "methods.R" &
+    hashes %in% "5e2410c5c567b267d3ad389959923652a22b4a040f244f07ff9f95aa25d8c866"
+  hashes[updated] <- "94272aacc94b05726d23a32fa5b6863287d188eab459cde1b87fdf2a17b32ec8"
+  hashes
 }
 source(file.path(dirname(workflow_file), "study1-benchmarks.R"), local = TRUE)
 study1_dir <- file.path(dirname(workflow_file), "01-graph-error")
@@ -16,5 +23,6 @@ study1_dir <- file.path(dirname(workflow_file), "01-graph-error")
 source(file.path(study1_dir, "neural-models.R"), local = TRUE)
 source(file.path(study1_dir, "neural-training.R"), local = TRUE)
 source(file.path(study1_dir, "neural-runtime.R"), local = TRUE)
-environment(study1_fit_runner)$experiment_job_identity <- study1_native_neural_identity
+source(file.path(study1_dir, "discount-options.R"), local = TRUE)
+environment(study1_fit_runner)$experiment_job_identity <- study1_discount_identity
 source(file.path(dirname(workflow_file), "01-graph-error", "design.R"), local = TRUE)

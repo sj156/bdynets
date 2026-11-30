@@ -80,6 +80,16 @@ shrinkage scale, and `affinity_model = "graph_laplace"` learns the strength of
 the graph-based shrinkage weights. `gls_dss()` selects a sparse summary on
 validation data. The directed-grid study has its own `gls_study_control()`.
 
+By default, `gls_control()` assigns equal prior probability to the ten discount
+values 0.90, 0.91, …, 0.99. Set `discount_range` to choose the endpoints of a
+ten-point grid, or `discount_grid` to specify the support exactly. The
+sampler updates the discount on this support using the observed training data.
+
+```r
+control <- gls_control(discount_range = c(0.85, 0.98))
+control <- gls_control(discount_grid = c(0.85, 0.90, 0.97), discount_prior = c(1, 2, 1))
+```
+
 For Linux installation, a runnable simulation and a prepared-data application,
 see the [GLS paper launchers](../GLS-paper/README.md). That guide also lists
 the external inputs used for the projected Divvy 970-relation analysis. The

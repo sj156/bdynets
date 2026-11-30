@@ -12,6 +12,9 @@ claim_panel <- function(queue, total) {
 run_panel_worker <- function(queue, shared, study, arm, entry) {
   batch <- readRDS(file.path(queue, "plan.rds"))
   stopifnot(identical(batch$entry, entry))
+  # Apply the fit prior only within this invocation's dedicated worker process.
+  previous <- options(bdynets.study1.discount_grid = batch$discount_grid)
+  on.exit(options(previous), add = TRUE)
   runtime <- experiment_runtime()
   sources <- c("study.R", file.path("..", "tools", basename(entry)))
   repeat {
@@ -35,6 +38,9 @@ panel_capacity <- function(arm, cores, n_panels, detected = unname(parallelly::a
 
 schedule_panels <- function(shared, study, arm, entry, action, args) {
   flags <- args[!startsWith(args, "--action=")]
+  discount_flags <- grepl("^--discount-(grid|range)=", flags)
+  grid <- if (arm == "gls") study1_parse_discounts(flags[discount_flags])
+  flags <- flags[!discount_flags]
   opt <- cli_options(flags)
   get <- function(key, default) if (key %in% names(opt)) opt[[key]] else default
   profile <- match.arg(get("profile", "full"), c("full", "pilot", "smoke"))
@@ -64,6 +70,8 @@ schedule_panels <- function(shared, study, arm, entry, action, args) {
       sprintf("Conditions: %s\n", paste(conditions, collapse = ", ")),
       sprintf("Replicate IDs: %s\n", paste(reps, collapse = ", ")),
       sprintf("Methods: %s\n", paste(methods, collapse = ", ")),
+      if (arm == "gls") sprintf("Discount grid (equal prior mass): %s\n",
+                                paste(format(grid, digits = 12, trim = TRUE), collapse = ", ")),
       sprintf("Shared panels: %d\nMethod jobs: %d\n", nrow(panels), jobs),
       sprintf("Fit records: %d new, %d incomplete, %d complete (checked before reuse)\n",
               jobs - length(status), sum(status != "complete"), sum(status == "complete")),
@@ -92,7 +100,8 @@ schedule_panels <- function(shared, study, arm, entry, action, args) {
   pass <- flags[!grepl("^--(cores|output|scenario|replicate|method|profile)=", flags)]
   pass <- c(pass, paste0("--output=", output), paste0("--cores=", fit_cores),
             paste0("--method=", paste(methods, collapse = ",")), paste0("--profile=", profile))
-  saveRDS(list(entry = entry, flags = pass, panels = panels), file.path(queue, "plan.rds"))
+  saveRDS(list(entry = entry, flags = pass, panels = panels, discount_grid = grid),
+          file.path(queue, "plan.rds"))
   saveRDS(1L, file.path(queue, "next.rds"))
   env <- Sys.getenv()
   env[c("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS",

@@ -98,7 +98,7 @@ test_that("discount updates reuse the matching covariance path with current fact
     expect_identical(cached$visited, cfg$discount_grid[cfg$discount_grid != .95])
     expect_identical(no_cache$visited, cfg$discount_grid)
   }
-  unmatched <- run(f$beta, TRUE, current_discount = .97)
+  unmatched <- run(f$beta, TRUE, current_discount = .89)
   expect_identical(unmatched$visited, cfg$discount_grid)
 
   cfg$factor_evolution <- "unit"

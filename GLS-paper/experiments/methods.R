@@ -57,6 +57,8 @@ coefficient_metrics <- function(panel, pairs, trajectory, selected, scale) {
   bdynets::gls_trajectory_metrics(truth, estimate, sel, cats)
 }
 
+study1_paper_discounts <- (90:99) / 100
+
 fit_experiment_method <- function(method,panel,profile,seed,dir,cores,checkpoint_every,
                                   chunk_size,resume,fit_id,case) {
   train <- panel$split$train; val <- panel$split$validation; test <- panel$split$test
@@ -93,13 +95,16 @@ fit_experiment_method <- function(method,panel,profile,seed,dir,cores,checkpoint
     dss_validation_draws=if(profile=="smoke") 4L else 150L,
     dss_max_draws=if(profile=="smoke") 6L else 600L,dss_predictive_tolerance=.007)
   if (case == "01-graph-error") {
-    settings$discount_grid <- (90:99) / 100
+    settings$discount_grid <- getOption("bdynets.study1.discount_grid", study1_paper_discounts)
     settings$discount_update <- "collapsed"
     settings$local_prior_refresh <- TRUE
     if (profile != "smoke") {
       settings$n_iter <- if (method == "gls-flat") 104000L else 64000L
       settings$thin <- 10L
     }
+  } else {
+    # Other study protocols retain their published four-point prior.
+    settings$discount_grid <- c(0.90, 0.95, 0.98, 0.995)
   }
   control <- do.call(bdynets::gls_control, settings)
   observed <- panel$Y[test,,drop=FALSE]
