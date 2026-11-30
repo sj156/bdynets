@@ -90,7 +90,7 @@ Rscript --vanilla GLS-paper/setup_environment.R --check
 ```
 
 Rendering the case reports requires the R packages `rmarkdown` and `knitr` and
-an installation of Pandoc. For the Graph WaveNet comparison, point
+an installation of Pandoc. For the Study 1 neural competitors, point `BDYNETS_PYTHON` to a Python environment with NumPy, pandas and PyTorch. Both models use the directed-grid sources bundled in this repository. For the other Graph WaveNet comparisons, point
 `BDYNETS_PYTHON` to a Python environment with NumPy and PyTorch. For offline
 use, set `BDYNETS_GWNET_MODEL` to the checksum-verified
 [upstream model.py](https://github.com/nnzhan/Graph-WaveNet/blob/6b162e80c59a1d494809252eca055cff93dc66b1/model.py).
@@ -110,7 +110,7 @@ Studies 1–3 compare methods on shared synthetic panels and are designed for 50
 
 ## Run the three experiments
 
-Studies 1–3 share the package's fitting, forecasting and scoring functions through six [study drivers](tools). Running either arm without arguments prints its plan. Use one arm to generate the data, then run both arms on the saved panels. Either arm can collect their paired scores and render one joint report. The example runs one short graph-error condition from the repository root. Study 4 has a [separate driver for the sign-reversal benchmarks and figures](experiments/04-sign-reversal/README.md).
+Studies 1–3 share the package's fitting, forecasting and scoring functions through six [study drivers](tools). Running either arm without arguments prints its plan. Use one arm to generate the data, then run both arms on the saved panels. Either arm can collect their paired scores and render one joint report. Study 1 compares GLS with pooled PNAR(1), target-specific PNAR(1) and PNAR(2), Poisson lasso, sa-PGSS, STGCN and Graph WaveNet. The example runs one short graph-error condition from the repository root. Study 4 has a [separate driver for the sign-reversal benchmarks and figures](experiments/04-sign-reversal/README.md).
 
 ```sh
 RESULTS="$PWD/GLS-paper/results/graph-error-smoke"

@@ -9,9 +9,13 @@ The full generator uses 20 count series. It draws a directed five-block graph, g
 | Driver | Fitted models |
 | --- | --- |
 | [GLS](tools/study1-gls.R) | `gls` admits all ordered pairs with distance-based shrinkage, `gls-restricted` admits only self and supplied neighbors, and `gls-flat` uses constant affinity. The flat fit can be reused across supplied maps for the same underlying panel. |
-| [Competitors](tools/study1-competitors.R) | `pooled-pnar` fits the common own-lag and neighbor-average coefficients using the supplied graph. |
+| [Competitors](tools/study1-competitors.R) | `pooled-pnar`, `pnar1`, `pnar2`, `poisson-lasso`, `sa-pgss`, `stgcn` and `graph-wavenet`. |
 
-Six conditions × 50 replicate IDs give **300 condition–replicate combinations** and 1,200 scheduled method jobs. Graph-error conditions at the same training length share counts and splits within replicate. The manuscript's longer published reference case and four intermediate-error conditions are planned extensions.
+Pooled PNAR is the reference because the generator shares its own-lag and neighbor-average coefficients across targets. Target-specific PNAR fits those coefficients separately for each series, using one or two lags of the supplied map. The all-pairs lasso can select links outside the map. The edgewise sa-PGSS filter uses each series' own history. These two graph-independent methods use the same counts and method seed across map-error levels at a given training length and replicate.
+
+STGCN uses the symmetrized supplied map. Graph WaveNet combines forward and reverse supports from that map with a learned adjacency. Both use the preceding 12 count observations for one-step point forecasts. The lasso penalty, sa-PGSS settings and neural training epochs are selected on validation. Every method forecasts the same 200 test times in the full profile.
+
+Six conditions × 50 replicate IDs give **300 condition–replicate combinations** and 3,000 scheduled method jobs (2,100 external and 900 GLS). Graph-error conditions at the same training length share counts and splits within replicate. The manuscript's longer published reference case and four intermediate-error conditions are planned extensions.
 
 All three GLS fits put equal prior mass on the ten discounts 0.90, 0.91, …, 0.99. At each MCMC iteration the collapsed update samples the discount after integrating out the factor path conditional on the augmented observations and the current coefficients. It then draws the factor path conditional on that discount. A second update proposes each selected edge’s local scale and coefficients jointly and uses the count likelihood and factor-path density to accept or reject the proposals. Both updates use the training counts.
 
@@ -19,7 +23,7 @@ The full profile runs four chains per fit and discards the first 4,000 sweeps of
 
 ## Run the study
 
-Install the [paper environment](README.md#linux-installation) with the revised `bdynets` package and run from the repository root. Each arm defaults to a plan. For a fresh run, choose an empty results directory and generate the panels there once for both fitting arms.
+Install the [paper environment](README.md#linux-installation) with the revised `bdynets` package and run from the repository root. Set `BDYNETS_PYTHON` to a Python interpreter with NumPy, pandas and PyTorch for the two neural methods. Study 1 uses the [directed-grid benchmark implementations](experiments/directed-grid/benchmarks/README.md) shipped in this repository. Each arm defaults to a plan. For a fresh run, choose an empty results directory and generate the panels there once for both fitting arms.
 
 ```sh
 TOOLS=GLS-paper/tools
@@ -36,20 +40,26 @@ Rscript "$TOOLS/study1-gls.R" --action=report --profile=full --data-root="$PANEL
 
 Both fitting arms can run on machines that can read the generated data and write to the same result store. The full profile uses IDs 1–50. For a one-ID execution check, use `--profile=smoke` throughout, set `RESULTS="$PWD/GLS-paper/results/smoke/discount-10-collapsed"` and `PANELS="$RESULTS/panels"`. To inspect one condition, add `--scenario=T100-error25` to data generation and both fits. The report action collects the entire saved study.
 
+If pooled PNAR is already complete, add only the six new competitors to the same panels and result store. Use the original `--output` and, for a separate panel directory, the original `--data-root`.
+
+```sh
+Rscript "$TOOLS/study1-competitors.R" --action=run --profile=full --data-root="$PANELS" --output="$RESULTS" --method=pnar1,pnar2,poisson-lasso,sa-pgss,stgcn,graph-wavenet
+```
+
 Both drivers print the job plan before fitting. It lists the conditions, replicate IDs, methods, counts of new and saved fits, and the allocation of workers across datasets. Use `--action=plan` with the same options to preview the schedule.
 
-The driver detects the cores available to the current process, accounting for physical cores, job allocations and container limits. Omitting `--cores` uses the smaller of that count and four. Supplying `--cores=N` uses the smaller of that count and N. On a 12-core machine the GLS command above fits up to three datasets at once, with one worker per chain and four chains per fit. It runs the selected GLS methods in sequence within each dataset. The competitor command fits pooled PNAR on up to twelve datasets at once, using one worker per dataset.
+The driver detects the cores available to the current process, accounting for physical cores, job allocations and container limits. Omitting `--cores` uses the smaller of that count and four. Supplying `--cores=N` uses the smaller of that count and N. On a 12-core machine the GLS command above fits up to three datasets at once, with one worker per chain and four chains per fit. It runs the selected GLS methods in sequence within each dataset. The competitor arm also runs selected methods in sequence within each dataset, with one worker per dataset.
 
-On a 40-core machine, the competitor command above starts up to 40 single-threaded pooled-PNAR workers for the 300 datasets. Each worker takes another dataset when it finishes. The same core budget supports ten concurrent four-chain GLS fits.
+On a 40-core machine, the competitor command above starts up to 40 single-threaded competitor workers for the 300 datasets. Each worker takes another dataset when it finishes. The same core budget supports ten concurrent four-chain GLS fits.
 
 To resume an interrupted fit, repeat the same run command with the original output directory and sampler settings. The GLS driver resumes committed MCMC checkpoints by default. A completed method job is reused after its input and fit identities are checked. Use the same installed R and package environment on workers that share the result store.
 
 ## Read the results
 
-Open `$RESULTS/reports/01-graph-error.html` for the joint report. The [R Markdown source](reports/01-graph-error.Rmd) and [archived one-replicate HTML](reports/01-graph-error.html) are available in the repository. The panel manifest under `$PANELS/01-graph-error/panels.csv` identifies each panel by condition, replicate, seed and checksum. The following exports are under `$RESULTS/01-graph-error/`.
+Open `$RESULTS/reports/01-graph-error.html` for the joint report. The [R Markdown source](reports/01-graph-error.Rmd) covers the expanded comparison. The [archived one-replicate HTML](reports/01-graph-error.html) used pooled PNAR as its sole external benchmark. The panel manifest under `$PANELS/01-graph-error/panels.csv` identifies each panel by condition, replicate, seed and checksum. The following exports are under `$RESULTS/01-graph-error/`.
 
-Start with test count deviance and the realized displacement recorded in `jobs.csv`. The joint report shows each method minus pooled PNAR. For the paper's primary contrast, use `comparison.csv` to subtract restricted-GLS deviance from all-pairs GLS deviance **within replicate** at each error level. Subtract the zero-error difference from the 50%-error difference and summarize separately at each training length. A negative change favors admitting sources outside the supplied graph as the map deteriorates.
+Start with test count deviance and the realized displacement recorded in `jobs.csv`. The joint report shows each method minus pooled PNAR. For the primary contrast, the report subtracts restricted-GLS deviance from all-pairs GLS deviance within each replicate, then compares that difference at 50% and 0% target error. It gives the number of matched replicates and the Monte Carlo standard error separately for each training length. The underlying scores are in `comparison.csv`. A negative change favors admitting sources outside the supplied graph as the map deteriorates.
 
-Use `pairs-removed` recall and `pairs-inserted` selection rate to check which edges account for that gain. In the correct-graph condition these groups are empty. Their undefined rates should retain missing values.
+The report also plots the panel-level deviance differences against achieved displacement and summarizes `pairs-removed` recall and `pairs-inserted` selection rates. Each rate includes its number of contributing replicates. At 0% graph error both edge sets are empty and both rates are undefined.
 
 Check `jobs.csv` and `failures.csv` for incomplete fits. In `paired.csv`, read `paired_n`, `finite_n` and `nonfinite_n` with each difference and its Monte Carlo standard error. Retain split R-hat and effective-sample-size flags from the dynamic GLS fits' `diagnostics.csv` files when presenting comparisons. The default monitoring thresholds are split R-hat ≤ 1.01 and ESS ≥ 400. These diagnostics describe within-fit sampling accuracy. The paired standard error describes variability across independent replicates.

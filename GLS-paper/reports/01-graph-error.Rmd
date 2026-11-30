@@ -15,12 +15,14 @@ The graph-error design uses a PNAR generator with a known network average and a 
 
 ```{r setup, include=FALSE}
 source("report.R", local = TRUE)
+source("study1-graph-error.R", local = TRUE)
 x <- read_experiment(params$results, "01-graph-error")
+graph <- study1_graph_error(x$scores, x$jobs)
 ```
 
 ## Shared synthetic datasets
 
-The GLS arm fits graph-informed, restricted and constant-affinity GLS. The competitor arm fits pooled PNAR. Both arms read the same saved counts and chronological split for each condition and replicate. The full study uses 50 independent replicates per condition.
+The GLS arm fits graph-informed, restricted and constant-affinity GLS. The external benchmarks are pooled PNAR, target-specific PNAR(1) and PNAR(2), all-pairs Poisson lasso, edgewise sa-PGSS, STGCN and Graph WaveNet. The lasso and sa-PGSS forecasts use the counts alone. All graph-based forecasts use the supplied map for the condition. Both arms read the same saved counts and chronological split for each condition and replicate. The full study uses 50 independent replicates per condition.
 
 **Data in this report.** Profile **`r x$config$profile`**, `r length(unique(x$jobs$scenario))` condition(s), `r length(unique(x$jobs$replicate))` distinct scheduled replicate ID(s). `r if (x$config$profile == "smoke") "The displayed values are from a short execution check." else "The paired comparisons below use the available matched replicates."`
 
@@ -30,33 +32,58 @@ report_panels(x)
 
 ## Forecast comparison
 
-The table gives method minus pooled PNAR on mean count deviance. Negative differences favor the listed method. Rewiring within a replication changes the graph supplied to the methods and preserves the generated counts. With one matched dataset the Monte Carlo standard error is unavailable.
+The primary contrast measures how admitting sources outside the map changes test Poisson deviance as the map deteriorates. Within each replicate, we subtract restricted GLS deviance from full GLS deviance at each target error, then subtract the 0% difference from the 50% difference. A negative change favors full GLS as graph error increases. Each training condition is summarized separately. A replicate contributes when all four scores are finite. The Monte Carlo standard error (MCSE) is the sample standard deviation of the replicate changes divided by the square root of the paired count.
 
-```{r primary, echo=FALSE}
+```{r primary-contrast, echo=FALSE}
+knitr::kable(graph$contrasts, digits = 3, row.names = FALSE,
+             col.names = c("Training condition (T)", "Paired replicates", "Mean change", "MCSE"))
+```
+
+The benchmark table gives each method's test deviance minus pooled PNAR deviance on the same panel. Negative differences favor the listed method.
+
+```{r benchmark-contrasts, echo=FALSE}
 primary_report(x, "pooled-pnar", "all", "deviance")
 ```
 
 ## Supplied graph error
 
-```{r graph-error, echo=FALSE}
-graph <- unique(x$jobs[is.finite(x$jobs$graph_error), c("scenario","replicate","graph_error")])
-if (nrow(graph)) {
-  by_condition <- t(vapply(split(graph$graph_error, graph$scenario), function(values)
-    c(Mean = mean(values), Minimum = min(values), Maximum = max(values)), numeric(3)))
-  knitr::kable(by_condition, digits = 3, caption = "Realized fraction of displaced true edges")
-}
+The degree-preserving swaps can displace a different fraction of edges from the target. The table summarizes the achieved displacement among panels with a known, nonempty true graph.
+
+```{r achieved-displacement, echo=FALSE}
+available <- subset(graph$panels, is.finite(graph_error))
+if (nrow(available)) {
+  by_condition <- t(vapply(split(100 * available$graph_error, available$scenario), function(v)
+    c(Panels = length(v), Mean = mean(v), Minimum = min(v), Maximum = max(v)), numeric(4)))
+  knitr::kable(by_condition, digits = 1, caption = "Percentage of true edges displaced")
+} else cat("Achieved displacement is unavailable for the reported panels.")
 ```
 
-Recall below is the average fraction of displaced true links recovered by each fit. The restricted fit can select only links in the supplied graph.
+Each point shows full minus restricted GLS deviance against the fraction of true edges actually displaced on that panel. The horizontal line marks equal test deviance. Panels with an empty true graph have undefined displacement.
 
-```{r recall, echo=FALSE}
-removed <- subset(x$scores, window == "pairs-removed" & metric == "recall" &
-                    method %in% c("gls-dss", "gls-flat-dss", "gls-restricted-dss") & is.finite(value))
-if (nrow(removed)) {
-  by_graph <- aggregate(value ~ scenario + method, removed, mean)
-  knitr::kable(reshape(by_graph, idvar = "scenario", timevar = "method", direction = "wide"),
-               digits = 3, row.names = FALSE)
-}
+```{r graph-error, echo=FALSE, fig.width=7, fig.height=3.4, fig.alt="Panel-level full minus restricted GLS test deviance against achieved edge displacement by training condition."}
+points_by_panel <- subset(graph$panels, is.finite(difference) & is.finite(graph_error))
+if (nrow(points_by_panel)) {
+  training <- sort(unique(points_by_panel$training))
+  limits <- extendrange(c(0, points_by_panel$difference))
+  graphics::par(mfrow = c(1L, length(training)), mar = c(4.1, 4, 2, .7))
+  for (t in training) {
+    z <- points_by_panel[points_by_panel$training == t, ]
+    plot(100*z$graph_error, z$difference, pch = 16, col = grDevices::adjustcolor("#25566B", .55),
+         xlim = c(0, max(50, 100*points_by_panel$graph_error)), ylim = limits,
+         main = paste0("T", t), xlab = "True edges displaced (%)", ylab = "Full minus restricted deviance")
+    abline(h = 0, lty = 2, col = "grey45")
+  }
+} else cat("No panel yet has both GLS forecasts and a defined displacement.")
+```
+
+For the three DSS fits and the all-pairs Poisson lasso, removed-link recall is the fraction of displaced true links selected. Inserted-link selection is the fraction of newly supplied false links selected. Each mean weights replicates equally. The counts give the number of replicates with a defined rate. An empty edge set contributes no rate, including at 0% error.
+
+```{r edge-selection, echo=FALSE}
+if (nrow(graph$edges)) {
+  knitr::kable(graph$edges, digits = 3, row.names = FALSE,
+    col.names = c("Condition", "Method", "Removed n", "Removed-link recall",
+                  "Inserted n", "Inserted-link selection"))
+} else cat("No link-selection scores are available.")
 ```
 
 ## Method completion

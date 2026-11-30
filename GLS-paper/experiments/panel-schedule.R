@@ -48,7 +48,7 @@ schedule_panels <- function(shared, study, arm, entry, action, args) {
   capacity <- panel_capacity(arm, cores, nrow(panels))
   slots <- capacity$slots
   active_per_fit <- capacity$per_fit
-  # Keep the original worker budget in the fit identity. Pooled PNAR fits
+  # Keep the original worker budget in the fit identity. Competitor fits
   # are single-threaded for any value of this historical sampler option.
   fit_cores <- if (arm == "gls") active_per_fit else min(4L, cores)
   output <- path.expand(get("output", file.path(dirname(shared), "results")))
@@ -71,7 +71,7 @@ schedule_panels <- function(shared, study, arm, entry, action, args) {
               if ("cores" %in% names(opt)) "requested" else "default cap", capacity$budget),
       sprintf("Schedule: up to %d %s at once, %d %s per dataset (%d of %d allocated cores)\n",
               slots, if (slots == 1L) "dataset" else "datasets", active_per_fit,
-              if (arm == "competitors") "PNAR worker" else if (active_per_fit == 1L) "chain worker" else "chain workers",
+              if (arm == "competitors") "competitor worker" else if (active_per_fit == 1L) "chain worker" else "chain workers",
               slots * active_per_fit, capacity$budget),
       sprintf("Panel directory: %s\nFit directory: %s\n", file.path(data, case), file.path(output, case)),
       sep = "")
