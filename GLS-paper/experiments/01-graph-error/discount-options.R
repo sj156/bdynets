@@ -24,14 +24,16 @@ study1_parse_discounts <- function(flags) {
 study1_discount_identity <- function(source_dir, spec, runtime, fit_sources) {
   original <- study1_native_neural_identity(source_dir, spec, runtime, fit_sources)
   grid <- getOption("bdynets.study1.discount_grid", study1_paper_discounts)
-  if (identical(grid, study1_paper_discounts)) return(original)
-  # Record the actual fitter source as well as the support. The collector can
-  # compare priors across replicates independently of worker scheduling options.
+  custom_grid <- !identical(grid, study1_paper_discounts)
+  # The collector compares the prior and chain schedule across replicates
+  # independently of the core budget and checkpoint frequency.
   sources <- experiment_source_digest(source_dir, c("./methods.R", "01-graph-error/discount-options.R"))
   function(method, profile, method_seed, controls, output) {
     identity <- original(method, profile, method_seed, controls, output)
-    if (method %in% c("gls", "gls-restricted", "gls-flat")) {
-      identity$details$discount_grid <- grid
+    if (method %in% c("gls", "gls-restricted", "gls-flat") && (custom_grid || profile != "smoke")) {
+      if (custom_grid) identity$details$discount_grid <- grid
+      if (profile != "smoke")
+        identity$details$chain_schedule <- experiment_chain_schedule("01-graph-error", profile)
       identity$details$external$files <- c(identity$details$external$files, sources)
       identity$id <- digest::digest(identity$details, algo = "sha256")
     }
