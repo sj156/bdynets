@@ -62,8 +62,8 @@
 #' @param profile One of `"default"`, `"quick"`, or `"smoke"`.
 #' @param ... Named settings replacing profile defaults. For each chain,
 #'   `n_iter` counts all iterations, including the first `burn_mcmc` warmup
-#'   iterations. The default profile uses `n_iter = 15000`,
-#'   `burn_mcmc = 2000`, and `thin = 1`, retaining all 13,000
+#'   iterations. The default profile uses `n_iter = 17000`,
+#'   `burn_mcmc = 2000`, and `thin = 1`, retaining all 15,000
 #'   post-warmup draws per chain.
 #' @param discount_range Two increasing endpoints strictly between zero and one.
 #'   The sampler uses ten equally spaced values including both endpoints.
@@ -134,7 +134,7 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...,
     r_nb_min = 25L,
     r_nb_max = 5000L,
     r_nb_round_to = 25L,
-    n_iter = switch(profile, smoke = 80L, quick = 500L, default = 15000L),
+    n_iter = switch(profile, smoke = 80L, quick = 500L, default = 17000L),
     burn_mcmc = switch(profile, smoke = 40L, quick = 250L, default = 2000L),
     thin = 1L,
     n_chains = if (profile == "smoke") 2L else 3L,

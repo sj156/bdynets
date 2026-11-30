@@ -11,7 +11,7 @@ check_schedule <- function() {
   signature <- study1_discount_identity(shared, spec, list(), "study.R")
   previous <- study1_native_neural_identity(shared, spec, list(), "study.R")
   for (profile in c("smoke", "pilot", "full")) {
-    expected <- if (profile == "smoke") c(4L, 16L, 8L, 1L) else c(4L, 15000L, 2000L, 1L)
+    expected <- if (profile == "smoke") c(4L, 16L, 8L, 1L) else c(4L, 17000L, 2000L, 1L)
     for (method in spec$arms$gls) {
       out <- file.path(root, case, "T100-error0", "rep-00001", method)
       dir.create(out, recursive = TRUE, showWarnings = FALSE)
@@ -27,7 +27,11 @@ check_schedule <- function() {
         .package = "bdynets")
       control <- settings[c("n_chains", "n_iter", "burn_mcmc", "thin")]
       stopifnot(identical(unname(unlist(control)), expected))
-      if (profile != "smoke") stopifnot(identical(id$details$chain_schedule, control))
+      if (profile != "smoke") {
+        kept <- (control$n_iter - control$burn_mcmc) %/% control$thin
+        stopifnot(identical(id$details$chain_schedule, control),
+                  kept == 15000L, kept * control$n_chains == 60000L)
+      }
     }
     stopifnot(identical(signature("pooled-pnar", profile, 123L, list(), root),
                         previous("pooled-pnar", profile, 123L, list(), root)))

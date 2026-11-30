@@ -1,6 +1,6 @@
 test_that("control profiles are validated", {
   ctrl <- gls_control()
-  expect_identical(ctrl$n_iter, 15000L)
+  expect_identical(ctrl$n_iter, 17000L)
   expect_identical(ctrl$burn_mcmc, 2000L)
   expect_identical(ctrl$thin, 1L)
   smoke <- gls_control("smoke")
