@@ -544,8 +544,7 @@ Formal settings:
 - standardized L1 loss, gradient norm clipped at 5;
 - maximum 180 epochs, patience 24, validation count MAE for early stopping;
 - deterministic seed 20260911 plus the signal offset;
-- point forecast only; the plotted band is a plug-in Poisson interval and does
-  not include parameter uncertainty.
+- point forecasts are scored by their errors and plotted as a line.
 
 For the stored formal run, selected epochs for `q=0,0.1,0.2` were 22, 13 and
 19; the model had 214,049 trainable parameters.
@@ -572,7 +571,7 @@ are:
 - residual channels 32 and dilation channels 32;
 - skip channels 256 and end channels 512;
 - deterministic base seed 20260911 plus model and signal offsets;
-- point forecast only, with the same plug-in Poisson plotting interval.
+- point forecasts are scored by their errors and plotted as a line.
 
 For the stored formal run, selected epochs for `q=0,0.1,0.2` were 25, 14 and
 25; the model had 300,193 trainable parameters.
