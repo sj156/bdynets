@@ -169,7 +169,7 @@ options to `gls_fit_general()` through its `control` argument.
 ```r
 study1_control <- gls_control(
   n_chains = 4L,
-  n_iter = 15000L,
+  n_iter = 17000L,
   burn_mcmc = 2000L,
   thin = 1L,
   discount_range = c(0.90, 0.99),

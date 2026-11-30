@@ -64,7 +64,7 @@ experiment_chain_schedule <- function(case, profile) {
     iterations <- 16L
     warmup <- 8L
   } else if (case == "01-graph-error") {
-    iterations <- 15000L
+    iterations <- 17000L
     warmup <- 2000L
   } else {
     iterations <- 5000L
