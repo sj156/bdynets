@@ -6,6 +6,8 @@
   file.path(dirname(normalizePath(tail(paths, 1L)[[1L]])), "study1_neural.py")
 })
 
+source(file.path(dirname(.study1_neural_driver), "01-graph-error", "neighbor-recovery.R"), local = TRUE)
+
 study1_neural_forecast <- function(method, panel, profile, seed, dir) {
   s <- panel$split
   rows <- unlist(s[c("train", "validation", "test")], use.names = FALSE)
@@ -35,7 +37,7 @@ study1_neural_forecast <- function(method, panel, profile, seed, dir) {
 }
 
 fit_study1_benchmark <- function(method, panel, profile, seed, dir) {
-  if (method %in% c("poisson-lasso", "sa-pgss"))
+  if (method == "sa-pgss")
     return(fit_experiment_method(method, panel, profile, seed, dir, cores = 1L,
       checkpoint_every = NULL, chunk_size = NULL, resume = FALSE, fit_id = NULL, case = "01-graph-error"))
   if (method %in% c("pnar1", "pnar2")) {
@@ -72,10 +74,12 @@ study1_method_identity <- function(source_dir, spec, runtime, fit_sources) {
   runtime_id <- digest::digest(runtime, algo = "sha256")
   cache <- new.env(parent = emptyenv())
   function(method, profile, method_seed, controls, output) {
-    if (!method %in% study1_new_benchmarks) return(original(method, profile, method_seed, controls, output))
+    gls <- method %in% c("gls", "gls-restricted", "gls-flat")
+    if (!gls && !method %in% study1_new_benchmarks) return(original(method, profile, method_seed, controls, output))
     if (is.null(cache[[method]])) {
       neural <- method %in% c("stgcn", "graph-wavenet")
-      files <- c("study1-benchmarks.R", if (method == "sa-pgss") "external.R",
+      files <- c("study1-benchmarks.R", if (gls || method == "poisson-lasso") "01-graph-error/neighbor-recovery.R",
+                 if (method == "sa-pgss") "external.R",
                  if (neural) c("study1_neural.py", "directed-grid/benchmarks/run_deep_benchmarks.py"),
                  if (method == "graph-wavenet") "directed-grid/benchmarks/external/Graph-WaveNet/model.py")
       cache[[method]] <- list(files = experiment_source_digest(source_dir, files),
@@ -97,6 +101,9 @@ study1_fit_runner <- local({
   experiment_job_identity <- study1_method_identity
   fit_experiment_method <- function(method, panel, profile, seed, dir, cores,
                                     checkpoint_every, chunk_size, resume, fit_id, case) {
+    if (method %in% c("gls", "gls-restricted", "gls-flat", "poisson-lasso"))
+      return(study1_fit_neighbors(method, panel, profile, seed, dir, cores, checkpoint_every,
+                                  chunk_size, resume, fit_id, case))
     if (method %in% study1_new_benchmarks)
       return(fit_study1_benchmark(method, panel, profile, seed, dir))
     core$fit_experiment_method(method, panel, profile, seed, dir, cores,

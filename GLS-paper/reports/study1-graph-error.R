@@ -70,3 +70,37 @@ study1_graph_error <- function(scores, jobs) {
     edges <- edges[order(edges$scenario, match(edges$method, chosen)), ]
   list(panels = panels, contrasts = contrasts, edges = edges)
 }
+
+# Compute structural summaries on each panel before averaging across replicates.
+study1_neighbor_tables <- function(scores, panels) {
+  methods <- c("gls-dss", "gls-restricted-dss", "gls-flat-dss", "poisson-lasso")
+  scores <- scores[scores$method %in% methods, ]
+  map <- panels[is.finite(panels$graph_error), c("scenario", "replicate", "graph_error")]
+  cross <- subset(scores, window == "pairs-cross" & metric %in% c("recall", "precision"))
+  cross <- cross[c("scenario", "replicate", "method", "metric", "value")]
+  if (nrow(map)) {
+    for (metric in c("recall", "precision"))
+      cross <- rbind(cross, data.frame(scenario = map$scenario, replicate = map$replicate,
+        method = "Supplied map", metric = metric, value = 1 - map$graph_error))
+  }
+  by_degree <- subset(scores, startsWith(window, "incoming-degree-") &
+                        metric %in% c("recall", "false_positives"))
+  by_degree$degree <- as.integer(sub("^incoming-degree-", "", by_degree$window))
+  summarize <- function(rows, keys, metrics) {
+    if (!nrow(rows)) return(data.frame())
+    if (anyDuplicated(rows[c(keys, "replicate", "metric")])) stop("Duplicate neighbor-recovery score.")
+    groups <- split(rows, interaction(rows[keys], drop = TRUE))
+    out <- do.call(rbind, lapply(groups, function(group) {
+      result <- group[1L, keys, drop = FALSE]
+      for (metric in metrics) {
+        v <- group$value[group$metric == metric & is.finite(group$value)]
+        result[[metric]] <- if (length(v)) mean(v) else NA_real_
+        result[[paste0(metric, "_n")]] <- length(v)
+      }
+      result
+    }))
+    out[do.call(order, unname(as.list(out[keys]))), , drop = FALSE]
+  }
+  list(cross = summarize(cross, c("scenario", "method"), c("recall", "precision")),
+       degree = summarize(by_degree, c("scenario", "degree", "method"), c("recall", "false_positives")))
+}

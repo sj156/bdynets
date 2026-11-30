@@ -11,19 +11,21 @@ check_scheduling <- function() {
   parallel_output <- file.path(tmp, "parallel")
   serial_output <- file.path(tmp, "serial")
 
-  # Run the original fit sources under their historical paths. This fixture
-  # also works from a release archive without a Git checkout.
-  old <- file.path(tmp, "old driver")
-  dir.create(file.path(old, "tools"), recursive = TRUE)
-  dir.create(file.path(old, "experiments"))
+  # Exercise the same common-lag study through a serial entry point.
+  # Only the panel scheduler differs between the two installations.
+  direct <- file.path(tmp, "serial driver")
+  dir.create(file.path(direct, "tools"), recursive = TRUE)
+  source_dir <- file.path(paper, "experiments")
+  serial_dir <- file.path(direct, "experiments")
+  dir.create(file.path(serial_dir, "01-graph-error"), recursive = TRUE)
   drivers <- c(gls = "study1-gls.R", competitors = "study1-competitors.R")
-  sources <- c("designs.R", "methods.R", "external.R")
-  stopifnot(all(file.copy(file.path(paper, "tools", drivers), file.path(old, "tools"))),
-            all(file.copy(file.path(paper, "experiments", sources), file.path(old, "experiments"))),
-            file.copy(file.path(paper, "experiments", "study-worker.R"),
-                      file.path(old, "experiments", "study.R")),
-            file.copy(file.path(paper, "experiments", "fit-workflow.R"),
-                      file.path(old, "experiments", "workflow.R")))
+  sources <- c("designs.R", "methods.R", "external.R", "workflow.R", "fit-workflow.R",
+               "study1-benchmarks.R", "study-worker.R")
+  stopifnot(all(file.copy(file.path(paper, "tools", drivers), file.path(direct, "tools"))),
+            all(file.copy(file.path(source_dir, sources), serial_dir)),
+            all(file.copy(file.path(source_dir, "01-graph-error", c("design.R", "neighbor-recovery.R")),
+                          file.path(serial_dir, "01-graph-error"))),
+            file.copy(file.path(source_dir, "study-worker.R"), file.path(serial_dir, "study.R")))
 
   cli <- function(arm, output, ..., root = paper, success = TRUE) {
     args <- c("--vanilla", file.path(root, "tools", drivers[[arm]]), "--profile=smoke",
@@ -48,7 +50,7 @@ check_scheduling <- function() {
   }
 
   selection <- c("--scenario=T100-error0,T100-error25", "--replicate=1:2")
-  cli("gls", inputs, "--action=data", selection, root = old)
+  cli("gls", inputs, "--action=data", selection, root = direct)
   methods <- c(gls = "gls", competitors = "pooled-pnar")
   jobs <- function(output, method) {
     paths <- list.files(output, "^job[.]rds$", recursive = TRUE, full.names = TRUE)
@@ -58,17 +60,17 @@ check_scheduling <- function() {
     method <- methods[[arm]]
     reference_cap <- paste0("--cores=", if (arm == "gls") min(4L, detected) else 4L)
     run <- c("--action=run", paste0("--method=", method))
-    cli(arm, parallel_output, run, "--scenario=T100-error0", "--replicate=1", reference_cap, root = old)
+    cli(arm, parallel_output, run, "--scenario=T100-error0", "--replicate=1", reference_cap, root = direct)
     completed <- jobs(parallel_output, method)
     stopifnot(length(completed) == 1L)
-    old_record <- tools::md5sum(completed)
+    completed_record <- tools::md5sum(completed)
     log <- cli(arm, parallel_output, run, selection, "--cores=12")
     summary <- grep("^Schedule:", log)
     starts <- grep("^Starting ", log)
     stopifnot(length(summary) == 1L, length(starts) > 0L, summary < min(starts),
-              identical(old_record, tools::md5sum(completed)))
+              identical(completed_record, tools::md5sum(completed)))
 
-    cli(arm, serial_output, run, selection, reference_cap, root = old)
+    cli(arm, serial_output, run, selection, reference_cap, root = direct)
     actual <- jobs(parallel_output, method)
     reference <- jobs(serial_output, method)
     stopifnot(length(actual) == 4L, identical(substring(actual, nchar(parallel_output) + 1L),
