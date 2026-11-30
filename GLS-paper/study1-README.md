@@ -21,7 +21,7 @@ The native architectures follow the repository's pinned STGCN and Graph WaveNet 
 
 Six conditions × 50 replicate IDs give **300 condition–replicate combinations** and 3,000 scheduled method jobs (2,100 external and 900 GLS). Graph-error conditions at the same training length share counts and splits within replicate. The manuscript's longer published reference case and four intermediate-error conditions are planned extensions.
 
-All three GLS fits put equal prior mass on the ten discounts 0.90, 0.91, …, 0.99. At each MCMC iteration the collapsed update samples the discount after integrating out the factor path conditional on the augmented observations and the current coefficients. It then draws the factor path conditional on that discount. A second update proposes each selected edge’s local scale and coefficients jointly and uses the count likelihood and factor-path density to accept or reject the proposals. Both updates use the training counts.
+The paper uses ten discount values, 0.90, 0.91, …, 0.99, and assigns prior probability 0.10 to each. This is the default for all three Study 1 GLS fits. At each MCMC iteration the collapsed update samples the discount from its conditional posterior on the chosen grid, integrating out the factor path given the augmented observations and current coefficients. It then draws the factor path conditional on that discount. A second update proposes each selected edge’s local scale and coefficients jointly and uses the count likelihood and factor-path density to accept or reject the proposals. Both updates use the training counts.
 
 The full profile runs four chains per fit and discards the first 4,000 sweeps of each chain. The graph-informed models run 64,000 sweeps per chain and the flat-affinity model runs 104,000. Storing every tenth post-warmup draw yields 6,000 and 10,000 draws per chain, respectively. The iteration budgets were piloted on earlier one-lag panels. Check mixing on each fresh fit. The smoke profile is an execution check. Before interpreting a fit, inspect the chains’ discount frequencies, global shrinkage scale and coefficient diagnostics.
 
@@ -43,10 +43,12 @@ Rscript "$TOOLS/study1-gls.R" --action=plan --profile=full
 Rscript "$TOOLS/study1-competitors.R" --action=plan --profile=full
 
 Rscript "$TOOLS/study1-gls.R" --action=data --profile=full --output="$PANELS"
-Rscript "$TOOLS/study1-gls.R" --action=run --profile=full --data-root="$PANELS" --output="$RESULTS" --cores=12
+Rscript "$TOOLS/study1-gls.R" --action=run --profile=full --data-root="$PANELS" --output="$RESULTS" --discount-range=0.90,0.99 --cores=12
 Rscript "$TOOLS/study1-competitors.R" --action=run --profile=full --data-root="$PANELS" --output="$RESULTS" --cores=40
 Rscript "$TOOLS/study1-gls.R" --action=report --profile=full --data-root="$PANELS" --output="$RESULTS"
 ```
+
+Use `--discount-range=0.85,0.98` to fit ten equally spaced discount values including both endpoints. To choose the points yourself, use `--discount-grid=0.85,0.90,0.97`. Each point has equal prior probability. Values must be strictly between zero and one. The GLS driver prints the grid with `--action=plan`. Generate panels and fit models with the same package installation. For a sensitivity run, point `--data-root` at those same panels and choose a separate `--output` directory. To resume a fit, use its original grid and output directory.
 
 Both fitting arms can run on machines that can read the generated data and write to the same result store. The full profile uses IDs 1–50. For a one-ID execution check, use `--profile=smoke` throughout, set `RESULTS="$PWD/GLS-paper/results/smoke/study1-fixed-lag"` and `PANELS="$RESULTS/panels"`. To inspect one condition, add `--scenario=T100-error25` to data generation and both fits. The report action collects the entire saved study.
 

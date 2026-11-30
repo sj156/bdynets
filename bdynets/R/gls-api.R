@@ -61,13 +61,34 @@
 #'
 #' @param profile One of `"default"`, `"quick"`, or `"smoke"`.
 #' @param ... Named settings replacing profile defaults.
+#' @param discount_range Two increasing endpoints strictly between zero and one.
+#'   The sampler uses ten equally spaced values including both endpoints.
+#'   The default gives 0.90, 0.91, ..., 0.99.
+#' @param discount_grid Optional vector of distinct discount values strictly
+#'   between zero and one. Supply either the exact grid or the range. A
+#'   one-point grid fixes the discount. The prior puts equal mass on each point
+#'   unless `discount_prior` is supplied.
 #' @return A validated list of GLS settings.
 #' @export
 #' @examples
 #' ctrl <- gls_control("smoke", n_iter = 40, burn_mcmc = 20)
 #' ctrl$n_iter
-gls_control <- function(profile = c("default", "quick", "smoke"), ...) {
+#' gls_control(discount_range = c(0.85, 0.98))$discount_grid
+#' gls_control(discount_grid = c(0.85, 0.90, 0.97))$discount_prior
+gls_control <- function(profile = c("default", "quick", "smoke"), ...,
+                        discount_range = c(0.90, 0.99), discount_grid = NULL) {
   profile <- match.arg(profile)
+  if (!missing(discount_range) && !is.null(discount_grid))
+    stop("Supply either discount_range or discount_grid.", call. = FALSE)
+  if (is.null(discount_grid)) {
+    if (!is.numeric(discount_range) || !is.null(dim(discount_range)) ||
+        length(discount_range) != 2L || any(!is.finite(discount_range)) ||
+        discount_range[1L] <= 0 || discount_range[2L] >= 1 || discount_range[1L] >= discount_range[2L])
+      stop("discount_range must give two increasing endpoints strictly between zero and one.", call. = FALSE)
+    # Preserve the exact decimal grid used by the published Study 1 protocol.
+    discount_grid <- if (all(discount_range == c(0.90, 0.99))) (90:99) / 100 else
+      seq(discount_range[1L], discount_range[2L], length.out = 10L)
+  }
   cfg <- list(
     seed = 20260904L,
     grid_side = 3L,
@@ -79,8 +100,8 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...) {
     static_network = TRUE,
     dynamic_loading_scale = 0.25,
     factor_evolution = "discount",
-    discount_grid = c(0.90, 0.95, 0.98, 0.995),
-    discount_prior = rep(0.25, 4L),
+    discount_grid = discount_grid,
+    discount_prior = rep(1 / length(discount_grid), length(discount_grid)),
     discount_tau_scale = 1,
     engine_version = "static-dynamic-blocked-fast-0.5.1-shared-ffbs-1",
     self_effect = 0.10,
@@ -161,8 +182,6 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...) {
          call. = FALSE)
   }
   cfg[names(replacements)] <- replacements
-  if ("discount_grid" %in% names(replacements) && !"discount_prior" %in% names(replacements))
-    cfg$discount_prior <- rep(1 / length(cfg$discount_grid), length(cfg$discount_grid))
   .validate_gls_control(cfg)
 }
 
@@ -347,7 +366,8 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...) {
     stop("dynamic_loading_scale must be in (0,1].", call. = FALSE)
   if (length(cfg$discount_tau_scale) != 1L || !is.finite(cfg$discount_tau_scale) || cfg$discount_tau_scale <= 0)
     stop("discount_tau_scale must be positive.", call. = FALSE)
-  if (!is.numeric(cfg$discount_grid) || !length(cfg$discount_grid) || any(!is.finite(cfg$discount_grid)) ||
+  if (!is.numeric(cfg$discount_grid) || !is.null(dim(cfg$discount_grid)) ||
+      !length(cfg$discount_grid) || any(!is.finite(cfg$discount_grid)) ||
       any(cfg$discount_grid <= 0 | cfg$discount_grid >= 1) || anyDuplicated(cfg$discount_grid))
     stop("discount_grid must contain distinct values strictly between zero and one.", call. = FALSE)
   if (!is.numeric(cfg$discount_prior) || length(cfg$discount_prior) != length(cfg$discount_grid) ||

@@ -1,3 +1,20 @@
+test_that("discount ranges define ten inclusive prior support points", {
+  for (profile in c("default", "quick", "smoke")) {
+    cfg <- gls_control(profile)
+    expect_identical(cfg$discount_grid, (90:99) / 100)
+    expect_equal(cfg$discount_prior, rep(0.1, 10))
+  }
+  expect_identical(gls_control(discount_range = c(.90, .99)), gls_control())
+  cfg <- gls_control(discount_range = c(.73, .96), discount_prior = 1:10)
+  expect_equal(cfg$discount_grid, seq(.73, .96, length.out = 10))
+  expect_equal(cfg$discount_prior, (1:10) / 55)
+  expect_equal(gls_control(discount_grid = .92)$discount_prior, 1)
+  expect_error(gls_control(discount_range = c(.80, .98), discount_grid = .92), "either")
+  for (bounds in list(.95, c(0, .9), c(.9, 1), c(.95, .8), c(.95, .95), c(NA, .98),
+                      c("0.7", "0.9"), matrix(c(.8, .9), 1L)))
+    expect_error(gls_control(discount_range = bounds), "discount_range")
+})
+
 test_that("discount controls reject degenerate grids and normalize weights", {
   expect_error(gls_control(discount_grid = c(.9, 1)), "discount_grid")
   expect_error(gls_control(discount_grid = c(.9, .9)), "discount_grid")

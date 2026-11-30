@@ -71,7 +71,7 @@ check_study_arms <- function() {
     fit <- readRDS(file.path(rep_dir, "gls", "fit.rds"))
     expected_affinity <- if (i == 3L) "graph_laplace" else "fixed"
     stopifnot(identical(fit$control$affinity_model, expected_affinity))
-    expected_grid <- if (i == 1L) (90:99) / 100 else bdynets::gls_control()$discount_grid
+    expected_grid <- if (i == 1L) (90:99) / 100 else c(.90, .95, .98, .995)
     expected_update <- if (i == 1L) "collapsed" else bdynets::gls_control()$discount_update
     stopifnot(identical(fit$control$discount_grid, expected_grid),
               isTRUE(all.equal(fit$control$discount_prior, rep(1/length(expected_grid), length(expected_grid)))),
