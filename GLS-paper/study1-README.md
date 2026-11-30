@@ -15,7 +15,9 @@ Degree-preserving swaps then corrupt the map supplied to the forecasters. Traini
 
 Pooled PNAR(1) is the primary forecasting benchmark and uses the supplied neighbor average and own count at lag 1. Target-specific PNAR fits those coefficients separately for each series, using one or two lags of the supplied map. PNAR(2) is an auxiliary forecast comparator. The all-pairs Poisson lasso screens individual sources at lag 1, including sources outside the map. The edgewise sa-PGSS filter uses each series' own history. For each training length and replicate, the lasso and sa-PGSS use the same counts and method-specific seed across map-error levels.
 
-STGCN uses the symmetrized supplied map. Graph WaveNet combines forward and reverse supports from that map with a learned adjacency. Both use the preceding 12 count observations for one-step point forecasts. The lasso penalty, sa-PGSS settings and neural training epochs are selected on validation. Every method forecasts the same 200 test times in the full profile.
+The two neural models are implemented in [R torch](experiments/01-graph-error/neural-models.R). STGCN uses the symmetrized supplied map. Graph WaveNet combines forward and reverse supports from that map with a learned adjacency. Both use the preceding 12 count observations for one-step point forecasts. Counts are standardized using the training period. Each model fits on training data and selects the epoch by validation mean absolute error on the count scale. The lasso penalty and sa-PGSS settings are also selected on validation. Every method forecasts the same 200 test times in the full profile.
+
+The native architectures follow the repository's pinned STGCN and Graph WaveNet references. Their source revisions and licenses are listed in the [directed-grid benchmark guide](experiments/directed-grid/benchmarks/README.md). With parameters held fixed, the [R regression test](experiments/tests/study1-neural-models.R) compares predictions and input gradients with those references on an asymmetric graph with an isolated site. Independent training runs can select different weights across implementations.
 
 Six conditions × 50 replicate IDs give **300 condition–replicate combinations** and 3,000 scheduled method jobs (2,100 external and 900 GLS). Graph-error conditions at the same training length share counts and splits within replicate. The manuscript's longer published reference case and four intermediate-error conditions are planned extensions.
 
@@ -25,7 +27,13 @@ The full profile runs four chains per fit and discards the first 4,000 sweeps of
 
 ## Run the study
 
-From the repository root, run `Rscript GLS-paper/setup_environment.R` to install the package in the [paper environment](README.md#linux-installation). Generate fresh panels for this design in a new directory. Set `BDYNETS_PYTHON` to a Python interpreter with NumPy, pandas and PyTorch for the two neural methods. Study 1 uses the [directed-grid benchmark implementations](experiments/directed-grid/benchmarks/README.md) shipped in this repository. Each arm defaults to a plan. For a fresh run, choose an empty results directory and generate the panels there once for both fitting arms.
+From the repository root, run `Rscript GLS-paper/setup_environment.R` to install the package in the [paper environment](README.md#linux-installation). All seven competitors run in R. For STGCN and Graph WaveNet, install the R package `torch` and its native libraries once on each fitting machine:
+
+```sh
+Rscript --vanilla -e 'if (!requireNamespace("torch", quietly = TRUE)) install.packages("torch", repos = "https://cloud.r-project.org"); if (!torch::torch_is_installed()) torch::install_torch()'
+```
+
+Each arm defaults to a plan. For a fresh run, choose an empty results directory and generate the panels there once for both fitting arms. Existing fixed-lag panels and non-neural fits are compatible. If a results directory already contains Python neural fits, use a new `--output` with the same `--data-root` to fit the R versions. Their software identities are recorded separately.
 
 ```sh
 TOOLS=GLS-paper/tools

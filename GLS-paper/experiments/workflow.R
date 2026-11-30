@@ -10,4 +10,11 @@ experiment_source_digest <- function(source_dir, files) {
   setNames(file_digests(source_dir, paths), files)
 }
 source(file.path(dirname(workflow_file), "study1-benchmarks.R"), local = TRUE)
+study1_dir <- file.path(dirname(workflow_file), "01-graph-error")
+# Keep the original adapter's file hashes for previously fitted non-neural
+# methods. Only the two neural forecasts and their job identities change.
+source(file.path(study1_dir, "neural-models.R"), local = TRUE)
+source(file.path(study1_dir, "neural-training.R"), local = TRUE)
+source(file.path(study1_dir, "neural-runtime.R"), local = TRUE)
+environment(study1_fit_runner)$experiment_job_identity <- study1_native_neural_identity
 source(file.path(dirname(workflow_file), "01-graph-error", "design.R"), local = TRUE)
