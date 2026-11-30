@@ -69,6 +69,8 @@ python3 GLS-paper/experiments/04-sign-reversal/run_study.py all \
   --output results/sign-reversal --first 1 --last 1 --jobs 2 --device cpu
 ```
 
+Use `--parallel-reps` to run independent replicates together. For example, `--first 1 --last 20 --parallel-reps 3 --jobs 1 --device cuda` runs up to three replicates, one strength at a time within each replicate, for at most nine simultaneous GLS chains. Graph WaveNet uses the shared device one replicate at a time. The default is one replicate at a time.
+
 For a staged 100-replicate run, use the same output directory and bounds in each command. The shell function below includes the shared options. `score` requires results from both fitting stages. `summary` reads completed panel scores and does not refit models.
 
 ```sh
@@ -85,8 +87,18 @@ study4 summary
 
 ## Outputs and figures
 
+To reproduce the manuscript's structural recovery table for full GLS and GLSS
+from 20 completed replicates, run the following from the repository root.
+The CSV gives means and sample standard deviations in percent for each strength
+and across all 80 panels. Self-lags are excluded.
+
+```sh
+Rscript --vanilla GLS-paper/experiments/04-sign-reversal/plot_structure_replicates.R \
+  results/sign-reversal 1 20 results/sign-reversal/structural-recovery.csv
+```
+
 - Each replicate directory such as `results/sign-reversal/rep-001/` contains `panels.csv`, the four `rho-NNN/` directories and `paper-evaluation/forecasts.csv`. Each strength directory holds the frozen panel, truth, model outputs and fit logs.
-- The 100-replicate summary is written to `results/sign-reversal/summary/rep-001-100/`. It contains `panel-scores.csv` with one row per replicate, strength and method, `distribution.csv` with group sizes, means, standard deviations, Monte Carlo standard errors and quartiles, and `forecast-boxplots.pdf`. The plots show raw test MAE and Poisson deviance across independent panels, with a separate horizontal scale for each strength. A single replicate appears as a point. [Summary script](summarize_replicates.R)
+- The 100-replicate summary is written to `results/sign-reversal/summary/rep-001-100/`. It contains `panel-scores.csv` with one row per replicate, strength and method, and `distribution.csv` with group sizes, means, standard deviations, Monte Carlo standard errors and quartiles. Two figures show the raw test MAE and Poisson deviance across independent panels, with a separate scale for each strength and metric. `forecast-boxplots.pdf` labels the methods beside horizontal boxes. `forecast-boxplots-by-method.pdf` uses vertical boxes and a shared color legend in the same left-to-right order as the seven methods in each panel. A single replicate appears as a point. [Summary script](summarize_replicates.R)
 - The archive includes the four frozen pilot panels and compact scoring inputs. Redraw both pilot figures and summarize the archived scores with the following commands. These commands need R and skip model fitting.
 
 ```sh

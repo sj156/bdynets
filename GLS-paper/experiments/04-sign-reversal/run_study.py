@@ -1,6 +1,6 @@
 """Run and resume the four-strength sign-reversal study from a downloaded checkout."""
 import argparse
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 import hashlib
 import json
@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from threading import Lock
 
 
 HERE = Path(__file__).resolve().parent
@@ -120,18 +121,25 @@ def main():
     p.add_argument("--first", type=int, default=1)
     p.add_argument("--last", type=int, default=1)
     p.add_argument("--jobs", type=int, default=1, help="Concurrent GLS panels (3 chains each), or benchmark workers")
+    p.add_argument("--parallel-reps", type=int, default=1,
+                   help="Replicates to run concurrently; each has its own --jobs allowance")
     p.add_argument("--device", choices=("cpu","cuda"), default="cpu")
     p.add_argument("--rscript", default=os.environ.get("RSCRIPT","Rscript"))
     p.add_argument("--cxx", default=os.environ.get("CXX17","g++"))
     p.add_argument("--gwn-model", type=Path, default=os.environ.get("BDYNETS_GWNET_MODEL"))
     args = p.parse_args()
-    if not 1 <= args.first <= args.last <= 100 or args.jobs < 1:
-        p.error("Require 1 <= first <= last <= 100 and jobs >= 1")
+    if not 1 <= args.first <= args.last <= 100 or min(args.jobs, args.parallel_reps) < 1:
+        p.error("Require 1 <= first <= last <= 100, jobs >= 1 and parallel-reps >= 1")
     root = args.output.resolve()
     reps = range(args.first, args.last+1)
     n = len(reps) * len(CASES)
     print(f"{len(reps)} replicates x 4 strengths = {n} panels, {3*n} GLS chains, "
           f"{7*n} paired forecasting scores; replicate IDs {args.first}..{args.last}.", flush=True)
+    rep_workers = min(args.parallel_reps, len(reps))
+    panel_workers = min(args.jobs, len(CASES))
+    if args.action in ("all", "gls", "plan"):
+        print(f"At most {rep_workers} replicate(s) x {panel_workers} panel(s) x 3 chains"
+              f" = {3 * rep_workers * panel_workers} concurrent GLS chains.", flush=True)
     if args.action == "plan":
         return
     for key in ("OPENBLAS_NUM_THREADS","OMP_NUM_THREADS","MKL_NUM_THREADS"):
@@ -163,30 +171,47 @@ def main():
                     pending.replace(solver)
                 finally:
                     pending.unlink(missing_ok=True)
-    if args.action != "summary":
-        for rep in reps:
-            rep_dir = root / f"rep-{rep:03d}"
-            cases = [rep_dir / case for case in CASES]
-            if not all((case / "panel.rds").is_file() for case in cases):
-                p.error(f"Missing frozen panels in {rep_dir}. Run the data action first.")
-            with exclusive(rep_dir):
-                if args.action in ("gls","all"):
-                    with ThreadPoolExecutor(max_workers=min(args.jobs, len(cases))) as pool:
-                        list(pool.map(lambda case: run_gls(case, r), cases))
-                if args.action in ("benchmarks","all"):
-                    with ThreadPoolExecutor(max_workers=min(args.jobs, len(cases))) as pool:
-                        list(pool.map(lambda case: run_classical(case, r, solver), cases))
-                    sap = HERE / "benchmark_sa_pgss.R"
-                    for case in cases:
-                        run_once(case, "sa-pgss", [r(sap, rep_dir, args.jobs, case.name)],
-                                 ["methods/sa-pgss/"+f for f in ("test-mean.csv","metrics.csv","fit.rds")],
-                                 [sap, HERE / "study_io.R"])
-                    # One accelerator per run. The upstream adapter verifies the model hash.
-                    wave = HERE / "benchmark_wavenet.py"
+    wave_lock = Lock()
+
+    def run_replicate(rep):
+        rep_dir = root / f"rep-{rep:03d}"
+        cases = [rep_dir / case for case in CASES]
+        if not all((case / "panel.rds").is_file() for case in cases):
+            raise RuntimeError(f"Missing frozen panels in {rep_dir}. Run the data action first.")
+        with exclusive(rep_dir):
+            if args.action in ("gls","all"):
+                with ThreadPoolExecutor(max_workers=panel_workers) as pool:
+                    list(pool.map(lambda case: run_gls(case, r), cases))
+            if args.action in ("benchmarks","all"):
+                with ThreadPoolExecutor(max_workers=panel_workers) as pool:
+                    list(pool.map(lambda case: run_classical(case, r, solver), cases))
+                sap = HERE / "benchmark_sa_pgss.R"
+                for case in cases:
+                    run_once(case, "sa-pgss", [r(sap, rep_dir, args.jobs, case.name)],
+                             ["methods/sa-pgss/"+f for f in ("test-mean.csv","metrics.csv","fit.rds")],
+                             [sap, HERE / "study_io.R"])
+                wave = HERE / "benchmark_wavenet.py"
+                # Serialize WaveNet on the one device shared by all replicates.
+                with wave_lock:
                     invoke([sys.executable, wave, *cases, "--adapter", adapter, "--model", model,
                             "--device", args.device, "--seed", 247000 + rep], rep_dir / "graph-wavenet.log")
-                if args.action in ("score","all"):
-                    invoke(r("score_paper_forecasts.R", rep_dir))
+            if args.action in ("score","all"):
+                invoke(r("score_paper_forecasts.R", rep_dir))
+        print(f"Completed {rep_dir.name} ({args.action}).", flush=True)
+
+    if args.action != "summary":
+        failures = []
+        with ThreadPoolExecutor(max_workers=rep_workers) as pool:
+            pending = {pool.submit(run_replicate, rep): rep for rep in reps}
+            for future in as_completed(pending):
+                try:
+                    future.result()
+                except Exception as error:
+                    rep = pending[future]
+                    failures.append(rep)
+                    print(f"rep-{rep:03d} failed: {error}", file=sys.stderr, flush=True)
+        if failures:
+            raise RuntimeError(f"Incomplete replicates: {sorted(failures)}")
     if args.action in ("summary","all"):
         with exclusive(summary):
             invoke(r("summarize_replicates.R", root, args.first, args.last, summary))
