@@ -168,8 +168,11 @@ options to `gls_fit_general()` through its `control` argument.
 
 ```r
 study1_control <- gls_control(
-  discount_grid = (90:99) / 100,
-  discount_prior = rep(0.10, 10),
+  n_chains = 4L,
+  n_iter = 15000L,
+  burn_mcmc = 2000L,
+  thin = 1L,
+  discount_range = c(0.90, 0.99),
   discount_update = "collapsed",
   local_prior_refresh = TRUE
 )

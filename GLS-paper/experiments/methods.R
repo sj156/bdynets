@@ -59,6 +59,20 @@ coefficient_metrics <- function(panel, pairs, trajectory, selected, scale) {
 
 study1_paper_discounts <- (90:99) / 100
 
+experiment_chain_schedule <- function(case, profile) {
+  if (profile == "smoke") {
+    iterations <- 16L
+    warmup <- 8L
+  } else if (case == "01-graph-error") {
+    iterations <- 15000L
+    warmup <- 2000L
+  } else {
+    iterations <- 5000L
+    warmup <- 4000L
+  }
+  list(n_chains = 4L, n_iter = iterations, burn_mcmc = warmup, thin = 1L)
+}
+
 fit_experiment_method <- function(method,panel,profile,seed,dir,cores,checkpoint_every,
                                   chunk_size,resume,fit_id,case) {
   train <- panel$split$train; val <- panel$split$validation; test <- panel$split$test
@@ -86,10 +100,9 @@ fit_experiment_method <- function(method,panel,profile,seed,dir,cores,checkpoint
   if (method=="gls-own") pairs <- pairs[pairs$target==pairs$source,,drop=FALSE]
   if (method=="gls-flat") pairs$affinity <- 1
   settings <- list(profile=if(profile=="smoke") "smoke" else "default",
-    seed=seed, n_chains=4L, parallel_chains=cores>1L, progress_every=0L,
+    seed=seed, parallel_chains=cores>1L, progress_every=0L,
     # Only the full surge model has between-series pairs on which to learn chi.
     affinity_model=if (!is.null(panel$source_event) && method=="gls") "graph_laplace" else "fixed",
-    n_iter=if(profile=="smoke") 16L else 5000L,burn_mcmc=if(profile=="smoke") 8L else 4000L,
     predictive_draws=if(profile=="smoke") 6L else 600L,
     dss_n_lambda=if(profile=="smoke") 5L else 100L,
     dss_validation_draws=if(profile=="smoke") 4L else 150L,
@@ -98,15 +111,11 @@ fit_experiment_method <- function(method,panel,profile,seed,dir,cores,checkpoint
     settings$discount_grid <- getOption("bdynets.study1.discount_grid", study1_paper_discounts)
     settings$discount_update <- "collapsed"
     settings$local_prior_refresh <- TRUE
-    if (profile != "smoke") {
-      settings$n_iter <- if (method == "gls-flat") 104000L else 64000L
-      settings$thin <- 10L
-    }
   } else {
     # Other study protocols retain their published four-point prior.
     settings$discount_grid <- c(0.90, 0.95, 0.98, 0.995)
   }
-  control <- do.call(bdynets::gls_control, settings)
+  control <- do.call(bdynets::gls_control, c(settings, experiment_chain_schedule(case, profile)))
   observed <- panel$Y[test,,drop=FALSE]
   if (method=="gls-static") {
     physical <- parallel::detectCores(logical=FALSE)

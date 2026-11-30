@@ -66,10 +66,13 @@ schedule_panels <- function(shared, study, arm, entry, action, args) {
   saved <- saved[file.exists(saved)]
   status <- vapply(saved, function(path) readRDS(path)$status, character(1))
   jobs <- nrow(panels) * length(methods)
+  if (arm == "gls") chain <- experiment_chain_schedule(case, profile)
   cat(sprintf("Study %d / %s / %s\n", study, arm, profile),
       sprintf("Conditions: %s\n", paste(conditions, collapse = ", ")),
       sprintf("Replicate IDs: %s\n", paste(reps, collapse = ", ")),
       sprintf("Methods: %s\n", paste(methods, collapse = ", ")),
+      if (arm == "gls") sprintf("MCMC: %d chains, %d iterations per chain including %d warmup, thin=%d, %d retained per chain\n",
+          chain$n_chains, chain$n_iter, chain$burn_mcmc, chain$thin, (chain$n_iter - chain$burn_mcmc) %/% chain$thin),
       if (arm == "gls") sprintf("Discount grid (equal prior mass): %s\n",
                                 paste(format(grid, digits = 12, trim = TRUE), collapse = ", ")),
       sprintf("Shared panels: %d\nMethod jobs: %d\n", nrow(panels), jobs),

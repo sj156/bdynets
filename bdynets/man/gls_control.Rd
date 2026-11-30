@@ -14,7 +14,11 @@ gls_control(
 \arguments{
 \item{profile}{One of \code{"default"}, \code{"quick"}, or \code{"smoke"}.}
 
-\item{...}{Named settings replacing profile defaults.}
+\item{...}{Named settings replacing profile defaults. For each chain,
+\code{n_iter} counts all iterations, including the first \code{burn_mcmc} warmup
+iterations. The default profile uses \code{n_iter = 15000},
+\code{burn_mcmc = 2000}, and \code{thin = 1}, retaining all 13,000
+post-warmup draws per chain.}
 
 \item{discount_range}{Two increasing endpoints strictly between zero and one.
 The sampler uses ten equally spaced values including both endpoints.

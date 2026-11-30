@@ -1,4 +1,8 @@
 test_that("control profiles are validated", {
+  ctrl <- gls_control()
+  expect_identical(ctrl$n_iter, 15000L)
+  expect_identical(ctrl$burn_mcmc, 2000L)
+  expect_identical(ctrl$thin, 1L)
   smoke <- gls_control("smoke")
   expect_s3_class(smoke, "gls_control")
   expect_equal(smoke$n_iter, 80L)

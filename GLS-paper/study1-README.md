@@ -23,7 +23,7 @@ Six conditions × 50 replicate IDs give **300 condition–replicate combinations
 
 The paper uses ten discount values, 0.90, 0.91, …, 0.99, and assigns prior probability 0.10 to each. This is the default for all three Study 1 GLS fits. At each MCMC iteration the collapsed update samples the discount from its conditional posterior on the chosen grid, integrating out the factor path given the augmented observations and current coefficients. It then draws the factor path conditional on that discount. A second update proposes each selected edge’s local scale and coefficients jointly and uses the count likelihood and factor-path density to accept or reject the proposals. Both updates use the training counts.
 
-The full profile runs four chains per fit and discards the first 4,000 sweeps of each chain. The graph-informed models run 64,000 sweeps per chain and the flat-affinity model runs 104,000. Storing every tenth post-warmup draw yields 6,000 and 10,000 draws per chain, respectively. The iteration budgets were piloted on earlier one-lag panels. Check mixing on each fresh fit. The smoke profile is an execution check. Before interpreting a fit, inspect the chains’ discount frequencies, global shrinkage scale and coefficient diagnostics.
+All three full-profile GLS fits run four chains of 15,000 iterations each. The first 2,000 iterations of each chain are warmup. With `thin = 1`, the sampler retains every subsequent draw, giving 13,000 draws per chain and 52,000 per fit. Before interpreting a fit, inspect the chains’ discount frequencies, global shrinkage scale and coefficient diagnostics. The smoke profile is an execution check.
 
 ## Run the study
 
