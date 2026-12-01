@@ -21,6 +21,8 @@ s2_report <- function(config) {
   for (rep in config$reps) for (study in config$studies) {
     data_file <- file.path(s2_folder(config$data_root, rep, study), "data.rds")
     meta <- if (file.exists(data_file)) readRDS(data_file) else NULL
+    if (!is.null(meta) && !identical(meta$identity$split_design, "rolling-half"))
+      stop("Incompatible Study 2 split: ", data_file)
     if (!is.null(meta)) for (i in seq_along(meta$history)) generation[[length(generation) + 1L]] <-
       data.frame(study = study, replicate = rep, attempt = i,
                  seed = meta$history[[i]]$seed, status = meta$history[[i]]$status)
@@ -60,9 +62,8 @@ s2_report <- function(config) {
   export(jobs[jobs$status != "complete", , drop = FALSE], "failures")
   if (any(jobs$status != "complete")) stop("Results are incomplete; inspect jobs.csv and failures.csv. No partial averages were published.")
   rows <- s2_bind(scores)
-  metrics <- c(s2_primary_metrics, "test_deviance", "intensity_RMSE")
-  # Older completed runs contain only the original scores.
-  for (metric in setdiff(metrics, names(rows))) rows[[metric]] <- NA_real_
+  metrics <- s2_primary_metrics
+  rows <- rows[c("study", "replicate", "seed", "group", "case", "method", metrics)]
   export(rows, "forecast_by_replicate")
   export(s2_summary(rows, c("study", "case", "method"), metrics), "forecast_summary")
   differences <- list()

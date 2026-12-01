@@ -47,6 +47,14 @@ stopifnot(quick$n_chains == 3L, quick$n_iter == 300L, quick$burn_mcmc == 150L,
 signal_code <- new.env(parent = globalenv())
 sys.source(file.path(root, "experiments", "directed-grid", "signal-strength", "run_arms.R"),
            envir = signal_code)
+split_dir <- tempfile("study2-half-"); dir.create(split_dir)
+signal_code$prepare_signal_panel(split_dir, 20261011L, "smoke")
+smoke_panel <- signal_code$read_signal_panel(split_dir, 20261011L, "smoke")
+stopifnot(identical(smoke_panel$views[[1L]]$split$test, 22:42))
+paired_code <- new.env(parent = globalenv())
+sys.source(file.path(root, "experiments", "directed-grid", "paired-panel", "scripts", "generate_grid.R"),
+           envir = paired_code)
+stopifnot(identical(paired_code$split_grid, list(train = 1:720, validation = 721:900, test = 901:1800)))
 old <- full; old$n_chains <- 3L; old$n_iter <- 5000L; old$burn_mcmc <- 4000L
 stopifnot(identical(signal_code$signal_fit_control(list(profile = "full", control = old)), full),
           identical(signal_code$signal_fit_control(list(profile = "smoke", control = smoke_control)), smoke_control))
@@ -73,7 +81,7 @@ cfg <- s2_options("gls", entry, c("--replicate=1:2", paste0("--output=", file.pa
 cfg$output <- file.path(tmp, "report")
 for (rep in cfg$reps) for (study in cfg$studies) {
   meta <- list(hashes = c(fake = "synthetic"), seed = rep, status = "complete",
-    identity = list(profile = "full"), history = list(list(seed = rep, status = "complete")))
+    identity = list(profile = "full", split_design = "rolling-half"), history = list(list(seed = rep, status = "complete")))
   s2_save(meta, file.path(s2_folder(cfg$data_root, rep, study), "data.rds"))
   for (group in c("gls", "competitors")) {
     cases <- s2_cases(study)
@@ -88,7 +96,7 @@ for (rep in cfg$reps) for (study in cfg$studies) {
 }
 s2_report(cfg)
 paired <- read.csv(file.path(cfg$output, "paired_summary.csv"))
-stopifnot(all(paired$paired_n == 2L), all(paired$mean == 1), all(paired$MCSE == 0))
+stopifnot(setequal(paired$metric, s2_primary_metrics), all(paired$paired_n == 2L), all(paired$mean == 1), all(paired$MCSE == 0))
 unlink(file.path(s2_folder(cfg$competitors_root, 2L, "signal"), "worker.rds"))
 stopifnot(bad(s2_report(cfg)))
 # Training-only standardization and lag inputs must ignore test responses.
