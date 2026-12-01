@@ -2,7 +2,7 @@
 
 This directory generates a paired panel across eight conditions, using seed
 20261130. Each panel has 24 directed road segments, 576 candidate lag pairs
-and consecutive windows of 1,200 training, 300 validation and 300 test times.
+and consecutive windows of 720 training, 180 validation and 900 rolling test times.
 The archived fits used 0.20 for the strong mixed-dynamic condition. The
 current design has the complete four-cell distance-by-dynamics design at both
 0.10 and 0.15. The existing six-condition archive is retained. The [archived core comparison](reference/primary_comparison.csv) contains 24 fits.

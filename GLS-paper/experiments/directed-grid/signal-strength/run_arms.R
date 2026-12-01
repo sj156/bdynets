@@ -13,6 +13,10 @@ read_signal_panel <- function(folder, seed, profile="full") {
   saved <- readRDS(file.path(folder,"inputs","panels.rds"))
   stopifnot(identical(saved$control$seed,as.integer(seed)),
     identical(saved$profile,profile))
+  half <- saved$control$n_total %/% 2L
+  expected_test <- seq.int(half + 1L, saved$control$n_total)
+  if (!all(vapply(saved$views, function(v) identical(v$split$test, expected_test), logical(1))))
+    stop("Frozen signal inputs use an earlier test split. Generate revised inputs in a fresh directory.")
   saved
 }
 
@@ -26,6 +30,10 @@ prepare_signal_panel <- function(folder, seed, profile="full") {
   cfg <- bdynets::gls_study_control(profile,seed=as.integer(seed))
   if (profile=="full" && !identical(cfg$signal_grid,c(0,0.10,0.15)))
     stop("Reinstall bdynets from this checkout to use the manuscript signal grid 0, 0.10, 0.15.")
+  half <- cfg$n_total %/% 2L
+  nval <- max(1L, half %/% 5L)
+  cfg$train_fraction <- (half - nval) / cfg$n_total
+  cfg$validation_fraction <- nval / cfg$n_total
   design <- bdynets::gls_study_design(cfg)
   split <- study_fun("split")(cfg)
   Q <- study_fun("fourier_design")(cfg$n_total,cfg$season_period,cfg$fitted_fourier_order)

@@ -3,7 +3,7 @@ study <- function(name) getFromNamespace(paste0(".gls_study_", name), "bdynets")
 base_cases <- c("physical_static","physical_dynamic","mixed_static","mixed_dynamic")
 case_ids <- c(base_cases,paste0(base_cases,"_q015"))
 case_signals <- setNames(rep(c(.10,.15),each=length(base_cases)),case_ids)
-split_grid <- list(train = 1:1200, validation = 1201:1500, test = 1501:1800)
+split_grid <- list(train = 1:720, validation = 721:900, test = 901:1800)
 
 grid_template <- function(seed) {
   cfg <- bdynets::gls_study_control("full", seed = seed)

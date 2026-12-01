@@ -8,10 +8,7 @@ s2_competitor_code <- function(config) {
 s2_scores <- function(panel, prediction) {
   mu <- prediction$mean; te <- panel$split$test; y <- panel$Y[te, , drop = FALSE]
   stopifnot(identical(dim(mu), dim(y)), all(is.finite(mu) & mu >= 0))
-  point <- if (is.null(prediction$median)) mu else prediction$median
-  data.frame(test_deviance = mean(bdynets::poisson_deviance(y, mu)),
-    s2_forecast_metrics(y, prediction), legacy_count_MAE = mean(abs(y - point)),
-    intensity_RMSE = sqrt(mean((mu - panel$truth_lambda[te, , drop = FALSE])^2)))
+  s2_forecast_metrics(y, prediction)
 }
 s2_competitors <- function(config, rep, study, meta, folder) {
   data <- file.path(s2_folder(config$data_root, rep, study), "results")
@@ -36,7 +33,7 @@ s2_competitors <- function(config, rep, study, meta, folder) {
         score <- readRDS(file.path(out, "score.rds"))$scores
         stopifnot(nrow(score) == 1L)
         return(data.frame(case = id, method = method,
-          score[c(s2_primary_metrics, "legacy_count_MAE", "test_deviance", "intensity_RMSE", "retained_pairs")]))
+          score[s2_primary_metrics]))
       }
       prediction <- if (neural) {
         code$study1_neural_forecast(method, panel, config$profile, seed, out)

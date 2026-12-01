@@ -2,8 +2,8 @@
 
 How do signal strength, propagation distance and changing coefficients affect GLS?
 Sections 5.1 and 5.2 use a bidirectional 3 × 3 road grid: 24 directed segments,
-576 ordered lag pairs and chronological windows of 1,200 training, 300 validation
-and 300 test observations. The default is **10 independent paired replicates per condition**.
+576 ordered lag pairs and chronological windows of 720 training, 180 validation
+and 900 rolling one-step test observations (rows 901–1,800). The default is **10 independent paired replicates per condition**.
 
 Section 5.1 uses signals **0, 0.10 and 0.15**. Section 5.2 crosses physical or
 mixed-distance support with static or dynamic coefficients at **both 0.10 and 0.15**:
@@ -104,7 +104,7 @@ selection used for fitting.
 | Output | Contents |
 | --- | --- |
 | `jobs.csv`, `failures.csv`, `generation.csv` | Completion, failures and generation attempts. Incomplete studies stop before publishing averages. |
-| `forecast_by_replicate.csv`, `forecast_summary.csv` | Five primary count forecast metrics, plus test Poisson deviance and latent-intensity RMSE as secondary diagnostics. Replicate mean, SD and MCSE. |
+| `forecast_by_replicate.csv`, `forecast_summary.csv` | Five count forecast metrics. Replicate mean, SD and MCSE. |
 | `paired_by_replicate.csv`, `paired_summary.csv` | Method-minus-GLS in 5.1; method-minus-dynamic-physical-GLS in 5.2. Negative differences favor the named method for errors and log loss. Compare coverage to 0.95 and width at similar coverage. |
 | `recovery_by_replicate.csv`, `recovery_summary.csv` | Section 5.2 relationship and trajectory recovery. |
 | `path_by_replicate.csv`, `chain_jaccard_by_replicate.csv`, `chains_by_replicate.csv`, `diagnostics_by_replicate.csv` | Validation paths, support agreement, chain estimates, split Rhat and ESS. |
@@ -117,8 +117,7 @@ Coverage is the fraction inside the inclusive 2.5% and 97.5% predictive count
 quantiles; width is their mean difference in counts. Mean negative log predictive
 probability scores the marginal count mass in nats. GLS/GLSS and sa-PGSS use
 predictive mixtures; PNAR, lasso and both neural methods use plug-in Poisson
-rates. A zero mass gives infinite loss. Older unavailable scores appear as NA.
-The paired-panel median-based MAE remains available as legacy_count_MAE.
+rates. A zero mass gives infinite loss. New inputs and fits use the rolling-half subdirectory of each result root.
 Replicate MCSE
 measures between-panel variation; retain within-fit MCMC diagnostics separately.
 

@@ -6,7 +6,7 @@ s2_data <- function(config, rep, study) {
   lock <- s2_lock(file.path(job, "data.lock"), wait = TRUE)
   on.exit(filelock::unlock(lock))
   path <- file.path(job, "data.rds")
-  identity <- list(study = study, replicate = rep, profile = config$profile,
+  identity <- list(split_design = "rolling-half", study = study, replicate = rep, profile = config$profile,
                    runtime = config$runtime, policy = config$unstable)
   history <- list()
   if (file.exists(path)) {

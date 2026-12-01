@@ -1,12 +1,12 @@
 # Directed-grid simulation
 
 The manuscript uses a bidirectional 3 × 3 road grid: 24 directed segments,
-576 candidate lag relationships and chronological windows of 1,200 / 300 / 300.
+576 candidate lag relationships and chronological windows of 720 / 180 / 900.
 Each test forecast conditions on counts observed through the preceding time.
 Both subsections report count MAE, count RMSE, 95% predictive count interval
 coverage and mean width, and mean negative log predictive probability on the
 same held-out cells. The Study 2 guide defines the predictive distributions,
-paired comparisons and secondary truth-based diagnostics.
+paired comparisons and structural recovery diagnostics.
 
 ## Run the experiment
 
