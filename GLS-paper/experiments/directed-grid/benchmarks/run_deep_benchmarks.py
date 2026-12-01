@@ -346,7 +346,7 @@ def main() -> None:
     if args.device == "cuda" and not torch.cuda.is_available():
         raise RuntimeError("CUDA was requested but is unavailable.")
     device = torch.device(args.device)
-    torch.set_num_threads(min(4, os.cpu_count() or 1))
+    torch.set_num_threads(int(os.environ.get("GLS_GRID_WORKERS_PER_RUN", min(4, os.cpu_count() or 1))))
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     (OUTPUT_DIR / "checkpoints").mkdir(exist_ok=True)
 

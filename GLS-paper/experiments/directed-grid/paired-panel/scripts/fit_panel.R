@@ -24,7 +24,8 @@ fit_panel <- function(input, cfg, features, pairs, directory, adapter) {
   }
   # Explicit workers preserve chain identities on Windows, where the package's
   # grid launcher normally runs chains serially. Workers receive training rows only.
-  cl <- parallel::makePSOCKcluster(cfg$n_chains, outfile = file.path(directory, "chains.log"))
+  workers <- min(cfg$n_chains, as.integer(Sys.getenv("GLS_GRID_WORKERS_PER_RUN", cfg$n_chains)))
+  cl <- parallel::makePSOCKcluster(workers, outfile = file.path(directory, "chains.log"))
   on.exit(parallel::stopCluster(cl))
   parallel::clusterCall(cl, function(paths) { .libPaths(paths); NULL }, .libPaths())
   worker <- function(id, Y, lags, Q, pairs, features, means, cfg, store, adapter, directory, save_chain) {

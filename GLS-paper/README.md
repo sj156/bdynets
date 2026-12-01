@@ -157,7 +157,7 @@ Set `--cores` to budget chain workers. A three-chain general GLS fit can use two
 
 <a id="directed-grid-simulation"></a>
 
-The manuscript's grid study has two subsections. The first varies signal strength and compares GLS with five external forecast methods. The second pairs propagation distance with coefficient dynamics. The commands below run a short execution check of the first and redraw the archived one-panel results of the second. The [directed-grid guide](experiments/directed-grid/README.md) gives both full runs and the benchmark sources.
+The manuscript's grid study has two subsections. The first varies signal strength and compares GLS with five external forecast methods. The second pairs propagation distance with coefficient dynamics. The commands below run a short execution check of the first and redraw the archived one-panel results of the second. For formal fitting, benchmark comparisons and summaries across independent panels, follow the [50-replicate Section 5 instructions](experiments/directed-grid/README.md#run-50-parallel-replicates-of-manuscript-section-5).
 
 ```sh
 GRID=GLS-paper/experiments/directed-grid

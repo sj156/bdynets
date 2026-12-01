@@ -34,7 +34,7 @@ gls_paper_options <- function(args, repo, extra = character()) {
   output <- gls_paper_output_path(opts$output, action, repo)
   list(action = action, profile = profile, cores = cores, chunk_size = as.integer(chunk_size),
        output = output, draw_dir = if (!is.null(output)) file.path(output, "draws"),
-       input = opts$input, data_root = opts[["data-root"]])
+       input = opts$input, data_root = opts[["data-root"]], seed = opts$seed)
 }
 
 gls_paper_chain_workers <- function(control, cores, windows_parallel = FALSE) {
