@@ -45,7 +45,7 @@ report_panels(x)
 
 Recall is the fraction of true directed cross-site links selected. Precision is the fraction of selected cross-site links that are true. Own lags are excluded. Each table entry averages the defined panel scores, with the number of contributing panels shown alongside it. For the supplied map itself, both rates equal one minus the achieved fraction of displaced edges because the swaps preserve the edge count.
 
-DSS gives the primary sparse graph using validation forecasts. The marginal screen reports each edge whose posterior probability of exceeding the trajectory-amplitude threshold is greater than one half. The two rules can select different neighbors from the same fit.
+The primary GLS graph uses the training posterior. For each ordered cross-site pair, the marginal screen selects the source when the posterior probability that its coefficient trajectory has root-mean-square amplitude above 0.01 exceeds 0.5. The full-profile implementation estimates this probability with up to 600 retained draws. Validation is used separately for predictive sparsification.
 
 ```{r cross-recovery, echo=FALSE}
 if (nrow(neighbors$cross)) {
@@ -95,6 +95,20 @@ if (nrow(available)) {
 ```
 
 ## Secondary forecast comparison
+
+### Predictive sparsification with DSS
+
+DSS retains each site's own history in the revised Study 1 protocol. It projects the fitted network onto a smaller set of lag effects and selects a candidate using one-step validation deviance. The table shows how many cross-site links the selected projection uses and how its test deviance changes relative to the continuous forecast from the same fit. Values are means over matched panels. Lower deviance is better.
+
+```{r predictive-dss, echo=FALSE}
+sparse <- study1_predictive_sparsification(x$scores)
+if (nrow(sparse)) {
+  knitr::kable(sparse, digits = 3, row.names = FALSE, col.names = c(
+    "Condition", "Fit", "Panels", "DSS links", "Full deviance", "DSS deviance", "DSS minus full"))
+} else cat("No matched continuous and DSS forecasts are available.")
+```
+
+### Forecasts across methods and map errors
 
 The paired forecast contrast measures how admitting sources outside the map changes test Poisson deviance as the map deteriorates. Within each replicate, we subtract restricted GLS deviance from full GLS deviance at each target error, then subtract the 0% difference from the 50% difference. A negative change favors full GLS as graph error increases. Each training condition is summarized separately. A replicate contributes when all four scores are finite. The Monte Carlo standard error (MCSE) is the sample standard deviation of the replicate changes divided by the square root of the paired count.
 
