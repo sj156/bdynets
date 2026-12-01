@@ -119,7 +119,8 @@ def main():
                    choices=("plan","data","gls","benchmarks","score","summary","all"))
     p.add_argument("--output", type=Path, default=Path("results/sign-reversal"))
     p.add_argument("--first", type=int, default=1)
-    p.add_argument("--last", type=int, default=1)
+    p.add_argument("--last", type=int, default=50,
+                   help="Last replicate ID, inclusive (formal study: 50; maximum: 100)")
     p.add_argument("--jobs", type=int, default=1, help="Concurrent GLS panels (3 chains each), or benchmark workers")
     p.add_argument("--parallel-reps", type=int, default=1,
                    help="Replicates to run concurrently; each has its own --jobs allowance")

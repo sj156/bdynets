@@ -97,7 +97,7 @@ use, set `BDYNETS_GWNET_MODEL` to the checksum-verified
 
 ## Cases for collaborator review
 
-Studies 1–3 compare methods on shared synthetic panels and are designed for 50 replicates per condition. Their reports give the number of matched panels and the Monte Carlo standard error for each estimable comparison. Study 4 archives one sign-reversal panel at each of four signal strengths and supplies commands to run 100 independent replicates per strength.
+All four studies use 50 replicates per condition and compare methods on shared synthetic panels. Study 4 uses four sign-reversal strengths, for 200 panels. Its guide includes commands to extend an existing 20-replicate run and summarize all 50. Each study reports the number of matched panels and Monte Carlo standard errors for estimable forecast comparisons.
 
 | Case | Scientific question | Walkthrough | Rendered example |
 | --- | --- | --- | --- |

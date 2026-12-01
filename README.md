@@ -88,9 +88,9 @@ For BC, the forecast mean is 25.1 vehicles and the 95% count interval is 20–34
 
 </details>
 
-Each study compares forecasts on the same saved panel across methods. Studies
-1–3 have a 50-replicate design. Study 4 includes the sign-reversal pilot and
-commands for 100 independent panels per signal strength.
+Each study compares forecasts on the same saved panel across methods. All four
+studies have a 50-replicate design. Study 4 uses four sign-reversal strengths,
+with 50 independent panels at each strength.
 
 | Replicated study | Question |
 | --- | --- |
