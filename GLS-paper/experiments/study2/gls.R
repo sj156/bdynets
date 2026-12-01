@@ -17,7 +17,7 @@ s2_gls <- function(config, rep, study, meta, folder) {
       env$fit_signal_gls(out, env$read_signal_panel(out, meta$seed, config$profile), fit_model = s2_signal_fit)
       scores <- read.csv(file.path(out, "tables", "gls_performance.csv"))
       data.frame(case = sprintf("signal_%.2f", scores$signal), method = tolower(scores$Model),
-        test_deviance = scores$PoissonDeviance, count_MAE = scores$MAECount, intensity_RMSE = scores$RMSEIntensity)
+        scores[s2_primary_metrics], test_deviance = scores$PoissonDeviance, intensity_RMSE = scores$RMSEIntensity)
     }))
   }
   scripts <- file.path(source_root, "paired-panel", "scripts")
@@ -34,7 +34,7 @@ s2_gls <- function(config, rep, study, meta, folder) {
       score <- readRDS(file.path(out, "score.rds"))$scores
       score <- score[score$summary == "paired_1se", ]
       stopifnot(nrow(score) == 1L)
-      data.frame(case = id, method = method, score[c("test_deviance", "count_MAE", "intensity_RMSE", "retained_pairs")])
+      data.frame(case = id, method = method, score[c(s2_primary_metrics, "legacy_count_MAE", "test_deviance", "intensity_RMSE", "retained_pairs")])
     })
   }
   s2_bind(rows)

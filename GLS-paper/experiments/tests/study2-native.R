@@ -3,7 +3,7 @@ script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)
 script <- normalizePath(gsub("~+~", " ", script, fixed = TRUE))
 root <- dirname(dirname(dirname(script)))
 here <- file.path(root, "experiments", "study2")
-for (name in c("cli.R", "io.R", "data.R", "schedule.R", "report.R", "signal-fit.R", "competitors.R"))
+for (name in c("metrics.R", "cli.R", "io.R", "data.R", "schedule.R", "report.R", "signal-fit.R", "competitors.R"))
   sys.source(file.path(here, name), envir = globalenv())
 entry <- file.path(root, "tools", "study2-gls.R")
 cfg <- s2_options("gls", entry, character())
@@ -81,7 +81,7 @@ for (rep in cfg$reps) for (study in cfg$studies) {
     values <- expand.grid(case = cases, method = methods, stringsAsFactors = FALSE)
     base <- values$method == if (study == "signal") "gls" else "dynamic_physical"
     values$test_deviance <- rep + ifelse(base, 0, 1)
-    values$count_MAE <- values$intensity_RMSE <- values$test_deviance
+    for (metric in c(s2_primary_metrics, "intensity_RMSE")) values[[metric]] <- values$test_deviance
     s2_save(list(status = "complete", scores = values, data = meta),
       file.path(s2_folder(cfg[[paste0(group, "_root")]], rep, study), "worker.rds"))
   }

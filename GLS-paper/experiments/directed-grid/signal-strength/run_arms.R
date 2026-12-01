@@ -100,7 +100,14 @@ fit_signal_gls <- function(folder, saved, fit_model = bdynets::gls_fit_study) {
         predictions=list(full=full,dss=sparse))
       save_result(scenario,result)
     }
-    performance[[i]] <- scenario$performance; scenarios[[i]] <- scenario
+    observed <- scenario$simulation$Y[split$test, , drop = FALSE]
+    metrics <- lapply(scenario$predictions, function(pred) {
+      f <- bdynets::gls_poisson_mixture_forecast(pred$lambda, observed, seed = cfg$seed)
+      score <- bdynets::forecast_metrics(observed, f$mean, f$lower, f$upper, f$logprob)
+      setNames(score, c("count_MAE", "count_RMSE", "coverage95", "width95", "mean_neg_log_prob"))
+    })
+    performance[[i]] <- cbind(scenario$performance, do.call(rbind, metrics))
+    scenarios[[i]] <- scenario
   }
   dir.create(file.path(folder,"tables"),showWarnings=FALSE)
   bdynets::bdynets_atomic_write(file.path(folder,"tables","gls_performance.csv"),
