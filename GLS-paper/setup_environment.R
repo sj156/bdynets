@@ -19,6 +19,14 @@ setup_gls_environment <- function(repo_root = ".", check = FALSE,
     length(path) == 1L && read.dcf(file.path(path, "DESCRIPTION"), fields = "Version")[1L] == "5.2"
   }
 
+  if (neural) {
+    # torch can try to update a locked namespace binding after a first-time
+    # LibTorch install. Check presence here and verify native loading below.
+    old_verify <- Sys.getenv("TORCH_VERIFY_LOAD", unset = NA_character_)
+    on.exit(if (is.na(old_verify)) Sys.unsetenv("TORCH_VERIFY_LOAD") else
+      Sys.setenv(TORCH_VERIFY_LOAD = old_verify), add = TRUE)
+    Sys.setenv(TORCH_VERIFY_LOAD = "FALSE")
+  }
   if (!check) {
     if ("bdynets" %in% loadedNamespaces())
       stop("Restart R before reinstalling the loaded bdynets package.", call. = FALSE)
@@ -48,7 +56,7 @@ setup_gls_environment <- function(repo_root = ".", check = FALSE,
 
     # R CMD INSTALL runs in a child process. Pass along libraries added in R.
     old_libs <- Sys.getenv("R_LIBS", unset = NA_character_)
-    on.exit(if (is.na(old_libs)) Sys.unsetenv("R_LIBS") else Sys.setenv(R_LIBS = old_libs))
+    on.exit(if (is.na(old_libs)) Sys.unsetenv("R_LIBS") else Sys.setenv(R_LIBS = old_libs), add = TRUE)
     Sys.setenv(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))
     r <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "R.exe" else "R")
     message("Installing ", pkg, " into ", lib)
@@ -66,6 +74,15 @@ setup_gls_environment <- function(repo_root = ".", check = FALSE,
   installed <- getNamespaceVersion("bdynets")
   if (neural && (!requireNamespace("torch", quietly = TRUE) || !torch::torch_is_installed()))
     stop("Run GLS-paper/setup_environment.R --neural to install R torch and LibTorch.")
+  if (neural) {
+    # A session that loaded torch before installation may still lack native symbols.
+    probe <- sprintf(".libPaths(%s); stopifnot(torch::torch_tensor(1)$item() == 1)",
+                     paste(deparse(.libPaths()), collapse = " "))
+    rscript <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
+    if (system2(rscript, c("--vanilla", "-e", shQuote(probe))) != 0L)
+      stop("LibTorch failed the CPU tensor check in a fresh R session. See the native loader error above.",
+           call. = FALSE)
+  }
   if (directed_grid && !requireNamespace("glmnet", quietly = TRUE))
     stop("Run GLS-paper/setup_environment.R --directed-grid to install glmnet for the grid study.")
   if (sign_reversal && (!has_glmnet_52() || !requireNamespace("glmnet", quietly = TRUE)))
