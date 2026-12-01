@@ -4,9 +4,11 @@
 \alias{gls_dss}
 \title{Select a sparse GLS network with joint DSS}
 \usage{
-gls_dss(object, validation_rows, control = object$control)
+gls_dss(object, validation_rows, control = object$control,
+  criterion = c("mean_neg_log_prob", "poisson_deviance"))
 }
 \arguments{
+\item{criterion}{Validation loss for paired one-standard-error selection. The default mixes Poisson probabilities across projected posterior draws.}
 \item{object}{A fitted \code{\link[=gls_fit]{gls_fit()}} object.}
 
 \item{validation_rows}{Rows held out from posterior fitting.}
@@ -18,6 +20,5 @@ A \code{gls_dss} object with the selected multipliers, support, and path.
 }
 \description{
 The posterior quadratic DSS path is built from the training period. A common
-sparsity level is selected by sequential one-step Poisson deviance on the
-validation rows, relative to the continuous posterior fit.
+sparsity level is selected by the smallest support within one paired standard error of the best rolling validation loss.
 }

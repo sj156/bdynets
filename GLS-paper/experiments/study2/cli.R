@@ -5,7 +5,7 @@ s2_options <- function(group, entry, args) {
   if (anyDuplicated(keys)) stop("Repeated option.")
   opt <- setNames(sub("^--[^=]+=", "", args), keys)
   allowed <- c("action", "cores", "workers", "profile", "study", "replicate", "data-root",
-               "output", "gls-root", "competitors-root", "unstable", "method", "task")
+               "output", "gls-root", "competitors-root", "unstable", "method", "task", "dss-loss")
   if (any(!keys %in% allowed)) stop("Unknown option: ", paste(setdiff(keys, allowed), collapse = ", "))
   get <- function(key, fallback) if (key %in% names(opt)) opt[[key]] else fallback
   integer_option <- function(key, fallback) {
@@ -23,9 +23,10 @@ s2_options <- function(group, entry, args) {
     if (length(z) == 2L) seq.int(z[1L], z[2L]) else z
   })))
   root <- path.expand("~/bdynets-results")
+  criterion <- match.arg(get("dss-loss", "mean_neg_log_prob"), c("mean_neg_log_prob", "poisson_deviance"))
   out <- path.expand(get("output", file.path(root, paste0("study2-", group))))
   studies <- match.arg(get("study", "both"), c("both", "signal", "paired"))
-  config <- list(group = group, entry = entry, here = file.path(dirname(dirname(entry)), "experiments", "study2"),
+  config <- list(dss_loss = criterion, group = group, entry = entry, here = file.path(dirname(dirname(entry)), "experiments", "study2"),
     action = match.arg(get("action", "plan"), c("plan", "run", "data", "report")),
     profile = profile, studies = if (studies == "both") c("signal", "paired") else studies,
     reps = reps, cores = integer_option("cores", 12L), workers = integer_option("workers", 1000L),
@@ -34,6 +35,9 @@ s2_options <- function(group, entry, args) {
     competitors_root = path.expand(get("competitors-root", if (group == "competitors") out else file.path(root, "study2-competitors"))),
     unstable = match.arg(get("unstable", "redraw"), c("redraw", "record")),
     methods = get("method", "all"))
+  if (group == "gls") config$output <- file.path(config$output, criterion)
+  config$gls_root <- file.path(config$gls_root, criterion)
+  if (group == "report") config$output <- file.path(config$output, criterion)
   for (path in config[c("output", "data_root", "gls_root", "competitors_root")])
     if (!grepl("^(/|[A-Za-z]:[/\\\\])", path)) stop("Use absolute output and data paths.")
   if (group != "competitors" && config$methods != "all") stop("--method is for the competitors script.")
