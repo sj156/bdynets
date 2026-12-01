@@ -37,6 +37,7 @@ LinkingTo: Rcpp
 SystemRequirements: C++17
 NeedsCompilation: yes
 Suggests:
+    torch,
     posterior,
     beepr,
     testthat (>= 3.2.0)
