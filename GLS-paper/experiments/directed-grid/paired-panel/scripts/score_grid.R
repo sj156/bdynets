@@ -1,5 +1,6 @@
 # Score experiment 2 on one matched panel: Rscript score_grid.R input.rds fit.rds score.rds
-grid_score_fit <- function(input, stored_fit, here) {
+grid_score_fit <- function(input, stored_fit, here, criterion = c("mean_neg_log_prob", "poisson_deviance")) {
+  criterion <- match.arg(criterion)
   tools_env <- new.env(parent = globalenv())
   source_local <- function(p) sys.source(p, envir = tools_env)
   source_local(file.path(here, "..", "..", "..", "study2", "metrics.R"))
@@ -22,6 +23,8 @@ grid_score_fit <- function(input, stored_fit, here) {
               length(fit$coefficients) == nrow(input$pairs),
               identical(fit$selection, fit$coefficients != 0))
     path_table <- fit$test_path
+    path_table$validation_loss <- path_table$validation_deviance
+    path_table$criterion <- "poisson_deviance"
     path_table$primary <- path_table$selected
     path_table$sensitivity <- path_table$continuous <- FALSE
     scales <- list(validation_min = rep(1, nrow(input$pairs)))
@@ -55,13 +58,10 @@ grid_score_fit <- function(input, stored_fit, here) {
     message("Evaluating ", length(path_ids), " candidate supports with ", length(validation_ids), " draws")
     for (j in path_ids) {
       lambda <- predict(path$D[,j])
-      mu <- rowMeans(lambda, dims = 2L)
-      loss[,j] <- rowMeans(study$poisson_deviance(observations, mu))
-      for (chain in names(chain_indices)) {
-        cmu <- rowMeans(lambda[,,chain_indices[[chain]],drop=FALSE], dims = 2L)
-        chain_loss[[chain]][,j] <- rowMeans(study$poisson_deviance(observations, cmu))
-      }
-      if (j %% 10L == 0L) message("Evaluated support ", j, "/", length(path_ids))
+      loss[,j] <- bdynets::gls_dss_validation_loss(observations, lambda, criterion)
+      for (chain in names(chain_indices))
+        chain_loss[[chain]][,j] <- bdynets::gls_dss_validation_loss(
+          observations, lambda[,,chain_indices[[chain]],drop=FALSE], criterion)
     }
     select <- function(z) tools_env$select_divvy_dss_path(z, path$size, block = 8L)
     primary <- select(loss)
@@ -70,7 +70,7 @@ grid_score_fit <- function(input, stored_fit, here) {
     decision <- c(continuous = full, paired_1se = primary$pick, tolerance_007 = tolerance)
     chain_picks <- vapply(chain_loss, function(z) select(z)$pick, integer(1))
     path_table <- data.frame(candidate = path_ids, size = path$size, penalty = path$penalty,
-      type = path$type, validation_deviance = primary$loss, paired_se = primary$paired_se,
+      type = path$type, criterion = criterion, validation_loss = primary$loss, paired_se = primary$paired_se,
       paired_eligible = primary$eligible, tolerance_eligible = path_ids %in% eligible,
       validation_min = path_ids == primary$best, primary = path_ids == primary$pick,
       sensitivity = path_ids == tolerance, continuous = path_ids == full)
@@ -115,7 +115,7 @@ grid_score_fit <- function(input, stored_fit, here) {
       data.frame(chain = id, retained = length(ix), network_RMS = mean(fit$network_rms[ix]),
         tau = mean(fit$tau[ix]), selected_pairs = path$size[chain_picks[id]])
     }))
-    extra <- list(validation_time_deviance = loss, chain_picks = chain_picks,
+    extra <- list(validation_time_loss = loss, chain_picks = chain_picks,
       chain_support = chain_support, chain_jaccard = rbind(compare(chain_support, "paired_1se"),
         compare(ranking_support, "amplitude_top_L")), chains = chains, diagnostics = diagnostics,
       control = list(block_length = 8L, tolerance = cfg$dss_predictive_tolerance,
@@ -140,7 +140,8 @@ grid_score_fit <- function(input, stored_fit, here) {
 
 if (sys.nframe() == 0L) {
   args <- commandArgs(TRUE)
-  if (length(args) != 3L) stop("Rscript score_grid.R <input.rds> <fit.rds> <score.rds>")
+  criterion <- if (length(args) == 4L) match.arg(args[4L], c("mean_neg_log_prob", "poisson_deviance")) else "mean_neg_log_prob"
+  if (!length(args) %in% 3:4) stop("Rscript score_grid.R <input.rds> <fit.rds> <score.rds>")
   script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
   here <- dirname(normalizePath(gsub("~+~", " ", script, fixed = TRUE)))
   input_md5 <- unname(tools::md5sum(args[1L]))
@@ -150,14 +151,15 @@ if (sys.nframe() == 0L) {
   if (cached) {
     result <- readRDS(args[3L])
     stopifnot(identical(result$input_md5, input_md5), identical(result$fit_md5, fit_md5))
-    cached <- identical(result$forecast_schema, 2L)
+    cached <- identical(result$forecast_schema, 3L) && identical(result$criterion, criterion)
   }
   if (!cached) {
     stored_fit <- readRDS(args[2L])
     stopifnot(identical(stored_fit$input_md5, input_md5))
     start <- Sys.time()
-    result <- grid_score_fit(readRDS(args[1L]), stored_fit, here)
-    result$forecast_schema <- 2L
+    result <- grid_score_fit(readRDS(args[1L]), stored_fit, here, criterion)
+    result$criterion <- criterion
+    result$forecast_schema <- 3L
     result$input_md5 <- input_md5
     result$fit_md5 <- fit_md5
     result$elapsed_seconds <- as.numeric(difftime(Sys.time(), start, units = "secs"))

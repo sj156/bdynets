@@ -84,9 +84,9 @@ Graph-Laplace GLS, dynamic constant-affinity GLS and dynamic Graph-Laplace
 GLS. Each GLS fit learns tau. Physical affinity uses shared road endpoints,
 rho = 0.9 and one learned positive affinity coefficient. The primary DSS
 summary uses a paired one-standard-error rule with circular blocks of eight
-validation times. A 0.7% deviance tolerance relative to continuous GLS gives
+validation times. The default is mean negative log predictive probability, with Poisson deviance available as an alternative. A 0.7% validation-loss tolerance relative to continuous GLS gives
 the sensitivity summary. Scoring uses 600 training draws for the DSS path,
-150 for validation and the descriptive test path, and 600 for final rolling
+150 for validation, and 600 for final rolling
 one-step test forecasts.
 
 | Output in `evaluation/` | Contents |

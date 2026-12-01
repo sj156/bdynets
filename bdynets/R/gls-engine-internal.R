@@ -907,13 +907,14 @@ nnlasso_path <- function(G, cvec, lambdas) {
     out
 }
 
-validation_gls_deviance <- function(fit, X, WX, time_covariate, season_covariate, Y, rows, d, draw_ids, seed, cfg = CFG) {
+validation_gls_loss <- function(fit, X, WX, time_covariate, season_covariate, Y, rows, d, draw_ids, seed, cfg = CFG, criterion = "mean_neg_log_prob") {
     H <- length(rows)
     k <- ncol(X)
     r <- ncol(fit$final_beta)
-    mu_sum <- matrix(0, H, k)
+    lambda <- array(NA_real_, c(length(rows), k, length(draw_ids)))
     set.seed(seed)
-    for (s in draw_ids) {
+    for (i in seq_along(draw_ids)) {
+        s <- draw_ids[i]
         alpha <- fit$alpha[s, ]
         beta <- as.numeric(fit$final_beta[s, ])
         ref <- stored_reference(fit, s)
@@ -929,15 +930,14 @@ validation_gls_deviance <- function(fit, X, WX, time_covariate, season_covariate
                 reference_backend = cfg$reference_backend)
             eta <- step$eta
             beta <- step$beta; ref <- step$ref
-            mu_sum[h, ] <- mu_sum[h, ] + exp(clamp(eta, -15, 12))
+            lambda[h, , i] <- exp(clamp(eta, -15, 12))
         }
     }
-    mu <- mu_sum/length(draw_ids)
-    mean(poisson_deviance(Y[rows, , drop = FALSE], mu))
+    gls_dss_validation_loss(Y[rows, , drop = FALSE], lambda, criterion)
 }
 
 run_dss <- function(fit, X_train, time_covariate, season_covariate, X_all, time_all, season_all, Y, validation_rows, signal, 
-    cfg = CFG) {
+    cfg = CFG, criterion = "mean_neg_log_prob") {
     if (!isTRUE(cfg$dss_common_kappa)) 
         stop("This implementation requires one common DSS kappa across targets.")
     draws <- balanced_indices(fit$chain_id, cfg$dss_max_draws, method_seed("DSS path", signal, cfg))
@@ -1021,55 +1021,22 @@ run_dss <- function(fit, X_train, time_covariate, season_covariate, X_all, time_
         signal, cfg))
     validation_seed <- method_seed("DSS validation common random numbers", signal, cfg)
     WX_all <- physical_network_lag(X_all, fit$W)
-    full_loss <- validation_gls_deviance(fit, X_all, WX_all, time_all, season_all, Y, validation_rows, rep(1, P), validation_draw_ids, 
-        validation_seed, cfg)
-    val_loss <- rep(NA_real_, ncol(D))
-    evaluated <- rep(FALSE, ncol(D))
-    full_id <- which(candidate_type == "continuous full")
-    val_loss[full_id] <- full_loss
-    evaluated[full_id] <- TRUE
-    relative_degradation <- rep(NA_real_, ncol(D))
-    relative_degradation[full_id] <- 0
-    message(sprintf("[DSS validation; signal %.2f] continuous deviance %.6f", signal, full_loss))
-    pick <- full_id[1L]
-    sizes <- sort(unique(n_selected))
-    evaluation_start <- Sys.time()
-    evaluated_count <- 0L
-    for (size in sizes) {
-        jj <- which(n_selected == size & !evaluated)
-        for (j in jj) {
-            val_loss[j] <- validation_gls_deviance(fit, X_all, WX_all, time_all, season_all, Y, validation_rows, D[, j], 
-                validation_draw_ids, validation_seed, cfg)
-            evaluated[j] <- TRUE
-            evaluated_count <- evaluated_count + 1L
-            relative_degradation[j] <- (val_loss[j] - full_loss)/max(full_loss, 1e-12)
-            progress_with_eta(sprintf("validate DSS candidates; signal %.2f", signal), evaluated_count, ncol(D) - 1L, evaluation_start)
-        }
-        passing <- which(n_selected == size & evaluated & relative_degradation <= cfg$dss_predictive_tolerance)
-        if (length(passing)) {
-            pick <- passing[which.min(val_loss[passing])]
-            if (isTRUE(cfg$dss_early_stop)) 
-                break
-        }
-    }
-    if (!isTRUE(cfg$dss_early_stop)) {
-        passing <- which(evaluated & relative_degradation <= cfg$dss_predictive_tolerance)
-        if (length(passing)) {
-            min_size <- min(n_selected[passing])
-            passing <- passing[n_selected[passing] == min_size]
-            pick <- passing[which.min(val_loss[passing])]
-        }
-    }
-    relative_degradation[evaluated & is.na(relative_degradation)] <- (val_loss[evaluated & is.na(relative_degradation)] - 
-        full_loss)/max(full_loss, 1e-12)
+    losses <- vapply(seq_len(ncol(D)), function(j)
+        validation_gls_loss(fit, X_all, WX_all, time_all, season_all, Y, validation_rows,
+            D[, j], validation_draw_ids, validation_seed, cfg, criterion), numeric(length(validation_rows)))
+    dim(losses) <- c(length(validation_rows), ncol(D))
+    choice <- gls_dss_one_se(losses, n_selected)
+    pick <- choice$pick
+    val_loss <- choice$loss
+    full_loss <- val_loss[which(candidate_type == "continuous full")]
+    relative_degradation <- (val_loss - full_loss) / max(full_loss, 1e-12)
     d <- D[, pick]
     path <- data.frame(signal = signal, candidate = seq_len(ncol(D)), candidate_type = candidate_type, lambda = lambdas, 
-        normalized_network_reconstruction_loss = surrogate_loss, n_selected = n_selected, evaluated = evaluated, validation_poisson_deviance = val_loss, 
-        full_validation_poisson_deviance = full_loss, relative_validation_degradation = relative_degradation, predictive_tolerance = cfg$dss_predictive_tolerance, 
-        passes_tolerance = evaluated & relative_degradation <= cfg$dss_predictive_tolerance, chosen = seq_len(ncol(D)) == 
+        normalized_network_reconstruction_loss = surrogate_loss, n_selected = n_selected, evaluated = TRUE, validation_loss = val_loss, criterion = criterion, paired_se = choice$paired_se,
+        relative_validation_degradation = relative_degradation, chosen = seq_len(ncol(D)) ==
             pick)
     selected <- d > cfg$dss_zero_tolerance
-    message(sprintf("[DSS validation; signal %.2f] selected %d / %d pairs; deviance %.6f; relative degradation %.4f%%", signal, 
+    message(sprintf("[DSS validation; signal %.2f] selected %d / %d pairs; validation loss %.6f; relative degradation %.4f%%", signal,
         sum(selected), P, val_loss[pick], 100 * relative_degradation[pick]))
     list(d = d, weighted_d = d, selected = selected, path = path, validation_loss = val_loss[pick], full_validation_loss = full_loss, 
         relative_validation_degradation = relative_degradation[pick], validation_draws = length(validation_draw_ids))

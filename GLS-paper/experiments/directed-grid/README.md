@@ -36,7 +36,7 @@ follows the covariance-discount model. Nonzero cases have 24 self effects
 and 20 cross effects at mixed distances. Compare GLS, its DSS projection
 GLSS, PNAR(1), PNAR(2), sa-PGSS, STGCN and Graph WaveNet on the same panel.
 The physical GLS fit learns Graph-Laplace affinity and global shrinkage.
-DSS selects the smallest support within 0.7% of continuous GLS validation deviance.
+DSS selects the smallest support within one paired standard error of the minimum validation loss. Both subsections default to mean negative log predictive probability and optionally use Poisson deviance.
 
 Add `--study=signal` to both R commands to select this subsection.
 The [archived forecast table](signal-strength/paper-scores.csv) used an earlier

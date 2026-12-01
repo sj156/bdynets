@@ -624,15 +624,16 @@ predict_general_gls <- function(fit, X, Q, Y, rows, conditioning_rows = integer(
     list(label = label, lambda = lam, y = array(rpois(length(lam), lam), dim(lam)))
 }
 
-validation_general_deviance <- function(fit, X, Q, Y, rows, d, draw_ids, seed, cfg = CFG, by_time = FALSE) {
+validation_general_loss <- function(fit, X, Q, Y, rows, d, draw_ids, seed, cfg = CFG, criterion = "mean_neg_log_prob") {
     k <- ncol(X)
     r <- ncol(fit$final_beta)
-    mu <- matrix(0, length(rows), k)
+    lambda <- array(NA_real_, c(length(rows), k, length(draw_ids)))
     Xseq <- X[rows, , drop = FALSE]; Qseq <- Q[rows, , drop = FALSE]
     rn <- vapply(rows, function(tt)
         r_nb_from_previous(Y[max(1L, tt - 1L), ], cfg), numeric(1L))
     set.seed(seed)
-    for (s in draw_ids) {
+    for (i in seq_along(draw_ids)) {
+        s <- draw_ids[i]
         alpha <- fit$alpha[s, ]
         gamma <- fit$gamma[s, , , drop = TRUE]
         if (ncol(Q) == 1L)
@@ -655,11 +656,10 @@ validation_general_deviance <- function(fit, X, Q, Y, rows, d, draw_ids, seed, c
                 reference_backend = cfg$reference_backend)
             eta <- step$eta
             beta <- step$beta; ref <- step$ref
-            mu[h, ] <- mu[h, ] + exp(clamp(eta, -15, 12))
+            lambda[h, , i] <- exp(clamp(eta, -15, 12))
         }
     }
-    loss <- poisson_deviance(Y[rows, , drop = FALSE], mu/length(draw_ids))
-    if (by_time) rowMeans(loss) else mean(loss)
+    gls_dss_validation_loss(Y[rows, , drop = FALSE], lambda, criterion)
 }
 
 .gls_general_prediction_design <- function(X, Q, pairs, alpha, gamma, B, L, d = NULL) {
@@ -669,7 +669,7 @@ validation_general_deviance <- function(fit, X, Q, Y, rows, d, draw_ids, seed, c
 }
 
 run_general_dss <- function(fit, Xtrain, Qtrain, Xall, Qall, Y, validation, signal, cfg = CFG,
-    path_only = FALSE, keep_own = FALSE) {
+    path_only = FALSE, keep_own = FALSE, criterion = "mean_neg_log_prob") {
     chain_ids <- .gls_general_chain_ids(fit)
     draws <- .gls_general_draw_indices(chain_ids, cfg$dss_max_draws, method_seed("general DSS", signal, cfg))
     disk_fit <- NULL
@@ -762,23 +762,17 @@ run_general_dss <- function(fit, Xtrain, Qtrain, Xall, Qall, Y, validation, sign
         draw_ids <- seq_along(draw_ids)
     }
     seed <- method_seed("general DSS validation CRN", signal, cfg)
-    full <- validation_general_deviance(fit, Xall, Qall, Y, validation, rep(1, P), draw_ids, seed, cfg)
-    loss <- rep(NA_real_, ncol(D))
-    full_id <- which(type == "continuous full")
-    loss[full_id] <- full
-    pick <- full_id[1L]
-    for (size in sort(unique(sizes))) {
-        jj <- which(sizes == size & seq_along(sizes) != full_id)
-        for (j in jj) loss[j] <- validation_general_deviance(fit, Xall, Qall, Y, validation, D[, j], draw_ids, seed, cfg)
-        passing <- jj[(loss[jj] - full)/max(full, 1e-12) <= cfg$dss_predictive_tolerance]
-        if (length(passing)) {
-            pick <- passing[which.min(loss[passing])]
-            break
-        }
-    }
+    losses <- vapply(seq_len(ncol(D)), function(j)
+        validation_general_loss(fit, Xall, Qall, Y, validation, D[, j], draw_ids, seed, cfg, criterion),
+        numeric(length(validation)))
+    dim(losses) <- c(length(validation), ncol(D))
+    choice <- gls_dss_one_se(losses, sizes)
+    loss <- choice$loss
+    full <- loss[which(type == "continuous full")]
+    pick <- choice$pick
     rel <- (loss - full)/max(full, 1e-12)
     path <- data.frame(signal = signal, candidate = seq_len(ncol(D)), candidate_type = type, lambda = lambdas, n_selected = sizes,
-        validation_poisson_deviance = loss, relative_validation_degradation = rel, predictive_tolerance = cfg$dss_predictive_tolerance,
+        validation_loss = loss, criterion = criterion, paired_se = choice$paired_se, relative_validation_degradation = rel, predictive_tolerance = cfg$dss_predictive_tolerance,
         chosen = seq_len(ncol(D)) == pick)
     list(d = D[, pick], selected = support[, pick], path = path, full_validation_loss = full, validation_loss = loss[pick],
         relative_validation_degradation = rel[pick])
