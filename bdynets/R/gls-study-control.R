@@ -55,11 +55,11 @@
     reference_newton_max_iterations = 30L,
     reference_eta_limit = 30,
     n_iter = if (mode == "smoke_check") 14L else
-      if (mode == "quick") 300L else 5000L,
+      if (mode == "quick") 300L else 15000L,
     burn_mcmc = if (mode == "smoke_check") 7L else
-      if (mode == "quick") 150L else 4000L,
+      if (mode == "quick") 150L else 5000L,
     thin = 1L,
-    n_chains = if (mode == "smoke_check") 1L else 3L,
+    n_chains = if (mode == "smoke_check") 1L else if (mode == "quick") 3L else 4L,
     parallel_chains = mode == "full",
     # Gaussian proposals are exact for the augmented kernel excluding the
     # covariance-discount evolution density. Small target blocks keep the
@@ -176,8 +176,12 @@
   if (!sensitivity %in% names(presets))
     stop("Unknown sensitivity preset: ", sensitivity,
          ". Available: ", paste(names(presets), collapse = ", "))
-  for (nm in names(presets[[sensitivity]]))
+  for (nm in names(presets[[sensitivity]])) {
+    # Full studies share the full-profile sampling budget across sensitivities.
+    # Other profiles retain their existing preset-specific iteration settings.
+    if (identical(cfg$mode, "full") && nm %in% c("n_iter", "burn_mcmc")) next
     cfg[[nm]] <- presets[[sensitivity]][[nm]]
+  }
   cfg$sensitivity <- sensitivity
   cfg
 }

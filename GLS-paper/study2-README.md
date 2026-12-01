@@ -38,7 +38,8 @@ R/package environment. Outputs default to `~/bdynets-results/study2-gls/` and
   shrinkage. Section 5.1 reports continuous GLS and its GLSS projection from
   the same fit. Section 5.2 fits static physical, dynamic physical and dynamic
   constant-affinity GLS. Constant affinity remains the explicit comparator.
-  Full fits use three chains, 5,000 iterations, 4,000 warm-up and `thin=1`.
+  Full fits use four chains, 15,000 iterations, 5,000 warm-up and `thin=1`,
+  retaining 10,000 draws per chain.
 - **Competitors** fits PNAR(1), PNAR(2), sa-PGSS, STGCN and Graph WaveNet in
   both subsections; Section 5.2 additionally fits validation-tuned Poisson lasso.
   Neural models reuse Study 1's [R torch architectures](experiments/01-graph-error/neural-models.R)
@@ -47,7 +48,7 @@ R/package environment. Outputs default to `~/bdynets-results/study2-gls/` and
 For 10 replicates, plan prints **110 condition panels**, **270 GLS fits** and
 **630 competitor fits**. GLSS reuses the Section 5.1 GLS fit. Each group has
 20 scheduling tasks, one replicate and subsection per task. With 12 available
-cores, GLS runs up to four tasks, each with three chain workers; competitors
+cores, GLS runs up to three tasks, each with four chain workers; competitors
 runs up to 12 tasks with one compute worker each. Methods within each task run
 sequentially. BLAS, OpenMP and torch use one thread per compute worker. Parent
 processes coordinate and can add small transient overhead. Budgets apply to
@@ -61,8 +62,9 @@ a complete joint report requires every method.
 
 For a small Section 5.1 execution check, add `--profile=smoke --study=signal`
 to both commands and use separate smoke data/output roots. Smoke is not an
-inferential run. Section 5.2 smoke keeps all eight full-size inputs but reduces
-MCMC to 40 iterations with 20 warm-up iterations.
+inferential run. Section 5.1 smoke uses one chain with 14 iterations and 7 warm-up
+iterations. Section 5.2 smoke keeps all eight full-size inputs but uses three
+chains with 40 iterations and 20 warm-up iterations.
 
 ## Resume or generate inputs separately
 
@@ -70,7 +72,9 @@ Repeat the same run command to reuse completed, verified method fits.
 Saved chain results are retained. An unfinished chain restarts from its seed,
 with its incomplete draw directory preserved separately. Settings, runtime
 identities, input hashes and result hashes are checked before reuse. Changed
-settings require a new output root. Do not mix previous Python-driver result
+settings require a new output root. Source and package updates also require
+a new data root under the native driver's frozen-input identity checks; the
+fixed-seed scientific design remains unchanged. Do not mix previous Python-driver result
 directories with the new native R records.
 
 The optional data-only action needs no neural installation:
@@ -125,6 +129,7 @@ measures between-panel variation; retain within-fit MCMC diagnostics separately.
 | `experiments/directed-grid/signal-strength/`, `paired-panel/scripts/` | Scientific data generators, samplers and scoring. |
 
 The [manuscript design guide](experiments/directed-grid/README.md) describes both
-subsections. Historical one-panel tables retain their original signal values
-and provenance and are distinct from this ten-replicate design.
+subsections. Historical one-panel tables retain their original signal values,
+sampling budgets and provenance and are distinct from this ten-replicate design.
+They are not results from the current four-chain, 15,000-iteration runs.
 

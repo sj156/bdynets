@@ -13,9 +13,12 @@ for (folder in cases) {
   stopifnot(identical(pooled$target, pairs$target), identical(pooled$source, pairs$source))
   truth <- readRDS(file.path(dirname(dirname(folder)), "truth.rds"))
   before <- fit$split$train < truth$change_response
-  effects <- vector("list", 3L)
+  chain_ids <- sort(unique(fit$chain_id))
+  stopifnot(identical(as.integer(chain_ids),seq_len(fit$control$n_chains)))
+  effects <- vector("list",length(chain_ids))
   stopifnot(identical(fit$method, "dynamic_physical"))
-  for (chain in 1:3) {
+  for (i in seq_along(chain_ids)) {
+    chain <- chain_ids[i]
     s <- which(fit$chain_id == chain)
     center <- colMeans(fit$theta_bar[s,,drop=FALSE])
     state <- fit$beta_path[s,-1L,1L]
@@ -32,7 +35,7 @@ for (folder in cases) {
         self_total=sum(!cross & active), tau_mean=mean(fit$tau[s]),
         network_RMS_mean=mean(fit$network_rms[s]))
     }
-    effects[[chain]] <- rbind(do_decision(rep(TRUE,nrow(pairs)), "continuous"),
+    effects[[i]] <- rbind(do_decision(rep(TRUE,nrow(pairs)), "continuous"),
                                do_decision(pooled$selected, "pooled_paired_1se"))
   }
   write.csv(do.call(rbind,effects), file.path(folder, "chain-signs.csv"),row.names=FALSE)

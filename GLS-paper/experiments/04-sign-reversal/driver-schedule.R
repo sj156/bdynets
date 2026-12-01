@@ -2,10 +2,12 @@
 s4_capacity <- function(config,n) {
   detected <- unname(parallelly::availableCores(logical=FALSE))
   budget <- min(config$cores,detected)
-  per <- if(config$group=="gls"&&config$action!="data") min(3L,budget) else 1L
+  per <- if(config$group=="gls"&&config$action!="data")
+    min(s4_chain_schedule(config$profile)$n_chains,budget) else 1L
   list(detected=detected,budget=budget,per=per,slots=min(n,config$workers,budget%/%per))
 }
 s4_plan <- function(config,tasks,cap) {
+  sampling <- s4_chain_schedule(config$profile)
   states <- c(new=0L,incomplete=0L,complete=0L)
   if(config$action!="data") for(i in seq_len(nrow(tasks))) for(method in config$methods) {
     file <- file.path(s4_rep(config$output,tasks$replicate[i]),tasks$case[i],"run-records",method,"job.rds")
@@ -25,8 +27,11 @@ s4_plan <- function(config,tasks,cap) {
       cap$slots,cap$per,if(config$group=="gls"&&config$action!="data") "chain workers" else "worker",
       cap$slots*cap$per,cap$budget-cap$slots*cap$per),
     "BLAS, OpenMP and torch threads per worker: 1\n",
-    if(config$group=="gls") sprintf("MCMC: 3 chains, %d iterations, %d warm-up, thin=1\n",
-      if(config$profile=="full") 5000L else 20L,if(config$profile=="full") 4000L else 10L),
+    if(config$group=="gls") sprintf("MCMC: %d chains, %d iterations, %d warm-up, thin=%d\n",
+      sampling$n_chains,sampling$n_iter,sampling$burn_mcmc,sampling$thin),
+    if(config$group=="gls") sprintf("Retained draws: %d per chain, %d per fit\n",
+      (sampling$n_iter-sampling$burn_mcmc)%/%sampling$thin,
+      sampling$n_chains*((sampling$n_iter-sampling$burn_mcmc)%/%sampling$thin)),
     if(config$action=="data") "Data-only: generate all four strengths once per selected replicate; no model fits.\n",
     sprintf("Data: %s\nResults (both groups): %s\n",config$data_root,config$output),sep="")
 }

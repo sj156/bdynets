@@ -11,6 +11,9 @@ s4_report <- function(config) {
       job<-if(file.exists(file)) readRDS(file) else NULL
       status<-if(is.null(job)) "missing" else job$status
       if(status=="complete") {
+        if(method=="gls" && !is.null(job$identity$sampling) &&
+           !identical(job$identity$sampling,s4_chain_schedule(config$profile)))
+          stop("Changed GLS sampling settings: ",case,"; use a matching output root.")
         inputs<-s4_hash(setNames(file.path(case,c("panel.rds","truth.rds")),c("panel.rds","truth.rds")))
         if(!identical(job$identity$inputs,inputs) || job$identity$profile!=config$profile ||
            !identical(job$hashes,s4_hash(setNames(file.path(case,names(job$hashes)),names(job$hashes)))))

@@ -11,7 +11,8 @@ s2_capacity <- function(config, n) {
     unname(parallelly::availableCores(logical = FALSE)) else parallel::detectCores(logical = FALSE)
   if (!is.finite(detected)) detected <- 1L
   budget <- min(detected, config$cores)
-  per <- if (config$group == "gls" && config$action != "data") min(3L, budget) else 1L
+  chains <- if (config$profile == "full") 4L else 3L
+  per <- if (config$group == "gls" && config$action != "data") min(chains, budget) else 1L
   if (config$profile == "smoke" && identical(config$studies, "signal")) per <- 1L
   list(detected = detected, budget = budget, per = per, slots = min(n, config$workers, budget %/% per))
 }
@@ -44,7 +45,7 @@ s2_plan <- function(config, tasks, cap) {
       cap$slots, cap$per, if (config$group == "gls" && config$action != "data") "chain workers" else "worker",
       cap$slots * cap$per, cap$budget - cap$slots * cap$per),
     "BLAS, OpenMP and torch threads per worker: 1\n",
-    if (config$group == "gls" && config$profile == "full") "MCMC: 3 chains, 5000 iterations, 4000 warm-up, thin=1\n",
+    if (config$group == "gls" && config$profile == "full") "MCMC: 4 chains, 15000 iterations, 5000 warm-up, thin=1; 10000 retained draws per chain\n",
     if (config$group == "gls" && config$profile == "smoke")
       "Smoke MCMC: 5.1 one chain, 14 iterations / 7 warm-up; 5.2 three chains, 40 / 20; thin=1\n",
     sprintf("Data: %s\nOutput: %s\n", config$data_root, config$output), sep = "")

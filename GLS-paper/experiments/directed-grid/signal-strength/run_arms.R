@@ -49,9 +49,19 @@ prepare_signal_panel <- function(folder, seed, profile="full") {
     function(tmp) write.csv(manifest,tmp,row.names=FALSE))
 }
 
-fit_signal_gls <- function(folder, saved, fit_model = bdynets::gls_fit_study) {
+signal_fit_control <- function(saved) {
   cfg <- saved$control
-  limit <- as.integer(Sys.getenv("GLS_GRID_WORKERS_PER_RUN",unset="3"))
+  # Frozen panels retain their DGP and seed, but full fits use the current
+  # sampling budget even when those panels were generated before the change.
+  if (identical(saved$profile, "full")) {
+    cfg$n_chains <- 4L; cfg$n_iter <- 15000L; cfg$burn_mcmc <- 5000L; cfg$thin <- 1L
+  }
+  cfg
+}
+
+fit_signal_gls <- function(folder, saved, fit_model = bdynets::gls_fit_study) {
+  cfg <- signal_fit_control(saved)
+  limit <- as.integer(Sys.getenv("GLS_GRID_WORKERS_PER_RUN",unset=as.character(cfg$n_chains)))
   cfg$parallel_chains <- .Platform$OS.type != "windows" && limit >= cfg$n_chains
   # The same frozen DGP is fitted with the requested physical prior.
   design <- saved$design

@@ -5,7 +5,7 @@ shared <- file.path(root,"experiments")
 for(name in c("designs.R","methods.R","external.R","workflow.R","panel-schedule.R"))
   source(file.path(shared,name))
 stopifnot(identical(experiment_chain_schedule("03-surges","full"),
-  list(n_chains=4L,n_iter=5000L,burn_mcmc=4000L,thin=1L)))
+  list(n_chains=4L,n_iter=15000L,burn_mcmc=5000L,thin=1L)))
 # The surge dispatcher must reach R neural forecasts and preserve event-window scoring.
 panel <- surge_panel("local-off-transmit-on","smoke",765L)
 original_native <- study1_neural_forecast
@@ -79,4 +79,4 @@ for(id in cfg$cases) {
 stopifnot(grepl("Incompatible method versions",bad(s4_report(cfg)),fixed=TRUE))
 s4_script <- original_script
 unlink(tmp,recursive=TRUE)
-cat("Study 3/4 tests passed: native dispatch, unchanged chain schedule, task/core counts, reuse, artifact checks and incomplete/mixed-version report guards.\n")
+cat("Study 3/4 tests passed: native dispatch, full chain schedule, task/core counts, reuse, artifact checks and incomplete/mixed-version report guards.\n")

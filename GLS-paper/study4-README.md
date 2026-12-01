@@ -67,10 +67,11 @@ the PDP compiler is not on PATH.
 The full study has **200 condition panels, 200 GLS fits and 1,200 competitor
 fits**, including 200 structural PDP fits. Continuous GLS and GLSS give two
 forecast scores per GLS fit; all seven forecasters give 1,400 panel–method
-scores. Each GLS fit keeps **three chains, 5,000 iterations, 4,000 warm-up and
-thin=1**.
+scores. Each GLS fit uses **four chains, 15,000 iterations, 5,000 warm-up and
+thin=1**, retaining **10,000 draws per chain and 40,000 per fit**. The default
+200 GLS fits therefore run 800 chains.
 
-With 12 available cores, GLS runs up to four panels with three chain workers
+With 12 available cores, GLS runs up to three panels with four chain workers
 each; competitors runs up to 12 panels with one compute worker each. Methods
 within a panel run sequentially. sa-PGSS and PDP do not open nested worker pools.
 BLAS, OpenMP and torch use one thread per compute worker. The parent processes
@@ -81,14 +82,15 @@ Select panels with `--replicate=1:5` and `--scenario=rho-015`. Replicate IDs
 up to 100 remain available explicitly; the default is still 50. Competitors
 accepts a list such as `--method=pnar-1,pnar-2`. For a workflow check use
 `--profile=smoke --replicate=1 --scenario=rho-015` with fresh data/output roots.
-Smoke keeps the scientific data dimensions and reduces GLS to 20 iterations
-with ten warm-up iterations. It is not an inferential run.
+Smoke keeps the scientific data dimensions and its original three GLS chains,
+20 iterations, ten warm-up iterations and `thin=1`. It is not an inferential run.
 
 Repeat a run command to reuse verified completed methods and chains. An
 unfinished chain restarts from its fixed seed, preserving incomplete draw
 files separately. New scientific or runtime settings require a fresh output
-root; retain the same data root to reuse counts. Native R neural results must
-be kept separate from historical Python-trained results.
+root; retain the same data root to reuse counts. Earlier three-chain,
+5,000-iteration fits cannot be reused for the current formal run. Native R
+neural results must be kept separate from historical Python-trained results.
 
 ## Read the results
 

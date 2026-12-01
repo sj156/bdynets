@@ -63,7 +63,7 @@ relationships. The launcher includes PNAR(1) and PNAR(2). Use the saved counts f
 
 ### Propagation distance and coefficient dynamics
 
-The eight-condition manuscript panel uses matched signal across four main conditions, Graph-Laplace shrinkage and validation-selected DSS. The guide includes the frozen results, data generator, full three-chain fits and the external forecast comparisons. The unified Study 2 driver repeats the same two-strength design with independent replicate seeds. [Manuscript panel](experiments/directed-grid/README.md#propagation-distance-and-coefficient-dynamics) · [Multi-panel drivers](study2-README.md)
+The eight-condition manuscript panel uses matched signal across four main conditions, Graph-Laplace shrinkage and validation-selected DSS. The guide includes the frozen results, data generator and external forecast comparisons. Current full Study 2 fits use four chains of 15,000 iterations with 5,000 warm-up iterations and `thin=1`. The unified driver repeats the same two-strength design with independent replicate seeds. Frozen historical results retain their original sampler settings. [Manuscript panel](experiments/directed-grid/README.md#propagation-distance-and-coefficient-dynamics) · [Multi-panel drivers](study2-README.md)
 
 ## Prepared-data application
 
