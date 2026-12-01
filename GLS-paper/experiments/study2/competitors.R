@@ -26,6 +26,15 @@ s2_competitors <- function(config, rep, study, meta, folder) {
     rows[[paste(id, method)]] <- s2_stage(out, identity, function() {
       if (method == "lasso") {
         scripts <- file.path(dirname(config$here), "directed-grid", "paired-panel", "scripts")
+        if (study == "signal") {
+          env <- new.env(parent = globalenv())
+          sys.source(file.path(scripts, "fit_lasso.R"), envir = env)
+          panel$pairs <- bdynets::gls_all_pairs(panel$graph)
+          fit <- env$fit_grid_lasso(panel)
+          s2_save(fit, file.path(out, "fit.rds"))
+          pred <- bdynets::poisson_count_forecast(panel$Y[panel$split$test, , drop = FALSE], fit$mu_test)
+          return(data.frame(case = id, method = method, s2_scores(panel, pred)))
+        }
         input <- file.path(data, "inputs", paste0(id, ".rds"))
         s2_script(file.path(scripts, "fit_lasso.R"), c(input, out), file.path(out, "fit.log"))
         s2_script(file.path(scripts, "score_grid.R"),
@@ -37,6 +46,10 @@ s2_competitors <- function(config, rep, study, meta, folder) {
       }
       prediction <- if (neural) {
         bdynets::gls_neural_forecast(method, panel, config$profile, seed, out)
+      } else if (method == "pooled-pnar") {
+        bdynets::gls_pnar_forecast(panel$Y, panel$graph, panel$covariates,
+          panel$split$train, panel$split$test, order = 1L, pooled = TRUE,
+          standardize = FALSE, pre_history = panel$pre_history)
       } else if (method == "sa-pgss") {
         args <- list(Y = panel$Y, train = panel$split$train, validation = panel$split$validation,
                      test = panel$split$test, seed = seed)

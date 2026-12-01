@@ -61,7 +61,9 @@ s2_panels <- function(config, folder, study, seed) {
   saved <- env$read_signal_panel(folder, seed, config$profile)
   setNames(lapply(saved$views, function(view) {
     z <- view$simulation
-    list(Y = z$Y, X_raw = z$X_raw, truth_lambda = z$lambda, split = view$split,
+    # The simulator stores the initial observed lag on its transformed scale.
+    pre_history <- matrix(round(expm1(z$X_raw[1L, ] * z$scale + z$center)), nrow = 1L)
+    list(Y = z$Y, pre_history = pre_history, X_raw = z$X_raw, truth_lambda = z$lambda, split = view$split,
          covariates = view$covariates, graph = saved$design$graph, signal = z$signal)
   }), s2_cases(study, config$profile))
 }
