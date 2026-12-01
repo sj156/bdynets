@@ -21,6 +21,8 @@ missing <- files[!file.exists(files)]
 if (length(missing)) stop("Missing benchmark results: ", paste(missing, collapse = ", "))
 
 tabs <- lapply(files, read.csv, check.names = FALSE)
+if (any(vapply(tabs[-1L], function(tab) !all(tab$signal %in% tabs[[1L]]$signal), logical(1))))
+  stop("Benchmark signals differ from the fitted GLS panel. Use results from the same run.")
 keep <- c("signal", "Model", "RMSEIntensity", "PoissonDeviance", "MAECount",
           "LogScore", "Coverage95", "Width95", "RuntimeSeconds")
 tabs <- lapply(tabs, function(z) {

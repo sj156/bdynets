@@ -9,7 +9,7 @@ import statistics
 
 CASES = ("null", "physical_static", "physical_dynamic", "mixed_static",
          "mixed_dynamic", "strong_mixed_dynamic")
-SIGNALS = ("0.00", "0.10", "0.20")
+SIGNALS = ("0.00", "0.10", "0.15")
 EXTERNAL = ("PNAR(1)", "PNAR(2)", "sa-PGSS", "STGCN", "Graph WaveNet")
 GRID_MODELS = ("static_physical", "dynamic_constant", "dynamic_physical", "lasso")
 GROUPS = ("all", "active", "inactive", "cross", "self", "one_hop", "two_hop",
@@ -54,6 +54,9 @@ def tables(folder, study):
         rows = read_rows(file)
         for row in rows:
             row["condition"] = row["case_id"]
+            expected = {"null": 0.0, "strong_mixed_dynamic": float(SIGNALS[-1])}.get(row["case_id"], 0.10)
+            if float(row["signal"]) != expected:
+                raise ValueError(f"Wrong signal for {row['case_id']} in {file}")
             if int(row["observations"]) != 7200:
                 raise ValueError(f"Wrong test window in {file}")
         for case in CASES:

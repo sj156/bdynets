@@ -2,6 +2,8 @@
 args <- commandArgs(TRUE)
 stopifnot(length(args) == 1L)
 cfg <- bdynets::gls_study_control("full", seed = as.integer(args[1L]))
+if (!identical(cfg$signal_grid, c(0, 0.10, 0.15)))
+  stop("Reinstall bdynets from this checkout to use the 0.15 directed-grid design.")
 design <- bdynets::gls_study_design(cfg)
 for (q in cfg$signal_grid) {
   message("Generating signal ", q, " with seed ", cfg$seed)

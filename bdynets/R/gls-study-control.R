@@ -3,12 +3,13 @@
   mode <- match.arg(mode)
   cfg <- list(
     experiment = "GLS directed-grid simulation",
-    seed = 20261011L,
+    # First complete panel on replicate 1's prespecified redraw sequence for each profile.
+    seed = switch(mode, full = 30261311L, quick = 25261161L, smoke_check = 20261011L),
     mode = mode,
     sensitivity = sensitivity,
     grid_side = if (mode == "smoke_check") 2L else 3L,
     signal_grid = if (mode == "smoke_check") 0.10 else
-      if (mode == "quick") c(0, 0.20) else c(0, 0.10, 0.20),
+      if (mode == "quick") c(0, 0.15) else c(0, 0.10, 0.15),
     n_total = if (mode == "smoke_check") 42L else
       if (mode == "quick") 300L else 1800L,
     train_fraction = 2 / 3,

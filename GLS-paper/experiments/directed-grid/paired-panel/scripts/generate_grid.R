@@ -54,7 +54,7 @@ grid_noise <- function(seed, k=24L) {
 
 simulate_grid_case <- function(design, case, gain, noise, alpha=design$alpha) {
   dyn <- grepl("dynamic",case)
-  q <- if (case=="null") 0 else if (case=="strong_mixed_dynamic") .2 else .1
+  q <- if (case=="null") 0 else if (case=="strong_mixed_dynamic") .15 else .1
   ix <- if (grepl("physical",case)) design$links$physical else design$links$mixed
   k <- design$k
   effects <- gain * q * design$size * design$sign

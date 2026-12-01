@@ -20,7 +20,7 @@ seed <- if (length(args) == 3L) suppressWarnings(as.integer(args[3L])) else 2026
 if (length(args) == 3L && (action == "report" || !grepl("^[0-9]+$", args[3L]) ||
     is.na(seed) || seed < 1L)) stop(usage, call. = FALSE)
 out <- if (length(args) >= 2L) args[2L] else
-  file.path(section, "output", if (action == "report") "archived" else "panel_001")
+  file.path(section, "output", if (action == "report") "archived" else "panel_001_q015")
 dir.create(out, recursive = TRUE, showWarnings = FALSE)
 out <- normalizePath(out, winslash = "/", mustWork = TRUE)
 sys.source(file.path(scripts, "summarise_grid.R"), envir = globalenv())
@@ -63,23 +63,25 @@ prepare_panel <- function() {
       stop("Could not publish the generated panel.")
   }
   summary_file <- file.path(out, "generator_summary.csv")
-  expected <- read.csv(file.path(reference, "generator_summary.csv"))
-  hash_file <- if (seed == 20261130L) file.path(reference, "count_checksums.csv") else
-    file.path(input_dir, "count_checksums.csv")
-  count_hashes <- read.csv(hash_file)
+  expected <- read.csv(file.path(section, "first-panel-q015.csv"))
+  count_hashes <- if (seed == 20261130L) setNames(expected$md5, expected$case) else {
+    saved <- read.csv(file.path(input_dir, "count_checksums.csv"))
+    setNames(saved$md5, saved$case_id)
+  }
   actual <- read.csv(summary_file)
   stopifnot(identical(actual$case, expected$case), identical(actual$signal, expected$signal),
             isTRUE(all.equal(actual$gain, expected$gain, tolerance = 1e-7)),
-            seed != 20261130L || isTRUE(all.equal(actual, expected, tolerance = 1e-7)),
+            seed != 20261130L || isTRUE(all.equal(actual, expected[names(actual)], tolerance = 1e-7)),
             file.exists(file.path(out, "pilot_calibration.csv")))
   for (id in case_ids) {
     panel <- readRDS(file.path(input_dir, paste0(id, ".rds")))
     # Column-major, little-endian integer counts give the same fingerprint
     # across R serialization versions and compression libraries.
     checksum <- grid_count_checksum(panel$Y)
-    stopifnot(identical(panel$case_id, id), identical(panel$metadata$seed, seed),
+    stopifnot(identical(panel$case_id, id), panel$signal == expected$signal[expected$case == id],
+              identical(panel$metadata$seed, seed),
               identical(panel$metadata$final_noise_seed, actual$noise_seed[actual$case == id]),
-              identical(checksum, count_hashes$md5[count_hashes$case_id == id]),
+              identical(checksum, unname(count_hashes[id])),
               identical(panel$split, split_grid), identical(dim(panel$Y), c(1800L, 24L)),
               nrow(panel$pairs) == 576L,
               sum(rowSums(panel$truth_theta^2) > 0) == if (id == "null") 0L else 44L)
