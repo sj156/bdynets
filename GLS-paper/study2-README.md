@@ -40,13 +40,14 @@ R/package environment. Outputs default to `~/bdynets-results/study2-gls/` and
   constant-affinity GLS. Constant affinity remains the explicit comparator.
   Full fits use four chains, 15,000 iterations, 5,000 warm-up and `thin=1`,
   retaining 10,000 draws per chain.
-- **Competitors** fits PNAR(1), PNAR(2), sa-PGSS, STGCN and Graph WaveNet in
-  both subsections; Section 5.2 additionally fits validation-tuned Poisson lasso.
+- **Competitors** fits pooled PNAR, PNAR(1), PNAR(2), sa-PGSS, STGCN, Graph WaveNet
+  and validation-tuned Poisson lasso in both subsections. Select the added
+  methods individually with `--method=pooled-pnar` or `--method=lasso`.
   Both neural methods use the package trainer and the same zero floor for
   Poisson rates as the general rolling comparison.
 
 For 10 replicates, plan prints **110 condition panels**, **270 GLS fits** and
-**630 competitor fits**. GLSS reuses the Section 5.1 GLS fit. Each group has
+**770 competitor fits**. GLSS reuses the Section 5.1 GLS fit. Each group has
 20 scheduling tasks, one replicate and subsection per task. With 12 available
 cores, GLS runs up to three tasks, each with four chain workers; competitors
 runs up to 12 tasks with one compute worker each. Methods within each task run

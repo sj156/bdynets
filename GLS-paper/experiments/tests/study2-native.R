@@ -10,8 +10,10 @@ cfg <- s2_options("gls", entry, character())
 tasks <- s2_tasks(cfg)
 stopifnot(nrow(tasks) == 20L, sum(tasks$cases) == 110L, sum(tasks$jobs) == 270L)
 other <- s2_options("competitors", entry, character())
-stopifnot(sum(s2_tasks(other)$jobs) == 630L, identical(cfg$data_root, other$data_root),
+stopifnot(sum(s2_tasks(other)$jobs) == 770L, identical(cfg$data_root, other$data_root),
           cfg$output != other$output, !dir.exists(file.path(tempdir(), "uncreated-plan")))
+for (study in c("signal", "paired")) stopifnot(setequal(s2_methods("competitors", study),
+  c("pooled-pnar", "pnar1", "pnar2", "sa-pgss", "stgcn", "graph-wavenet", "lasso")))
 for (cores in c(1L, 2L, 3L, 4L, 5L, 7L, 12L)) {
   cfg$cores <- cores; cap <- s2_capacity(cfg, nrow(tasks))
   stopifnot(cap$per == min(4L, cap$budget),
@@ -116,6 +118,8 @@ design$affinity_features <- getFromNamespace(".gls_study_make_graph_laplace_feat
   design$graph, design$pairs, cfg$graph_laplace_rho0, cfg$affinity_feature_tolerance)
 sim <- bdynets::gls_simulate_grid(.1, design, cfg)
 results <- list()
+for (study in c("signal", "paired")) stopifnot(setequal(s2_methods("competitors", study),
+  c("pooled-pnar", "pnar1", "pnar2", "sa-pgss", "stgcn", "graph-wavenet", "lasso")))
 for (cores in 1:2) {
   out <- file.path(tmp, paste0("chain-", cores)); dir.create(out)
   Sys.setenv(GLS_GRID_WORKERS_PER_RUN = as.character(cores))

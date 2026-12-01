@@ -42,7 +42,7 @@ s2_options <- function(group, entry, args) {
     if (!grepl("^(/|[A-Za-z]:[/\\\\])", path)) stop("Use absolute output and data paths.")
   if (group != "competitors" && config$methods != "all") stop("--method is for the competitors script.")
   if (config$methods != "all" && any(!strsplit(config$methods, ",", fixed = TRUE)[[1L]] %in%
-      c("pnar1", "pnar2", "sa-pgss", "stgcn", "graph-wavenet", "lasso"))) stop("Unknown competitor.")
+      s2_methods("competitors", "signal"))) stop("Unknown competitor.")
   config
 }
 s2_cases <- function(study, profile = "full") {
@@ -53,7 +53,7 @@ s2_cases <- function(study, profile = "full") {
 s2_methods <- function(group, study) {
   if (group == "gls") return(if (study == "signal") "gls" else
     c("static_physical", "dynamic_physical", "dynamic_constant"))
-  c("pnar1", "pnar2", "sa-pgss", "stgcn", "graph-wavenet", if (study == "paired") "lasso")
+  c("pnar1", "pnar2", "sa-pgss", "stgcn", "graph-wavenet", "lasso", "pooled-pnar")
 }
 s2_selected <- function(config, study) {
   methods <- s2_methods(config$group, study)
