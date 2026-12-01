@@ -55,4 +55,4 @@ s2_selected <- function(config, study) {
   methods <- s2_methods(config$group, study)
   if (config$methods == "all") methods else intersect(methods, strsplit(config$methods, ",", fixed = TRUE)[[1L]])
 }
-s2_folder <- function(root, rep, study) file.path(root, sprintf("rep-%03d", rep), study)
+s2_folder <- function(root, rep, study) file.path(root, "rolling-half", sprintf("rep-%03d", rep), study)
