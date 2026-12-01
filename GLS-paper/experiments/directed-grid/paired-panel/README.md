@@ -33,10 +33,14 @@ Rscript GLS-paper/experiments/directed-grid/paired-panel/run.R full
 
 The full run writes beneath `output/panel_001_q010_q015/`. The eight input objects and
 the pilot-calibration table are generated before any fit. Methods run in
-sequence, with three parallel chains per GLS fit. Each chain runs for
-5,000 iterations, discards the first 4,000 and retains every subsequent
-draw. Keep the run directory in place to resume completed chains on rerun.
-The recorded results used R 4.6.1, bdynets 0.2.1 and glmnet 5.2. The current
+sequence, with four parallel chains per GLS fit. Each chain runs for
+15,000 iterations, discards the first 5,000 and retains every subsequent
+draw (`thin=1`), giving 10,000 retained draws per chain. Use a new run directory
+when changing settings; keep it in place to resume completed chains on rerun.
+Smoke fits retain three chains of 40 iterations with 20 warm-up iterations.
+The archived results used three chains of 5,000 iterations with 4,000 warm-up
+iterations, R 4.6.1, bdynets 0.2.1 and glmnet 5.2. They have not been rerun under
+the current longer sampling budget. The current
 generator checks all eight first-panel count matrices against the
 [two-strength fingerprints](first-panel-signals.csv). The four 0.10 conditions
 and the 0.15 mixed-dynamic condition retain the earlier design's counts.

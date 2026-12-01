@@ -24,7 +24,7 @@ s2_signal_fit <- function(simulation, design, control, draw_dir, chunk_size) {
     result
   }
   environment(worker) <- asNamespace("utils")
-  limit <- min(control$n_chains, as.integer(Sys.getenv("GLS_GRID_WORKERS_PER_RUN", "3")))
+  limit <- min(control$n_chains, as.integer(Sys.getenv("GLS_GRID_WORKERS_PER_RUN", as.character(control$n_chains))))
   cluster <- parallel::makePSOCKcluster(limit, outfile = file.path(directory, "chains.log"))
   on.exit(parallel::stopCluster(cluster))
   parallel::clusterCall(cluster, function(paths) { .libPaths(paths); NULL }, .libPaths())

@@ -1,4 +1,10 @@
-# Public scripts supply their fixed group; scientific defaults remain unchanged.
+# The standalone fitter and public drivers share the same sampling schedule.
+s4_chain_schedule <- function(profile) {
+  profile <- match.arg(profile,c("full","smoke"))
+  if(profile=="full") list(n_chains=4L,n_iter=15000L,burn_mcmc=5000L,thin=1L)
+  else list(n_chains=3L,n_iter=20L,burn_mcmc=10L,thin=1L)
+}
+# Public scripts supply their fixed group.
 s4_options <- function(group, entry, args) {
   if (any(!grepl("^--[a-z-]+=.+$", args))) stop("Use --option=value.")
   keys <- sub("^--([^=]+)=.*$", "\\1", args)

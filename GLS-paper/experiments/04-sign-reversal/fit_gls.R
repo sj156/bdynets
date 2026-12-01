@@ -4,12 +4,14 @@ args <- commandArgs(TRUE)
 stopifnot(length(args) %in% 2:3)
 file_arg <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value=TRUE))
 here <- dirname(normalizePath(gsub("~+~", " ", file_arg, fixed=TRUE)))
+source(file.path(here,"driver-options.R"))
 default_scripts <- file.path(here, "..", "directed-grid", "paired-panel", "scripts")
 scripts <- normalizePath(Sys.getenv("BDYNETS_GRID_SCRIPTS", default_scripts), winslash="/", mustWork=TRUE)
 source(file.path(scripts, "fit_panel.R"))
 data_path <- normalizePath(args[1L], winslash="/", mustWork=TRUE)
 type <- match.arg(args[2L], "dynamic")
 formal <- match.arg(if(length(args)==3L) args[3L] else "formal",c("formal","smoke"))=="formal"
+sampling <- s4_chain_schedule(if(formal) "full" else "smoke")
 folder <- file.path(dirname(data_path), if(formal) "methods" else "smoke-methods", paste0("gls-",type))
 dir.create(folder,recursive=TRUE,showWarnings=FALSE)
 lock <- filelock::lock(file.path(folder,"fit.lock"),timeout=0L)
@@ -27,9 +29,9 @@ if (is.na(rep_id)) rep_id <- 1L
 sampler_seed <- 927114L + (rep_id - 1L) * 1009L
 control <- bdynets::gls_study_control("full", seed=sampler_seed, factor_dim=1L, n_total=450L,
   train_fraction=2/3, validation_fraction=1/6, fitted_fourier_order=0L,
-  shrinkage_spec="learned_dictionary", graph_laplace_rho0=0.9, n_chains=3L,
-  parallel_chains=TRUE, n_iter=if(formal) 5000L else 20L,
-  burn_mcmc=if(formal) 4000L else 10L, thin=1L, progress_every=if(formal) 100L else 10L,
+  shrinkage_spec="learned_dictionary", graph_laplace_rho0=0.9, n_chains=sampling$n_chains,
+  parallel_chains=TRUE, n_iter=sampling$n_iter,
+  burn_mcmc=sampling$burn_mcmc, thin=sampling$thin, progress_every=if(formal) 100L else 10L,
   dss_validation_draws=if(formal) 150L else 9L, predictive_draws=if(formal) 600L else 12L,
   dss_max_draws=if(formal) 600L else 12L, dss_n_lambda=if(formal) 100L else 6L,
   dss_predictive_tolerance=.007)

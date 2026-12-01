@@ -12,10 +12,44 @@ stopifnot(nrow(tasks) == 20L, sum(tasks$cases) == 110L, sum(tasks$jobs) == 270L)
 other <- s2_options("competitors", entry, character())
 stopifnot(sum(s2_tasks(other)$jobs) == 630L, identical(cfg$data_root, other$data_root),
           cfg$output != other$output, !dir.exists(file.path(tempdir(), "uncreated-plan")))
-for (cores in c(1L, 2L, 5L, 12L)) {
+for (cores in c(1L, 2L, 3L, 4L, 5L, 7L, 12L)) {
   cfg$cores <- cores; cap <- s2_capacity(cfg, nrow(tasks))
-  stopifnot(cap$slots * cap$per <= cores, cap$slots * cap$per <= cap$detected)
+  stopifnot(cap$per == min(4L, cap$budget),
+            cap$slots * cap$per <= cores, cap$slots * cap$per <= cap$detected)
 }
+plan <- paste(capture.output(s2_plan(cfg, tasks, cap)), collapse = "\n")
+stopifnot(grepl("4 chains, 15000 iterations, 5000 warm-up, thin=1", plan, fixed = TRUE),
+          grepl("10000 retained draws per chain", plan, fixed = TRUE))
+smoke <- s2_options("gls", entry, c("--profile=smoke", "--study=signal"))
+stopifnot(s2_capacity(smoke, 1L)$per == 1L)
+smoke$studies <- "paired"; smoke_cap <- s2_capacity(smoke, 1L)
+stopifnot(smoke_cap$per == min(3L, smoke_cap$budget))
+cfg$action <- "data"
+stopifnot(s2_capacity(cfg, nrow(tasks))$per == 1L, s2_capacity(other, nrow(tasks))$per == 1L)
+# Full profiles and their scientific sensitivities retain 10,000 draws per chain.
+full <- bdynets::gls_study_control("full")
+stopifnot(full$n_chains == 4L, full$n_iter == 15000L, full$burn_mcmc == 5000L,
+          full$thin == 1L, (full$n_iter - full$burn_mcmc) / full$thin == 10000L)
+for (preset in c("graph_laplace_tau0025", "graph_laplace_tau0001")) {
+  fixed <- bdynets::gls_study_control("full", sensitivity = preset)
+  stopifnot(identical(fixed[c("n_chains", "n_iter", "burn_mcmc", "thin")],
+                      full[c("n_chains", "n_iter", "burn_mcmc", "thin")]))
+  for (profile in c("quick", "smoke")) {
+    historical <- bdynets::gls_study_control(profile, sensitivity = preset)
+    stopifnot(historical$n_iter == 4000L, historical$burn_mcmc == 2500L)
+  }
+}
+quick <- bdynets::gls_study_control("quick")
+smoke_control <- bdynets::gls_study_control("smoke")
+stopifnot(quick$n_chains == 3L, quick$n_iter == 300L, quick$burn_mcmc == 150L,
+          smoke_control$n_chains == 1L, smoke_control$n_iter == 14L, smoke_control$burn_mcmc == 7L)
+# Reusing frozen full inputs must not silently restore the old MCMC budget.
+signal_code <- new.env(parent = globalenv())
+sys.source(file.path(root, "experiments", "directed-grid", "signal-strength", "run_arms.R"),
+           envir = signal_code)
+old <- full; old$n_chains <- 3L; old$n_iter <- 5000L; old$burn_mcmc <- 4000L
+stopifnot(identical(signal_code$signal_fit_control(list(profile = "full", control = old)), full),
+          identical(signal_code$signal_fit_control(list(profile = "smoke", control = smoke_control)), smoke_control))
 bad <- function(expr) inherits(tryCatch({force(expr); NULL}, error = identity), "error")
 stopifnot(bad(s2_options("gls", entry, "--arm=both")), bad(s2_options("gls", entry, "--cores=0")),
           bad(s2_options("gls", entry, "--replicate=51")))

@@ -20,7 +20,12 @@ Plan prints task counts and CPU allocation; run executes. Use
 Study 4 now uses `tools/study4-gls.R`, `tools/study4-competitors.R` and
 `tools/study4-report.R`, with planning, inputs, scheduling, fitting and summaries
 in separate R files. The [run guide](../study4-README.md) preserves the four
-strengths, 50-replicate default, three-chain GLS and the native C++ PDP benchmark.
+strengths, 50-replicate default, four-chain GLS and the native C++ PDP benchmark.
+
+Full GLS fits in Studies 2, 3 and 4 use four chains of 15,000 iterations,
+including 5,000 warm-up iterations, with `thin=1`: 10,000 retained draws per
+chain. Their smoke profiles remain short execution checks. Use fresh result
+directories when moving from the previous chain settings.
 
 ## Shared options for Studies 1 and 3
 

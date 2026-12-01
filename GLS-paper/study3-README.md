@@ -48,7 +48,8 @@ Graph WaveNet fits with R torch fits; their software identities are distinct.
 
 The full profile keeps the existing design: **50 replicates × four conditions =
 200 panels**, with **400 GLS fits** and **600 competitor fits**. Each GLS fit
-has **four chains, 5,000 iterations, 4,000 warm-up and thin=1**. With 12
+has **four chains, 15,000 iterations, 5,000 warm-up and thin=1**: 10,000
+retained draws per chain and 40,000 per fit. With 12
 available cores, GLS processes up to three panels with four chain workers each;
 competitors processes up to 12 panels with one compute worker each. Methods
 within a panel run sequentially. BLAS, OpenMP and torch use one thread per
@@ -67,6 +68,8 @@ Repeat the same run command to resume committed MCMC checkpoints or reuse
 completed verified jobs. Settings, seeds, frozen inputs, code identities and
 scored artifacts are checked before reuse. The report collects the saved
 study; omit scenario, replicate and method selectors from its command.
+Use a fresh output root for this longer-chain configuration; old shorter-chain
+fits and checkpoints are not interchangeable with it.
 
 The entry scripts remain short. Shared planning and parallel queues live in
 [panel-schedule.R](experiments/panel-schedule.R); data generation and fit records

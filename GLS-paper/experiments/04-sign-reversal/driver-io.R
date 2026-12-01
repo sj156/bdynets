@@ -38,6 +38,7 @@ s4_stage <- function(config,case,method,work) {
     inputs=s4_hash(setNames(file.path(case,c("panel.rds","truth.rds")),c("panel.rds","truth.rds"))),
     torch=if(method=="graph-wavenet") s4_neural_code(config)$study1_torch_runtime(),
     glmnet=if(method %in% c("poisson-lasso","pdp")) as.character(utils::packageVersion("glmnet")))
+  if(method=="gls") identity$sampling <- s4_chain_schedule(config$profile)
   path <- file.path(folder,"job.rds")
   if(file.exists(path)) {
     old <- readRDS(path)

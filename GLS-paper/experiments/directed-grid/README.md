@@ -21,6 +21,10 @@ and summaries are native R. After both runs:
 Rscript GLS-paper/tools/study2-report.R
 ~~~
 
+Full GLS fits use four chains of 15,000 iterations, discard the first 5,000,
+and retain every subsequent draw (`thin=1`): 10,000 draws per chain. With
+12 cores the GLS driver runs up to three tasks with four chain workers each.
+
 ## Signal strength and predictive benchmarking
 
 Section 5.1 uses signals 0, 0.10 and 0.15. The rank-one generating factor
@@ -32,7 +36,8 @@ DSS selects the smallest support within 0.7% of continuous GLS validation devian
 
 Add `--study=signal` to both R commands to select this subsection.
 The [archived forecast table](signal-strength/paper-scores.csv) used an earlier
-single panel at 0, 0.10 and 0.20, distinct from the current design.
+single panel at 0, 0.10 and 0.20, distinct from the current design. It retains
+its original sampling budget and is not a result from the current longer runs.
 
 ## Propagation distance and coefficient dynamics
 
@@ -50,7 +55,8 @@ Select this subsection with `--study=paired`.
 
 The [paired-panel guide](paired-panel/README.md) documents generators and
 historical one-panel outputs. The archive has six conditions, including a
-stronger mixed-dynamic case at 0.20, and remains available for historical figures:
+stronger mixed-dynamic case at 0.20, and retains its original sampling budget.
+It remains available for historical figures:
 
 ~~~sh
 Rscript GLS-paper/experiments/directed-grid/paired-panel/run.R report
