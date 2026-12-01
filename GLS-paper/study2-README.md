@@ -104,16 +104,22 @@ selection used for fitting.
 | Output | Contents |
 | --- | --- |
 | `jobs.csv`, `failures.csv`, `generation.csv` | Completion, failures and generation attempts. Incomplete studies stop before publishing averages. |
-| `forecast_by_replicate.csv`, `forecast_summary.csv` | Test Poisson deviance, count MAE, intensity RMSE, replicate mean, SD and MCSE. |
-| `paired_by_replicate.csv`, `paired_summary.csv` | Method-minus-GLS in 5.1; method-minus-dynamic-physical-GLS in 5.2. Negative differences favor the named method. |
+| `forecast_by_replicate.csv`, `forecast_summary.csv` | Five primary count forecast metrics, plus test Poisson deviance and latent-intensity RMSE as secondary diagnostics. Replicate mean, SD and MCSE. |
+| `paired_by_replicate.csv`, `paired_summary.csv` | Method-minus-GLS in 5.1; method-minus-dynamic-physical-GLS in 5.2. Negative differences favor the named method for errors and log loss. Compare coverage to 0.95 and width at similar coverage. |
 | `recovery_by_replicate.csv`, `recovery_summary.csv` | Section 5.2 relationship and trajectory recovery. |
 | `path_by_replicate.csv`, `chain_jaccard_by_replicate.csv`, `chains_by_replicate.csv`, `diagnostics_by_replicate.csv` | Validation paths, support agreement, chain estimates, split Rhat and ESS. |
 
 Section 5.1 uses the 0.7% validation-deviance DSS rule. Section 5.2 uses the
 paired one-standard-error rule, retaining continuous and 0.7% sensitivity scores
-in each fit's scores.csv. PNAR and lasso supply Poisson predictive medians for
-Section 5.2 count MAE; neural models supply point forecasts. No predictive
-intervals or coverage are added to neural point forecasts. Replicate MCSE
+in each fit's scores.csv. All five metrics use the same rolling one-step test link counts, including zeros.
+Count MAE and count RMSE score the reported mean or neural point forecast.
+Coverage is the fraction inside the inclusive 2.5% and 97.5% predictive count
+quantiles; width is their mean difference in counts. Mean negative log predictive
+probability scores the marginal count mass in nats. GLS/GLSS and sa-PGSS use
+predictive mixtures; PNAR, lasso and both neural methods use plug-in Poisson
+rates. A zero mass gives infinite loss. Older unavailable scores appear as NA.
+The paired-panel median-based MAE remains available as legacy_count_MAE.
+Replicate MCSE
 measures between-panel variation; retain within-fit MCMC diagnostics separately.
 
 ## Code layout

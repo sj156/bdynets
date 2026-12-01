@@ -2,6 +2,7 @@
 grid_score_fit <- function(input, stored_fit, here) {
   tools_env <- new.env(parent = globalenv())
   source_local <- function(p) sys.source(p, envir = tools_env)
+  source_local(file.path(here, "..", "..", "..", "study2", "metrics.R"))
   source_local(file.path(here, "grid_recovery.R"))
   source_local(file.path(here, "grid_forecast.R"))
   source_local(file.path(here, "study_rank_one.R"))
@@ -105,7 +106,8 @@ grid_score_fit <- function(input, stored_fit, here) {
       all <- predict(path$D[,j])
       lam <- all[test_pos,,,drop=FALSE]
       mu <- rowMeans(lam, dims = 2L)
-      predictions[[as.character(j)]] <- list(mu = mu, median = tools_env$predictive_medians(lam))
+      predictions[[as.character(j)]] <- c(list(mu = mu, median = tools_env$predictive_medians(lam)),
+        bdynets::gls_poisson_mixture_forecast(lam, ytest, seed = test_seed))
       rm(all, lam)
     }
     predictions <- setNames(predictions[as.character(decision)], names(decision))
@@ -132,11 +134,12 @@ grid_score_fit <- function(input, stored_fit, here) {
   scores <- do.call(rbind, lapply(names(predictions), function(name) {
     p <- predictions[[name]]
     data.frame(summary = name, test_deviance = mean(time_deviance[,name]),
-      count_MAE = mean(abs(ytest-p$median)),
+      tools_env$s2_forecast_metrics(ytest, utils::modifyList(p, list(mean = p$mu))),
+      legacy_count_MAE = mean(abs(ytest-p$median)),
       intensity_RMSE = sqrt(mean((p$mu-input$truth_lambda[te,,drop=FALSE])^2)),
       retained_pairs = sum(selections[[name]]))
   }))
-  stopifnot(all(is.finite(as.matrix(scores[,-1]))))
+  stopifnot(all(is.finite(as.matrix(scores[setdiff(names(scores), c("summary", "mean_neg_log_prob"))]))))
   estimates <- tools_env$grid_training_estimate(fit, length(tr))
   recovery <- tools_env$grid_recovery(input, estimates, scales, selections)
   result <- c(list(scores = scores, path = path_table, predictions = predictions,
@@ -155,10 +158,13 @@ if (sys.nframe() == 0L) {
   input_md5 <- unname(tools::md5sum(args[1L]))
   fit_md5 <- unname(tools::md5sum(args[2L]))
   stopifnot(!is.na(input_md5), !is.na(fit_md5))
-  if (file.exists(args[3L])) {
+  cached <- file.exists(args[3L])
+  if (cached) {
     result <- readRDS(args[3L])
     stopifnot(identical(result$input_md5, input_md5), identical(result$fit_md5, fit_md5))
-  } else {
+    cached <- "mean_neg_log_prob" %in% names(result$scores)
+  }
+  if (!cached) {
     stored_fit <- readRDS(args[2L])
     stopifnot(identical(stored_fit$input_md5, input_md5))
     start <- Sys.time()
@@ -170,7 +176,7 @@ if (sys.nframe() == 0L) {
   for (name in c("scores", "recovery", "pair_recovery", "path", "chain_jaccard", "chains", "diagnostics"))
     if (!is.null(result[[name]])) write.csv(result[[name]], file.path(dirname(args[3L]),
       paste0(name, ".csv")), row.names = FALSE, na = "")
-  if (!file.exists(args[3L])) {
+  if (!cached) {
     tmp <- tempfile(".grid-score-", tmpdir = dirname(args[3L]))
     saveRDS(result, tmp)
     if (!file.rename(tmp, args[3L])) stop("Could not publish score")

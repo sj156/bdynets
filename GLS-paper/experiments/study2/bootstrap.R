@@ -2,7 +2,7 @@
 s2_main <- function(group, entry, args) {
   here <- file.path(dirname(dirname(entry)), "experiments", "study2")
   env <- environment(s2_main)
-  for (name in c("cli.R", "io.R", "data.R", "schedule.R", "report.R", "signal-fit.R", paste0(group, ".R")))
+  for (name in c("metrics.R", "cli.R", "io.R", "data.R", "schedule.R", "report.R", "signal-fit.R", paste0(group, ".R")))
     if (file.exists(file.path(here, name))) sys.source(file.path(here, name), envir = env)
   task_arg <- args[startsWith(args, "--task=")]
   if (length(task_arg)) {
