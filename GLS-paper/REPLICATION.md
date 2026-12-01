@@ -27,10 +27,16 @@ setup_gls_environment()
 ```
 
 For the 50-replicate comparisons, see the guides to [graph error](study1-README.md),
-[coefficient recovery](study2-README.md) and [upstream surges](study3-README.md).
+[both directed-grid subsections](study2-README.md) and [upstream surges](study3-README.md).
 The manuscript's directed-grid simulation includes a signal-strength comparison and a paired distance-by-dynamics comparison. [Shared guide and result tables](experiments/directed-grid/README.md)
 
 ## Directed-grid simulation
+
+For independent GLS and benchmark arms across 50 repetitions of both manuscript
+subsections, use the [unified Study 2 guide](study2-README.md). It uses frozen
+panels, learned Graph-Laplace physical affinity and parallel replicate workers.
+The commands below retain the single-panel workflows.
+
 
 ### Signal strength and predictive benchmarking
 

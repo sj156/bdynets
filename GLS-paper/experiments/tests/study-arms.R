@@ -1,4 +1,5 @@
-# Shared-panel contract for all six public study arms (small real R fits).
+# Shared-panel contract for the Study 1 and 3 arms (small real R fits).
+# Unified Study 2 arm concurrency is covered in directed-grid/tests/test_split_arms.py.
 script <- sub("^--file=","",grep("^--file=",commandArgs(FALSE),value=TRUE))
 if (!file.exists(script)) script <- gsub("~+~"," ",script,fixed=TRUE)
 src <- dirname(dirname(normalizePath(script)))
@@ -40,10 +41,9 @@ check_study_arms <- function() {
             identical(experiment_catalog[[3L]]$methods, c("gls-own","gls","pnar","sa-pgss","graph-wavenet")))
   cases <- c("T100-error0","mixed-dynamic","local-on-transmit-on")
   competitors <- c("pooled-pnar","poisson-lasso","pnar")
-  for (i in seq_along(cases)) {
-    # Study 2 uses a separate frozen-panel directory for both arms.
-    data_parent <- if (i==2L) file.path(tmp,"frozen counts") else tmp
-    data_option <- if (i==2L) paste0("--data-root=",data_parent) else character()
+  for (i in c(1L, 3L)) {
+    data_parent <- tmp
+    data_option <- character()
     case_root <- file.path(tmp,study_cases[i])
     panels_root <- file.path(data_parent,study_cases[i])
     scenario <- paste0("--scenario=",cases[i])
@@ -65,7 +65,7 @@ check_study_arms <- function() {
               identical(unname(tools::md5sum(file.path(panels_root,paths$path))),paths$panel_md5))
     cli(gls,"--action=run",scenario,paste0("--method=",competitors[i]),error="Choose from")
     cli(competitor,"--action=run",scenario,"--method=gls",error="Choose from")
-    gls_methods <- if (i == 2L) c("gls", "gls-static") else "gls"
+    gls_methods <- "gls"
     log <- cli(gls, "--action=run", scenario, paste0("--method=", paste(gls_methods, collapse=",")))
     stopifnot(!any(grepl("ETA remaining|coefficient blocks accepted:", log)))
     rep_dir <- file.path(case_root, dirname(paths$path[1]))
@@ -83,10 +83,6 @@ check_study_arms <- function() {
       pids <- vapply(fit$chains, "[[", integer(1), "worker_pid")
       stopifnot(length(unique(pids)) == 4L)
     }
-    if (i == 2L) {
-      static <- readRDS(file.path(rep_dir, "gls-static", "static-draws.rds"))
-      stopifnot(identical(vapply(static$chains, "[[", integer(1), "chain_id"), 1:4))
-    }
     comparison_methods <- if (i == 1L) c("pooled-pnar","pnar1","pnar2","poisson-lasso","sa-pgss") else competitors[i]
     cli(competitor,"--action=run",scenario,paste0("--method=",paste(comparison_methods,collapse=",")))
     for (method in c(gls_methods,comparison_methods)) {
@@ -100,7 +96,6 @@ check_study_arms <- function() {
                   "study1-benchmarks.R" %in% names(job$identity$external$files))
       }
     }
-    if (i==2L) stopifnot(!any(file.exists(file.path(case_root,paths$path))))
     input_hashes <- tools::md5sum(file.path(panels_root,paths$path))
     cli(competitor,"--action=report")
     stopifnot(file.exists(file.path(tmp,"reports", paste0(study_cases[i], ".html"))),
@@ -123,4 +118,4 @@ check_study_arms <- function() {
   }
 }
 check_study_arms()
-cat("Six arm entry points, panel sharing, pairing, provenance and schedules passed.\n")
+cat("Study 1 and 3 arm entry points, panel sharing, pairing, provenance and schedules passed.\n")

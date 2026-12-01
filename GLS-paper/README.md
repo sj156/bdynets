@@ -64,13 +64,13 @@ The study guides give full-run commands. The linked reports include smoke runs a
 | Case | Scientific question | Walkthrough | Rendered example |
 | --- | --- | --- | --- |
 | [1. Error in the supplied graph](study1-README.md) | How does forecast or recovery loss change when a known fraction of true PNAR edges is rewired? | [Rmd](reports/01-graph-error.Rmd) | [HTML](reports/01-graph-error.html) |
-| [2. Directed grid, two manuscript subsections](experiments/directed-grid/README.md) | How does signal strength affect forecasting, and how do distance and time variation affect recovery? | [Multi-panel guide](study2-README.md) · [Rmd](reports/02-sparse-grid.Rmd) | [Multi-panel smoke report](reports/02-sparse-grid.html) |
+| [2. Directed grid, two manuscript subsections](experiments/directed-grid/README.md) | How does signal strength affect forecasting, and how do distance and time variation affect recovery? | [50-replicate GLS and benchmark arms](study2-README.md) · [Archived protocol Rmd](reports/02-sparse-grid.Rmd) | [Archived protocol smoke report](reports/02-sparse-grid.html) |
 | [3. Upstream surges](study3-README.md) | Does the first observation of an upstream event improve the next downstream forecast when propagation is present? | [Rmd](reports/03-surges.Rmd) | [Full-size paired pilot](experiments/03-surges/reference/pilot-001/report.html) · [Smoke report](reports/03-surges.html) |
 | [4. Sign reversal](experiments/04-sign-reversal/README.md) | Can GLS recover a reversal and retain predictive accuracy after edge selection? | [Study driver](experiments/04-sign-reversal/run_study.py) | [Forecasts](experiments/04-sign-reversal/reference/pilot-001/figures/GLS-sign-reversal-forecasts.pdf) · [Edge recovery](experiments/04-sign-reversal/reference/pilot-001/figures/GLS-sign-reversal-pilot.pdf) |
 | Divvy | Forecast departures on six training-selected origin–destination links during the bundled Chicago day | [Rmd](reports/divvy.Rmd) | [HTML](reports/divvy.html) |
 | PeMS | Forecast five-minute flow at four adjacent US-101 northbound stations during the bundled California day | [Rmd](reports/pems.Rmd) | [HTML](reports/pems.html) |
 
-For Studies 1–3, generate panels once, fit both arms on the same panels, then render the joint report. See the [shared driver options and output files](experiments/README.md).
+For Study 2, the [unified run guide](study2-README.md) runs manuscript Sections 5.1 and 5.2 with independent GLS and benchmark arms, shared frozen panels and parallel replicate workers. For Studies 1 and 3, generate panels once, fit both arms and render the joint report. See the [driver options and output files](experiments/README.md).
 
 ## Run the applications
 

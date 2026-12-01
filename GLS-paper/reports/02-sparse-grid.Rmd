@@ -1,5 +1,5 @@
 ---
-title: "Recovering time-varying directed effects"
+title: "Archived RMS-target grid protocol"
 params:
   results: ""
 output:
@@ -10,6 +10,10 @@ output:
     mathjax: null
     self_contained: true
 ---
+
+This archived report reads the historical RMS-target protocol. The current
+[Study 2 guide](../study2-README.md) uses the two manuscript subsections and
+separate GLS and benchmark arms.
 
 A directed road grid supplies known lag coefficients and a broad candidate dictionary. The design crosses the location of the active sources with static or dynamic coefficients. The continuous GLS fit and its validation-selected DSS projection share a posterior.
 

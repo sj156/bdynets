@@ -3,13 +3,21 @@
 | Study | Run guide |
 | --- | --- |
 | 1. Graph error | [Recover incoming neighbors under map error](../study1-README.md) |
-| 2. Directed grid | [Run the multi-panel protocol](../study2-README.md) or [reproduce both manuscript subsections](directed-grid/README.md) |
+| 2. Directed grid | [Run manuscript Sections 5.1 and 5.2 with separate GLS and benchmark arms](../study2-README.md) |
 | 3. Upstream surges | [Compare forecasts after surge onset](../study3-README.md) |
 | 4. Sign reversal | [Generate panels, fit models and collect results with the Study 4 driver](04-sign-reversal/README.md) |
 
-## Shared options for Studies 1–3
+## Study 2 — the two manuscript subsections
 
-Run from the repository root. Each study has a GLS driver and a competitor driver. Both print a plan when called without arguments.
+Study 2 delegates to `directed-grid/run_replicates.py`. It has separate GLS and
+benchmark arms on shared frozen inputs, parallel replicates, and joint CSV
+summaries. Use `--study=both|signal|paired` in the R wrappers or the corresponding
+Python options. Follow the [Study 2 guide](../study2-README.md) for installation,
+50-replicate commands and output paths.
+
+## Shared options for Studies 1 and 3
+
+Run from the repository root. Studies 1 and 3 each have a GLS driver and a competitor driver. Both print a plan when called without arguments.
 
 1. Generate panels once with `--action=data`.
 2. Run each arm with `--action=run` on the same panels, in either order.
@@ -25,7 +33,7 @@ Use the same `--output` throughout. To reuse frozen panels in a new run director
 | `--cores` | Budget workers across panels and chains. Divide available cores across simultaneous jobs. |
 | `--chunk-size`, `--checkpoint-every` | Set retained draws per chunk and MCMC iterations between checkpoints. Repeat an interrupted fit with matching options to resume. |
 
-## Results for Studies 1–3
+## Results for Studies 1 and 3
 
 | File | Contents |
 | --- | --- |
@@ -37,4 +45,4 @@ Use the same `--output` throughout. To reuse frozen panels in a new run director
 
 Check the number of matched panels and nonfinite differences before interpreting a comparison. Empty windows and undefined precision or recall yield missing scores. Each fit directory also contains validation paths and MCMC diagnostics.
 
-Dynamic GLS reports continuous forecasts and two sparse selections. DSS takes the smallest graph within one paired block standard error of the validation minimum. The tolerance rule takes the smallest graph within 0.7% of continuous validation deviance. Forecasts are sequential and one step ahead. For the replicated grid, `support-path.csv` scores the frozen candidate graphs on the test window after validation selection.
+Dynamic GLS reports continuous forecasts and two sparse selections. DSS takes the smallest graph within one paired block standard error of the validation minimum. The tolerance rule takes the smallest graph within 0.7% of continuous validation deviance. Forecasts are sequential and one step ahead. Study 2 saves its forecast and recovery tables by replicate under `summaries/rep-001-050/` as described in its run guide.
