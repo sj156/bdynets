@@ -1,6 +1,6 @@
 # Study 4 · Recovery after a sign reversal
 
-Can full-edge GLS recover interactions that reverse sign? How many edges can GLSS remove while preserving the reversal and one-step forecast accuracy? The archive contains one independent panel at each of four signal strengths. The driver can generate and evaluate up to 100 independent panels per strength.
+Can full-edge GLS recover interactions that reverse sign? How many edges can GLSS remove while preserving the reversal and one-step forecast accuracy? The formal design uses 50 independent panels at each of four strengths (0.15, 0.20, 0.25 and 0.30), for 200 panels. The pilot archive contains the first panel at each strength. An explicit upper bound of up to 100 replicates per strength is supported.
 
 ## Pilot results
 
@@ -55,28 +55,34 @@ First-time data generation and benchmarking fetch checksum-verified sources for 
 
 ## Run from the repository root
 
-Print the 100-replicate plan using Python alone. This action reports the workload without starting a fit. Omitting the range selects replicate 1.
+Print the formal plan using Python alone. The default range is 1–50, for 200 panels, 600 GLS chains and 1,400 panel-by-method forecast scores. To run a single replicate, pass `--first 1 --last 1`.
 
 ```sh
-python3 GLS-paper/experiments/04-sign-reversal/run_study.py plan \
-  --output results/sign-reversal --first 1 --last 100 --jobs 2 --device cpu
+STUDY=GLS-paper/experiments/04-sign-reversal
+OUT=results/sign-reversal
+python3 "$STUDY/run_study.py" plan --parallel-reps 3 --jobs 1
 ```
 
-To fit and score one independent panel at each of the four strengths, run the following. The same command with `--last 100` runs 400 panels and 1,200 GLS chains. The full workflow includes the computationally intensive PDP benchmark. With `--jobs 2` up to two GLS panels run concurrently, each with three chain workers.
+For a new run, the following command fits and scores all 50 replicates, including the structural PDP benchmark. The example uses three concurrent replicates and one strength at a time within each replicate, for at most nine simultaneous GLS chains. Use `--parallel-reps 1` for a three-chain budget.
 
 ```sh
-python3 GLS-paper/experiments/04-sign-reversal/run_study.py all \
-  --output results/sign-reversal --first 1 --last 1 --jobs 2 --device cpu
+python3 "$STUDY/run_study.py" all --output "$OUT" --parallel-reps 3 --jobs 1 --device cpu
 ```
 
-Use `--parallel-reps` to run independent replicates together. For example, `--first 1 --last 20 --parallel-reps 3 --jobs 1 --device cuda` runs up to three replicates, one strength at a time within each replicate, for at most nine simultaneous GLS chains. Graph WaveNet uses the shared device one replicate at a time. The default is one replicate at a time.
+**Continuing after 20 completed replicates.** Set `OUT` to the existing directory containing `rep-001/` through `rep-020/`. This adds 30 replicates (120 panels and 360 chains). Use the same fitting code, R packages and Graph WaveNet device as in the first 20. The example below uses CUDA. Graph WaveNet runs one replicate at a time on the shared device. The last command reads results for all 50 replicates.
 
-For a staged 100-replicate run, use the same output directory and bounds in each command. The shell function below includes the shared options. `score` requires results from both fitting stages. `summary` reads completed panel scores and does not refit models.
+```sh
+python3 "$STUDY/run_study.py" all --output "$OUT" --first 21 --last 50 \
+  --parallel-reps 3 --jobs 1 --device cuda
+python3 "$STUDY/run_study.py" summary --output "$OUT" --first 1 --last 50
+```
+
+For a staged 50-replicate run, use the same output directory and bounds in each command. The shell function below includes the shared options. `score` requires results from both fitting stages. `summary` reads completed panel scores and does not refit models.
 
 ```sh
 study4() {
   python3 GLS-paper/experiments/04-sign-reversal/run_study.py "$1" \
-    --output results/sign-reversal --first 1 --last 100 --jobs 2 --device cpu
+    --output "$OUT" --first 1 --last 50 --jobs 2 --device cpu
 }
 study4 data
 study4 gls
@@ -88,17 +94,17 @@ study4 summary
 ## Outputs and figures
 
 To reproduce the manuscript's structural recovery table for full GLS and GLSS
-from 20 completed replicates, run the following from the repository root.
+from all 50 completed replicates, run the following from the repository root.
 The CSV gives means and sample standard deviations in percent for each strength
-and across all 80 panels. Self-lags are excluded.
+and across all 200 panels. Self-lags are excluded.
 
 ```sh
 Rscript --vanilla GLS-paper/experiments/04-sign-reversal/plot_structure_replicates.R \
-  results/sign-reversal 1 20 results/sign-reversal/structural-recovery.csv
+  "$OUT" 1 50 "$OUT/summary/rep-001-050/structural-recovery.csv"
 ```
 
 - Each replicate directory such as `results/sign-reversal/rep-001/` contains `panels.csv`, the four `rho-NNN/` directories and `paper-evaluation/forecasts.csv`. Each strength directory holds the frozen panel, truth, model outputs and fit logs.
-- The 100-replicate summary is written to `results/sign-reversal/summary/rep-001-100/`. It contains `panel-scores.csv` with one row per replicate, strength and method, and `distribution.csv` with group sizes, means, standard deviations, Monte Carlo standard errors and quartiles. Two figures show the raw test MAE and Poisson deviance across independent panels, with a separate scale for each strength and metric. `forecast-boxplots.pdf` labels the methods beside horizontal boxes. `forecast-boxplots-by-method.pdf` uses vertical boxes and a shared color legend in the same left-to-right order as the seven methods in each panel. A single replicate appears as a point. [Summary script](summarize_replicates.R)
+- The formal forecast summary is written to `$OUT/summary/rep-001-050/`. It contains `panel-scores.csv` with one row per replicate, strength and method, and `distribution.csv` with group sizes, means, standard deviations, Monte Carlo standard errors and quartiles. Two figures show the raw test MAE and Poisson deviance across independent panels, with a separate scale for each strength and metric. `forecast-boxplots.pdf` labels the methods beside horizontal boxes. `forecast-boxplots-by-method.pdf` uses vertical boxes and a shared color legend in the same left-to-right order as the seven methods in each panel. A single replicate appears as a point. [Summary script](summarize_replicates.R)
 - The archive includes the four frozen pilot panels and compact scoring inputs. Redraw both pilot figures and summarize the archived scores with the following commands. These commands need R and skip model fitting.
 
 ```sh
