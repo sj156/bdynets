@@ -22,7 +22,7 @@ The grid generator calibrates the lag contribution on separate pilot counts. If 
 
 ## Shared synthetic datasets
 
-The GLS arm fits graph-informed, static and constant-affinity GLS. The competitor arm fits the all-pairs Poisson lasso. Both arms read the same saved counts and chronological split for each condition and replicate. The full study uses 50 independent replicates per condition.
+The GLS arm fits graph-informed, static and constant-affinity GLS. The competitor arm fits pooled PNAR, PNAR(1), PNAR(2), all-pairs Poisson lasso, sa-PGSS, STGCN and Graph WaveNet. Both arms read the same saved counts and chronological split for each condition and replicate. The full study uses 50 independent replicates per condition.
 
 **Data in this report.** Profile **`r x$config$profile`**, `r length(unique(x$jobs$scenario))` condition(s), `r length(unique(x$jobs$replicate))` distinct scheduled replicate ID(s). `r if (x$config$profile == "smoke") "The displayed values are from a short execution check." else "The paired comparisons below use the available matched replicates."`
 
