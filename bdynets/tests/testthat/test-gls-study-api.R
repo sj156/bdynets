@@ -100,9 +100,9 @@ test_that("tau 0.001 sensitivity preset preserves the full-run schedule", {
 
   expect_identical(control$shrinkage_spec, "graph_laplace_fixed_tau")
   expect_equal(control$fixed_tau, 0.001)
-  expect_identical(control$n_iter, 4000L)
-  expect_identical(control$burn_mcmc, 2500L)
-  expect_identical(control$n_chains, 3L)
+  full <- gls_study_control("full")
+  schedule <- c("n_iter", "burn_mcmc", "n_chains")
+  expect_identical(control[schedule], full[schedule])
   expect_equal(control$dss_predictive_tolerance, 0.01)
   expect_identical(control$dss_path_eval_stride, 1L)
 })
