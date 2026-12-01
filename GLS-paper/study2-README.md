@@ -44,7 +44,7 @@ lasso jobs. The condition names are `seasonal-null`, `local-static`,
 RESULTS="$PWD/GLS-paper/results/study2-50-graph-laplace"
 
 Rscript GLS-paper/tools/study2-gls.R \
-  --action=data --profile=full --replicate=1:50 \
+  --action=data --cores=12 --profile=full --replicate=1:50 \
   --output="$RESULTS"
 ```
 
@@ -59,16 +59,19 @@ RESULTS="$PWD/GLS-paper/results/study2-50-graph-laplace"
 
 Rscript GLS-paper/tools/study2-gls.R \
   --action=run --profile=full --replicate=1:50 \
-  --method=gls,gls-static,gls-flat --cores=4 \
+  --method=gls,gls-static,gls-flat --cores=12 \
   --output="$RESULTS"
 ```
 
 Each MCMC fit has four chains with 5,000 iterations per chain, including
 4,000 warmup iterations and thinning 1. Each chain retains 1,000 draws.
-At most four chains run concurrently, bounded by the available physical
-cores. Use `--cores=2` to run two chains at a time. Study 2 processes
-panels and methods in sequence within an invocation. Its `--cores` option
-budgets chain workers.
+Each invocation defaults to 12 cores, capped by the detected allocation.
+With 12 available cores, GLS fits three panels concurrently with four chain
+workers per panel. Each panel runs its selected methods in sequence. Panel
+generation and Poisson lasso can each process up to 12 panels concurrently.
+Use `--cores=1` for a serial run. Divide the core budget between arms if
+both run on the same machine. Use `--action=plan` on either fitting command
+to inspect its schedule before starting.
 
 The Graph-Laplace score is calculated on the undirected edge-incidence graph
 of the 24 directed road links. With adjacency `A` and degree matrix `D`,
@@ -91,7 +94,7 @@ RESULTS="$PWD/GLS-paper/results/study2-50-graph-laplace"
 
 Rscript GLS-paper/tools/study2-competitors.R \
   --action=run --profile=full --replicate=1:50 \
-  --method=poisson-lasso --output="$RESULTS"
+  --method=poisson-lasso --cores=12 --output="$RESULTS"
 ```
 
 The arms save method-specific jobs and can be rerun independently.
