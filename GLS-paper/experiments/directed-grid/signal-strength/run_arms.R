@@ -13,8 +13,7 @@ read_signal_panel <- function(folder, seed, profile="full") {
   saved <- readRDS(file.path(folder,"inputs","panels.rds"))
   stopifnot(identical(saved$control$seed,as.integer(seed)),
     identical(saved$profile,profile))
-  half <- saved$control$n_total %/% 2L
-  expected_test <- seq.int(half + 1L, saved$control$n_total)
+  expected_test <- bdynets::rolling_half_split(saved$control$n_total)$test
   if (!all(vapply(saved$views, function(v) identical(v$split$test, expected_test), logical(1))))
     stop("Frozen signal inputs use an earlier test split. Generate revised inputs in a fresh directory.")
   saved
@@ -30,12 +29,11 @@ prepare_signal_panel <- function(folder, seed, profile="full") {
   cfg <- bdynets::gls_study_control(profile,seed=as.integer(seed))
   if (profile=="full" && !identical(cfg$signal_grid,c(0,0.10,0.15)))
     stop("Reinstall bdynets from this checkout to use the manuscript signal grid 0, 0.10, 0.15.")
-  half <- cfg$n_total %/% 2L
-  nval <- max(1L, half %/% 5L)
-  cfg$train_fraction <- (half - nval) / cfg$n_total
-  cfg$validation_fraction <- nval / cfg$n_total
+  split <- bdynets::rolling_half_split(cfg$n_total)
+  cfg$train_fraction <- length(split$train) / cfg$n_total
+  cfg$validation_fraction <- length(split$validation) / cfg$n_total
   design <- bdynets::gls_study_design(cfg)
-  split <- study_fun("split")(cfg)
+  stopifnot(isTRUE(all.equal(study_fun("split")(cfg), split)))
   Q <- study_fun("fourier_design")(cfg$n_total,cfg$season_period,cfg$fitted_fourier_order)
   views <- lapply(cfg$signal_grid, function(q)
     list(simulation=bdynets::gls_simulate_grid(q,design,cfg),split=split,covariates=Q))
@@ -100,21 +98,20 @@ fit_signal_gls <- function(folder, saved, fit_model = bdynets::gls_fit_study) {
       dss <- bdynets::gls_dss(fit,split$validation,cfg)
       full <- predict(fit,split$test,split$validation,rep(1,nrow(design$pairs)),label="GLS",control=cfg)
       sparse <- predict(fit,split$test,split$validation,dss$d,label="GLSS",control=cfg)
-      scores <- rbind(
-        study_fun("prediction_metrics")("GLS",full,sim$Y,sim$lambda,split$test,sim$signal),
-        study_fun("prediction_metrics")("GLSS",sparse,sim$Y,sim$lambda,split$test,sim$signal))
       scenario <- list(simulation=sim,X=fit$X,covariates=fit$covariates,fit=fit,
-        dss=dss,performance=scores,split=split,convergence=bdynets::gls_diagnostics(fit),
+        dss=dss,split=split,convergence=bdynets::gls_diagnostics(fit),
         predictions=list(full=full,dss=sparse))
       save_result(scenario,result)
     }
     observed <- scenario$simulation$Y[split$test, , drop = FALSE]
-    metrics <- lapply(scenario$predictions, function(pred) {
+    models <- c(full = "GLS", dss = "GLSS")
+    performance[[i]] <- do.call(rbind, lapply(names(models), function(key) {
+      pred <- scenario$predictions[[key]]
       f <- bdynets::gls_poisson_mixture_forecast(pred$lambda, observed, seed = cfg$seed)
-      score <- bdynets::forecast_metrics(observed, f$mean, f$lower, f$upper, f$logprob)
-      setNames(score, c("count_MAE", "count_RMSE", "coverage95", "width95", "mean_neg_log_prob"))
-    })
-    performance[[i]] <- cbind(scenario$performance, do.call(rbind, metrics))
+      data.frame(signal = sim$signal, Model = unname(models[key]),
+                 as.list(bdynets::score_count_forecast(observed, f)))
+    }))
+    scenario$performance <- performance[[i]]
     scenarios[[i]] <- scenario
   }
   dir.create(file.path(folder,"tables"),showWarnings=FALSE)
@@ -142,8 +139,8 @@ fit_signal_pnar <- function(folder,saved) {
     do.call(rbind,lapply(1:2,function(order) {
       fit <- study_fun("fit_pnar")(sim$Y,X,view$covariates,split$train,saved$design$graph$W,order)
       pred <- study_fun("predict_pnar")(fit,split$test,cfg)
-      study_fun("prediction_metrics")(sprintf("PNAR(%d), physical W",order),
-        pred,sim$Y,sim$lambda,split$test,sim$signal)
+      data.frame(signal = sim$signal, Model = sprintf("PNAR(%d), physical W",order),
+        as.list(bdynets::poisson_forecast_metrics(sim$Y[split$test,,drop=FALSE], pred$mean)))
     }))
   })
   dir.create(file.path(folder,"tables"),showWarnings=FALSE)

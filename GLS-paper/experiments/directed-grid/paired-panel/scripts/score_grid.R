@@ -26,7 +26,7 @@ grid_score_fit <- function(input, stored_fit, here) {
     path_table$sensitivity <- path_table$continuous <- FALSE
     scales <- list(validation_min = rep(1, nrow(input$pairs)))
     selections <- list(validation_min = fit$selection)
-    predictions <- list(validation_min = list(mu = fit$mu_test, median = fit$median_test))
+    predictions <- list(validation_min = bdynets::poisson_count_forecast(ytest, fit$mu_test))
     extra <- list()
   } else {
     fit <- bdynets::gls_load_draws(stored_fit)
@@ -50,21 +50,17 @@ grid_score_fit <- function(input, stored_fit, here) {
     loss <- matrix(NA_real_, length(va), length(path_ids))
     chain_indices <- split(seq_along(validation_ids), fit$chain_id[validation_ids])
     chain_loss <- lapply(chain_indices, function(i) loss)
-    val_pos <- seq_along(va)
     test_pos <- length(va) + seq_along(te)
-    path_mu <- vector("list", length(path_ids))
-    predict <- tools_env$grid_predictor(fit, here, tools_env, validation_ids, validation_seed)
+    predict <- tools_env$grid_predictor(fit, here, tools_env, validation_ids, validation_seed, rows = va)
     message("Evaluating ", length(path_ids), " candidate supports with ", length(validation_ids), " draws")
     for (j in path_ids) {
       lambda <- predict(path$D[,j])
       mu <- rowMeans(lambda, dims = 2L)
-      loss[,j] <- rowMeans(study$poisson_deviance(observations, mu[val_pos,,drop=FALSE]))
+      loss[,j] <- rowMeans(study$poisson_deviance(observations, mu))
       for (chain in names(chain_indices)) {
-        cmu <- rowMeans(lambda[val_pos,,chain_indices[[chain]],drop=FALSE], dims = 2L)
+        cmu <- rowMeans(lambda[,,chain_indices[[chain]],drop=FALSE], dims = 2L)
         chain_loss[[chain]][,j] <- rowMeans(study$poisson_deviance(observations, cmu))
       }
-      # Defer scoring the test segment until after validation choices are frozen.
-      path_mu[[j]] <- mu[test_pos,,drop=FALSE]
       if (j %% 10L == 0L) message("Evaluated support ", j, "/", length(path_ids))
     }
     select <- function(z) tools_env$select_divvy_dss_path(z, path$size, block = 8L)
@@ -77,8 +73,7 @@ grid_score_fit <- function(input, stored_fit, here) {
       type = path$type, validation_deviance = primary$loss, paired_se = primary$paired_se,
       paired_eligible = primary$eligible, tolerance_eligible = path_ids %in% eligible,
       validation_min = path_ids == primary$best, primary = path_ids == primary$pick,
-      sensitivity = path_ids == tolerance, continuous = path_ids == full,
-      test_deviance = vapply(path_mu, function(mu) mean(study$poisson_deviance(ytest, mu)), numeric(1)))
+      sensitivity = path_ids == tolerance, continuous = path_ids == full)
     scales <- lapply(decision, function(j) path$D[,j])
     selections <- lapply(decision, function(j) path$support[,j])
     chain_support <- path$support[,chain_picks,drop=FALSE]
@@ -99,15 +94,13 @@ grid_score_fit <- function(input, stored_fit, here) {
     }
     # Reconstruct the final predictive distribution using balanced draws. The
     # validation segment conditions the filter before the first test prediction.
-    rm(predict, lambda, path_mu)
+    rm(predict, lambda)
     predict <- tools_env$grid_predictor(fit, here, tools_env, test_ids, test_seed)
     predictions <- list()
     for (j in unique(decision)) {
       all <- predict(path$D[,j])
       lam <- all[test_pos,,,drop=FALSE]
-      mu <- rowMeans(lam, dims = 2L)
-      predictions[[as.character(j)]] <- c(list(mu = mu, median = tools_env$predictive_medians(lam)),
-        bdynets::gls_poisson_mixture_forecast(lam, ytest, seed = test_seed))
+      predictions[[as.character(j)]] <- bdynets::gls_poisson_mixture_forecast(lam, ytest, seed = test_seed)
       rm(all, lam)
     }
     predictions <- setNames(predictions[as.character(decision)], names(decision))
@@ -129,21 +122,16 @@ grid_score_fit <- function(input, stored_fit, here) {
         path_draws = path$draws, validation_draws = validation_ids, test_draws = test_ids,
         validation_seed = validation_seed, test_seed = test_seed))
   }
-  time_deviance <- vapply(predictions, function(p) rowMeans(study$poisson_deviance(ytest,p$mu)),
-                          numeric(length(te)))
   scores <- do.call(rbind, lapply(names(predictions), function(name) {
     p <- predictions[[name]]
-    data.frame(summary = name, test_deviance = mean(time_deviance[,name]),
-      tools_env$s2_forecast_metrics(ytest, utils::modifyList(p, list(mean = p$mu))),
-      legacy_count_MAE = mean(abs(ytest-p$median)),
-      intensity_RMSE = sqrt(mean((p$mu-input$truth_lambda[te,,drop=FALSE])^2)),
+    data.frame(summary = name, tools_env$s2_forecast_metrics(ytest, p),
       retained_pairs = sum(selections[[name]]))
   }))
   stopifnot(all(is.finite(as.matrix(scores[setdiff(names(scores), c("summary", "mean_neg_log_prob"))]))))
   estimates <- tools_env$grid_training_estimate(fit, length(tr))
   recovery <- tools_env$grid_recovery(input, estimates, scales, selections)
   result <- c(list(scores = scores, path = path_table, predictions = predictions,
-    test_rows = te, training_rows = tr, validation_rows = va, time_deviance = time_deviance,
+    test_rows = te, training_rows = tr, validation_rows = va,
     scales = scales), recovery, extra)
   for (name in names(result)) if (is.data.frame(result[[name]]))
     result[[name]] <- data.frame(case_id = input$case_id, method = method, result[[name]], row.names = NULL)
@@ -162,13 +150,14 @@ if (sys.nframe() == 0L) {
   if (cached) {
     result <- readRDS(args[3L])
     stopifnot(identical(result$input_md5, input_md5), identical(result$fit_md5, fit_md5))
-    cached <- "mean_neg_log_prob" %in% names(result$scores)
+    cached <- identical(result$forecast_schema, 2L)
   }
   if (!cached) {
     stored_fit <- readRDS(args[2L])
     stopifnot(identical(stored_fit$input_md5, input_md5))
     start <- Sys.time()
     result <- grid_score_fit(readRDS(args[1L]), stored_fit, here)
+    result$forecast_schema <- 2L
     result$input_md5 <- input_md5
     result$fit_md5 <- fit_md5
     result$elapsed_seconds <- as.numeric(difftime(Sys.time(), start, units = "secs"))

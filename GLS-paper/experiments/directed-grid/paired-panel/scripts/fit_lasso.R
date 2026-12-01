@@ -51,16 +51,13 @@ fit_grid_lasso <- function(input) {
   best <- order(validation, sizes, -penalty)[1L]
   path <- data.frame(candidate = seq_along(penalty), penalty = penalty, size = sizes,
                      validation_deviance = validation, selected = seq_along(penalty) == best)
-  # The test path is scored after the common training/validation choice is locked.
-  test_path <- path
-  test_path$test_deviance <- score_path(te)
   mu <- vapply(fits, function(fit) {
     as.numeric(predict(fit, z[te, , drop = FALSE], s = penalty[best], type = "response"))
   }, numeric(length(te)))
   colnames(mu) <- colnames(y)
   list(method = "lasso", pairs = input$pairs, coefficients = by_pair[, best],
        selection = by_pair[,best] != 0, mu_test = mu, median_test = qpois(.5,mu),
-       validation_path = path, test_path = test_path, lambda = penalty[best],
+       validation_path = path, test_path = path, lambda = penalty[best],
        test_rows = te, package_version = as.character(utils::packageVersion("glmnet")))
 }
 
