@@ -19,3 +19,14 @@ test_that("an odd-length panel has aligned forecasts and an untouched last targe
   expect_equal(dim(first$forecasts[[1]]$mean), c(33, ncol(Y)))
   expect_gt(second$metrics$rmse, first$metrics$rmse)
 })
+
+test_that("shared split and Poisson forecast agree with the public scorer", {
+  split <- rolling_half_split(65)
+  expect_identical(split$test, 33:65)
+  expect_equal(lengths(rolling_half_split(1800)), c(train = 720, validation = 180, test = 900))
+  observed <- matrix(c(1, 0), 2)
+  rate <- pmax(matrix(c(-1, 2), 2), 0)
+  f <- poisson_count_forecast(observed, rate)
+  expect_equal(f$logprob[1], -Inf)
+  expect_identical(score_count_forecast(observed, f), poisson_forecast_metrics(observed, rate))
+})

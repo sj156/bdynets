@@ -1,7 +1,7 @@
 # Native R comparators; neural builders and training are shared with Study 1.
 s2_competitor_code <- function(config) {
   env <- new.env(parent = globalenv())
-  for (file in c("neural-models.R", "neural-training.R", "neural-runtime.R"))
+  for (file in "neural-runtime.R")
     sys.source(file.path(dirname(config$here), "01-graph-error", file), envir = env)
   env
 }
@@ -36,7 +36,7 @@ s2_competitors <- function(config, rep, study, meta, folder) {
           score[s2_primary_metrics]))
       }
       prediction <- if (neural) {
-        code$study1_neural_forecast(method, panel, config$profile, seed, out)
+        bdynets::gls_neural_forecast(method, panel, config$profile, seed, out)
       } else if (method == "sa-pgss") {
         args <- list(Y = panel$Y, train = panel$split$train, validation = panel$split$validation,
                      test = panel$split$test, seed = seed)
@@ -55,8 +55,7 @@ s2_competitors <- function(config, rep, study, meta, folder) {
         fit <- fun("fit_pnar")(panel$Y, X, panel$covariates, panel$split$train, panel$graph$W,
                                if (method == "pnar1") 1L else 2L)
         pred <- fun("predict_pnar")(fit, panel$split$test, bdynets::gls_study_control(config$profile, seed = seed))
-        if (study == "paired") pred$median <- qpois(.5, pred$mean)
-        pred
+        bdynets::poisson_count_forecast(panel$Y[panel$split$test,,drop=FALSE], pred$mean)
       }
       s2_save(prediction, file.path(out, "forecast.rds"))
       data.frame(case = id, method = method, s2_scores(panel, prediction))

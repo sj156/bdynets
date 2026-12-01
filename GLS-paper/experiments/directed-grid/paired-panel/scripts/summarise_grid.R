@@ -13,11 +13,11 @@ method_colours <- c(dynamic_physical = "#176484", dynamic_constant = "#A34F13",
 method_lines <- c(dynamic_physical = 1, dynamic_constant = 2, static_physical = 3, lasso = 4)
 
 required_columns <- list(
-  scores = c("summary", "test_deviance", "count_MAE", "intensity_RMSE", "retained_pairs"),
+  scores = c("summary", "count_MAE", "count_RMSE", "coverage95", "width95", "mean_neg_log_prob", "retained_pairs"),
   recovery = c("summary", "group", "pairs", "active_pairs", "selected_pairs", "TP", "FP",
                "FN", "precision", "recall", "F1", "trajectory_RMSE", "amplitude_bias",
                "amplitude_ratio", "trajectory_correlation", "correlation_pairs"),
-  path = c("candidate","size","penalty","validation_deviance","test_deviance","primary",
+  path = c("candidate","size","penalty","validation_deviance","primary",
            "sensitivity","continuous"),
   chain_jaccard = c("rule","chain1","chain2","jaccard"),
   chains = c("chain","retained","network_RMS","tau","selected_pairs"),
@@ -48,8 +48,7 @@ read_grid_tables <- function(run) {
         expected <- if (jobs$method[i] == "lasso") "validation_min" else
           c("continuous", "paired_1se", "tolerance_007")
         stopifnot(!anyDuplicated(d$summary), setequal(d$summary, expected),
-                  all(is.finite(d$test_deviance)), all(is.finite(d$count_MAE)),
-                  all(is.finite(d$intensity_RMSE)))
+                  all(is.finite(d$count_RMSE)), all(is.finite(d$count_MAE)))
       }
       d
     })
@@ -62,13 +61,13 @@ read_grid_tables <- function(run) {
   if (length(missing)) stop(length(missing), " required tables pending; first missing file: ", missing[1])
   stopifnot(!anyDuplicated(tables$recovery[c("case_id","method","summary","group")]),
             all(tables$path$size >= 0 & tables$path$size <= 576),
-            all(is.finite(tables$path$test_deviance)))
+            all(is.finite(tables$path$validation_deviance)))
   tables
 }
 
 is_primary <- function(d) d$summary == ifelse(d$method == "lasso", "validation_min", "paired_1se")
 
-grid_plot_paths <- function(d) {
+grid_plot_paths <- function(d, metric = "test_deviance") {
   # Inverse-hyperbolic-sine spacing makes sparse supports distinguishable;
   # tick labels give exact untransformed pair counts and include the dense GLS fit.
   ticks <- c(0, 10, 25, 50, 100, 250, 576)
@@ -84,7 +83,7 @@ grid_plot_paths <- function(d) {
       cex.axis = .82, col.axis = "#333333", col.lab = "#333333")
   for (case in cases) {
     panel <- d[d$case_id == case, ]
-    plot(NA, xlim = range(scale_size(ticks)), ylim = extendrange(panel$test_deviance, f = .08),
+    plot(NA, xlim = range(scale_size(ticks)), ylim = extendrange(panel[[metric]], f = .08),
          xaxt = "n", xlab = "", ylab = "", main = labels[[case]], cex.main = 1.03)
     axis(1, scale_size(ticks), labels = ticks)
     abline(h = axTicks(2), col = "#E3E5E6", lwd = .7)
@@ -93,12 +92,12 @@ grid_plot_paths <- function(d) {
       path <- s[!s$continuous, ]
       path <- path[order(path$size, -path$penalty, na.last = TRUE), ]
       col <- method_colours[[method]]
-      lines(scale_size(path$size), path$test_deviance, col = col,
+      lines(scale_size(path$size), path[[metric]], col = col,
             lty = method_lines[[method]], lwd = 1.5)
-      points(scale_size(path$size), path$test_deviance, col = col, pch = ".", cex = .9)
+      points(scale_size(path$size), path[[metric]], col = col, pch = ".", cex = .9)
       for (marker in c("continuous","primary")) {
         on <- which(s[[marker]])
-        points(scale_size(s$size[on]), s$test_deviance[on],
+        points(scale_size(s$size[on]), s[[metric]][on],
                pch = if (marker == "primary") 21 else 24,
                bg = if (marker == "primary") col else "white", col = col, lwd = 1.2, cex = .95)
       }
@@ -114,7 +113,7 @@ grid_plot_paths <- function(d) {
          pch = c(21,24), pt.bg = c("#404040","white"), col = "#404040", ncol = 2,
          bty = "n", cex = .84)
   mtext("Retained directed lag pairs (asinh spacing)", side = 1, outer = TRUE, line = 1.1, cex = .92)
-  mtext("Test Poisson deviance per observation", side = 2, outer = TRUE, las = 0, line = 1.65, cex = .92)
+  mtext(if (metric == "validation_deviance") "Validation Poisson deviance per observation" else "Test Poisson deviance per observation", side = 2, outer = TRUE, las = 0, line = 1.65, cex = .92)
 }
 
 grid_plot_recovery <- function(d) {
@@ -177,9 +176,9 @@ summarise_grid <- function(run) {
   dir.create(out, recursive = TRUE, showWarnings = FALSE)
   for (name in names(tables))
     write.csv(tables[[name]], file.path(out, paste0(name, ".csv")), row.names = FALSE)
-  save_grid_plot(out, "test_deviance_by_support", 11.5,
+  save_grid_plot(out, "validation_deviance_by_support", 11.5,
     if(length(unique(tables$path$case_id))>6L) 9.5 else 7.1,
-    grid_plot_paths, tables$path)
+    function(d) grid_plot_paths(d, "validation_deviance"), tables$path)
   save_grid_plot(out, "active_trajectory_recovery", 10.1, 5.5, grid_plot_recovery, tables$recovery)
   message("Summarised ",nrow(tables$primary_comparison)," fits in ",normalizePath(out))
   invisible(tables)

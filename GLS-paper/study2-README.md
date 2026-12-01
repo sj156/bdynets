@@ -42,8 +42,8 @@ R/package environment. Outputs default to `~/bdynets-results/study2-gls/` and
   retaining 10,000 draws per chain.
 - **Competitors** fits PNAR(1), PNAR(2), sa-PGSS, STGCN and Graph WaveNet in
   both subsections; Section 5.2 additionally fits validation-tuned Poisson lasso.
-  Neural models reuse Study 1's [R torch architectures](experiments/01-graph-error/neural-models.R)
-  and [training code](experiments/01-graph-error/neural-training.R).
+  Both neural methods use the package trainer and the same zero floor for
+  Poisson rates as the general rolling comparison.
 
 For 10 replicates, plan prints **110 condition panels**, **270 GLS fits** and
 **630 competitor fits**. GLSS reuses the Section 5.1 GLS fit. Each group has
@@ -138,3 +138,10 @@ subsections. Historical one-panel tables retain their original signal values,
 sampling budgets and provenance and are distinct from this ten-replicate design.
 They are not results from the current four-chain, 15,000-iteration runs.
 
+
+
+Both subsections use the package split and forecast scoring helpers. DSS constructs
+candidate projections from training posterior draws. In Section 5.2 each candidate
+is evaluated only over validation rows, using paired validation deviance for the
+one-standard-error selection. After selection, each distinct retained support
+gets a rolling test pass conditioned on validation history.
