@@ -2,6 +2,7 @@
 source_file_arg <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
 source(file.path(dirname(normalizePath(gsub("~+~", " ", source_file_arg, fixed=TRUE))), "study_io.R"))
 args <- commandArgs(TRUE)
+options(timeout = max(300, getOption("timeout")))
 if (length(args) > 2L) stop("Usage: pdp_build.R [c++ compiler] [output executable]")
 project <- dirname(normalizePath(gsub("~+~", " ", source_file_arg, fixed=TRUE), mustWork=TRUE))
 is_windows <- .Platform$OS.type=="windows"

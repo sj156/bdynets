@@ -3,7 +3,9 @@
 source_file_arg <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
 source(file.path(dirname(normalizePath(gsub("~+~", " ", source_file_arg, fixed=TRUE))), "study_io.R"))
 args <- commandArgs(TRUE)
-stopifnot(length(args) %in% 1:2)
+stopifnot(length(args) %in% 1:3)
+orders <- if(length(args)==3L) as.integer(args[3L]) else 1:2
+stopifnot(all(orders %in% 1:2),!anyNA(orders))
 root <- normalizePath(args[1L], mustWork = TRUE)
 manifest <- read.csv(file.path(root, "panels.csv"), stringsAsFactors = FALSE)
 study <- function(name) getFromNamespace(paste0(".gls_study_", name), "bdynets")
@@ -32,7 +34,7 @@ run_panel <- function(case) {
             identical(dim(W), c(30L, 30L)), max(abs(W - (1 - diag(30)) / 29)) < 1e-12)
   lagged <- log1p(rbind(tail(panel$pre_history, 1L), head(y, -1L)))
   standardized <- study("standardize_from_train")(lagged, train)
-  for (p in 1:2) {
+  for (p in orders) {
     # The reference PNAR(2) design repeats the first available lag in row 1.
     fit <- study("fit_pnar")(y, standardized$X, panel$covariates, train, W, p)
     predictions <- study("predict_pnar")(fit, c(validation, test), control)$mean
@@ -72,5 +74,5 @@ run_panel <- function(case) {
   }
 }
 cases <- c("rho-015", "rho-020", "rho-025", "rho-030")
-if (length(args) == 2L) cases <- match.arg(args[2], cases)
+if (length(args) >= 2L) cases <- match.arg(args[2], cases)
 for (case in cases) run_panel(case)

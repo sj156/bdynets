@@ -27,7 +27,11 @@ setup_gls_environment()
 ```
 
 For replicated comparisons, see the guides to [graph error](study1-README.md),
-[both directed-grid subsections](study2-README.md) and [upstream surges](study3-README.md).
+[both directed-grid subsections](study2-README.md), [upstream surges](study3-README.md)
+and [sign reversal](study4-README.md). All use separate R GLS and competitors
+entry scripts: plan prints workload and CPU allocation, run fits the group.
+Use setup_environment.R --neural for native R torch; Study 4 also requires
+--sign-reversal for its pinned glmnet and native C++ PDP benchmark.
 The manuscript's directed-grid simulation includes a signal-strength comparison and a paired distance-by-dynamics comparison. [Shared guide and result tables](experiments/directed-grid/README.md)
 
 ## Directed-grid simulation

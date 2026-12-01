@@ -8,8 +8,8 @@ study_arm_cli <- function(study, arm, entry, args) {
   if (any(grepl("^--discount-(grid|range)(=|$)", args)) &&
       !(study == 1L && arm == "gls" && length(action) == 1L && action %in% c("run", "plan")))
     stop("Discount options apply to Study 1 GLS --action=run or --action=plan.", call. = FALSE)
-  scheduled <- c("plan", "run", if (study == 2L) "data")
-  if (!study %in% 1:2 || length(action) != 1L || !action %in% scheduled)
+  scheduled <- c("plan", "run", if (study %in% 2:3) "data")
+  if (!study %in% 1:3 || length(action) != 1L || !action %in% scheduled)
     return(serial_study_cli(study, arm, entry, args))
   shared <- file.path(dirname(dirname(entry)), "experiments")
   for (name in c("designs.R", "methods.R", "external.R", "workflow.R", "panel-schedule.R"))

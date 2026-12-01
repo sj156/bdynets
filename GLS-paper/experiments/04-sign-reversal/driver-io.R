@@ -1,0 +1,63 @@
+# Input and output hashes protect cached results independently of the scheduler.
+s4_save <- function(value,path) {
+  dir.create(dirname(path),recursive=TRUE,showWarnings=FALSE)
+  bdynets::bdynets_atomic_write(path,function(tmp) saveRDS(value,tmp))
+}
+s4_hash <- function(paths) setNames(vapply(paths,function(p)
+  digest::digest(file=p,algo="sha256"),character(1)),names(paths))
+s4_lock <- function(path,wait=FALSE) {
+  dir.create(dirname(path),recursive=TRUE,showWarnings=FALSE)
+  lock <- filelock::lock(path,timeout=if(wait) Inf else 0)
+  if(is.null(lock)) stop("Another process is using ",path)
+  lock
+}
+s4_script <- function(config,name,args,log) {
+  dir.create(dirname(log),recursive=TRUE,showWarnings=FALSE)
+  r <- file.path(R.home("bin"),if(.Platform$OS.type=="windows") "Rscript.exe" else "Rscript")
+  status <- system2(r,c("--vanilla",shQuote(file.path(config$here,name)),vapply(as.character(args),shQuote,character(1))),
+                    stdout=log,stderr=log)
+  if(status!=0L) stop(name," failed; see ",log,"\n",paste(tail(readLines(log,warn=FALSE),6L),collapse="\n"))
+}
+s4_runtime <- function(config) {
+  root <- find.package("bdynets")
+  pkg <- list.files(file.path(root,c("R","libs")),recursive=TRUE,full.names=TRUE)
+  scripts <- c(list.files(config$here,"[.](R|cpp)$",full.names=TRUE),
+    list.files(file.path(dirname(config$here),"directed-grid","paired-panel","scripts"),"[.](R|c)$",full.names=TRUE),
+    list.files(file.path(dirname(config$here),"01-graph-error"),"^neural-.*[.]R$",full.names=TRUE))
+  list(R=R.version.string,platform=R.version$platform,
+    package=as.character(utils::packageVersion("bdynets")),package_hashes=unname(s4_hash(pkg)),
+    scripts=unname(s4_hash(sort(scripts))))
+}
+s4_stage <- function(config,case,method,work) {
+  folder <- file.path(case,"run-records",method); dir.create(folder,recursive=TRUE,showWarnings=FALSE)
+  lock <- s4_lock(file.path(folder,"job.lock"));on.exit(filelock::unlock(lock))
+  rep <- as.integer(sub("^rep-","",basename(dirname(case))))
+  identity <- list(runtime=config$runtime,profile=config$profile,method=method,replicate=rep,
+    seed=switch(method,gls=927114L+(rep-1L)*1009L,"sa-pgss"=20260912L+(rep-1L)*1009L,
+      "graph-wavenet"=247000L+rep,NULL),compiler=if(method=="pdp") config$cxx,
+    inputs=s4_hash(setNames(file.path(case,c("panel.rds","truth.rds")),c("panel.rds","truth.rds"))),
+    torch=if(method=="graph-wavenet") s4_neural_code(config)$study1_torch_runtime(),
+    glmnet=if(method %in% c("poisson-lasso","pdp")) as.character(utils::packageVersion("glmnet")))
+  path <- file.path(folder,"job.rds")
+  if(file.exists(path)) {
+    old <- readRDS(path)
+    if(!identical(old$identity,identity)) stop("Saved scientific settings differ: ",folder,"; use a new output.")
+    if(old$status=="complete") {
+      if(!identical(old$hashes,s4_hash(setNames(file.path(case,names(old$hashes)),names(old$hashes)))))
+        stop("Cached outputs changed: ",folder)
+      return(invisible(old))
+    }
+  }
+  record <- list(identity=identity,status="running",started=Sys.time())
+  s4_save(record,path)
+  tryCatch({
+    artifacts <- work()
+    stopifnot(length(artifacts)>0L,all(file.exists(file.path(case,artifacts))))
+    record$hashes <- s4_hash(setNames(file.path(case,artifacts),artifacts))
+    record$status <- "complete"
+    record$elapsed_seconds <- as.numeric(difftime(Sys.time(),record$started,units="secs"))
+    s4_save(record,path)
+  },error=function(e) {
+    record$status <- "failed";record$error <- conditionMessage(e);s4_save(record,path);stop(e)
+  })
+}

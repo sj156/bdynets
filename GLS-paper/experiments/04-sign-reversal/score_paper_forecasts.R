@@ -32,7 +32,7 @@ for (rho in strengths) {
   y <- unname(panel$Y[test_times,,drop = FALSE])
   stopifnot(all(is.finite(y)), all(y >= 0), all(y == floor(y)))
   methods_dir <- file.path(panel_dir, "methods")
-  gls <- file.path(methods_dir, "gls-dynamic")
+  gls <- file.path(panel_dir, Sys.getenv("BDYNETS_REVERSAL_METHODS","methods"), "gls-dynamic")
   fit <- readRDS(file.path(gls, "scored.rds"))
   gls_scores <- read.csv(file.path(gls, "scores.csv"))
   panel_md5 <- unname(tools::md5sum(panel_path))

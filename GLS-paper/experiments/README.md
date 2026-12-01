@@ -5,7 +5,7 @@
 | 1. Graph error | [Recover incoming neighbors under map error](../study1-README.md) |
 | 2. Directed grid | [Run manuscript Sections 5.1 and 5.2 with separate GLS and benchmark arms](../study2-README.md) |
 | 3. Upstream surges | [Compare forecasts after surge onset](../study3-README.md) |
-| 4. Sign reversal | [Generate panels, fit models and collect results with the Study 4 driver](04-sign-reversal/README.md) |
+| 4. Sign reversal | [Separate GLS and competitors R drivers](../study4-README.md) |
 
 ## Study 2 — the two manuscript subsections
 
@@ -14,6 +14,13 @@ fixed-seed inputs, bounded parallel workers and a separate joint summary script.
 Plan prints task counts and CPU allocation; run executes. Use
 --study=both|signal|paired to select subsections. Follow the
 [Study 2 guide](../study2-README.md) for the ten-replicate design and commands.
+
+## Study 4 — sign reversal
+
+Study 4 now uses `tools/study4-gls.R`, `tools/study4-competitors.R` and
+`tools/study4-report.R`, with planning, inputs, scheduling, fitting and summaries
+in separate R files. The [run guide](../study4-README.md) preserves the four
+strengths, 50-replicate default, three-chain GLS and the native C++ PDP benchmark.
 
 ## Shared options for Studies 1 and 3
 
