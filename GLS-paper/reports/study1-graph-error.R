@@ -1,8 +1,30 @@
 # Summaries from comparison.csv and jobs.csv; each replicate receives equal weight.
-study1_edge_rules <- c("gls-dss" = "GLS (DSS)", "gls-restricted-dss" = "Restricted GLS (DSS)",
-                       "gls-flat-dss" = "Flat GLS (DSS)", "poisson-lasso" = "Poisson lasso",
-                       "gls" = "GLS (marginal)", "gls-restricted" = "Restricted GLS (marginal)",
-                       "gls-flat" = "Flat GLS (marginal)")
+study1_edge_rules <- c("gls" = "GLS (marginal)", "gls-restricted" = "Restricted GLS (marginal)",
+                       "gls-flat" = "Flat GLS (marginal)", "poisson-lasso" = "Poisson lasso")
+
+study1_predictive_sparsification <- function(scores) {
+  methods <- c("gls", "gls-restricted", "gls-flat")
+  keys <- c("scenario", "replicate", "method")
+  extract <- function(ids, window, metric, field) {
+    x <- scores[scores$method %in% ids & scores$window == window & scores$metric == metric,
+                c(keys, "value"), drop = FALSE]
+    x$method <- sub("-dss$", "", x$method)
+    names(x)[4L] <- field
+    if (anyDuplicated(x[keys])) stop("Duplicate predictive score for Study 1 panel")
+    x
+  }
+  dss <- paste0(methods, "-dss")
+  paired <- merge(extract(methods, "all", "deviance", "full"),
+                  extract(dss, "all", "deviance", "projected"), by = keys)
+  paired <- merge(paired, extract(dss, "pairs-cross", "selected", "edges"), by = keys)
+  paired <- subset(paired, is.finite(full) & is.finite(projected) & is.finite(edges))
+  if (!nrow(paired)) return(data.frame())
+  groups <- split(paired, interaction(paired$scenario, paired$method, drop = TRUE))
+  do.call(rbind, lapply(groups, function(g) data.frame(
+    scenario = g$scenario[1L], method = g$method[1L], panels = nrow(g),
+    edges = mean(g$edges), full = mean(g$full), projected = mean(g$projected),
+    difference = mean(g$projected - g$full))))
+}
 
 study1_graph_error <- function(scores, jobs) {
   key <- c("scenario", "replicate")

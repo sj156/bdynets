@@ -191,7 +191,10 @@ likelihood and corrects for the factor-path density. A complementary update
 uses the Pólya–Gamma augmented likelihood to integrate out the lag coefficients
 when proposing the global scale. It moves each coefficient to the same
 standardized position under its new Gaussian conditional distribution and
-applies the factor-path correction. For neighbor selection,
+applies the factor-path correction. The Study 1 neighbor-recovery screen uses
+up to 600 chain-balanced training-posterior draws to estimate, for each
+cross-site pair, the probability that its total coefficient trajectory has
+RMS above 0.01. A probability above 0.5 selects the pair. For sparse forecasts,
 `gls_experiment_dss(fit, validation_rows, keep_own = TRUE)` keeps each
 fitted own-lag contribution in every candidate and penalizes cross-site links. [Experiment 1 settings](../GLS-paper/study1-README.md)
 
