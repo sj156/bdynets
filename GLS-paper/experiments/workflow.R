@@ -72,3 +72,4 @@ run_experiment <- function(case, action, ...) {
 }
 source(file.path(dirname(workflow_file), "01-graph-error", "design.R"), local = TRUE)
 source(file.path(study1_dir, "strong-signal.R"), local = TRUE)
+source(file.path(dirname(workflow_file), "study3-benchmarks.R"), local = TRUE)

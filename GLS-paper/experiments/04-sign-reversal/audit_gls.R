@@ -3,7 +3,7 @@ args <- commandArgs(TRUE)
 stopifnot(length(args) %in% 1:2)
 cases <- c("rho-015", "rho-020", "rho-025", "rho-030")
 if (length(args) == 2L) cases <- match.arg(args[2], cases)
-cases <- file.path(args[1], cases, "methods", "gls-dynamic")
+cases <- file.path(args[1], cases, Sys.getenv("BDYNETS_REVERSAL_METHODS","methods"), "gls-dynamic")
 for (folder in cases) {
   stopifnot(file.exists(file.path(folder, "scored.rds")))
   fit <- bdynets::gls_load_draws(readRDS(file.path(folder, "fit.rds")))

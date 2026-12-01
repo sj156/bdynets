@@ -11,45 +11,72 @@ Each full panel contains eight source–target pairs and eight unaffected series
 | [GLS](tools/study3-gls.R) | `gls` uses all 576 candidate lag pairs and learns the Graph-Laplace weight on the supplied network (`rho0=0.9`). `gls-own` uses the 24 own-history lags, which have equal affinity. Both learn the global shrinkage scale. |
 | [Competitors](tools/study3-competitors.R) | `pnar` uses the supplied network average, `sa-pgss` fits each stream separately and tunes its discounts on validation, and `graph-wavenet` learns an adaptive graph for point forecasts. |
 
-Four conditions × 50 replicate IDs give **200 panels** and 1,000 scheduled method jobs. The published univariate sa-PGSS filter and two additional transmission strengths are planned extensions. The [software requirements](README.md#linux-installation) include the Python and upstream model settings for Graph WaveNet.
+Four conditions × 50 replicate IDs give **200 panels** and 1,000 scheduled method jobs. Additional transmission strengths remain planned extensions. Current competitors use R, including the shared native R torch implementation of Graph WaveNet.
 
 ## Run the study
 
-Install the [paper environment](README.md#linux-installation) and run from the repository root. Each arm defaults to a plan. The commands below use the shared study directory `GLS-paper/results` for panels, fits and reports.
+Use the [paper environment](README.md#linux-installation) and run from the
+repository root. Install the package and native neural libraries once:
 
-```sh
-TOOLS=GLS-paper/tools
-RESULTS="$PWD/GLS-paper/results"
-Rscript "$TOOLS/study3-gls.R" --action=plan --profile=full
-Rscript "$TOOLS/study3-competitors.R" --action=plan --profile=full
+~~~sh
+Rscript GLS-paper/setup_environment.R --neural
+~~~
 
-Rscript "$TOOLS/study3-gls.R" --action=data --profile=full --output="$RESULTS"
-Rscript "$TOOLS/study3-gls.R" --action=run --profile=full --output="$RESULTS"
-Rscript "$TOOLS/study3-competitors.R" --action=run --profile=full --output="$RESULTS"
-Rscript "$TOOLS/study3-gls.R" --action=report --profile=full --output="$RESULTS"
-```
+Preview the tasks, saved fits and CPU allocation:
 
-Generate the panels once. Both fitting arms can run on machines that can read the generated data and write to the same result store. The full profile uses IDs 1–50. For a one-ID execution check, use `--profile=smoke` throughout and set `RESULTS="$PWD/GLS-paper/results/smoke"`. To inspect one condition, add `--scenario=local-on-transmit-on` to data generation and both fits. The report action collects the entire saved study.
+~~~sh
+Rscript GLS-paper/tools/study3-gls.R --action=plan --cores=12
+Rscript GLS-paper/tools/study3-competitors.R --action=plan --cores=12
+~~~
 
-Every profile uses four chains per GLS MCMC fit. Each active chain runs in its own R process. Up to four chains run concurrently, capped by the physical cores available. Pass `--cores=2` on the GLS run to run two chains at a time. The fitting drivers print progress by replicate.
+Plan only prints. Run fits the selected group on frozen inputs. Like Study 1,
+generate shared inputs once, then run the two short entry scripts in either order:
 
-If `GLS-paper/results` already contains three-chain fits and their panels, skip data generation. Set `RESULTS="$PWD/GLS-paper/results/four-chain"` and add `--data-root="$PWD/GLS-paper/results"` to both run commands and the report command to reuse the panels and keep the new fits separate.
+~~~sh
+RESULTS="$HOME/bdynets-results/study3"
+PANELS="$HOME/bdynets-results/study3-data"
+Rscript GLS-paper/tools/study3-gls.R --action=data --cores=12 --data-root="$PANELS" --output="$RESULTS"
+Rscript GLS-paper/tools/study3-gls.R --action=run --cores=12 --data-root="$PANELS" --output="$RESULTS"
+Rscript GLS-paper/tools/study3-competitors.R --action=run --cores=12 --data-root="$PANELS" --output="$RESULTS"
+Rscript GLS-paper/tools/study3-report.R --data-root="$PANELS" --output="$RESULTS"
+~~~
 
-To run a paired pilot at manuscript size, use the commands below from the repository root. The pilot uses an independent seed stream. Each GLS fit runs four chains of 5,000 iterations, including 4,000 warmup iterations and 1,000 retained draws per chain. The four conditions share the upstream observations, episode times and observation noise. With one replicate the contrasts are descriptive.
+Use those same data and output options with plan to inspect an existing run.
+Both groups use fixed-seed inputs and may run on machines sharing the result
+store. A fresh output directory is needed when replacing historical Python
+Graph WaveNet fits with R torch fits; their software identities are distinct.
 
-```sh
-TOOLS=GLS-paper/tools
-RESULTS="$PWD/GLS-paper/results/surge-pilot-001"
-Rscript "$TOOLS/study3-gls.R" --action=data --profile=pilot --replicate=1 --output="$RESULTS"
-Rscript "$TOOLS/study3-gls.R" --action=run --profile=pilot --replicate=1 --output="$RESULTS"
-Rscript "$TOOLS/study3-competitors.R" --action=run --profile=pilot --replicate=1 --output="$RESULTS"
-Rscript "$TOOLS/study3-gls.R" --action=report --profile=pilot --output="$RESULTS"
-Rscript GLS-paper/experiments/03-surges/summarize.R "$RESULTS"
-```
+The full profile keeps the existing design: **50 replicates × four conditions =
+200 panels**, with **400 GLS fits** and **600 competitor fits**. Each GLS fit
+has **four chains, 5,000 iterations, 4,000 warm-up and thin=1**. With 12
+available cores, GLS processes up to three panels with four chain workers each;
+competitors processes up to 12 panels with one compute worker each. Methods
+within a panel run sequentially. BLAS, OpenMP and torch use one thread per
+compute worker. Budgets are per command: divide the available cores between
+commands if running both groups on the same machine.
 
-To resume an interrupted fit, repeat the same run command with the original output directory and sampler settings. The GLS driver resumes committed MCMC checkpoints by default. A completed method job is reused after its input and fit identities are checked. Use the same installed R and package environment on workers that share the result store.
+Add `--replicate=1` or `--scenario=local-off-transmit-on` to generation and
+fitting for a selected panel. Ranges and lists are accepted, for example
+`--replicate=1:5` or `--replicate=1,3`. The default core cap is four.
+Use `--profile=smoke` throughout, with fresh data/output roots, for a small
+workflow check. Smoke uses four chains of 16 iterations with eight warm-up.
+Use `--profile=pilot --replicate=1` for the manuscript-sized four-condition
+pilot; it uses an independent seed stream and the full MCMC length.
 
-## Manuscript-size pilot results
+Repeat the same run command to resume committed MCMC checkpoints or reuse
+completed verified jobs. Settings, seeds, frozen inputs, code identities and
+scored artifacts are checked before reuse. The report collects the saved
+study; omit scenario, replicate and method selectors from its command.
+
+The entry scripts remain short. Shared planning and parallel queues live in
+[panel-schedule.R](experiments/panel-schedule.R); data generation and fit records
+remain in [fit-workflow.R](experiments/fit-workflow.R). The
+[Study 3 neural adapter](experiments/study3-benchmarks.R) reuses Study 1's R torch
+architectures and training without adding predictive intervals to point forecasts.
+
+## Archived manuscript-size pilot results
+
+These pilot values retain the historical neural implementation and are not results from a new R torch training run.
 
 The archived pilot used three chains per GLS fit. Replicate 1 contributes 40 first-post-onset target counts across eight targets in each condition. With transmission on and independent local surges off, first-step MAE was 15.33 for own-history GLS, 7.43 for full GLS and 7.49 for its primary DSS fit. The corresponding improvements adjusted for transmission-off conditions were 7.84 and 7.76 counts. When the targets also had local surges, first-step MAE was 26.36 for own-history GLS, 26.71 for full GLS and 26.26 for DSS. The adjusted improvements were 1.05 and 0.11 counts.
 

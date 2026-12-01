@@ -52,9 +52,10 @@ Rscript --vanilla GLS-paper/setup_environment.R --check
 ```
 
 Rendering the case reports requires the R packages `rmarkdown` and `knitr` and
-an installation of Pandoc. The [Study 1 run guide](study1-README.md#run-the-study) gives the R torch installation command for STGCN and Graph WaveNet. Study 2 also uses native R torch; install with
-`Rscript GLS-paper/setup_environment.R --directed-grid --neural`.
-For historical Graph WaveNet comparisons, point
+an installation of Pandoc. All four studies use native R torch for their neural comparators. Install with
+`Rscript GLS-paper/setup_environment.R --neural`; add `--directed-grid` for Study 2
+or `--sign-reversal` for Study 4.
+For legacy application drivers using the historical Python adapter, point
 `BDYNETS_PYTHON` to a Python environment with NumPy and PyTorch. For offline
 use, set `BDYNETS_GWNET_MODEL` to the checksum-verified
 [upstream model.py](https://github.com/nnzhan/Graph-WaveNet/blob/6b162e80c59a1d494809252eca055cff93dc66b1/model.py).
@@ -68,11 +69,11 @@ The study guides give full-run commands. The linked reports include smoke runs a
 | [1. Error in the supplied graph](study1-README.md) | How does forecast or recovery loss change when a known fraction of true PNAR edges is rewired? | [Rmd](reports/01-graph-error.Rmd) | [HTML](reports/01-graph-error.html) |
 | [2. Directed grid, two manuscript subsections](experiments/directed-grid/README.md) | How does signal strength affect forecasting, and how do distance and time variation affect recovery? | [10-replicate GLS and benchmark arms](study2-README.md) · [Archived protocol Rmd](reports/02-sparse-grid.Rmd) | [Archived protocol smoke report](reports/02-sparse-grid.html) |
 | [3. Upstream surges](study3-README.md) | Does the first observation of an upstream event improve the next downstream forecast when propagation is present? | [Rmd](reports/03-surges.Rmd) | [Full-size paired pilot](experiments/03-surges/reference/pilot-001/report.html) · [Smoke report](reports/03-surges.html) |
-| [4. Sign reversal](experiments/04-sign-reversal/README.md) | Can GLS recover a reversal and retain predictive accuracy after edge selection? | [Study driver](experiments/04-sign-reversal/run_study.py) | [Forecasts](experiments/04-sign-reversal/reference/pilot-001/figures/GLS-sign-reversal-forecasts.pdf) · [Edge recovery](experiments/04-sign-reversal/reference/pilot-001/figures/GLS-sign-reversal-pilot.pdf) |
+| [4. Sign reversal](study4-README.md) | Can GLS recover a reversal and retain predictive accuracy after edge selection? | [Separate R drivers](study4-README.md#run-the-study) | [Forecasts](experiments/04-sign-reversal/reference/pilot-001/figures/GLS-sign-reversal-forecasts.pdf) · [Edge recovery](experiments/04-sign-reversal/reference/pilot-001/figures/GLS-sign-reversal-pilot.pdf) |
 | Divvy | Forecast departures on six training-selected origin–destination links during the bundled Chicago day | [Rmd](reports/divvy.Rmd) | [HTML](reports/divvy.html) |
 | PeMS | Forecast five-minute flow at four adjacent US-101 northbound stations during the bundled California day | [Rmd](reports/pems.Rmd) | [HTML](reports/pems.html) |
 
-For Study 2, the [unified run guide](study2-README.md) runs manuscript Sections 5.1 and 5.2 with independent GLS and benchmark arms, shared frozen panels and parallel replicate workers. For Studies 1 and 3, generate panels once, fit both arms and render the joint report. See the [driver options and output files](experiments/README.md).
+For Study 2, the [unified run guide](study2-README.md) runs manuscript Sections 5.1 and 5.2 with independent GLS and benchmark arms, shared frozen panels and parallel replicate workers. All four studies have separate GLS and competitor R entry points. Plan prints tasks and CPU allocation; run executes. Studies 1 and 3 generate shared panels before fitting. Study 4 also has an optional data-only step and its own report entry point. See the [driver options and output files](experiments/README.md).
 
 ## Run the applications
 
@@ -108,4 +109,3 @@ Use `--action=plan` to inspect settings before fitting. To restart an interrupte
 - [Fit GLS to your own count panel](REPLICATION.md#prepared-data-application)
 - [Reproduce the archived Divvy result](REPLICATION.md#divvy-experiment-archive)
 - [Configure workers, checkpoints and saved draws](REPLICATION.md#workers-and-saved-draws)
-

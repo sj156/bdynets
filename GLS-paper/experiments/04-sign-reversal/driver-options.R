@@ -1,0 +1,47 @@
+# Public scripts supply their fixed group; scientific defaults remain unchanged.
+s4_options <- function(group, entry, args) {
+  if (any(!grepl("^--[a-z-]+=.+$", args))) stop("Use --option=value.")
+  keys <- sub("^--([^=]+)=.*$", "\\1", args)
+  allowed <- c("action","cores","workers","output","data-root","profile","replicate","scenario","method","cxx","task")
+  if (anyDuplicated(keys) || any(!keys %in% allowed)) stop("Unknown or repeated option.")
+  opt <- setNames(sub("^--[^=]+=", "", args), keys)
+  get <- function(key, fallback) if (key %in% names(opt)) opt[[key]] else fallback
+  int <- function(x, limit = 100000L) {
+    n <- suppressWarnings(as.numeric(x))
+    if (length(n) != 1L || !is.finite(n) || n < 1 || n != floor(n) || n > limit) stop("Invalid positive integer: ",x)
+    as.integer(n)
+  }
+  profile <- match.arg(get("profile","full"),c("full","smoke"))
+  parts <- strsplit(get("replicate",if(profile=="smoke") "1" else "1:50"),",",fixed=TRUE)[[1L]]
+  reps <- unlist(lapply(parts,function(x) {
+    if (!grepl("^[0-9]+(:[0-9]+)?$",x)) stop("Use --replicate=1:50 or --replicate=1,3.")
+    z <- vapply(strsplit(x,":",fixed=TRUE)[[1L]],int,integer(1),limit=100L)
+    if(length(z)==1L) z else {
+      if(z[2L]<z[1L]) stop("Replicate ranges must increase.")
+      seq.int(z[1L],z[2L])
+    }
+  }),use.names=FALSE)
+  if(anyDuplicated(reps)) stop("Duplicate replicate IDs.")
+  pick <- function(value, choices) {
+    if(value=="all") return(choices)
+    x <- strsplit(value,",",fixed=TRUE)[[1L]]
+    if(anyDuplicated(x)||any(!x %in% choices)) stop("Choose from ",paste(choices,collapse=", "))
+    x
+  }
+  cases <- c("rho-015","rho-020","rho-025","rho-030")
+  methods <- if(group=="gls") "gls" else c("poisson-lasso","pnar-1","pnar-2","pdp","sa-pgss","graph-wavenet")
+  root <- path.expand("~/bdynets-results")
+  config <- list(group=group,entry=entry,here=file.path(dirname(dirname(entry)),"experiments","04-sign-reversal"),
+    action=match.arg(get("action","plan"),c("plan","data","run","report")),profile=profile,reps=reps,
+    cases=pick(get("scenario","all"),cases),methods=pick(get("method","all"),methods),
+    cores=int(get("cores","4")),workers=int(get("workers","100000")),
+    output=path.expand(get("output",file.path(root,"study4"))),
+    data_root=path.expand(get("data-root",file.path(root,"study4-data"))),
+    cxx=get("cxx",Sys.getenv("CXX17","g++")))
+  for(path in config[c("output","data_root")])
+    if(!grepl("^(/|[A-Za-z]:[/\\\\])",path)) stop("Use absolute output and data paths.")
+  config
+}
+s4_tasks <- function(config) expand.grid(replicate=config$reps,case=config$cases,stringsAsFactors=FALSE)
+s4_rep <- function(root,rep) file.path(root,sprintf("rep-%03d",rep))
+s4_method_dir <- function(config) if(config$profile=="smoke") "smoke-methods" else "methods"

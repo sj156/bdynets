@@ -6,7 +6,7 @@ output_type <- match.arg(tolower(tools::file_ext(args[4])), c("csv", "pdf"))
 root <- normalizePath(args[1], mustWork = TRUE)
 first <- as.integer(args[2])
 last <- as.integer(args[3])
-stopifnot(first >= 1L, last > first, last <= 100L)
+stopifnot(first >= 1L, last >= first, last <= 100L)
 strengths <- c(.15, .20, .25, .30)
 methods <- c("Full GLS", "GLSS", "PDP")
 n_active <- 58L
@@ -15,8 +15,9 @@ n_inactive <- 812L
 read_fit <- function(id, strength) {
   directory <- file.path(root, sprintf("rep-%03d", id),
                          sprintf("rho-%03d", round(100 * strength)), "methods")
-  pairs <- read.csv(file.path(directory, "gls-dynamic", "pairs.csv"))
-  scores <- read.csv(file.path(directory, "gls-dynamic", "scores.csv"))
+  gls_dir <- file.path(dirname(directory),Sys.getenv("BDYNETS_REVERSAL_METHODS","methods"),"gls-dynamic")
+  pairs <- read.csv(file.path(gls_dir, "pairs.csv"))
+  scores <- read.csv(file.path(gls_dir, "scores.csv"))
   decisions <- c("continuous", "paired_1se")
   gls <- lapply(seq_along(decisions), function(m) {
     edges <- pairs[pairs$decision == decisions[m] & pairs$source != pairs$target, ]
