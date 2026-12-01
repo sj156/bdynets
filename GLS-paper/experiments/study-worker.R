@@ -77,7 +77,7 @@ run_study <- function(source_dir, action, args, study=NULL, arm=NULL, entry=NULL
   case <- study_cases[[study]]
   spec <- experiment_catalog[[case]]
   replicates <- study_replicates(get("replicate", NULL), profile)
-  scenarios <- choose_names(get("scenario","all"),spec$scenarios)
+  scenarios <- study_scenarios(spec, get("scenario","all"))
   fit_sources <- character()
   if (action %in% c("plan","fit")) {
     selected <- choose_names(get("method","all"), spec$arms[[arm]])
@@ -132,5 +132,5 @@ run_study <- function(source_dir, action, args, study=NULL, arm=NULL, entry=NULL
     run_experiment(case,action,c(args,paste0("--replicate=",replicate)),
                    source_dir=source_dir,runtime=runtime,fit_sources=fit_sources)
   }
-  if(action=="generate") write_panel_manifest(file.path(path.expand(get("data-root",opt[["output"]])),case),spec$scenarios)
+  if(action=="generate") write_panel_manifest(file.path(path.expand(get("data-root",opt[["output"]])),case),study_scenarios(spec))
 }

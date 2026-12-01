@@ -24,7 +24,7 @@ check_scheduling <- function() {
   stopifnot(all(file.copy(file.path(paper, "tools", drivers), file.path(direct, "tools"))),
             all(file.copy(file.path(source_dir, sources), serial_dir)),
             all(file.copy(file.path(source_dir, "01-graph-error", c("design.R", "discount-options.R", "neighbor-recovery.R",
-                          "neural-models.R", "neural-training.R", "neural-runtime.R")),
+                          "neural-models.R", "neural-training.R", "neural-runtime.R", "strong-signal.R")),
                           file.path(serial_dir, "01-graph-error"))),
             file.copy(file.path(source_dir, "study-worker.R"), file.path(serial_dir, "study.R")))
 

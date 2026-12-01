@@ -33,7 +33,9 @@ neighbors <- study1_neighbor_tables(x$scores, graph$panels)
 
 The GLS arm fits graph-informed, restricted and constant-affinity GLS. The external benchmarks are pooled PNAR, target-specific PNAR(1) and PNAR(2), all-pairs Poisson lasso, edgewise sa-PGSS, STGCN and Graph WaveNet. The lasso and sa-PGSS forecasts use the counts alone. All graph-based forecasts use the supplied map for the condition. Both arms read the same saved counts and chronological split for each condition and replicate. The full study uses 50 independent replicates per condition.
 
-**Data in this report.** Profile **`r x$config$profile`**, `r length(unique(x$jobs$scenario))` condition(s), `r length(unique(x$jobs$replicate))` distinct scheduled replicate ID(s). `r if (x$config$profile == "smoke") "The displayed values are from a short execution check." else "The paired comparisons below use the available matched replicates."`
+**Data in this report.** Profile **`r x$config$profile`**, with completed fits on `r nrow(unique(subset(x$jobs, status == "complete", select = c(scenario, replicate))))` condition–replicate panels. `r if (x$config$profile == "smoke") "The displayed values are from a short execution check." else "The paired comparisons below use the available matched replicates."`
+
+`r if (any(x$jobs$scenario[x$jobs$status == "complete"] == "T100-error25-strong")) "The separately labeled T100-error25-strong sensitivity doubles the total neighbor coefficient from 0.30 to 0.60. The per-site own-lag coefficient stays at 0.20. Within each replicate, the two strengths use the same graph, map errors and count-generating random innovations. The 0%-to-50% contrast uses the baseline strength."`
 
 ```{r shared-panels, echo=FALSE}
 report_panels(x)
@@ -43,6 +45,8 @@ report_panels(x)
 
 Recall is the fraction of true directed cross-site links selected. Precision is the fraction of selected cross-site links that are true. Own lags are excluded. Each table entry averages the defined panel scores, with the number of contributing panels shown alongside it. For the supplied map itself, both rates equal one minus the achieved fraction of displaced edges because the swaps preserve the edge count.
 
+DSS gives the primary sparse graph using validation forecasts. The marginal screen reports each edge whose posterior probability of exceeding the trajectory-amplitude threshold is greater than one half. The two rules can select different neighbors from the same fit.
+
 ```{r cross-recovery, echo=FALSE}
 if (nrow(neighbors$cross)) {
   knitr::kable(neighbors$cross, digits = 3, row.names = FALSE,
@@ -50,7 +54,7 @@ if (nrow(neighbors$cross)) {
 } else cat("No cross-site recovery scores are available.")
 ```
 
-For the three DSS fits and the all-pairs Poisson lasso, removed-link recall is the fraction of displaced true links selected. Inserted-link selection is the fraction of newly supplied false links selected. Each mean weights replicates equally. The counts give the number of replicates with a defined rate. An empty edge set contributes no rate, including at 0% error.
+Removed-link recall is the fraction of displaced true links selected. Inserted-link selection is the fraction of newly supplied false links selected. Each mean weights replicates equally. The counts give the number of replicates with a defined rate. An empty edge set contributes no rate, including at 0% error.
 
 ```{r edge-selection, echo=FALSE}
 if (nrow(graph$edges)) {
@@ -115,10 +119,14 @@ if (nrow(points_by_panel)) {
   graphics::par(mfrow = c(1L, length(training)), mar = c(4.1, 4, 2, .7))
   for (t in training) {
     z <- points_by_panel[points_by_panel$training == t, ]
-    plot(100*z$graph_error, z$difference, pch = 16, col = grDevices::adjustcolor("#25566B", .55),
+    strong <- z$scenario == "T100-error25-strong"
+    plot(100*z$graph_error, z$difference, pch = ifelse(strong, 17, 16),
+         col = ifelse(strong, "#A64721", grDevices::adjustcolor("#25566B", .65)),
          xlim = c(0, max(50, 100*points_by_panel$graph_error)), ylim = limits,
          main = paste0("T", t), xlab = "True edges displaced (%)", ylab = "Full minus restricted deviance")
     abline(h = 0, lty = 2, col = "grey45")
+    if (any(strong)) legend("topright", c("Baseline", "Stronger signal"),
+                            pch = c(16, 17), col = c("#25566B", "#A64721"), bty = "n", cex = .75)
   }
 } else cat("No panel yet has both GLS forecasts and a defined displacement.")
 ```

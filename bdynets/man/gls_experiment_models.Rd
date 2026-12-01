@@ -7,7 +7,7 @@
 gls_pnar_forecast(Y, graph, covariates, train_rows, test_rows,
   order = 1L, pooled = FALSE, standardize = FALSE, pre_history = NULL)
 gls_experiment_dss(fit, validation_rows, block_length = 8L,
-  tolerance = .007, control = fit$control)
+  tolerance = .007, control = fit$control, keep_own = FALSE)
 gls_static_forecast(Y, X, covariates, pairs, train_rows, test_rows,
   control = gls_control(), checkpoint_dir = NULL, chunk_size = 100L,
   checkpoint_every = 100L, resume = FALSE, cores = 1L)
@@ -24,6 +24,7 @@ gls_static_forecast(Y, X, covariates, pairs, train_rows, test_rows,
 \item{fit}{A fitted general GLS model.}
 \item{block_length}{Length of circular validation blocks for standard errors of paired loss differences.}
 \item{tolerance}{Allowed relative validation deviance increase over the continuous fit for the alternative selection rule.}
+\item{keep_own}{Fix the multipliers for all supplied own-history terms at one throughout projection and validation. When enabled, the sparse summary selects cross-site neighbors conditional on own history. The path reports both total retained terms and selected cross-site neighbors.}
 \item{control}{A GLS control object.}
 \item{checkpoint_dir, chunk_size, checkpoint_every, resume}{Directory, retained samples per chunk, checkpoint interval, and whether to resume a matching static run. A temporary directory is used when omitted.}
 \item{cores}{Maximum concurrent chains when parallel chains are enabled.}

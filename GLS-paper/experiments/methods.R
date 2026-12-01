@@ -111,6 +111,8 @@ fit_experiment_method <- function(method,panel,profile,seed,dir,cores,checkpoint
     settings$discount_grid <- getOption("bdynets.study1.discount_grid", study1_paper_discounts)
     settings$discount_update <- "collapsed"
     settings$local_prior_refresh <- TRUE
+    settings$global_scale_interweave <- TRUE
+    settings$global_scale_transport <- TRUE
   } else {
     # Other study protocols retain their published four-point prior.
     settings$discount_grid <- c(0.90, 0.95, 0.98, 0.995)
@@ -167,7 +169,7 @@ fit_experiment_method <- function(method,panel,profile,seed,dir,cores,checkpoint
     trajectory <- crossprod(draws$beta_path[,,1L],draws$L[,,1L])/nrow(draws$B)
     trajectory <- sweep(trajectory,2,colMeans(draws$B),"+")
     marginal <- colMeans(draws$amplitude>control$delta_A)>.5
-    dss <- bdynets::gls_experiment_dss(fit,val)
+    dss <- bdynets::gls_experiment_dss(fit, val, keep_own = case == "01-graph-error")
     save_atomic(dss,file.path(fit_dir,"dss.rds"))
     if (!is.null(panel$signal)) {
       # Decisions are frozen above. Use the same draws and innovations across

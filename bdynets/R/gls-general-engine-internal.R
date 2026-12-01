@@ -164,6 +164,22 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
     # Keep the prior calculation above independent of this starting value.
     fixed_tau <- cfg$fixed_tau
     estimate_tau <- is.null(fixed_tau)
+    interweave_tau <- estimate_tau && cfg$global_scale_interweave
+    transport_tau <- estimate_tau && cfg$global_scale_transport
+    if ((interweave_tau || transport_tau) && !.gls_valid_scale_variance(tau_prior_scale))
+        stop("Global-scale updates require a prior scale with a finite positive square and reciprocal.")
+    if (transport_tau) {
+        # In wide targets the factorization cost grows with dictionary width.
+        # Schedule it from the frozen design and absolute iteration number.
+        transport_stride <- max(1L, ceiling(qdim * max(lengths(ids))/TT))
+        transport_accepted <- 0L
+        transport_log_jump <- 0
+    }
+    if (interweave_tau) {
+        log_RNB <- log(RNB)
+        global_scale_accepted <- 0L
+        global_scale_log_jump <- 0
+    }
     tau_initial <- if (estimate_tau) max(tau_initial, cfg$initial_tau) else fixed_tau
     discount <- if (cfg$factor_evolution == "discount") cfg$discount_grid[
         which.min(abs(cfg$discount_grid - weighted.mean(cfg$discount_grid, cfg$discount_prior)))] else NA_real_
@@ -228,6 +244,8 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
     if (checkpointing) {
         state_names <- .gls_general_state_names(estimate_tau, learn_affinity)
         if (cfg$local_prior_refresh) state_names <- c(state_names, "local_refresh_edges", "local_refresh_blocks")
+        if (interweave_tau) state_names <- c(state_names, "global_scale_accepted", "global_scale_log_jump")
+        if (transport_tau) state_names <- c(state_names, "transport_accepted", "transport_log_jump")
     }
     if (!is.null(previous)) {
         last_iteration <- previous$iteration
@@ -287,6 +305,18 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
             }
             interweave_accepted <- interweave_accepted + iter_interweave_accepted
         }
+        if (transport_tau && (iter - 1L) %% transport_stride == 0L) {
+            # PG weights still condition this block; the local prior refresh
+            # later in this iteration integrates them out.
+            move_tau <- .gls_transport_global_scale(Y, X, pairs, ids,
+                baseline_general(alpha, gamma, Q), ystar, omega, B, L, H, offset, beta,
+                discount, ref, v, u, affinity_sq, tau_prior_scale, cfg)
+            transport_accepted <- transport_accepted + move_tau$accepted
+            transport_log_jump <- transport_log_jump + abs(log(move_tau$v) - log(v))/2
+            v <- move_tau$v; B <- move_tau$B; L <- move_tau$L
+            H <- move_tau$H; offset <- move_tau$offset; ref <- move_tau$ref
+            xi <- rinvgamma(1, 1, 1/tau_prior_scale^2 + 1/v)
+        }
         L2 <- B^2 + rowSums(L^2)/dynamic_scale(cfg)^2
         for (ss in seq_len(cfg$shrinkage_substeps)) {
             u <- rinvgamma(P, (qdim + 1)/2, 1/nu + L2/(2 * v * affinity_sq))
@@ -304,7 +334,7 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
             accepted <- accepted + move$accepted
             proposed <- proposed + cfg$scale_move_steps
             if (!cfg$local_prior_refresh) nu <- rinvgamma(P, 1, 1 + 1/u)
-            xi <- rinvgamma(1, 1, 1/tau_prior_scale^2 + 1/v)
+            if (!interweave_tau) xi <- rinvgamma(1, 1, 1/tau_prior_scale^2 + 1/v)
         }
         if (cfg$local_prior_refresh) {
             local <- .gls_refresh_local(Y, RNB, X, pairs, ids, B, L, H, offset,
@@ -316,6 +346,19 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
             L2 <- B^2 + rowSums(L^2)/dynamic_scale(cfg)^2
             # Local-scale auxiliaries were integrated out for the independence move.
             nu <- rinvgamma(P, 1, 1 + 1/u)
+        }
+        if (interweave_tau) {
+            global <- .gls_noncentered_global_scale(Y, RNB, log_RNB,
+                baseline_general(alpha, gamma, Q), offset, H, beta, discount, ref,
+                v, tau_prior_scale, cfg)
+            v <- global$v
+            B <- B * global$ratio
+            L <- L * global$ratio
+            L2 <- B^2 + rowSums(L^2)/dynamic_scale(cfg)^2
+            H <- global$H; offset <- global$offset; ref <- global$ref
+            global_scale_accepted <- global_scale_accepted + global$accepted
+            global_scale_log_jump <- global_scale_log_jump + abs(log(global$ratio))
+            xi <- rinvgamma(1, 1, 1/tau_prior_scale^2 + 1/v)
         }
         if (learn_affinity) {
             chi_move <- .gls_study_update_chi(chi, affinity_features, L2, u, v,
@@ -425,6 +468,16 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
     if (cfg$local_prior_refresh) {
         metadata$local_refresh_edges <- local_refresh_edges
         metadata$local_refresh_blocks <- local_refresh_blocks
+    }
+    if (interweave_tau) {
+        metadata$global_scale_acceptance <- global_scale_accepted/cfg$n_iter
+        metadata$global_scale_mean_abs_log_jump <- global_scale_log_jump/cfg$n_iter
+    }
+    if (transport_tau) {
+        steps <- ceiling(cfg$n_iter/transport_stride)
+        metadata$global_transport_steps <- steps
+        metadata$global_transport_acceptance <- transport_accepted/steps
+        metadata$global_transport_mean_abs_log_jump <- transport_log_jump/steps
     }
     if (learn_affinity) {
         metadata$chi_acceptance <- chi_accepted/cfg$n_iter
@@ -615,7 +668,8 @@ validation_general_deviance <- function(fit, X, Q, Y, rows, d, draw_ids, seed, c
         base = baseline_general(alpha, gamma, Q) + static_network(X, pairs, B, d))
 }
 
-run_general_dss <- function(fit, Xtrain, Qtrain, Xall, Qall, Y, validation, signal, cfg = CFG, path_only = FALSE) {
+run_general_dss <- function(fit, Xtrain, Qtrain, Xall, Qall, Y, validation, signal, cfg = CFG,
+    path_only = FALSE, keep_own = FALSE) {
     chain_ids <- .gls_general_chain_ids(fit)
     draws <- .gls_general_draw_indices(chain_ids, cfg$dss_max_draws, method_seed("general DSS", signal, cfg))
     disk_fit <- NULL
@@ -626,6 +680,7 @@ run_general_dss <- function(fit, Xtrain, Qtrain, Xall, Qall, Y, validation, sign
     }
     k <- ncol(Xtrain)
     P <- nrow(fit$pairs)
+    fixed <- keep_own & fit$pairs$source == fit$pairs$target
     objective <- vector("list", k)
     for (a in seq_len(k)) {
         ii <- which(fit$pairs$target == a)
@@ -652,17 +707,28 @@ run_general_dss <- function(fit, Xtrain, Qtrain, Xall, Qall, Y, validation, sign
             cv <- cv + as.numeric(crossprod(Uw, yw))
             yy <- yy + sum(yw^2)
         }
+        if (any(fixed[ii])) {
+            # The own-history contribution appears on both sides of the
+            # projection with multiplier one. The residual target is the sum
+            # of the cross-site columns. Weights still use the full intensity.
+            free <- !fixed[ii]
+            ii <- ii[free]
+            G <- G[free, free, drop = FALSE]
+            cv <- rowSums(G)
+            yy <- sum(G)
+        }
         n <- length(draws) * nrow(Xtrain)
         objective[[a]] <- list(ii = ii, G = G/n, cv = cv/n, yy = yy/n)
     }
-    lmax <- max(vapply(objective, function(z) max(2 * z$cv), numeric(1)), 1e-10)
+    lmax <- max(2 * unlist(lapply(objective, `[[`, "cv"), use.names = FALSE), 1e-10)
     lambdas <- exp(seq(log(lmax), log(lmax * cfg$dss_lambda_min_ratio), length.out = cfg$dss_n_lambda))
     D <- matrix(0, P, length(lambdas))
     for (a in seq_len(k)) {
         z <- objective[[a]]
-        D[z$ii, ] <- nnlasso_path(z$G, z$cv, lambdas)
+        if (length(z$ii)) D[z$ii, ] <- nnlasso_path(z$G, z$cv, lambdas)
     }
     D <- cbind(numeric(P), D, rep(1, P))
+    D[fixed, ] <- 1
     lambdas <- c(Inf, lambdas, 0)
     type <- c("zero network", rep("DSS path", cfg$dss_n_lambda), "continuous full")
     support <- D > cfg$dss_zero_tolerance
@@ -678,6 +744,14 @@ run_general_dss <- function(fit, Xtrain, Qtrain, Xall, Qall, Y, validation, sign
     lambdas <- lambdas[ord]
     type <- type[ord]
     sizes <- sizes[ord]
+    if (keep_own) {
+        # Keep the exact own-history-only endpoint if its support also
+        # occurs at a finite penalty. The full endpoint wins if identical.
+        own_only <- sizes == sum(fixed) & type != "continuous full"
+        D[!fixed, own_only] <- 0
+        type[own_only] <- "own lags only"
+        lambdas[own_only] <- Inf
+    }
     if (path_only) return(list(multipliers = D, path = data.frame(
         n_selected = sizes, candidate_type = type, lambda = lambdas)))
     draw_ids <- .gls_general_draw_indices(chain_ids, cfg$dss_validation_draws,

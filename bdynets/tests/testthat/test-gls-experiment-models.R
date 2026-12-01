@@ -57,3 +57,50 @@ test_that("Poisson lasso path gives the unpenalized likelihood optimum at zero",
   }
   expect_true(all(fit$coefficients[[1]][fit$lag_rows,]==0))
 })
+
+test_that("conditional DSS selects cross-site effects with own histories held fixed", {
+  set.seed(28)
+  graph <- gls_grid(2L)
+  k <- nrow(graph$A)
+  Y <- matrix(rpois(22 * k, 3), 22, k)
+  cfg <- gls_control("smoke", n_iter = 8L, burn_mcmc = 4L, n_chains = 1L,
+    state_block_substeps = 1L, dss_n_lambda = 5L, dss_max_draws = 4L,
+    dss_validation_draws = 2L, dss_weight = "equal", progress_every = 0L)
+  pairs <- gls_all_pairs(graph)
+  # One target has no eligible cross-site predictors.
+  pairs <- subset(pairs, target != 1L | source == 1L)
+  tr <- 1:14; val <- 15:18
+  fit <- gls_fit_general(Y, graph, matrix(numeric(), 22, 0), train_rows = tr,
+    pairs = pairs, control = cfg)
+  self <- fit$pairs$source == fit$pairs$target
+  out <- gls_experiment_dss(fit, val, keep_own = TRUE)
+  invalid <- cfg
+  for (cutoff in c(-1, 1, NA_real_)) {
+    invalid$dss_zero_tolerance <- cutoff
+    expect_error(gls_experiment_dss(fit, val, control = invalid, keep_own = TRUE),
+                 "dss_zero_tolerance")
+  }
+  expect_true(all(out$multipliers[self, , drop = FALSE] == 1))
+  expect_equal(range(out$path$n_selected_neighbors), c(0, sum(!self)))
+  expect_equal(out$path$n_selected, out$path$n_selected_neighbors + sum(self))
+  expect_true(all(out$multipliers[!self, 1L] == 0))
+  expect_true(all(tail(out$path$n_selected, 1L) == length(self)))
+  joint <- gls_experiment_dss(fit, val)
+  expect_equal(joint$path$n_selected[1L], 0)
+
+  # With equal projection weights, changing only fixed contributions cannot
+  # change the cross-site projection target or any candidate multiplier.
+  fit$B[, self] <- fit$B[, self] + 1
+  fit$L[, self, ] <- 0
+  changed <- run_general_dss(fit, fit$X[tr,,drop=FALSE], fit$covariates[tr,,drop=FALSE],
+    fit$X, fit$covariates, fit$Y, val, fit$signal, cfg, path_only=TRUE, keep_own=TRUE)
+  expect_equal(changed$multipliers, out$multipliers, tolerance = 1e-12)
+
+  # With only own lags, the full fit and no-neighbor endpoint coincide.
+  fit_own <- gls_fit_general(Y, graph, fit$covariates, train_rows = tr,
+    pairs = pairs[self, , drop = FALSE], control = cfg)
+  own <- gls_experiment_dss(fit_own, val, keep_own = TRUE)
+  expect_equal(own$path$n_selected_neighbors, 0)
+  expect_true(all(own$d == 1))
+  expect_true(own$path$one_se && own$path$tolerance)
+})

@@ -24,6 +24,15 @@
 #' With this update, `local_prior_refresh = TRUE` also proposes new edge
 #' coefficients and local scales from their joint prior. It uses the count
 #' likelihood for each target and corrects for the shared factor covariance.
+#' In general fits with an estimated global scale, `global_scale_interweave = TRUE`
+#' adds a slice update for the scale with standardized coefficients fixed.
+#' It moves all static effects and loadings together with the scale, using the
+#' count likelihood and a correction for the factor-path density.
+#' `global_scale_transport = TRUE` additionally integrates the lag coefficients
+#' out of the Pólya–Gamma likelihood during a global-scale slice update and
+#' transports them through their conditional Gaussian distributions. The
+#' proposal is corrected for the factor path. Its frequency depends only on
+#' the number of training rows and the size of the largest target dictionary.
 #' General fits use the Simulation 1 target-block/pCN coefficient proposal.
 #' `reference_backend = "native"` uses the compiled rank-one reference filter;
 #' `"R"` retains the original bracketed R solver for numerical comparisons.
@@ -194,6 +203,8 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...,
     reference_backend = "native",
     discount_update = "conditional",
     local_prior_refresh = FALSE,
+    global_scale_interweave = FALSE,
+    global_scale_transport = FALSE,
     static_target_block_size = if (profile == "smoke") 1L else 4L,
     static_pcn_initial_step = if (profile == "smoke") 0.20 else 0.80,
     static_pcn_target_acceptance = 0.25,
@@ -250,6 +261,12 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...,
     stop("local_prior_refresh must be TRUE or FALSE.", call. = FALSE)
   if (cfg$local_prior_refresh && cfg$discount_update != "collapsed")
     stop("Local prior refresh requires the collapsed discount update.", call. = FALSE)
+  if (!is.logical(cfg$global_scale_interweave) || length(cfg$global_scale_interweave) != 1L ||
+      is.na(cfg$global_scale_interweave))
+    stop("global_scale_interweave must be TRUE or FALSE.", call. = FALSE)
+  if (!is.logical(cfg$global_scale_transport) || length(cfg$global_scale_transport) != 1L ||
+      is.na(cfg$global_scale_transport))
+    stop("global_scale_transport must be TRUE or FALSE.", call. = FALSE)
   block_size <- cfg$static_target_block_size
   if (!is.numeric(block_size) || length(block_size) != 1L || is.na(block_size) ||
       block_size < 1 || (is.finite(block_size) && block_size != floor(block_size)))
@@ -370,6 +387,11 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...,
     stop("dynamic_loading_scale must be in (0,1].", call. = FALSE)
   if (length(cfg$discount_tau_scale) != 1L || !is.finite(cfg$discount_tau_scale) || cfg$discount_tau_scale <= 0)
     stop("discount_tau_scale must be positive.", call. = FALSE)
+  if (cfg$factor_evolution == "discount" && is.null(cfg$fixed_tau) &&
+      (cfg$global_scale_interweave || cfg$global_scale_transport) &&
+      !.gls_valid_scale_variance(cfg$discount_tau_scale))
+    stop("discount_tau_scale must have a finite positive square and reciprocal for global-scale updates.",
+         call. = FALSE)
   if (!is.numeric(cfg$discount_grid) || !is.null(dim(cfg$discount_grid)) ||
       !length(cfg$discount_grid) || any(!is.finite(cfg$discount_grid)) ||
       any(cfg$discount_grid <= 0 | cfg$discount_grid >= 1) || anyDuplicated(cfg$discount_grid))
@@ -517,6 +539,8 @@ gls_fit <- function(
   control <- .validate_gls_control(control)
   if (control$discount_update == "collapsed")
     stop("Use gls_fit_general() for collapsed discount sampling.", call. = FALSE)
+  if (control$global_scale_interweave || control$global_scale_transport)
+    stop("Use gls_fit_general() for noncentered global-scale updates.", call. = FALSE)
   if (!is.null(control$fixed_tau))
     stop("Use gls_fit_general() for fixed_tau.", call. = FALSE)
   if (control$affinity_model != "fixed")

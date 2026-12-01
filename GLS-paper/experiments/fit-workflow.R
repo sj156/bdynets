@@ -36,6 +36,12 @@ choose_names <- function(x,possible) {
   if (anyDuplicated(x)||!all(x%in%possible)) stop("Choose from ",paste(possible,collapse=", "))
   x
 }
+study_scenarios <- function(spec, selection = NULL) {
+  available <- c(spec$scenarios, names(spec$optional_sources))
+  if (is.null(selection)) return(available)
+  if (identical(selection, "all")) return(spec$scenarios)
+  choose_names(selection, available)
+}
 whole_number <- function(x, upper=1000000L) {
   value <- suppressWarnings(as.numeric(x))
   if (length(value)!=1L||!is.finite(value)||value<1||value>upper||value!=floor(value))
@@ -77,13 +83,16 @@ panel_records <- function(root,scenarios) {
   paths[file.exists(paths)]
 }
 
-check_panel_info <- function(info_path,panel_path,case,scenario,replicate,seed,profile) {
+check_panel_info <- function(info_path,panel_path,case,scenario,replicate,seed,profile,
+                             scenario_files = NULL) {
   info <- readRDS(info_path)
   identity <- list(case=case,scenario=scenario,replicate=replicate,seed=seed,profile=profile)
   if(!identical(info[names(identity)],identity))
     stop("Saved panel belongs to a different study, condition, replicate, seed or profile: ",panel_path)
   if(!file.exists(panel_path) || !identical(info$panel_md5,unname(tools::md5sum(panel_path))))
     stop("Saved panel checksum changed: ",panel_path)
+  if (!is.null(scenario_files) && !identical(info$scenario_files, scenario_files))
+    stop("The optional scenario generator differs from the saved panel: ", panel_path)
   info
 }
 
@@ -119,10 +128,11 @@ experiment_job_identity <- function(source_dir,spec,runtime,fit_sources) {
 }
 
 collect_experiment <- function(root,case,profile,spec,config,source_dir,planned=NULL,data_root=root) {
-  panel_info <- panel_records(data_root,spec$scenarios)
+  available <- study_scenarios(spec)
+  panel_info <- panel_records(data_root,available)
   # Enumerate completed jobs on the results volume independently. A missing
   # dataset must invalidate its saved fits, even when another dataset exists.
-  result_dirs <- replicate_directories(root,spec$scenarios)
+  result_dirs <- replicate_directories(root,available)
   records <- unlist(lapply(result_dirs,function(dir)
     file.path(dir,spec$methods,"job.rds")),use.names=FALSE)
   records <- records[file.exists(records)]
@@ -139,12 +149,19 @@ collect_experiment <- function(root,case,profile,spec,config,source_dir,planned=
   })
   lookup <- setNames(lapply(info,"[[","panel_md5"),vapply(info,function(x)
     paste(x$scenario,x$replicate),character(1)))
+  for (scenario in names(spec$optional_sources)) {
+    extras <- Filter(function(x) x$scenario == scenario, info)
+    sources <- lapply(extras, "[[", "scenario_files")
+    if (length(sources) && (!identical(names(sources[[1L]]), spec$optional_sources[[scenario]]) ||
+                            length(unique(sources)) != 1L))
+      stop("Incompatible saved panel generators for ", scenario)
+  }
   provenances <- list()
   generator_changed <- !identical(config$generator_id,unname(experiment_source_digest(source_dir,"designs.R")))
   for(j in jobs) {
     if (!identical(j$panel_md5,lookup[[paste(j$scenario,j$replicate)]]))
       stop("Job input differs from its generated panel: ",j$scenario," ",j$replicate)
-    if (!identical(j$case,case) || !j$scenario %in% spec$scenarios)
+    if (!identical(j$case,case) || !j$scenario %in% available)
       stop("Unknown job case or scenario: ", j$scenario)
     expected_seed <- experiment_panel_seed(case,profile,j$replicate,config$seed) +
       match(j$method,spec$methods)*311L
@@ -170,6 +187,9 @@ collect_experiment <- function(root,case,profile,spec,config,source_dir,planned=
       saved_source <- c(id$code,id$external$files)
       checkout_matches <- identical(saved_source,
         experiment_source_digest(source_dir,names(saved_source))) && !generator_changed
+      if (!is.null(j$scenario_files))
+        checkout_matches <- checkout_matches && identical(j$scenario_files,
+          experiment_source_digest(source_dir, names(j$scenario_files)))
       provenances[[length(provenances)+1L]] <- data.frame(
         case=case,scenario=j$scenario,replicate=j$replicate,method=j$method,
         method_version=digest::digest(group,algo="sha256"),job_identity=j$fit_id,
@@ -314,7 +334,7 @@ run_experiment <- function(case,action,args,source_dir=NULL,runtime=NULL,planned
   chunk_size <- whole_number(get("chunk-size","100"))
   checkpoint_every <- whole_number(get("checkpoint-every","100"))
   resume <- match.arg(get("resume","true"),c("true","false"))=="true"
-  scenarios <- choose_names(get("scenario","all"),spec$scenarios)
+  scenarios <- study_scenarios(spec, get("scenario","all"))
   methods <- choose_names(get("method","all"),spec$methods)
   # Distinct independent RNG streams for pilots and confirmatory panels.
   seed <- experiment_panel_seed(case,profile,rep,base_seed)
@@ -327,6 +347,9 @@ run_experiment <- function(case,action,args,source_dir=NULL,runtime=NULL,planned
     panel_dir <- file.path(data_root,rel)
     panel_path <- file.path(panel_dir,"panel.rds")
     info_path <- file.path(panel_dir,"panel-info.rds")
+    files <- spec$optional_sources[[scenario]]
+    scenario_files <- if (length(files)) experiment_source_digest(source_dir, files)
+    if (anyNA(scenario_files)) stop("Missing optional scenario generator for ", scenario)
     if(action=="generate") {
       lock <- job_lock(dir,timeout=Inf)
       tryCatch({
@@ -336,14 +359,15 @@ run_experiment <- function(case,action,args,source_dir=NULL,runtime=NULL,planned
           info <- list(case=case,scenario=scenario,replicate=rep,seed=seed,profile=profile,
             panel_md5=unname(tools::md5sum(panel_path)),R=R.version.string,
             package=as.character(utils::packageVersion("bdynets")))
+          if (!is.null(scenario_files)) info$scenario_files <- scenario_files
           save_atomic(info,info_path)
         }
-        check_panel_info(info_path,panel_path,case,scenario,rep,seed,profile)
+        check_panel_info(info_path,panel_path,case,scenario,rep,seed,profile,scenario_files)
       },finally=filelock::unlock(lock))
       next
     }
     if (!file.exists(info_path)) stop("Generate the shared panel first: ",panel_dir)
-    info <- check_panel_info(info_path,panel_path,case,scenario,rep,seed,profile)
+    info <- check_panel_info(info_path,panel_path,case,scenario,rep,seed,profile,scenario_files)
     if (separate) {
       # Bind both arms to the same bytes, even across different mount paths.
       panel_key <- info[c("case","profile","scenario","replicate","seed","panel_md5")]
@@ -385,8 +409,11 @@ run_experiment <- function(case,action,args,source_dir=NULL,runtime=NULL,planned
         status$status <- "running"; status$detail <- ""; status$elapsed <- 0
         save_atomic(status,path)
         ans <- tryCatch({
+          # Shared fit caches are separate for each optional scenario.
+          cache_id <- if (is.null(scenario_files)) fit_id else
+            digest::digest(list(fit_id, scenario, scenario_files), algo = "sha256")
           fit_experiment_method(method,panel,profile,method_seed,method_dir,cores,
-                                checkpoint_every,chunk_size,resume,fit_id,case)
+                                checkpoint_every,chunk_size,resume,cache_id,case)
         },error=function(e)e)
         status$elapsed <- proc.time()[["elapsed"]]-started
         if(inherits(ans,"error")) {

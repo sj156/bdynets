@@ -52,14 +52,22 @@ gls_pnar_forecast <- function(Y, graph, covariates, train_rows, test_rows,
 
 # An SE for the mean of matched losses based on circular overlapping blocks.
 gls_experiment_dss <- function(fit, validation_rows, block_length = 8L,
-                               tolerance = .007, control = fit$control) {
+                               tolerance = .007, control = fit$control, keep_own = FALSE) {
   stopifnot(inherits(fit, "gls_general_fit"), length(validation_rows) >= 2,
-    block_length >= 1, tolerance >= 0)
+    block_length >= 1, tolerance >= 0, is.logical(keep_own), length(keep_own) == 1L,
+    !is.na(keep_own))
+  if (keep_own) {
+    cutoff <- control$dss_zero_tolerance
+    if (!is.numeric(cutoff) || length(cutoff) != 1L || !is.finite(cutoff) ||
+        cutoff < 0 || cutoff >= 1)
+      stop("With keep_own = TRUE, dss_zero_tolerance must be in [0, 1).", call. = FALSE)
+  }
   tr <- fit$train_rows
   stopifnot(all(diff(validation_rows)==1L), min(validation_rows)==max(tr)+1L,
             max(validation_rows)<=nrow(fit$Y))
   candidate <- run_general_dss(fit, fit$X[tr,,drop=FALSE], fit$covariates[tr,,drop=FALSE],
-    fit$X,fit$covariates,fit$Y,validation_rows,fit$signal,control,path_only=TRUE)
+    fit$X,fit$covariates,fit$Y,validation_rows,fit$signal,control,path_only=TRUE,
+    keep_own=keep_own)
   D <- candidate$multipliers
   ids <- .gls_general_draw_indices(.gls_general_chain_ids(fit), control$dss_validation_draws,
     method_seed("general DSS validation draws", fit$signal, control))
@@ -88,6 +96,7 @@ gls_experiment_dss <- function(fit, validation_rows, block_length = 8L,
   alt <- choose(which(avg <= avg[full] + tolerance * max(avg[full], 1e-12)))
   data <- data.frame(candidate = seq_along(avg), n_selected = size, deviance = avg,
     paired_se = se, one_se = seq_along(avg) == one, tolerance = seq_along(avg) == alt)
+  if (keep_own) data$n_selected_neighbors <- size - sum(fit$pairs$source == fit$pairs$target)
   list(d = D[, one], d_tolerance = D[, alt], path = data, multipliers = D, block_length = b,
        relative_tolerance = tolerance)
 }

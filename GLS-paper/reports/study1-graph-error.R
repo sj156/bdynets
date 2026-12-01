@@ -1,8 +1,15 @@
 # Summaries from comparison.csv and jobs.csv; each replicate receives equal weight.
+study1_edge_rules <- c("gls-dss" = "GLS (DSS)", "gls-restricted-dss" = "Restricted GLS (DSS)",
+                       "gls-flat-dss" = "Flat GLS (DSS)", "poisson-lasso" = "Poisson lasso",
+                       "gls" = "GLS (marginal)", "gls-restricted" = "Restricted GLS (marginal)",
+                       "gls-flat" = "Flat GLS (marginal)")
+
 study1_graph_error <- function(scores, jobs) {
   key <- c("scenario", "replicate")
   panels <- unique(jobs[key])
-  fields <- strcapture("^T([0-9]+)-error([0-9]+)$", panels$scenario,
+  panels$strength <- ifelse(panels$scenario == "T100-error25-strong", "strong", "baseline")
+  conditions <- ifelse(panels$strength == "strong", "T100-error25", panels$scenario)
+  fields <- strcapture("^T([0-9]+)-error([0-9]+)$", conditions,
                        data.frame(training = integer(), target = integer()))
   stopifnot(!anyNA(fields))
   panels <- cbind(panels, fields)
@@ -37,7 +44,7 @@ study1_graph_error <- function(scores, jobs) {
   panels$graph_error[!observed | is.na(observed)] <- NA_real_
 
   contrasts <- do.call(rbind, lapply(sort(unique(panels$training)), function(training) {
-    group <- panels[panels$training == training, ]
+    group <- panels[panels$training == training & panels$strength == "baseline", ]
     at <- function(target) group[group$target == target, c("replicate", "seed", "difference")]
     pair <- merge(at(0L), at(50L), by = "replicate", suffixes = c(".0", ".50"))
     if (any(pair$seed.0 != pair$seed.50, na.rm = TRUE))
@@ -51,7 +58,7 @@ study1_graph_error <- function(scores, jobs) {
 
   # Keep undefined rates visible. Each reported mean uses the panels with
   # a nonempty reference set and a finite measured rate for that method.
-  chosen <- c("gls-dss", "gls-restricted-dss", "gls-flat-dss", "poisson-lasso")
+  chosen <- names(study1_edge_rules)
   rates <- scores[scores$method %in% chosen &
     ((scores$window == "pairs-removed" & scores$metric == "recall") |
      (scores$window == "pairs-inserted" & scores$metric == "selection_rate")), ]
@@ -66,15 +73,17 @@ study1_graph_error <- function(scores, jobs) {
                removed_n = length(removed), removed_mean = if (length(removed)) mean(removed) else NA_real_,
                inserted_n = length(inserted), inserted_mean = if (length(inserted)) mean(inserted) else NA_real_)
   }))
-  if (is.null(edges)) edges <- data.frame() else
+  if (is.null(edges)) edges <- data.frame() else {
     edges <- edges[order(edges$scenario, match(edges$method, chosen)), ]
+    edges$method <- unname(study1_edge_rules[edges$method])
+  }
   list(panels = panels, contrasts = contrasts, edges = edges)
 }
 
 # Compute structural summaries on each panel before averaging across replicates.
 study1_neighbor_tables <- function(scores, panels) {
-  methods <- c("gls-dss", "gls-restricted-dss", "gls-flat-dss", "poisson-lasso")
-  scores <- scores[scores$method %in% methods, ]
+  scores <- scores[scores$method %in% names(study1_edge_rules), ]
+  scores$method <- unname(study1_edge_rules[scores$method])
   map <- panels[is.finite(panels$graph_error), c("scenario", "replicate", "graph_error")]
   cross <- subset(scores, window == "pairs-cross" & metric %in% c("recall", "precision"))
   cross <- cross[c("scenario", "replicate", "method", "metric", "value")]

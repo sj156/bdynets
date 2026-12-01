@@ -46,7 +46,7 @@ schedule_panels <- function(shared, study, arm, entry, action, args) {
   profile <- match.arg(get("profile", "full"), c("full", "pilot", "smoke"))
   case <- study_cases[study]
   spec <- experiment_catalog[[case]]
-  conditions <- choose_names(get("scenario", "all"), spec$scenarios)
+  conditions <- study_scenarios(spec, get("scenario", "all"))
   reps <- study_replicates(get("replicate", NULL), profile)
   methods <- choose_names(get("method", "all"), spec$arms[[arm]])
   panels <- expand.grid(replicate = reps, scenario = conditions, stringsAsFactors = FALSE)
