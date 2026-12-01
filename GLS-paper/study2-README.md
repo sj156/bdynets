@@ -3,18 +3,24 @@
 Study 2 uses the [directed-grid manuscript driver](experiments/directed-grid/run_replicates.py)
 for both subsections. Generate each replicate once, fit GLS and benchmarks
 independently on the saved panels, then summarize matched results. The default
-range is 1–50 in each subsection.
+range is 1–10 in each subsection. IDs up to 50 remain available through an
+explicit last ID or R replicate range.
 
 | Subsection | Conditions | GLS arm | Benchmark arm |
 | --- | --- | --- | --- |
 | 5.1, `signal` | Signals 0, 0.10 and 0.15 | GLS and GLSS | PNAR(1), PNAR(2), sa-PGSS, STGCN and Graph WaveNet |
-| 5.2, `paired` | One-hop or mixed-distance support crossed with static or smooth dynamic effects at 0.10, a seasonal null and a mixed-dynamic reference at 0.15 | Dynamic physical, static physical and dynamic constant-affinity GLS, with two DSS decisions | Poisson lasso and the same five external benchmarks |
+| 5.2, `paired` | One-hop or mixed-distance support crossed with static or smooth dynamic effects at each of 0.10 and 0.15, giving eight conditions | Dynamic physical, static physical and dynamic constant-affinity GLS, with two DSS decisions | Poisson lasso and the same five external benchmarks |
+
+Section 5.1 uses 0, 0.10 and 0.15 in the current replicated design. Its
+archived single-panel table used 0, 0.10 and 0.20. Section 5.2 has two
+strength groups, 0.10 and 0.15, each with the complete four-cell design.
 
 Both subsections have 24 directed road links, 576 candidate pairs and consecutive
 1,200 / 300 / 300 training, validation and test windows. Section 5.1 generates
 dynamic factors using the covariance-discount model. Section 5.2 uses a bounded
 sinusoidal path and paired innovations across conditions. Ten independent
-calibration pilots are fixed across replicates. See the
+calibration pilots are shared across the two strength groups and fixed across
+replicates. The four cells are RMS-matched separately within each strength. See the
 [scientific design and archived panels](experiments/directed-grid/README.md).
 
 All physical GLS fits use learned Graph-Laplace affinity. The precision on the
@@ -42,18 +48,18 @@ python -m pip install -r GLS-paper/experiments/directed-grid/benchmarks/requirem
 Run subsequent commands from the repository root. Store results outside the
 checkout and activate the same Python environment in each benchmark terminal.
 
-## Generate 50 shared replicates
+## Generate 10 shared replicates
 
 ```sh
 GRID=GLS-paper/experiments/directed-grid
-OUT="$HOME/bdynets-results/study2-section5-graph-laplace"
+OUT="$HOME/bdynets-results/study2-section5-r10-two-strengths"
 
 python "$GRID/run_replicates.py" plan --study both --arm all --workers 3 --cores 9
-python "$GRID/run_replicates.py" data --study both --first 1 --last 50 \
+python "$GRID/run_replicates.py" data --study both --first 1 --last 10 \
   --output "$OUT" --workers 3 --cores 3 --unstable redraw
 ```
 
-This creates 150 signal-strength panels and 300 paired-design panels. Both arms
+This creates 30 signal-strength panels and 80 paired-design panels. Both arms
 read the same saved counts, truth and splits. Inputs are checksummed. An arm
 can also generate a missing replicate under the shared data lock.
 
@@ -67,10 +73,10 @@ software errors stop the affected invocation and remain visible in its logs.
 
 ```sh
 GRID=GLS-paper/experiments/directed-grid
-OUT="$HOME/bdynets-results/study2-section5-graph-laplace"
+OUT="$HOME/bdynets-results/study2-section5-r10-two-strengths"
 
 python "$GRID/run_replicates.py" run --arm gls --study both \
-  --first 1 --last 50 --output "$OUT" --workers 3 --cores 9 --unstable redraw
+  --first 1 --last 10 --output "$OUT" --workers 3 --cores 9 --unstable redraw
 ```
 
 This arm fits and scores GLS/GLSS in Section 5.1 and the three GLS models in
@@ -85,10 +91,10 @@ It allocates three CPU workers to benchmarks.
 
 ```sh
 GRID=GLS-paper/experiments/directed-grid
-OUT="$HOME/bdynets-results/study2-section5-graph-laplace"
+OUT="$HOME/bdynets-results/study2-section5-r10-two-strengths"
 
 python "$GRID/run_replicates.py" run --arm benchmarks --study both \
-  --first 1 --last 50 --output "$OUT" --workers 3 --cores 3 \
+  --first 1 --last 10 --output "$OUT" --workers 3 --cores 3 \
   --device cpu --unstable redraw
 ```
 
@@ -121,7 +127,7 @@ completed chains. Each arm has its own lock and completion record. The
 generator and collector use shared locks. Concurrent attempts on the same
 arm and replicate are rejected.
 
-Use a fresh root for this unified Graph-Laplace workflow. Historical RMS-target
+Use a fresh root for this eight-condition Graph-Laplace workflow. Historical RMS-target
 `02-sparse-grid` runs and the older combined driver have different identities.
 
 ## Collect both arms
@@ -131,13 +137,13 @@ After the requested range finishes, rebuild and verify the summaries.
 
 ```sh
 GRID=GLS-paper/experiments/directed-grid
-OUT="$HOME/bdynets-results/study2-section5-graph-laplace"
+OUT="$HOME/bdynets-results/study2-section5-r10-two-strengths"
 
 python "$GRID/run_replicates.py" summary --study both \
-  --first 1 --last 50 --output "$OUT"
+  --first 1 --last 10 --output "$OUT"
 ```
 
-Open `$OUT/summaries/rep-001-050/`. The `signal_forecast_*` and
+Open `$OUT/summaries/rep-001-010/`. The `signal_forecast_*` and
 `paired_forecast_*` tables compare forecasts. The `paired_fitted_*` and
 `paired_recovery_*` tables describe sparse decisions and coefficient recovery.
 Each has individual replicate records and summaries with mean, SD, defined
@@ -156,16 +162,16 @@ The existing R entry points delegate to the same Python driver.
 
 ```sh
 export BDYNETS_PYTHON="$(command -v python)"
-OUT="$HOME/bdynets-results/study2-section5-graph-laplace"
+OUT="$HOME/bdynets-results/study2-section5-r10-two-strengths"
 
 Rscript GLS-paper/tools/study2-gls.R --action=data --profile=full \
-  --study=both --replicate=1:50 --workers=3 --cores=3 --output="$OUT"
+  --study=both --replicate=1:10 --workers=3 --cores=3 --output="$OUT"
 Rscript GLS-paper/tools/study2-gls.R --action=run --profile=full \
-  --study=both --replicate=1:50 --workers=3 --cores=9 --output="$OUT"
+  --study=both --replicate=1:10 --workers=3 --cores=9 --output="$OUT"
 Rscript GLS-paper/tools/study2-competitors.R --action=run --profile=full \
-  --study=both --replicate=1:50 --workers=3 --cores=3 --output="$OUT"
+  --study=both --replicate=1:10 --workers=3 --cores=3 --output="$OUT"
 Rscript GLS-paper/tools/study2-gls.R --action=report --profile=full \
-  --study=both --replicate=1:50 --output="$OUT"
+  --study=both --replicate=1:10 --output="$OUT"
 ```
 
 The historical `--method`, `--scenario` and `--data-root` protocol options are

@@ -26,13 +26,13 @@ source("GLS-paper/setup_environment.R")
 setup_gls_environment()
 ```
 
-For the 50-replicate comparisons, see the guides to [graph error](study1-README.md),
+For replicated comparisons, see the guides to [graph error](study1-README.md),
 [both directed-grid subsections](study2-README.md) and [upstream surges](study3-README.md).
 The manuscript's directed-grid simulation includes a signal-strength comparison and a paired distance-by-dynamics comparison. [Shared guide and result tables](experiments/directed-grid/README.md)
 
 ## Directed-grid simulation
 
-For independent GLS and benchmark arms across 50 repetitions of both manuscript
+For independent GLS and benchmark arms across 10 repetitions of both manuscript
 subsections, use the [unified Study 2 guide](study2-README.md). It uses frozen
 panels, learned Graph-Laplace physical affinity and parallel replicate workers.
 The commands below retain the single-panel workflows.
@@ -59,7 +59,7 @@ relationships. The launcher includes PNAR(1) and PNAR(2). Use the saved counts f
 
 ### Propagation distance and coefficient dynamics
 
-The six-condition manuscript panel uses matched signal across four main conditions, Graph-Laplace shrinkage and validation-selected DSS. The guide includes the frozen results, data generator, full three-chain fits and the external forecast comparisons. The multi-panel protocol has separate seeds, RMS calibration and fit settings. [Manuscript panel](experiments/directed-grid/README.md#propagation-distance-and-coefficient-dynamics) · [Multi-panel drivers](study2-README.md)
+The eight-condition manuscript panel uses matched signal across four main conditions, Graph-Laplace shrinkage and validation-selected DSS. The guide includes the frozen results, data generator, full three-chain fits and the external forecast comparisons. The unified Study 2 driver repeats the same two-strength design with independent replicate seeds. [Manuscript panel](experiments/directed-grid/README.md#propagation-distance-and-coefficient-dynamics) · [Multi-panel drivers](study2-README.md)
 
 ## Prepared-data application
 

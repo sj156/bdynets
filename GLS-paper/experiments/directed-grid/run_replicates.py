@@ -11,7 +11,7 @@ import subprocess
 import sys
 from threading import Event, Lock
 
-from replicate_tables import CASES, SIGNALS, summarize, tables, export
+from replicate_tables import CASES, SIGNALS, PAIRED_SIGNALS, summarize, tables, export
 
 HERE = Path(__file__).resolve().parent
 BENCH = HERE / "benchmarks"
@@ -186,7 +186,8 @@ def run_study(args, rep, study, gpu):
     job.mkdir(parents=True, exist_ok=True)
     identity = dict(format=2, study=study, replicate=rep, initial_seed=seed_for(study, rep),
                     profile="full", unstable=args.unstable, signal_grid=list(SIGNALS),
-                    physical_affinity="graph_laplace", sources=args.sources, r_runtime=args.r_runtime)
+                    physical_affinity="graph_laplace", paired_signals=PAIRED_SIGNALS,
+                    sources=args.sources, r_runtime=args.r_runtime)
     env = dict(os.environ, GLS_GRID_WORKERS_PER_RUN=str(args.per_job),
                OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1", OMP_NUM_THREADS="1")
     env.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
@@ -259,7 +260,8 @@ def collect_batch(args, reps, studies, require_complete):
                 return
             saved = json.loads(manifest.read_text(encoding="utf-8"))
             if (saved.get("format"), saved["study"], saved["replicate"], saved["initial_seed"],
-                    saved.get("signal_grid")) != (2, study, rep, seed_for(study, rep), list(SIGNALS)):
+                    saved.get("signal_grid"), saved.get("paired_signals")) != (
+                    2, study, rep, seed_for(study, rep), list(SIGNALS), PAIRED_SIGNALS):
                 raise ValueError(f"Inconsistent replicate metadata: {job}")
             history = json.loads(history_file.read_text(encoding="utf-8"))
             if not history:
@@ -303,7 +305,7 @@ def main():
     parser.add_argument("--arm", choices=("all", "gls", "benchmarks"), default="all")
     parser.add_argument("--study", choices=("both", *BASE_SEED), default="both")
     parser.add_argument("--first", type=int, default=1)
-    parser.add_argument("--last", type=int, default=50)
+    parser.add_argument("--last", type=int, default=10)
     parser.add_argument("--workers", type=int, default=2, help="Maximum simultaneous independent replicates")
     parser.add_argument("--cores", type=int, default=available_cpus(), help="CPU budget for this invocation")
     parser.add_argument("--device", choices=("cpu", "cuda", "mps"), default="cpu")
@@ -330,6 +332,10 @@ def main():
         for study in studies:
             print(f"{study}: {len(reps)} replicates; seeds {seed_for(study,reps[0])}..{seed_for(study,reps[-1])}; "
                   "GLS 3 x 5000 iterations including 4000 warmup; Graph-Laplace physical affinity.", flush=True)
+        if "signal" in studies:
+            print("Section 5.1 signals: " + ", ".join(SIGNALS))
+        if "paired" in studies:
+            print("Section 5.2 conditions: " + ", ".join(f"{case}={q:.2f}" for case,q in PAIRED_SIGNALS.items()))
         print("Benchmarks: PNAR(1), PNAR(2), sa-PGSS, STGCN, Graph WaveNet; paired also has Poisson lasso.")
     if args.action == "plan":
         return

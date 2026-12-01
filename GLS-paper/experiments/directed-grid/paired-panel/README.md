@@ -1,10 +1,11 @@
 # Recovery of signed, time-varying network relationships
 
-This directory generates a paired panel across six conditions, using seed
+This directory generates a paired panel across eight conditions, using seed
 20261130. Each panel has 24 directed road segments, 576 candidate lag pairs
 and consecutive windows of 1,200 training, 300 validation and 300 test times.
 The archived fits used 0.20 for the strong mixed-dynamic condition. The
-current design uses 0.15. The [archived core comparison](reference/primary_comparison.csv) contains 24 fits.
+current design has the complete four-cell distance-by-dynamics design at both
+0.10 and 0.15. The existing six-condition archive is retained. The [archived core comparison](reference/primary_comparison.csv) contains 24 fits.
 The [benchmark comparison](reference/benchmark_comparison.csv) includes the
 five external competitors alongside the four core methods, giving 54
 condition–method combinations.
@@ -30,14 +31,15 @@ Rscript GLS-paper/setup_environment.R --directed-grid
 Rscript GLS-paper/experiments/directed-grid/paired-panel/run.R full
 ```
 
-The full run writes beneath `output/panel_001_q015/`. The six input objects and
+The full run writes beneath `output/panel_001_q010_q015/`. The eight input objects and
 the pilot-calibration table are generated before any fit. Methods run in
 sequence, with three parallel chains per GLS fit. Each chain runs for
 5,000 iterations, discards the first 4,000 and retains every subsequent
 draw. Keep the run directory in place to resume completed chains on rerun.
 The recorded results used R 4.6.1, bdynets 0.2.1 and glmnet 5.2. The current
-generator checks the six first-panel count matrices against the [0.15 design fingerprints](first-panel-q015.csv).
-The seasonal null and four moderate conditions reproduce the original counts.
+generator checks all eight first-panel count matrices against the
+[two-strength fingerprints](first-panel-signals.csv). The four 0.10 conditions
+and the 0.15 mixed-dynamic condition retain the earlier design's counts.
 
 For another forecasting method, generate the exact same inputs without
 fitting the four models. A custom output path is shared by the data and
@@ -49,7 +51,7 @@ Rscript GLS-paper/experiments/directed-grid/paired-panel/run.R generate output/p
 
 ## Run the five external benchmarks
 
-Following the core `full` command above, use its unchanged six inputs to
+Following the core `full` command above, use its saved eight inputs to
 fit PNAR(1), PNAR(2), sa-PGSS, STGCN and Graph WaveNet. The Python launcher
 uses CPU by default and accepts `--device cuda` for a compatible GPU.
 The [benchmark implementation](../benchmarks/README.md) describes the models
@@ -58,20 +60,20 @@ command if the core fits were saved elsewhere.
 
 ```sh
 python -m pip install -r GLS-paper/experiments/directed-grid/benchmarks/requirements.txt
-python GLS-paper/experiments/directed-grid/paired-panel/run_benchmarks.py GLS-paper/experiments/directed-grid/paired-panel/output/panel_001_q015
+python GLS-paper/experiments/directed-grid/paired-panel/run_benchmarks.py GLS-paper/experiments/directed-grid/paired-panel/output/panel_001_q010_q015
 ```
 
 ## Design and outputs
 
-The four main conditions cross one-hop versus mixed-distance support with
-static versus dynamic coefficients at q = 0.1. Each has 24 active self pairs
+Each of the two strength groups, q = 0.10 and q = 0.15, crosses one-hop versus
+mixed-distance support with static versus dynamic coefficients, giving eight
+conditions. Each has 24 active self pairs
 and 20 active cross pairs. Mixed support contains eight one-hop, eight two-hop
-and four distant cross pairs. The controls are a seasonal null and mixed
-dynamic support at q = 0.15. Ten independent pilot designs calibrate the
-network contribution across the four main conditions. Each dynamic path is
+and four distant cross pairs. The same ten independent pilot designs calibrate the network contribution
+across the four cells separately within each strength group. Each dynamic path is
 bounded, smooth and independent of the fitted covariance-discount recursion.
-The [multi-panel study 2 workflow](../../../study2-README.md) has its own
-simulation design and replication schedule.
+The [Study 2 workflow](../../../study2-README.md) repeats these same generators
+and defaults to ten replicates with separate GLS and benchmark arms.
 
 The comparisons use validation-tuned all-pairs Poisson lasso, static
 Graph-Laplace GLS, dynamic constant-affinity GLS and dynamic Graph-Laplace

@@ -183,6 +183,24 @@ class SeparateArms(unittest.TestCase):
         self.assertIsNone(seed)
         self.assertEqual(run.call_count,1)
 
+    def test_signal_and_paired_strengths_are_distinct(self):
+        self.assertEqual(driver.SIGNALS, ("0.00","0.10","0.15"))
+        self.assertEqual(len(driver.CASES),8)
+        self.assertEqual(list(driver.PAIRED_SIGNALS.values()).count(.10),4)
+        self.assertEqual(list(driver.PAIRED_SIGNALS.values()).count(.15),4)
+        self.assertEqual(set(driver.PAIRED_SIGNALS.values()),{.10,.15})
+        for base in ("physical_static","physical_dynamic","mixed_static","mixed_dynamic"):
+            self.assertEqual(driver.PAIRED_SIGNALS[base],.10)
+            self.assertEqual(driver.PAIRED_SIGNALS[base+"_q015"],.15)
+
+    def test_plan_defaults_to_ten_replicates(self):
+        with patch.object(sys,"argv",["run_replicates.py","plan","--cores","1"]), \
+             patch("builtins.print") as output:
+            driver.main()
+        text = " ".join(str(call) for call in output.call_args_list)
+        self.assertIn("replicates 1..10",text)
+        self.assertIn("mixed_dynamic_q015=0.15",text)
+
     def test_join_waits_for_both_arms(self):
         job = self.root / "job"
         job.mkdir()

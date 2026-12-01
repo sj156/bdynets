@@ -1,8 +1,8 @@
 # Generate paired panels before any model fitting or validation.
 study <- function(name) getFromNamespace(paste0(".gls_study_", name), "bdynets")
-case_ids <- c("null", "physical_static", "physical_dynamic", "mixed_static",
-              "mixed_dynamic", "strong_mixed_dynamic")
-moderate <- case_ids[2:5]
+base_cases <- c("physical_static","physical_dynamic","mixed_static","mixed_dynamic")
+case_ids <- c(base_cases,paste0(base_cases,"_q015"))
+case_signals <- setNames(rep(c(.10,.15),each=length(base_cases)),case_ids)
 split_grid <- list(train = 1:1200, validation = 1201:1500, test = 1501:1800)
 
 grid_template <- function(seed) {
@@ -54,7 +54,7 @@ grid_noise <- function(seed, k=24L) {
 
 simulate_grid_case <- function(design, case, gain, noise, alpha=design$alpha) {
   dyn <- grepl("dynamic",case)
-  q <- if (case=="null") 0 else if (case=="strong_mixed_dynamic") .15 else .1
+  q <- unname(case_signals[[case]])
   ix <- if (grepl("physical",case)) design$links$physical else design$links$mixed
   k <- design$k
   effects <- gain * q * design$size * design$sign
@@ -81,25 +81,28 @@ simulate_grid_case <- function(design, case, gain, noise, alpha=design$alpha) {
 }
 
 # Ten independent pilot designs, each shared across all four factorial cells.
-# The mixed dynamic q=.1 cell anchors the RMS target on the original signal scale.
-calibrate_grid <- function() {
+# The mixed-dynamic cell anchors RMS matching separately at each signal.
+calibrate_grid <- function(signal=.10) {
+  cases <- names(case_signals)[case_signals==signal]
+  anchor <- cases[grepl("^mixed_dynamic",cases)]
+  stopifnot(length(cases)==4L,length(anchor)==1L)
   seeds <- 165392L + (1:10)*997L
   pilots <- lapply(seeds,grid_template)
   noises <- lapply(seeds + 17239L,grid_noise)
-  gains <- setNames(rep(1,4L),moderate)
+  gains <- setNames(rep(1,4L),cases)
   history <- list()
   for (step in 0:2) {
-    rows <- lapply(moderate,function(case) {
+    rows <- lapply(cases,function(case) {
       rms <- vapply(seq_along(seeds),function(i)
         simulate_grid_case(pilots[[i]],case,gains[[case]],noises[[i]])$rms, numeric(1))
-      data.frame(step=step,case=case,pilot_seed=seeds,noise_seed=seeds+17239L,gain=gains[[case]],rms=rms)
+      data.frame(step=step,case=case,signal=signal,pilot_seed=seeds,noise_seed=seeds+17239L,gain=gains[[case]],rms=rms)
     })
     tab <- do.call(rbind,rows)
     history[[step+1L]] <- tab
-    pooled <- vapply(moderate, function(case) sqrt(mean(tab$rms[tab$case == case]^2)), numeric(1))
-    if (step<2) gains <- gains * as.numeric(pooled["mixed_dynamic"]) / pooled
+    pooled <- vapply(cases, function(case) sqrt(mean(tab$rms[tab$case == case]^2)), numeric(1))
+    if (step<2) gains <- gains * as.numeric(pooled[anchor]) / pooled
   }
-  if (max(abs(pooled/pooled["mixed_dynamic"]-1))>.015) stop("Pilot RMS mismatch exceeds 1.5%.")
+  if (max(abs(pooled/pooled[anchor]-1))>.015) stop("Pilot RMS mismatch exceeds 1.5%.")
   list(gains=gains,history=do.call(rbind,history),pooled=pooled)
 }
 
@@ -115,7 +118,9 @@ save_grid_inputs <- function(directory, seed=20261130L) {
   dir.create(out,recursive=TRUE,showWarnings=FALSE)
   targets <- file.path(out,paste0(case_ids,".rds"))
   if (any(file.exists(targets))) stop("Output panels already exist; use a fresh run directory.")
-  cal <- calibrate_grid()
+  calibrations <- lapply(c(.10,.15),calibrate_grid)
+  cal <- list(gains=do.call(c,lapply(calibrations,`[[`,"gains")),
+              history=do.call(rbind,lapply(calibrations,`[[`,"history")))
   write.csv(cal$history,file.path(directory,"pilot_calibration.csv"),row.names=FALSE)
   des <- grid_template(seed)
   get_seed <- function(label) study("seed")("grid2 innovations",label,list(seed=seed))
@@ -124,11 +129,11 @@ save_grid_inputs <- function(directory, seed=20261130L) {
   summary <- list()
   hashes <- setNames(character(length(case_ids)), case_ids)
   for (case in case_ids) {
-    gain <- if (case %in% moderate) cal$gains[[case]] else 1
+    gain <- cal$gains[[case]]
     # Nuisance intercepts target the same 24 predeclared means, using independent
     # calibration innovations; official panel counts never enter this step.
     alpha <- des$alpha
-    if (case!="null") for (step in seq_along(prep)) {
+    for (step in seq_along(prep)) {
       pilot <- simulate_grid_case(des,case,gain,prep[[step]],alpha)
       alpha <- alpha + log(des$means/colMeans(pilot$lambda))
     }
@@ -150,7 +155,7 @@ save_grid_inputs <- function(directory, seed=20261130L) {
         t(theta_fit[rows,,drop=FALSE]))
     }
     stopifnot(max(abs(reconstructed-log(z$lambda)))<1e-10,
-              sum(rowSums(theta_fit^2)>0)==if (case=="null") 0L else 44L)
+              sum(rowSums(theta_fit^2)>0)==44L)
     input <- list(case_id=case,signal=z$signal,graph=des$graph,pairs=p,Y=z$Y,covariates=des$Q,
       pre_history=matrix(z$pre,nrow=1L,dimnames=list(NULL,colnames(z$Y))),split=split_grid,
       truth_lambda=z$lambda,truth_theta=theta_fit,truth_baseline=baseline,

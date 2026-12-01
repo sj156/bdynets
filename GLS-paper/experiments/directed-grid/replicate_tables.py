@@ -7,8 +7,11 @@ from pathlib import Path
 import statistics
 
 
-CASES = ("null", "physical_static", "physical_dynamic", "mixed_static",
-         "mixed_dynamic", "strong_mixed_dynamic")
+PAIRED_SIGNALS = dict(physical_static=.10, physical_dynamic=.10, mixed_static=.10,
+                      mixed_dynamic=.10, physical_static_q015=.15,
+                      physical_dynamic_q015=.15, mixed_static_q015=.15,
+                      mixed_dynamic_q015=.15)
+CASES = tuple(PAIRED_SIGNALS)
 SIGNALS = ("0.00", "0.10", "0.15")
 EXTERNAL = ("PNAR(1)", "PNAR(2)", "sa-PGSS", "STGCN", "Graph WaveNet")
 GRID_MODELS = ("static_physical", "dynamic_constant", "dynamic_physical", "lasso")
@@ -54,7 +57,7 @@ def tables(folder, study):
         rows = read_rows(file)
         for row in rows:
             row["condition"] = row["case_id"]
-            expected = {"null": 0.0, "strong_mixed_dynamic": float(SIGNALS[-1])}.get(row["case_id"], 0.10)
+            expected = PAIRED_SIGNALS[row["case_id"]]
             if float(row["signal"]) != expected:
                 raise ValueError(f"Wrong signal for {row['case_id']} in {file}")
             if int(row["observations"]) != 7200:
