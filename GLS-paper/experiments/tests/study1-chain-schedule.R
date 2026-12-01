@@ -17,7 +17,9 @@ check_schedule <- function() {
       dir.create(out, recursive = TRUE, showWarnings = FALSE)
       id <- signature(method, profile, 123L, list(), out)
       old <- previous(method, profile, 123L, list(), out)
-      stopifnot(identical(id$id, old$id) == (profile == "smoke"))
+      stopifnot(!identical(id$id, old$id),
+                isTRUE(id$details$dss_keep_own), isTRUE(id$details$global_scale_interweave),
+                isTRUE(id$details$global_scale_transport))
       settings <- testthat::with_mocked_bindings(
         tryCatch(study1_fit_neighbors(method, panel, profile, 123L, out, 1L, 100L,
                                      100L, FALSE, id$id, case),
@@ -26,7 +28,8 @@ check_schedule <- function() {
           stop(errorCondition("Intercept the production fit.", class = "capture_control", control = control)),
         .package = "bdynets")
       control <- settings[c("n_chains", "n_iter", "burn_mcmc", "thin")]
-      stopifnot(identical(unname(unlist(control)), expected))
+      stopifnot(identical(unname(unlist(control)), expected),
+                isTRUE(settings$global_scale_interweave), isTRUE(settings$global_scale_transport))
       if (profile != "smoke") {
         kept <- (control$n_iter - control$burn_mcmc) %/% control$thin
         stopifnot(identical(id$details$chain_schedule, control),

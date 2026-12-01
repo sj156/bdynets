@@ -174,7 +174,9 @@ study1_control <- gls_control(
   thin = 1L,
   discount_range = c(0.90, 0.99),
   discount_update = "collapsed",
-  local_prior_refresh = TRUE
+  local_prior_refresh = TRUE,
+  global_scale_interweave = TRUE,
+  global_scale_transport = TRUE
 )
 ```
 
@@ -182,8 +184,16 @@ Each discount has prior probability 0.10. At each sweep the sampler multiplies
 each prior weight by the augmented-data likelihood with the factor path
 integrated out, normalizes the ten weights, and draws the discount. It then
 draws the factor path conditional on that value. The local refresh jointly
-proposes the local scale and coefficients for selected lag pairs. The study
-driver also sets the chain lengths for each arm. [Experiment 1 settings](../GLS-paper/study1-README.md)
+proposes the local scale and coefficients for selected lag pairs. The global
+update holds the local scales and the coefficients divided by the global scale
+fixed. It proposes a new global scale using a slice update on the count
+likelihood and corrects for the factor-path density. A complementary update
+uses the Pólya–Gamma augmented likelihood to integrate out the lag coefficients
+when proposing the global scale. It moves each coefficient to the same
+standardized position under its new Gaussian conditional distribution and
+applies the factor-path correction. For neighbor selection,
+`gls_experiment_dss(fit, validation_rows, keep_own = TRUE)` keeps each
+fitted own-lag contribution in every candidate and penalizes cross-site links. [Experiment 1 settings](../GLS-paper/study1-README.md)
 
 The main controls are `static_target_block_size=4L`,
 `static_pcn_initial_step=0.8`, `static_pcn_target_acceptance=0.25`, and the

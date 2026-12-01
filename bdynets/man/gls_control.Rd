@@ -58,6 +58,15 @@ given the current path. Both updates use the configured grid and prior.
 With this update, \code{local_prior_refresh = TRUE} also proposes new edge
 coefficients and local scales from their joint prior. It uses the count
 likelihood for each target and corrects for the shared factor covariance.
+In general fits with an estimated global scale, \code{global_scale_interweave = TRUE}
+adds a slice update for the scale with standardized coefficients fixed.
+It moves all static effects and loadings together with the scale, using the
+count likelihood and a correction for the factor-path density.
+\code{global_scale_transport = TRUE} additionally integrates the lag coefficients
+out of the Pólya–Gamma likelihood during a global-scale slice update and
+transports them through their conditional Gaussian distributions. The
+proposal is corrected for the factor path. Its frequency depends only on
+the number of training rows and the size of the largest target dictionary.
 General fits use the Simulation 1 target-block/pCN coefficient proposal.
 \code{reference_backend = "native"} uses the compiled rank-one reference filter;
 \code{"R"} retains the original bracketed R solver for numerical comparisons.

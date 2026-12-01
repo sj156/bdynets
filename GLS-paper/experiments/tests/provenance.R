@@ -15,7 +15,7 @@ test <- function() {
   files <- c("designs.R","methods.R","workflow.R","fit-workflow.R","study1-benchmarks.R")
   stopifnot(all(file.copy(file.path(experiments,files),src)))
   wk <- c("generate.R","fit.R","compare.R","design.R","discount-options.R","neighbor-recovery.R",
-          "neural-models.R","neural-training.R","neural-runtime.R")
+          "neural-models.R","neural-training.R","neural-runtime.R","strong-signal.R")
   stopifnot(all(file.copy(file.path(experiments,case,wk),file.path(src,case))))
   output <- file.path(tmp,"model output")
   cli <- function(action,rep=1L,success=TRUE) {

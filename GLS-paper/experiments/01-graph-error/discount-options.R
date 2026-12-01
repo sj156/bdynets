@@ -30,7 +30,10 @@ study1_discount_identity <- function(source_dir, spec, runtime, fit_sources) {
   sources <- experiment_source_digest(source_dir, c("./methods.R", "01-graph-error/discount-options.R"))
   function(method, profile, method_seed, controls, output) {
     identity <- original(method, profile, method_seed, controls, output)
-    if (method %in% c("gls", "gls-restricted", "gls-flat") && (custom_grid || profile != "smoke")) {
+    if (method %in% c("gls", "gls-restricted", "gls-flat")) {
+      identity$details$global_scale_interweave <- TRUE
+      identity$details$global_scale_transport <- TRUE
+      identity$details$dss_keep_own <- TRUE
       if (custom_grid) identity$details$discount_grid <- grid
       if (profile != "smoke")
         identity$details$chain_schedule <- experiment_chain_schedule("01-graph-error", profile)

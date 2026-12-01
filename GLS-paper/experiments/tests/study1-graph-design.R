@@ -10,7 +10,8 @@ check_panel <- function(panel) {
   A <- panel$true_A
   degree <- rowSums(A)
   W <- A / pmax(1, degree)
-  B <- diag(0.2, nrow(A)) + 0.3*W
+  slope <- if (is.null(panel$neighbor_slope)) 0.30 else panel$neighbor_slope
+  B <- diag(0.2, nrow(A)) + slope*W
   stopifnot(identical(panel$design_version, "variable-neighbors-lag1-v1"),
             length(unique(degree)) > 1L, identical(panel$site_truth$true_degree, degree),
             is.null(panel$base_lag2), is.null(panel$site_truth$true_lag_order),
@@ -32,6 +33,49 @@ for (training in c("T100", "T200")) {
             identical(panels[[1L]]$graph_error, 0), panels[[3L]]$graph_error > 0)
 }
 check_panel(generate("T100-error50", "pilot", 200830L))
+
+strong_name <- "T100-error25-strong"
+spec <- experiment_catalog[["01-graph-error"]]
+stopifnot(length(study_scenarios(spec, "all")) == 6L,
+          !strong_name %in% study_scenarios(spec, "all"),
+          strong_name %in% study_scenarios(spec),
+          identical(study_scenarios(spec, paste("T100-error25", strong_name, sep = ",")),
+                    c("T100-error25", strong_name)))
+for (seed in c(800200829L, 800201040L, 1400000000L)) {
+  baseline <- generate("T100-error25", "full", seed)
+  frozen <- study1_lag1_panel("T100-error25", "full", seed)
+  stopifnot(identical(serialize(baseline, NULL), serialize(frozen, NULL)))
+  # Using the original slope in the paired replay reproduces every count
+  # and intensity, including the initial history of the recorded panel.
+  replay <- study1_paired_signal_panel("full", seed, 0.30)
+  stopifnot(identical(serialize(replay[names(frozen)], NULL), serialize(frozen, NULL)))
+  strong <- generate(strong_name, "full", seed)
+  paired <- c("true_A", "graph", "graph_error", "site_truth", "split")
+  check_panel(strong)
+  stopifnot(identical(strong$scenario, strong_name), identical(strong$neighbor_slope, 0.60),
+            identical(strong[paired], baseline[paired]), !identical(strong$Y, baseline$Y),
+            !identical(strong$lambda, baseline$lambda), !identical(strong$pre_history, baseline$pre_history),
+            identical(strong, generate(strong_name, "full", seed)))
+}
+
+# Each strength is a separate condition. The confirmatory 0%-to-50% contrast
+# uses just the baseline. A completed stronger panel must not change it.
+source(file.path(dirname(shared), "reports", "study1-graph-error.R"))
+scenarios <- c("T100-error0", "T100-error50", strong_name)
+jobs <- expand.grid(scenario = scenarios, method = c("gls", "gls-restricted"),
+                    stringsAsFactors = FALSE)
+jobs$replicate <- jobs$seed <- 1L
+jobs$status <- "complete"
+jobs$graph_error <- c(0, .50, .25)[match(jobs$scenario, scenarios)]
+scores <- jobs[c("scenario", "replicate", "method")]
+scores$window <- "all"; scores$metric <- "deviance"; scores$cells <- 4000L
+scores$value <- c(.9, .7, 2, 1, 1, 1)
+both <- study1_graph_error(scores, jobs)
+standard <- study1_graph_error(subset(scores, scenario != strong_name),
+                               subset(jobs, scenario != strong_name))
+stopifnot(identical(both$contrasts, standard$contrasts),
+          identical(subset(both$panels, scenario == strong_name)$strength, "strong"),
+          isTRUE(all.equal(both$contrasts$change, -.2)))
 
 # Either historical design may be stored separately from the fit output.
 # A forward fit must detect it before it writes or reuses any method jobs.
