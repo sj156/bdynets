@@ -115,7 +115,7 @@
 }
 
 .gls_study_select_dss_by_validation <- function(path, fit, X, Q, Y, validation,
-                                     conditioning_rows, signal, cfg) {
+                                     conditioning_rows, signal, cfg, criterion = "mean_neg_log_prob") {
   full_id <- which(path$type == "continuous full")[1L]
   candidate_ids <- seq_along(path$size)
   stride <- max(1L, as.integer(cfg$dss_path_eval_stride))
@@ -124,23 +124,21 @@
   draw_ids <- balanced_indices(fit$chain_id, cfg$dss_validation_draws,
                                .gls_study_seed("DSS validation draws", signal, cfg))
   common_seed <- .gls_study_seed("DSS validation CRN", signal, cfg)
-  loss <- rep(NA_real_, length(candidate_ids))
-  for (j in evaluate) {
+  losses <- vapply(evaluate, function(j) {
     pred <- .gls_study_rolling_prediction(fit, X, Q, Y, validation,
-      conditioning_rows, path$D[, j], draw_ids, common_seed, cfg,
-      return_draws = FALSE)
-    loss[j] <- pred$deviance
-  }
+      conditioning_rows, path$D[, j], draw_ids, common_seed, cfg)
+    gls_dss_validation_loss(Y[validation, , drop = FALSE], pred$lambda, criterion)
+  }, numeric(length(validation)))
+  dim(losses) <- c(length(validation), length(evaluate))
+  choice <- gls_dss_one_se(losses, path$size[evaluate])
+  loss <- se <- rep(NA_real_, length(candidate_ids))
+  loss[evaluate] <- choice$loss
+  se[evaluate] <- choice$paired_se
+  selected_id <- evaluate[choice$pick]
   full_loss <- loss[full_id]
-  if (!is.finite(full_loss)) stop("The continuous DSS reference was not evaluated.")
-  admissible <- which(is.finite(loss) &
-    (loss - full_loss) / max(full_loss, 1e-12) <= cfg$dss_predictive_tolerance)
-  if (!length(admissible)) admissible <- full_id
-  smallest <- min(path$size[admissible]); admissible <- admissible[path$size[admissible] == smallest]
-  selected_id <- admissible[which.min(loss[admissible])]
   table <- data.frame(candidate = candidate_ids, type = path$type,
     penalty = path$penalty, selected_pairs = path$size,
-    validation_deviance = loss,
+    criterion = criterion, validation_loss = loss, paired_se = se,
     relative_to_full = (loss - full_loss) / max(full_loss, 1e-12),
     evaluated = candidate_ids %in% evaluate,
     chosen = candidate_ids == selected_id)
@@ -150,10 +148,10 @@
 }
 
 .gls_study_run_dss <- function(fit, Xtrain, Qtrain, Ytrain, Xall, Qall, Yall,
-                            validation, conditioning_rows, signal, cfg) {
+                            validation, conditioning_rows, signal, cfg, criterion = "mean_neg_log_prob") {
   path <- .gls_study_build_dss_path(fit, Xtrain, Qtrain, Ytrain, signal, cfg)
   chosen <- .gls_study_select_dss_by_validation(path, fit, Xall, Qall, Yall, validation,
-                                     conditioning_rows, signal, cfg)
+                                     conditioning_rows, signal, cfg, criterion)
   c(chosen, list(path = path))
 }
 

@@ -65,7 +65,7 @@ signal_fit_control <- function(saved) {
   cfg
 }
 
-fit_signal_gls <- function(folder, saved, fit_model = bdynets::gls_fit_study) {
+fit_signal_gls <- function(folder, saved, fit_model = bdynets::gls_fit_study, criterion = "mean_neg_log_prob") {
   cfg <- signal_fit_control(saved)
   limit <- as.integer(Sys.getenv("GLS_GRID_WORKERS_PER_RUN",unset=as.character(cfg$n_chains)))
   cfg$parallel_chains <- .Platform$OS.type != "windows" && limit >= cfg$n_chains
@@ -88,14 +88,15 @@ fit_signal_gls <- function(folder, saved, fit_model = bdynets::gls_fit_study) {
     result <- file.path(dir,"gls_arm.rds")
     if(file.exists(result)) {
       scenario <- readRDS(result)
-    } else {
+    }
+    if (!file.exists(result) || !identical(scenario$dss$criterion, criterion)) {
       fitfile <- file.path(dir,"fit.rds")
       if(file.exists(fitfile)) fit <- readRDS(fitfile) else {
         fit <- fit_model(sim,design,cfg,
           draw_dir=file.path(dir,"draws"),chunk_size=100L)
         save_result(fit,fitfile)
       }
-      dss <- bdynets::gls_dss(fit,split$validation,cfg)
+      dss <- bdynets::gls_dss(fit,split$validation,cfg,criterion = criterion)
       full <- predict(fit,split$test,split$validation,rep(1,nrow(design$pairs)),label="GLS",control=cfg)
       sparse <- predict(fit,split$test,split$validation,dss$d,label="GLSS",control=cfg)
       scenario <- list(simulation=sim,X=fit$X,covariates=fit$covariates,fit=fit,

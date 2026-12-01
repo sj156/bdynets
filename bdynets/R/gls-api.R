@@ -664,15 +664,17 @@ gls_diagnostics <- function(object, truth_pairs = NULL,
 #' Select a sparse GLS network with joint DSS
 #'
 #' The posterior quadratic DSS path is built from the training period. A common
-#' sparsity level is selected by sequential one-step Poisson deviance on the
-#' validation rows, relative to the continuous posterior fit.
+#' sparsity level is selected by the smallest support within one paired standard error of the best rolling validation loss.
 #'
+#' @param criterion Validation loss, either marginal negative log predictive probability or Poisson deviance.
 #' @param object A fitted [gls_fit()] object.
 #' @param validation_rows Rows held out from posterior fitting.
 #' @param control Optional replacement [gls_control()] object.
 #' @return A `gls_dss` object with the selected multipliers, support, and path.
 #' @export
-gls_dss <- function(object, validation_rows, control = object$control) {
+gls_dss <- function(object, validation_rows, control = object$control,
+                    criterion = c("mean_neg_log_prob", "poisson_deviance")) {
+  criterion <- match.arg(criterion)
   if (!inherits(object, c("gls_fit", "gls_general_fit", "gls_study_fit"))) {
     stop("object must be a gls_fit, gls_general_fit, or gls_study_fit.",
          call. = FALSE)
@@ -696,13 +698,13 @@ gls_dss <- function(object, validation_rows, control = object$control) {
       object$covariates[object$train_rows, , drop = FALSE],
       object$Y[object$train_rows, , drop = FALSE], object$X,
       object$covariates, object$Y, validation_rows, integer(),
-      object$signal, control
+      object$signal, control, criterion = criterion
     )
   } else if (inherits(object, "gls_general_fit")) {
     run_general_dss(
       object, object$X[object$train_rows, , drop = FALSE],
       object$covariates[object$train_rows, , drop = FALSE], object$X,
-      object$covariates, object$Y, validation_rows, object$signal, control
+      object$covariates, object$Y, validation_rows, object$signal, control, criterion = criterion
     )
   } else {
     run_dss(
@@ -710,9 +712,10 @@ gls_dss <- function(object, validation_rows, control = object$control) {
       object$time_covariate[object$train_rows],
       object$season_covariate[object$train_rows], object$X,
       object$time_covariate, object$season_covariate, object$Y,
-      validation_rows, object$signal, control
+      validation_rows, object$signal, control, criterion = criterion
     )
   }
+  ans$criterion <- criterion
   ans$validation_rows <- validation_rows
   class(ans) <- c("gls_dss", "list")
   ans
