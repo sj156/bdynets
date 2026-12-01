@@ -123,6 +123,16 @@ Rscript "$TOOLS/study1-gls.R" --action=report --profile=smoke --output="$RESULTS
 
 Open `$RESULTS/reports/01-graph-error.html`. In the full profile each arm defaults to replicate IDs 1–50. For a separate frozen dataset directory, pass the same `--data-root` to all commands. The study guides above give the complete runs and outputs. [Driver options and scenarios](experiments/README.md)
 
+### Study 2 with 50 replicates
+
+The [Study 2 run guide](study2-README.md#run-50-replicates-with-separate-fitting-arms)
+includes Linux download and installation commands, one-time generation of shared
+panels, independent GLS and competitor runs, checkpoint recovery and the joint
+report command. It runs 50 replicates in each of six conditions, giving 300
+panels. Dynamic and static graph-informed GLS learn Graph-Laplace affinity.
+The GLS arm also fits the constant-affinity dynamic comparator. The competitor
+arm fits validation-tuned Poisson lasso.
+
 ## Run the applications
 
 For a sparse checkout, add the input directories for the cases you want to run. The full repository archive already contains them.

@@ -10,11 +10,11 @@ gls_experiment_dss(fit, validation_rows, block_length = 8L,
   tolerance = .007, control = fit$control, keep_own = FALSE)
 gls_static_forecast(Y, X, covariates, pairs, train_rows, test_rows,
   control = gls_control(), checkpoint_dir = NULL, chunk_size = 100L,
-  checkpoint_every = 100L, resume = FALSE, cores = 1L)
+  checkpoint_every = 100L, resume = FALSE, cores = 1L, graph = NULL)
 }
 \arguments{
 \item{Y}{Nonnegative integer time-by-series matrix.}
-\item{graph}{Graph object with series-aligned adjacency and weight matrices.}
+\item{graph}{Graph object with series-aligned adjacency and weight matrices. Required for static regression when learning Graph-Laplace affinity.}
 \item{covariates}{Finite matrix with one row per observation time.}
 \item{train_rows, test_rows, validation_rows}{Ordered row indices for chronological evaluation.}
 \item{order}{One or two temporal lags.}
@@ -31,5 +31,5 @@ gls_static_forecast(Y, X, covariates, pairs, train_rows, test_rows,
 \item{X}{Matrix of standardized lagged log counts for static regression.}
 \item{pairs}{Candidate dictionary with target, source and positive affinity.}
 }
-\description{PNAR fits Poisson log-linear regressions with source-network averages and own-history terms. Static Bayesian regression uses the dynamic model's finite-shape observation approximation with signed persistent coefficients, fixed affinities and global-local half-Cauchy shrinkage. The projection selector evaluates all available candidate supports on validation using common random numbers and paired time-block uncertainty.}
-\value{PNAR returns test means, log probabilities of the observed test counts, 95 percent count intervals, and coefficients. The static sampler returns test intensity draws, coefficient draws, and chain indices. Projection selection returns multipliers under the paired one-standard-error and relative-tolerance rules plus the scored validation path.}
+\description{PNAR fits Poisson log-linear regressions with source-network averages and own-history terms. Static Bayesian regression uses the dynamic model's finite-shape observation approximation with signed persistent coefficients, fixed or learned Graph-Laplace affinities and global-local half-Cauchy shrinkage. For learned affinity, supply the graph and set \code{control$affinity_model = "graph_laplace"}. The same graph score and chi prior as in dynamic GLS are used. The projection selector evaluates all available candidate supports on validation using common random numbers and paired time-block uncertainty.}
+\value{PNAR returns test means, log probabilities of the observed test counts, 95 percent count intervals, and coefficients. The static sampler returns test intensity draws, coefficient draws, and chain indices. Learned-affinity fits also return chi draws and the candidate-aligned affinity feature. Projection selection returns multipliers under the paired one-standard-error and relative-tolerance rules plus the scored validation path.}

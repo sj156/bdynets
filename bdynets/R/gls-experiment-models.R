@@ -106,7 +106,7 @@ gls_experiment_dss <- function(fit, validation_rows, block_length = 8L,
 gls_static_forecast <- function(Y, X, covariates, pairs, train_rows, test_rows,
                                 control = gls_control(), checkpoint_dir = NULL,
                                 chunk_size = 100L, checkpoint_every = 100L,
-                                resume = FALSE, cores = 1L) {
+                                resume = FALSE, cores = 1L, graph = NULL) {
   Y <- .validate_count_matrix(Y)
   control <- .validate_gls_control(control)
   k <- ncol(Y)
@@ -118,6 +118,15 @@ gls_static_forecast <- function(Y, X, covariates, pairs, train_rows, test_rows,
     all(is.finite(pairs$affinity)), all(pairs$affinity > 0),
     all(pairs$target %in% seq_len(k)), all(pairs$source %in% seq_len(k)),
     !anyDuplicated(pairs[c("target","source")]))
+  affinity_features <- NULL
+  if (control$affinity_model == "graph_laplace") {
+    if (is.null(graph)) stop("Supply graph to learn Graph-Laplace affinity.")
+    graph <- .validate_gls_graph(graph)
+    if (nrow(graph$A) != k) stop("Graph size must match the count columns.")
+    affinity_features <- .gls_study_make_graph_laplace_feature(
+      graph, pairs, control$graph_laplace_rho0)
+    attr(affinity_features, "edge_adjacency") <- NULL
+  }
   ephemeral <- is.null(checkpoint_dir)
   if (ephemeral) {
     if(resume) stop("Specify an existing checkpoint directory to resume.")
@@ -127,14 +136,19 @@ gls_static_forecast <- function(Y, X, covariates, pairs, train_rows, test_rows,
   checkpoint_dir <- .gls_checkpoint_directory(checkpoint_dir, checkpoint_every)
   lock <- .gls_checkpoint_lock(file.path(checkpoint_dir, "run.lock"))
   on.exit(filelock::unlock(lock), add=TRUE, after=FALSE)
+  signature <- list(engine="static-finite-shape-elliptical-slice-v1", Y=Y, X=X, Q=covariates,
+    pairs=pairs, train=train_rows, test=test_rows, control=control)
+  if (!is.null(affinity_features)) {
+    signature$engine <- "static-graph-laplace-elliptical-slice-v1"
+    signature$affinity_features <- affinity_features
+  }
   store <- .gls_checkpoint_store(checkpoint_dir, NULL, chunk_size, checkpoint_every,
-    resume, list(engine="static-finite-shape-elliptical-slice-v1", Y=Y, X=X, Q=covariates,
-      pairs=pairs, train=train_rows, test=test_rows, control=control))
+    resume, signature)
   idx <- split(seq_len(nrow(pairs)), factor(pairs$target, levels=seq_len(k)))
   design <- lapply(idx, function(ii) cbind(1,covariates,X[,pairs$source[ii],drop=FALSE]))
   inputs <- list(Z=lapply(design,function(z) z[train_rows,,drop=FALSE]),
     Y=Y[train_rows,,drop=FALSE],r_nb=choose_r_nb_time(Y[train_rows,,drop=FALSE],control),
-    idx=idx,pairs=pairs,base_n=1L+ncol(covariates),
+    idx=idx,pairs=pairs,affinity_features=affinity_features,base_n=1L+ncol(covariates),
     center=log(pmax(colMeans(Y[train_rows,,drop=FALSE]),.5/length(train_rows))))
   ids <- seq_len(control$n_chains)
   workers <- if (isTRUE(control$parallel_chains)) min(cores,length(ids)) else 1L
@@ -150,15 +164,21 @@ gls_static_forecast <- function(Y, X, covariates, pairs, train_rows, test_rows,
   .gls_check_chains(chains,ids)
   chain_ids <- rep(ids,vapply(chains,function(ch) ch$draw_chunks$n_saved,integer(1)))
   draws <- .gls_general_draw_indices(chain_ids,control$predictive_draws,control$seed)
-  s <- .gls_read_disk_draws(chains,store$path,control,draws,c("B","baseline"))
+  fields <- c("B","baseline", if (!is.null(affinity_features)) "chi")
+  s <- .gls_read_disk_draws(chains,store$path,control,draws,fields)
   mu <- array(0,c(length(test_rows),k,length(draws)))
   for (a in seq_len(k)) {
     coef <- cbind(matrix(s$baseline[,a,,drop=FALSE],length(draws),inputs$base_n),
                   s$B[,idx[[a]],drop=FALSE])
     mu[,a,] <- exp(design[[a]][test_rows,,drop=FALSE] %*% t(coef))
   }
-  list(lambda=mu, B=s$B,chain_id=chain_ids[draws],
+  result <- list(lambda=mu, B=s$B,chain_id=chain_ids[draws],
        draw_store=if(!ephemeral)store,chains=if(!ephemeral)chains)
+  if (!is.null(affinity_features)) {
+    result$chi <- s$chi
+    result$affinity_features <- affinity_features
+  }
+  result
 }
 
 .gls_static_chain <- function(id, inputs, control, store) {
@@ -176,16 +196,27 @@ gls_static_forecast <- function(Y, X, covariates, pairs, train_rows, test_rows,
   dir.create(state_dir,showWarnings=FALSE)
   chain_lock <- .gls_checkpoint_lock(file.path(state_dir,"chain.lock"))
   on.exit(filelock::unlock(chain_lock),add=TRUE)
+  learn_affinity <- !is.null(inputs$affinity_features)
+  affinity <- inputs$pairs$affinity
+  if (learn_affinity) {
+    chi <- 1 / control$chi_rate
+    chi_log_sd <- log(control$chi_proposal_sd)
+    chi_accepted <- 0L
+  }
   previous <- .gls_restore_chain(state_dir,store,id)
   start <- 1L
   state_names <- c("theta","tau2","aux_global","local2","aux_local")
+  if (learn_affinity) state_names <- c(state_names,"chi","chi_log_sd","chi_accepted")
   if (!is.null(previous)) {
     list2env(previous$state,environment())
     assign(".Random.seed",previous$rng,.GlobalEnv)
     buffer[names(previous$index)] <- previous$index
     start <- previous$iteration+1L
   }
+  if (learn_affinity)
+    affinity <- .gls_study_affinity_from_chi(inputs$affinity_features, chi)
   B <- matrix(0,buffer$capacity,p)
+  if (learn_affinity) chi_draws <- numeric(buffer$capacity)
   baseline <- array(0,c(buffer$capacity,length(idx),inputs$base_n))
   position <- 0L
   last_draw <- buffer$last_iteration
@@ -194,7 +225,7 @@ gls_static_forecast <- function(Y, X, covariates, pairs, train_rows, test_rows,
     for(a in seq_along(idx)) {
       ii <- idx[[a]]
       prior_sd <- c(control$alpha_prior_sd,rep(control$season_prior_sd,inputs$base_n-1),
-                    sqrt(tau2*local2[ii])*inputs$pairs$affinity[ii])
+                    sqrt(tau2*local2[ii])*affinity[ii])
       center <- init(a)
       current <- theta[[a]]
       Z <- inputs$Z[[a]]; y <- inputs$Y[,a]
@@ -221,26 +252,41 @@ gls_static_forecast <- function(Y, X, covariates, pairs, train_rows, test_rows,
       b[ii] <- proposal[inputs$base_n+seq_along(ii)]
     }
     invgamma <- function(shape,rate) 1/stats::rgamma(length(rate),shape,rate)
-    local2 <- invgamma(1,1/aux_local+(b/inputs$pairs$affinity)^2/(2*tau2))
+    local2 <- invgamma(1,1/aux_local+(b/affinity)^2/(2*tau2))
     aux_local <- invgamma(1,1+1/local2)
     if(is.null(control$fixed_tau)) {
-      tau2 <- invgamma((p+1)/2,1/aux_global+sum((b/inputs$pairs$affinity)^2/local2)/2)
+      tau2 <- invgamma((p+1)/2,1/aux_global+sum((b/affinity)^2/local2)/2)
       aux_global <- invgamma(1,1/control$discount_tau_scale^2+1/tau2)
     } else tau2 <- control$fixed_tau^2
+    if (learn_affinity) {
+      move <- .gls_study_update_chi(chi, inputs$affinity_features, b^2, local2,
+        tau2, exp(chi_log_sd), control, qdim=1L)
+      chi <- move$chi
+      chi_accepted <- chi_accepted + move$accepted
+      affinity <- .gls_study_affinity_from_chi(inputs$affinity_features, chi)
+      if (iter <= control$burn_mcmc)
+        chi_log_sd <- clamp(chi_log_sd + control$chi_adapt_rate/sqrt(iter) *
+          (move$accepted-control$chi_target_acceptance), log(.002), log(.5))
+    }
     if(iter>control$burn_mcmc && (iter-control$burn_mcmc)%%control$thin==0L) {
       position <- position+1L
       B[position,] <- b
+      if (learn_affinity) chi_draws[position] <- chi
       for(a in seq_along(idx)) baseline[position,a,] <- theta[[a]][seq_len(inputs$base_n)]
       last_draw <- iter
     }
     commit <- iter%%store$checkpoint_every==0L || iter==control$n_iter
     if(position==buffer$capacity || (commit && position>0L)) {
-      buffer <- .gls_write_draw_chunk(buffer,list(B=B,baseline=baseline),position,last_draw)
+      saved_draws <- list(B=B,baseline=baseline)
+      if (learn_affinity) saved_draws$chi <- chi_draws
+      buffer <- .gls_write_draw_chunk(buffer,saved_draws,position,last_draw)
       position <- 0L
     }
     if(commit) .gls_commit_chain(list(iteration=iter,chain_id=id,index=.gls_draw_chunks(buffer),
       rng=get(".Random.seed",envir=.GlobalEnv),
       state=mget(state_names,envir=environment(),inherits=FALSE)),state_dir)
   }
-  list(chain_id=id,draw_chunks=.gls_draw_chunks(buffer))
+  metadata <- list(chain_id=id,draw_chunks=.gls_draw_chunks(buffer))
+  if (learn_affinity) metadata$chi_acceptance <- chi_accepted/control$n_iter
+  metadata
 }

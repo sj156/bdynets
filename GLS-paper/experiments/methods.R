@@ -101,8 +101,10 @@ fit_experiment_method <- function(method,panel,profile,seed,dir,cores,checkpoint
   if (method=="gls-flat") pairs$affinity <- 1
   settings <- list(profile=if(profile=="smoke") "smoke" else "default",
     seed=seed, parallel_chains=cores>1L, progress_every=0L,
-    # Only the full surge model has between-series pairs on which to learn chi.
-    affinity_model=if (!is.null(panel$source_event) && method=="gls") "graph_laplace" else "fixed",
+    # The replicated grid learns the same graph weight in static and dynamic fits.
+    affinity_model=if ((case=="02-sparse-grid" && method %in% c("gls","gls-static")) ||
+      (!is.null(panel$source_event) && method=="gls")) "graph_laplace" else "fixed",
+    graph_laplace_rho0=0.9,
     predictive_draws=if(profile=="smoke") 6L else 600L,
     dss_n_lambda=if(profile=="smoke") 5L else 100L,
     dss_validation_draws=if(profile=="smoke") 4L else 150L,
@@ -125,13 +127,14 @@ fit_experiment_method <- function(method,panel,profile,seed,dir,cores,checkpoint
     p <- bdynets::gls_static_forecast(panel$Y,scaled$X,panel$covariates,pairs,train,test,control,
       checkpoint_dir=file.path(dir,"checkpoint"),checkpoint_every=checkpoint_every,
       resume=resume && file.exists(file.path(dir,"checkpoint","run.rds")),
-      chunk_size=chunk_size,cores=min(cores,physical))
+      chunk_size=chunk_size,cores=min(cores,physical),graph=panel$graph)
     b <- colMeans(p$B)
     fc <- bdynets::gls_poisson_mixture_forecast(p$lambda, observed, seed = seed)
     select <- colMeans(abs(p$B)>control$delta_A)>.5
     out <- rbind(forecast_metrics(panel,fc),coefficient_metrics(panel,pairs,
       outer(rep(1,length(train)),b),select,scaled$scale))
-    saveRDS(list(B=p$B,chain_id=p$chain_id,control=control,draw_store=p$draw_store,chains=p$chains),file.path(dir,"static-draws.rds"))
+    saveRDS(list(B=p$B,chain_id=p$chain_id,chi=p$chi,affinity_features=p$affinity_features,
+      control=control,draw_store=p$draw_store,chains=p$chains),file.path(dir,"static-draws.rds"))
     return(setNames(list(out),method))
   }
   fit_dir <- dir
