@@ -14,7 +14,7 @@ s2_gls <- function(config, rep, study, meta, folder) {
         stopifnot(file.copy(file.path(data, "input_manifest.csv"), out))
       env <- new.env(parent = globalenv())
       sys.source(file.path(source_root, "signal-strength", "run_arms.R"), envir = env)
-      env$fit_signal_gls(out, env$read_signal_panel(out, meta$seed, config$profile), fit_model = s2_signal_fit)
+      env$fit_signal_gls(out, env$read_signal_panel(out, meta$seed, config$profile), fit_model = s2_signal_fit, criterion = config$dss_loss)
       scores <- read.csv(file.path(out, "tables", "gls_performance.csv"))
       data.frame(case = sprintf("signal_%.2f", scores$signal), method = tolower(scores$Model),
         setNames(scores[unname(s2_metric_names)], s2_primary_metrics))
@@ -30,7 +30,7 @@ s2_gls <- function(config, rep, study, meta, folder) {
         c(input, out, method, if (config$profile == "full") "formal" else "smoke", "learn"),
         file.path(out, "fit.log"))
       s2_script(file.path(scripts, "score_grid.R"),
-        c(input, file.path(out, "fit.rds"), file.path(out, "score.rds")), file.path(out, "score.log"))
+        c(input, file.path(out, "fit.rds"), file.path(out, "score.rds"), config$dss_loss), file.path(out, "score.log"))
       score <- readRDS(file.path(out, "score.rds"))$scores
       score <- score[score$summary == "paired_1se", ]
       stopifnot(nrow(score) == 1L)

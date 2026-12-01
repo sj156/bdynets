@@ -50,7 +50,9 @@ gls_pnar_forecast <- function(Y, graph, covariates, train_rows, test_rows,
 
 # An SE for the mean of matched losses based on circular overlapping blocks.
 gls_experiment_dss <- function(fit, validation_rows, block_length = 8L,
-                               tolerance = .007, control = fit$control, keep_own = FALSE) {
+                               tolerance = .007, control = fit$control, keep_own = FALSE,
+                               criterion = c("mean_neg_log_prob", "poisson_deviance")) {
+  criterion <- match.arg(criterion)
   stopifnot(inherits(fit, "gls_general_fit"), length(validation_rows) >= 2,
     block_length >= 1, tolerance >= 0, is.logical(keep_own), length(keep_own) == 1L,
     !is.na(keep_own))
@@ -76,23 +78,18 @@ gls_experiment_dss <- function(fit, validation_rows, block_length = 8L,
   }
   seed <- method_seed("general DSS validation CRN", fit$signal, control)
   loss <- vapply(seq_len(ncol(D)),function(i)
-    validation_general_deviance(view,fit$X,fit$covariates,fit$Y,validation_rows,
-      D[,i],ids,seed,control,by_time=TRUE),numeric(length(validation_rows)))
-  avg <- colMeans(loss)
-  best <- which.min(avg)
-  n <- nrow(loss)
-  b <- min(as.integer(block_length), max(1L, floor(n/2)))
-  se <- apply(loss - loss[, best], 2, function(diff) {
-    means <- vapply(seq_len(n), function(start)
-      mean(diff[1L + (start - 1L + seq_len(b) - 1L) %% n]), numeric(1))
-    sqrt(b / n * mean((means - mean(diff))^2))
-  })
+    validation_general_loss(view,fit$X,fit$covariates,fit$Y,validation_rows,
+      D[,i],ids,seed,control,criterion),numeric(length(validation_rows)))
   size <- candidate$path$n_selected
+  choice <- gls_dss_one_se(loss, size, block_length)
+  avg <- choice$loss
+  se <- choice$paired_se
+  b <- choice$block
+  one <- choice$pick
   choose <- function(pass) pass[order(size[pass], avg[pass], pass)[1]]
   full <- which(candidate$path$candidate_type == "continuous full")
-  one <- choose(which(avg - avg[best] <= se + 1e-12))
   alt <- choose(which(avg <= avg[full] + tolerance * max(avg[full], 1e-12)))
-  data <- data.frame(candidate = seq_along(avg), n_selected = size, deviance = avg,
+  data <- data.frame(candidate = seq_along(avg), n_selected = size, validation_loss = avg, criterion = criterion,
     paired_se = se, one_se = seq_along(avg) == one, tolerance = seq_along(avg) == alt)
   if (keep_own) data$n_selected_neighbors <- size - sum(fit$pairs$source == fit$pairs$target)
   list(d = D[, one], d_tolerance = D[, alt], path = data, multipliers = D, block_length = b,

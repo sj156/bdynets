@@ -109,8 +109,7 @@ selection used for fitting.
 | `recovery_by_replicate.csv`, `recovery_summary.csv` | Section 5.2 relationship and trajectory recovery. |
 | `path_by_replicate.csv`, `chain_jaccard_by_replicate.csv`, `chains_by_replicate.csv`, `diagnostics_by_replicate.csv` | Validation paths, support agreement, chain estimates, split Rhat and ESS. |
 
-Section 5.1 uses the 0.7% validation-deviance DSS rule. Section 5.2 uses the
-paired one-standard-error rule, retaining continuous and 0.7% sensitivity scores
+Both subsections use paired one-standard-error selection. Section 5.2 also retains continuous and 0.7% sensitivity scores
 in each fit's scores.csv. All five metrics use the same rolling one-step test link counts, including zeros.
 Count MAE and count RMSE score the reported mean or neural point forecast.
 Coverage is the fraction inside the inclusive 2.5% and 97.5% predictive count
@@ -142,6 +141,16 @@ They are not results from the current four-chain, 15,000-iteration runs.
 
 Both subsections use the package split and forecast scoring helpers. DSS constructs
 candidate projections from training posterior draws. In Section 5.2 each candidate
-is evaluated only over validation rows, using paired validation deviance for the
+is evaluated only over validation rows, using the chosen validation loss for the
 one-standard-error selection. After selection, each distinct retained support
 gets a rolling test pass conditioned on validation history.
+
+The default DSS loss is mean negative log predictive probability. At each validation
+link and time, average the Poisson probability of the observed count over projected
+posterior intensity draws before taking its negative logarithm. Average across
+links and compare each candidate to the minimum using paired validation-time
+differences with circular blocks of eight (shortened for small validation sets).
+For selection by Poisson deviance at the predictive mean, pass
+`--dss-loss=poisson_deviance` to the GLS and report commands. The default is
+`--dss-loss=mean_neg_log_prob`. GLS and report output directories include the
+criterion; the two comparisons share frozen data and competitor forecasts.

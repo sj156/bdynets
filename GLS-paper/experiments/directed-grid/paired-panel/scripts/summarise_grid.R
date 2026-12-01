@@ -17,7 +17,7 @@ required_columns <- list(
   recovery = c("summary", "group", "pairs", "active_pairs", "selected_pairs", "TP", "FP",
                "FN", "precision", "recall", "F1", "trajectory_RMSE", "amplitude_bias",
                "amplitude_ratio", "trajectory_correlation", "correlation_pairs"),
-  path = c("candidate","size","penalty","validation_deviance","primary",
+  path = c("candidate","size","penalty","validation_loss","primary",
            "sensitivity","continuous"),
   chain_jaccard = c("rule","chain1","chain2","jaccard"),
   chains = c("chain","retained","network_RMS","tau","selected_pairs"),
@@ -61,7 +61,7 @@ read_grid_tables <- function(run) {
   if (length(missing)) stop(length(missing), " required tables pending; first missing file: ", missing[1])
   stopifnot(!anyDuplicated(tables$recovery[c("case_id","method","summary","group")]),
             all(tables$path$size >= 0 & tables$path$size <= 576),
-            all(is.finite(tables$path$validation_deviance)))
+            all(is.finite(tables$path$validation_loss)))
   tables
 }
 
@@ -113,7 +113,7 @@ grid_plot_paths <- function(d, metric = "test_deviance") {
          pch = c(21,24), pt.bg = c("#404040","white"), col = "#404040", ncol = 2,
          bty = "n", cex = .84)
   mtext("Retained directed lag pairs (asinh spacing)", side = 1, outer = TRUE, line = 1.1, cex = .92)
-  mtext(if (metric == "validation_deviance") "Validation Poisson deviance per observation" else "Test Poisson deviance per observation", side = 2, outer = TRUE, las = 0, line = 1.65, cex = .92)
+  mtext(if (metric == "validation_loss") gsub("_", " ", d$criterion[1L]) else "Test Poisson deviance per observation", side = 2, outer = TRUE, las = 0, line = 1.65, cex = .92)
 }
 
 grid_plot_recovery <- function(d) {
@@ -176,9 +176,10 @@ summarise_grid <- function(run) {
   dir.create(out, recursive = TRUE, showWarnings = FALSE)
   for (name in names(tables))
     write.csv(tables[[name]], file.path(out, paste0(name, ".csv")), row.names = FALSE)
-  save_grid_plot(out, "validation_deviance_by_support", 11.5,
+  for (d in split(tables$path, tables$path$criterion))
+    save_grid_plot(out, paste0("validation_", d$criterion[1L], "_by_support"), 11.5,
     if(length(unique(tables$path$case_id))>6L) 9.5 else 7.1,
-    function(d) grid_plot_paths(d, "validation_deviance"), tables$path)
+    function(d) grid_plot_paths(d, "validation_loss"), d)
   save_grid_plot(out, "active_trajectory_recovery", 10.1, 5.5, grid_plot_recovery, tables$recovery)
   message("Summarised ",nrow(tables$primary_comparison)," fits in ",normalizePath(out))
   invisible(tables)
