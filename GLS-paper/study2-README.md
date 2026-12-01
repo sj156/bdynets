@@ -1,6 +1,6 @@
 # Study 2 — Multi-panel protocol for the directed grid
 
-The manuscript's directed-grid simulation has two subsections: a signal-strength forecast comparison and a distance-by-dynamics comparison. This guide describes the separate 50-replicate protocol for the second question. Its generator calibrates to specified RMS targets and its physical models use distance weights. For the exact one-panel Graph-Laplace fits and external benchmarks, use the [two-subsection manuscript guide](experiments/directed-grid/README.md).
+The manuscript's directed-grid simulation has two subsections: a signal-strength forecast comparison and a distance-by-dynamics comparison. This guide describes the separate 50-replicate protocol for the second question. Its generator calibrates to specified RMS targets and its physical models learn a Graph-Laplace affinity weight. For the exact one-panel Graph-Laplace fits and external benchmarks, use the [two-subsection manuscript guide](experiments/directed-grid/README.md).
 
 ## Design and methods
 
@@ -10,34 +10,124 @@ Separate pilot draws calibrate signal. If the initial scale is unstable or misse
 
 | Driver | Fitted models |
 | --- | --- |
-| [GLS](tools/study2-gls.R) | `gls` fits dynamic coefficients with distance-based shrinkage. `gls-static` uses constant coefficients with the same distance weights, and `gls-flat` fits the dynamic model with constant affinity across pairs. |
+| [GLS](tools/study2-gls.R) | `gls` fits dynamic coefficients with learned Graph-Laplace affinity. `gls-static` learns the same Graph-Laplace weight with constant coefficients. `gls-flat` is the dynamic constant-affinity comparator. |
 | [Competitors](tools/study2-competitors.R) | `poisson-lasso` applies an absolute-value penalty to lag coefficients, leaves the calendar and intercept unpenalized, and tunes the penalty on validation. |
 
 Six conditions × 50 replicate IDs give **300 panels** and 1,200 scheduled method jobs. The manuscript's two intermediate mixed-dynamic signals, 0.05 and 0.15, are planned extensions.
 
-## Run the study
+## Run 50 replicates with separate fitting arms
 
-Install the [paper environment](README.md#linux-installation) and run from the repository root. Each arm defaults to a plan. The commands below use the shared study directory `GLS-paper/results` for panels, fits and reports.
+The following commands are for a Linux terminal. Install R 4.1 or later and the
+[C and C++17 build tools](REPLICATION.md#environment), then download the package
+and paper scripts.
 
 ```sh
-TOOLS=GLS-paper/tools
-RESULTS="$PWD/GLS-paper/results"
-Rscript "$TOOLS/study2-gls.R" --action=plan --profile=full
-Rscript "$TOOLS/study2-competitors.R" --action=plan --profile=full
-
-Rscript "$TOOLS/study2-gls.R" --action=data --profile=full --output="$RESULTS"
-Rscript "$TOOLS/study2-gls.R" --action=run --profile=full --output="$RESULTS"
-Rscript "$TOOLS/study2-competitors.R" --action=run --profile=full --output="$RESULTS"
-Rscript "$TOOLS/study2-gls.R" --action=report --profile=full --output="$RESULTS"
+git clone --depth 1 --filter=blob:none --sparse https://github.com/sj156/bdynets.git
+cd bdynets
+git sparse-checkout set bdynets GLS-paper
+Rscript --vanilla GLS-paper/setup_environment.R
 ```
 
-Generate the panels once. Both fitting arms can run on machines that can read the generated data and write to the same result store. The full profile uses IDs 1–50. For a one-ID execution check, use `--profile=smoke` throughout and set `RESULTS="$PWD/GLS-paper/results/smoke"`. To inspect one condition, add `--scenario=mixed-dynamic` to data generation and both fits. The report action collects the entire saved study.
+For a downloaded ZIP, open its extracted repository root and run the setup
+command. The root contains both `bdynets/` and `GLS-paper/`. Run every command
+below from that root. Each terminal sets its own absolute `RESULTS` path.
 
-Every profile uses four chains per GLS MCMC fit. Each active chain runs in its own R process. Up to four chains run concurrently, capped by the physical cores available. Pass `--cores=2` on the GLS run to run two chains at a time. The fitting drivers print progress by replicate.
+### Generate shared panels once
 
-If `GLS-paper/results` already contains three-chain fits and their panels, skip data generation. Set `RESULTS="$PWD/GLS-paper/results/four-chain"` and add `--data-root="$PWD/GLS-paper/results"` to both run commands and the report command to reuse the panels and keep the new fits separate.
+The full profile uses replicate IDs 1–50 for each of the six conditions,
+giving 300 panels. These panels supply 900 GLS method jobs and 300 Poisson
+lasso jobs. The condition names are `seasonal-null`, `local-static`,
+`local-dynamic`, `mixed-static`, `mixed-dynamic` and
+`mixed-dynamic-strong`.
 
-To resume an interrupted fit, repeat the same run command with the original output directory and sampler settings. The GLS driver resumes committed MCMC checkpoints by default. A completed method job is reused after its input and fit identities are checked. Use the same installed R and package environment on workers that share the result store.
+```sh
+RESULTS="$PWD/GLS-paper/results/study2-50-graph-laplace"
+
+Rscript GLS-paper/tools/study2-gls.R \
+  --action=data --profile=full --replicate=1:50 \
+  --output="$RESULTS"
+```
+
+### Run GLS
+
+This arm fits dynamic Graph-Laplace GLS, static Graph-Laplace GLS and the
+constant-affinity dynamic comparator. DSS and the tolerance summary are
+computed from each dynamic posterior.
+
+```sh
+RESULTS="$PWD/GLS-paper/results/study2-50-graph-laplace"
+
+Rscript GLS-paper/tools/study2-gls.R \
+  --action=run --profile=full --replicate=1:50 \
+  --method=gls,gls-static,gls-flat --cores=4 \
+  --output="$RESULTS"
+```
+
+Each MCMC fit has four chains with 5,000 iterations per chain, including
+4,000 warmup iterations and thinning 1. Each chain retains 1,000 draws.
+At most four chains run concurrently, bounded by the available physical
+cores. Use `--cores=2` to run two chains at a time. Study 2 processes
+panels and methods in sequence within an invocation. Its `--cores` option
+budgets chain workers.
+
+The Graph-Laplace score is calculated on the undirected edge-incidence graph
+of the 24 directed road links. With adjacency `A` and degree matrix `D`,
+the precision is `I + D - 0.9 A`. Correlations from its inverse are
+standardized over the candidate pairs. Both graph-informed fits learn
+`chi` in `g = exp(chi * score)` with the package's Graph-Laplace prior.
+Static coefficients and dynamic loadings use the same affinity construction.
+The `gls-flat` ablation has affinity one. GLS estimates the global
+shrinkage scale under the existing prior.
+
+### Run competitors independently
+
+After data generation finishes, this arm can run in another terminal on
+the same saved panels. Use the same result directory so the report can
+match panels across methods. Poisson lasso is the implemented Study 2
+competitor and tunes its penalty on validation.
+
+```sh
+RESULTS="$PWD/GLS-paper/results/study2-50-graph-laplace"
+
+Rscript GLS-paper/tools/study2-competitors.R \
+  --action=run --profile=full --replicate=1:50 \
+  --method=poisson-lasso --output="$RESULTS"
+```
+
+The arms save method-specific jobs and can be rerun independently.
+When using different machines, provide the same frozen panels through
+`--data-root` and a shared result store through `--output`.
+Workers sharing results should use the same R and installed package environment.
+
+### Render the joint report
+
+After both arms finish, run the report once. It collects the full study,
+so omit the replicate, scenario and method filters.
+
+```sh
+RESULTS="$PWD/GLS-paper/results/study2-50-graph-laplace"
+
+Rscript GLS-paper/tools/study2-gls.R \
+  --action=report --profile=full --output="$RESULTS"
+```
+
+Open `$RESULTS/reports/02-sparse-grid.html`. Rendering requires
+`rmarkdown`, `knitr` and Pandoc, as described in the
+[environment guide](README.md#check-the-paper-environment).
+
+### Preview, subsets and recovery
+
+Replace `--action=run` with `--action=plan` in either fit command to inspect
+the selected conditions, methods and job count. To run one condition 50 times,
+add `--scenario=mixed-dynamic` to data generation and both fitting commands.
+For a short execution check, use `--profile=smoke --replicate=1` throughout
+and a separate output directory.
+
+Repeat the original run command with matching inputs, sampler settings and
+software to resume committed GLS checkpoints or reuse completed jobs.
+Each method has its own output directory. The Graph-Laplace commands above
+use a fresh result directory because the former distance-affinity fits
+have a different model identity.
 
 ## Read the results
 
