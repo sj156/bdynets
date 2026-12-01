@@ -360,7 +360,7 @@ interval calibration, and application-specific validation metrics.
 ## 4. Simulation 1 through the installed package
 
 The formal design uses a `3 x 3` node grid, 24 directed road segments, all
-`24^2=576` ordered pairs, and signal levels `q=0,0.1,0.2`. The DGP has a
+`24^2=576` ordered pairs, and signal levels `q=0,0.10,0.15`. The DGP has a
 static edge baseline, two Fourier harmonics with period 300, and sparse self,
 one-hop, two-hop and far/unreachable propagation. The identifiable network
 trajectory is
@@ -395,7 +395,7 @@ Current `gls_study_control("full")` settings are:
 |---|---|
 | data and split | `T=1800`; train 1:1200; validation 1201:1500; test 1501:1800 |
 | graph | 24 directed segments; 576 ordered candidate pairs |
-| signal grid | `0`, `0.1`, `0.2` |
+| signal grid | `0`, `0.10`, `0.15` |
 | baseline/seasonality | static edge-specific `alpha`; Fourier order 2; period 300 |
 | latent rank | 1 |
 | covariance discount | grid `0.90,0.95,0.98,0.995`, uniform prior |
@@ -424,9 +424,9 @@ dss_predictive_tolerance = 0.007
 dss_path_eval_stride     = 4
 ```
 
-The current package default is `0.01` and `stride=1`. These configurations
-must not be described as the same GLSS result. To reproduce the older DSS
-choice with current code, use a new output directory:
+The current package default is `0.01` and `stride=1`. The archived run used
+signals 0, 0.10 and 0.20. To apply its DSS settings to the current
+0.15 design, use a new output directory:
 
 ```r
 library(bdynets)
@@ -435,7 +435,7 @@ control <- gls_study_control(
   n_iter = 5000L,
   burn_mcmc = 4000L,
   n_chains = 3L,
-  signal_grid = c(0, 0.1, 0.2),
+  signal_grid = c(0, 0.1, 0.15),
   dss_predictive_tolerance = 0.007,
   dss_path_eval_stride = 4L
 )
@@ -622,11 +622,11 @@ Equivalent individual commands, useful on Windows, are:
 
 ```sh
 Rscript benchmarks/run_sa_pgss.R \
-  --signals=0,0.10,0.20 \
+  --signals=0,0.10,0.15 \
   --result-dir=/absolute/path/to/result
 
 python benchmarks/run_deep_benchmarks.py \
-  --signals 0 0.10 0.20 \
+  --signals 0 0.10 0.15 \
   --result-dir /absolute/path/to/result \
   --device cpu
 
@@ -653,7 +653,7 @@ Rscript make_manuscript_validation_figures.R \
   --benchmark-result-dir=/absolute/path/to/result \
   --paper-figure-dir=/absolute/path/to/paper/figure \
   --neighbor-edge=e8 \
-  --neighbor-signals=0.1,0.2
+  --neighbor-signals=0.1,0.15
 ```
 
 These scripts reuse saved posterior draws and predictions. They do not refit

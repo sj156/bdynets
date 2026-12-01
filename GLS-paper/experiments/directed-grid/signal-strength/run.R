@@ -5,7 +5,7 @@ legacy_grid_main <- function(script) {
   if (identical(args, "--help")) {
     cat("Rscript GLS-paper/experiments/directed-grid/signal-strength/run.R --action=plan|run|report",
         "--profile=smoke|quick|full --cores=12 [--chunk-size=100]",
-        "--output=/external/new-directory [--seed=20261011]\n")
+        "--output=/external/new-directory [--seed=<integer>]\n")
     return(invisible(NULL))
   }
   paper <- dirname(dirname(dirname(dirname(script))))
@@ -38,6 +38,8 @@ legacy_grid_main <- function(script) {
     return(invisible(NULL))
   }
   control <- bdynets::gls_study_control(profile)
+  if (profile != "smoke" && tail(control$signal_grid, 1L) != 0.15)
+    stop("Reinstall bdynets from this checkout to use the 0.15 directed-grid design.")
   if (!is.null(config$seed)) {
     seed <- suppressWarnings(as.integer(config$seed))
     if (!grepl("^[0-9]+$", config$seed) || is.na(seed) || seed < 1L)

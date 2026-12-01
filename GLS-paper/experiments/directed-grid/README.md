@@ -4,8 +4,8 @@ The manuscript uses a bidirectional 3 × 3 road grid to answer two questions. Bo
 
 | Manuscript subsection | What varies | What to compare |
 | --- | --- | --- |
-| [Signal strength and predictive benchmarking](#signal-strength-and-predictive-benchmarking) | At signals 0, 0.1 and 0.2, the rank-one generating factor follows the covariance-discount model. The nonzero cases have 24 self effects and 20 cross-links at mixed distances. | Compare held-out forecasts from GLS, its DSS projection (GLSS), PNAR(1), PNAR(2), sa-PGSS, STGCN and Graph WaveNet. [Reported scores](signal-strength/paper-scores.csv) |
-| [Propagation distance and coefficient dynamics](#propagation-distance-and-coefficient-dynamics) | At signal 0.1, cross one-hop or mixed-distance sources with static or smoothly varying coefficients. Include a seasonal null and a stronger mixed-dynamic reference. | At a fixed physical prior compare static and dynamic GLS. At fixed dynamics compare Graph-Laplace and constant affinity. Assess prediction, coefficient trajectories, amplitude and support by distance. [Paired-panel reproduction](paired-panel/README.md) |
+| [Signal strength and predictive benchmarking](#signal-strength-and-predictive-benchmarking) | At signals 0, 0.10 and 0.15, the rank-one generating factor follows the covariance-discount model. The nonzero cases have 24 self effects and 20 cross-links at mixed distances. | Compare held-out forecasts from GLS, its DSS projection (GLSS), PNAR(1), PNAR(2), sa-PGSS, STGCN and Graph WaveNet. |
+| [Propagation distance and coefficient dynamics](#propagation-distance-and-coefficient-dynamics) | At signal 0.10, cross one-hop or mixed-distance sources with static or smoothly varying coefficients. Include a seasonal null and a mixed-dynamic reference at 0.15. | At a fixed physical prior compare static and dynamic GLS. At fixed dynamics compare Graph-Laplace and constant affinity. Assess prediction, coefficient trajectories, amplitude and support by distance. [Paired-panel guide](paired-panel/README.md) |
 
 The paired panel uses a sinusoidal truth generated independently of the fitted discount model. It uses the same noise stream across conditions and calibrates their lag contributions on independent pilot draws. Each subsection has its own simulated data and decision rule. Estimate the effect of changing a model component by comparing fits on the same panel within a subsection.
 
@@ -15,7 +15,7 @@ From the repository root, use R with its C/C++ toolchain and a Python 3.9+ bench
 
 ```sh
 GRID=GLS-paper/experiments/directed-grid
-OUT="$HOME/gls-section5-r50"
+OUT="$HOME/gls-section5-q015-r50"
 Rscript --vanilla GLS-paper/setup_environment.R --directed-grid
 python3 -m venv "$HOME/.venvs/gls-grid"
 . "$HOME/.venvs/gls-grid/bin/activate"
@@ -31,9 +31,11 @@ The default range is 1 through 50 in **each** subsection. Run `--study signal` o
 | Signal strength (`signal`) | Three signals × seven methods. The methods use the same saved data within each signal. | `20261011 + 100003 * (replicate - 1)` |
 | Distance and dynamics (`paired`) | Six conditions × nine methods. All six conditions share innovations within a replicate. The ten independent calibration pilots are fixed across replicates. | `20261130 + 100003 * (replicate - 1)` |
 
-Replicate 1 uses the original seeds. Data generation and GLS sampling vary by replicate. Neural training and sa-PGSS retain their original algorithm seeds. Each job writes its settings, generation attempts, logs and results under `rep-001/signal/` or `rep-001/paired/`, and so on. Rerun the same command and output path to resume. Completed stages are reused. An interrupted paired fit reuses completed chains. An interrupted signal-strength fitting stage keeps its partial directory for inspection and restarts that fit. Keep the output directory in place because on-disk posterior draws are referenced by path.
+The table gives the first candidate seed for each replicate. For signal-strength replicate 1, the first two candidates (20261011 and 25261161) hit the intensity guard. Candidate 30261311 generates all three full-length panels and is also the single-run full-profile default. The quick profile uses 25261161. The paired experiment uses 20261130 for replicate 1. Data generation and GLS sampling vary by replicate. Neural training and sa-PGSS retain their original algorithm seeds.
 
-The driver generates every condition in a replicate before fitting. Both original generators reject nonfinite intensities or rates above 100,000. With bdynets 0.3.0, 19 of the 50 first-choice signal-study seeds hit this guard in at least one of the three signals. The fit summary therefore describes panels on which the generator completes. The `--unstable redraw` option replaces the entire rejected replicate within that subsection, adding `50 * 100003` to its seed per attempt. The `--unstable record` option retains the original 50 seed assignments, reports rejected replicates separately and scores the ones that generated all conditions. The driver also records infeasible paired supports, and stops if a fitting or software error occurs. Specify one policy for an entire batch and use a separate output path for a different policy.
+Each job writes its settings, generation attempts, logs and results under `rep-001/signal/` or `rep-001/paired/`, and so on. Use a fresh root for the 0.15 design. Rerun the same command and output path to resume. Completed stages are reused. An interrupted paired fit reuses completed chains. An interrupted signal-strength fitting stage keeps its partial directory for inspection and restarts that fit. Keep the output directory in place because on-disk posterior draws are referenced by path.
+
+The driver generates every condition in a replicate before fitting. Both generators reject nonfinite intensities or rates above 100,000. In a first-attempt check of the 50 signal-study seeds, 8 hit the guard at 0.15 and 40 generated all three signals. The fit summary therefore describes panels on which the generator completes. The `--unstable redraw` option replaces the entire rejected replicate within that subsection, adding `50 * 100003` to its seed per attempt. The `--unstable record` option retains the original 50 seed assignments, reports rejected replicates separately and scores the ones that generated all conditions. The driver also records infeasible paired supports, and stops if a fitting or software error occurs. Specify one policy for an entire batch and use a separate output path for a different policy.
 
 The driver checks every requested condition and method before creating the tables. To rebuild the full summary from completed runs:
 
@@ -69,7 +71,7 @@ python "$GRID/benchmarks/run_deep_benchmarks.py" --result-dir "$RESULTS" --devic
 Rscript --vanilla "$GRID/benchmarks/combine_benchmark_results.R" --result-dir="$RESULTS"
 ```
 
-Open `$RESULTS/tables/all_benchmark_performance.csv` for metrics from the new run. The [archived table](signal-strength/paper-scores.csv) gives the original manuscript's three-decimal values. For a short execution check use `--profile=smoke` in both R launcher commands and a new output directory. Pass `--smoke --signals=0.10` to sa-PGSS and `--quick --signals 0.10` to the neural script.
+Open `$RESULTS/tables/all_benchmark_performance.csv` for metrics from the new run. The [archived forecast table](signal-strength/paper-scores.csv) reports the earlier panel at signals 0, 0.10 and 0.20. For a short execution check use `--profile=smoke` in both R launcher commands and a new output directory. Pass `--smoke --signals=0.10` to sa-PGSS and `--quick --signals 0.10` to the neural script.
 
 ## Propagation distance and coefficient dynamics
 
@@ -85,6 +87,6 @@ Rscript --vanilla "$GRID/paired-panel/run.R" full "$HOME/gls-grid-paired"
 python "$GRID/paired-panel/run_benchmarks.py" "$HOME/gls-grid-paired"
 ```
 
-Use the [Python benchmark environment](benchmarks/README.md) for the last command. It compares all five external methods on the same six frozen panels and saves the joint comparison in `evaluation/benchmark_comparison.csv`. The archived comparison gives all nine methods on the same 7,200 held-out counts per condition. [Full comparison](paired-panel/reference/benchmark_comparison.csv) · [Neural training records](paired-panel/reference/neural-training.csv) · [sa-PGSS validation choices](paired-panel/reference/sa-pgss-selection.csv)
+Use the [Python benchmark environment](benchmarks/README.md) for the last command. It compares all five external methods on the same six frozen panels and saves the joint comparison in `evaluation/benchmark_comparison.csv`. The archived comparison used 0.20 for the stronger mixed-dynamic condition and 7,200 held-out counts per condition. [Archived comparison](paired-panel/reference/benchmark_comparison.csv) · [Neural training records](paired-panel/reference/neural-training.csv) · [sa-PGSS validation choices](paired-panel/reference/sa-pgss-selection.csv)
 
 The separate [protocol Study 2 guide](../../study2-README.md) documents its RMS-target generator, distance-based shrinkage and two study arms. Use the Section 5 commands above to repeat the two manuscript designs.

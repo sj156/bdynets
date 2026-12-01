@@ -73,7 +73,7 @@ def parse_args() -> argparse.Namespace:
                         help="Experiment output directory containing benchmark_data.")
     parser.add_argument("--models", nargs="+", default=["STGCN", "Graph WaveNet"],
                         choices=["STGCN", "Graph WaveNet"])
-    parser.add_argument("--signals", nargs="+", type=float, default=[0.0, 0.1, 0.2])
+    parser.add_argument("--signals", nargs="+", type=float, default=[0.0, 0.1, 0.15])
     parser.add_argument("--epochs", type=int, default=Config.max_epochs)
     parser.add_argument("--patience", type=int, default=Config.patience)
     parser.add_argument("--device", default="cpu", choices=["cpu", "cuda", "mps"])

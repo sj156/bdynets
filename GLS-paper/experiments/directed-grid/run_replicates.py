@@ -11,7 +11,7 @@ import sys
 from threading import Event, Lock
 from uuid import uuid4
 
-from replicate_tables import CASES, export, summarize, tables
+from replicate_tables import CASES, SIGNALS, export, summarize, tables
 
 
 HERE = Path(__file__).resolve().parent
@@ -98,7 +98,7 @@ def run_study(args, rep, study, gpu):
     job = args.output / f"rep-{rep:03d}" / study
     folder = job / "results"
     identity = dict(study=study, replicate=rep, initial_seed=seed, device=args.device,
-                    profile="full", unstable=args.unstable)
+                    profile="full", unstable=args.unstable, signal_grid=list(SIGNALS))
     job.mkdir(parents=True, exist_ok=True)
     manifest = job / "run.json"
     if manifest.exists():
@@ -199,7 +199,7 @@ def main():
         print(f"Replicates {args.first}..{args.last}; up to {workers} at once, "
               f"{args.per_job} CPU workers per replicate; neural device {args.device}.", flush=True)
         for study in studies:
-            print(f"{study}: {len(reps)} replicates; seeds {seed_for(study, reps[0])}.."
+            print(f"{study}: signals {', '.join(SIGNALS)}; {len(reps)} replicates; seeds {seed_for(study, reps[0])}.."
                   f"{seed_for(study, reps[-1])}, stride 100003; formal 3 x 5000 (4000 warmup).", flush=True)
     if args.action == "plan":
         return
@@ -243,6 +243,8 @@ def main():
                 if not (job / "run.json").is_file() or not (job / "data.json").is_file():
                     raise ValueError(f"Incomplete results: {job}")
                 saved = json.loads((job / "run.json").read_text(encoding="utf-8"))
+                if saved.get("signal_grid") != list(SIGNALS):
+                    raise ValueError(f"Signal settings differ in {job}; use a separate output for this design")
                 if (saved["study"], saved["replicate"], saved["initial_seed"]) != (study, rep, seed_for(study, rep)):
                     raise ValueError(f"Inconsistent replicate metadata: {job}")
                 history = json.loads((job / "data.json").read_text(encoding="utf-8"))

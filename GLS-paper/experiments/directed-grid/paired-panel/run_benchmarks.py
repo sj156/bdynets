@@ -1,5 +1,6 @@
 """Run the five external Simulation 1 competitors on each frozen paired-grid input."""
 import argparse
+import csv
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import os
@@ -10,7 +11,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 SIGNALS = dict(mixed_dynamic=.1, physical_dynamic=.1, physical_static=.1,
-               mixed_static=.1, strong_mixed_dynamic=.2, null=0.)
+               mixed_static=.1, strong_mixed_dynamic=.15, null=0.)
 
 
 def main():
@@ -25,6 +26,10 @@ def main():
     if not args.rscript or args.filter_jobs < 1:
         parser.error("Supply Rscript and a positive number of filter jobs.")
     root = args.run.resolve()
+    with (root / "generator_summary.csv").open(encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    if len(rows) != len(SIGNALS) or {r["case"]: float(r["signal"]) for r in rows} != SIGNALS:
+        raise ValueError("Expected a paired panel with high signal 0.15. Generate it in a fresh directory.")
     shared = args.shared.resolve()
     logs = root / "logs"
     logs.mkdir(parents=True, exist_ok=True)

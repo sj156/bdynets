@@ -30,7 +30,7 @@ dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 dir.create(table_dir, recursive = TRUE, showWarnings = FALSE)
 
 cfg <- list(
-  signals = c(0, 0.1, 0.2),
+  signals = c(0, 0.1, 0.15),
   train_end = 1200L,
   validation_end = 1500L,
   total = 1800L,
@@ -45,7 +45,7 @@ cfg <- list(
 )
 
 signal_arg <- value_arg("--signals", if ("--smoke" %in% args) "0.10" else
-  if ("--quick" %in% args) "0,0.20" else "0,0.10,0.20")
+  if ("--quick" %in% args) "0,0.15" else "0,0.10,0.15")
 cfg$signals <- as.numeric(strsplit(signal_arg, ",", fixed = TRUE)[[1L]])
 default_cores <- if (.Platform$OS.type == "windows") 1L else
   max(1L, min(4L, parallel::detectCores(logical = FALSE) - 1L), na.rm = TRUE)

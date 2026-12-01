@@ -36,7 +36,7 @@ get_case <- function(case) {
   quality <- function(method, mean_prediction, median_or_point, rule, native = NULL) {
     stopifnot(length(mean_prediction)==length(Y),all(is.finite(mean_prediction) & mean_prediction > 0),
               length(median_or_point)==length(Y),all(is.finite(median_or_point)))
-    ans <- data.frame(case_id=case,method=method,observations=length(Y),
+    ans <- data.frame(case_id=case,signal=input$signal,method=method,observations=length(Y),
       test_deviance=deviance(as.vector(Y),as.vector(mean_prediction)),
       count_MAE=mean(abs(as.vector(Y)-as.vector(median_or_point))),
       count_MAE_forecast_mean_or_point=mean(abs(as.vector(Y)-as.vector(mean_prediction))),
