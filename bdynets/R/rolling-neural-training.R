@@ -29,7 +29,7 @@
        split = lapply(split, function(rows) which(target %in% rows)))
 }
 
-.rolling_neural_forecast <- function(method, panel, profile, seed) {
+gls_neural_forecast <- function(method, panel, profile, seed, dir = NULL) {
   method <- match.arg(method, c("stgcn", "graph-wavenet"))
   settings <- list(history = 12L, batch_size = 64L, max_epochs = if (profile == "smoke") 2L else 180L,
                    patience = 24L, learning_rate = 1e-3, weight_decay = 1e-4, dropout = 0.30,
@@ -49,7 +49,10 @@
   optimizer <- torch::optim_adam(model$parameters, lr = settings$learning_rate,
                                  weight_decay = settings$weight_decay)
   label <- if (method == "stgcn") "STGCN" else "Graph WaveNet"
-
+  if (!is.null(dir)) {
+    log <- file(file.path(dir, paste0(method, ".log")), open = "wt")
+    on.exit(close(log), add = TRUE)
+  }
   batches <- function(ids) split(ids, ceiling(seq_along(ids) / settings$batch_size))
   # Independent minibatch permutations keep case order separate from initialization and dropout.
   train <- samples$split$train
@@ -92,12 +95,26 @@
       # Include BatchNorm buffers as well as parameters. Training mutates both.
       best_state <- lapply(model$state_dict(), function(value) value$detach()$clone())
     }
+    if (!is.null(dir) && (epoch == 1L || epoch %% 10L == 0L))
+      writeLines(sprintf("Epoch %d/%d, validation MAE %.6g, best %.6g", epoch, settings$max_epochs, mae, best_mae), log)
     if (epoch - best_epoch >= settings$patience) break
   }
   model$load_state_dict(best_state)
   forecast <- pmax(predict_counts(samples$split$test), 0)
   if (!identical(dim(forecast), c(length(panel$split$test), ncol(panel$Y))) || any(!is.finite(forecast)))
     stop("Invalid one-step count forecasts from ", label)
-  list(mean = unname(forecast), selected_epoch = best_epoch,
-       validation_mae = best_mae, settings = settings)
+  commit <- if (method == "stgcn") "4ab75ab69af354d6a0ab86aefa082d389b187127" else "6b162e80c59a1d494809252eca055cff93dc66b1"
+  metadata <- list(method = label, upstream_commit = commit, implementation = "R torch",
+                   torch_version = as.character(utils::packageVersion("torch")), settings = settings,
+                   selected_epoch = best_epoch, validation_mae = best_mae,
+                   validation_mae_by_epoch = unname(validation_mae[seq_len(epoch)]),
+                   training_loss = "training-standardized count MAE", point_forecast_only = TRUE)
+  if (!is.null(dir)) {
+    path <- file.path(dir, method)
+    utils::write.table(forecast, paste0(path, "-mean.csv"), sep = ",", row.names = FALSE, col.names = FALSE)
+    torch::torch_save(best_state, paste0(path, "-weights.pt"))
+    jsonlite::write_json(metadata, paste0(path, ".json"), auto_unbox = TRUE, digits = NA, pretty = TRUE)
+  }
+  c(poisson_count_forecast(panel$Y[panel$split$test,,drop=FALSE], unname(forecast)),
+    list(selected_epoch = best_epoch, validation_mae = best_mae, settings = settings))
 }

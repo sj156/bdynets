@@ -17,7 +17,7 @@ s2_gls <- function(config, rep, study, meta, folder) {
       env$fit_signal_gls(out, env$read_signal_panel(out, meta$seed, config$profile), fit_model = s2_signal_fit)
       scores <- read.csv(file.path(out, "tables", "gls_performance.csv"))
       data.frame(case = sprintf("signal_%.2f", scores$signal), method = tolower(scores$Model),
-        scores[s2_primary_metrics])
+        setNames(scores[unname(s2_metric_names)], s2_primary_metrics))
     }))
   }
   scripts <- file.path(source_root, "paired-panel", "scripts")

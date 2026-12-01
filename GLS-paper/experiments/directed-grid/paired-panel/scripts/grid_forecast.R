@@ -97,8 +97,8 @@ grid_native_forecast <- function(here) {
                                 withRegistrationInfo = FALSE)$address)
 }
 
-grid_predictor <- function(fit, here, rolling, ids, seed) {
-  rows <- c(fit$split$validation, fit$split$test)
+grid_predictor <- function(fit, here, rolling, ids, seed,
+                           rows = c(fit$split$validation, fit$split$test)) {
   y <- fit$Y[rows, , drop = FALSE]
   storage.mode(y) <- "double"
   k <- ncol(y)
@@ -119,7 +119,7 @@ grid_predictor <- function(fit, here, rolling, ids, seed) {
   })
   if (!static) {
     native <- grid_native_forecast(here)
-    shape <- rolling$grid_shape_schedule(fit$Y, fit$split$train, cfg)
+    shape <- rolling$grid_shape_schedule(fit$Y[seq_len(max(rows)), , drop = FALSE], fit$split$train, cfg)
     if (!is.null(fit$r_nb_t)) stopifnot(identical(as.double(fit$r_nb_t), shape[fit$split$train]))
     rn <- shape[rows]
   }
