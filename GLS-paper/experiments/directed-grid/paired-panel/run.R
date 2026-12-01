@@ -1,8 +1,8 @@
-# Reproduce the recorded single paired panel, or render its archived summaries.
+# Generate a paired replicate, reproduce the first panel, or render its archived summaries.
 args <- commandArgs(TRUE)
 script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
 section <- dirname(normalizePath(gsub("~+~", " ", script, fixed = TRUE), winslash = "/"))
-usage <- paste("Rscript run.R report|generate|full [output-directory]",
+usage <- paste("Rscript run.R report|generate|full [output-directory] [seed]",
   "report     Rebuild the tables and figures from the compact reference results.",
   "generate   Create the six paired inputs for all methods.",
   "full       Generate data, fit four models per condition, score and plot.",
@@ -11,12 +11,15 @@ if (identical(args, "--help")) {
   cat(usage, "\n")
   quit(status = 0L)
 }
-if (!length(args) || length(args) > 2L || !args[1L] %in% c("report", "generate", "full"))
+if (!length(args) || length(args) > 3L || !args[1L] %in% c("report", "generate", "full"))
   stop(usage, call. = FALSE)
 action <- args[1L]
 reference <- file.path(section, "reference")
 scripts <- file.path(section, "scripts")
-out <- if (length(args) == 2L) args[2L] else
+seed <- if (length(args) == 3L) suppressWarnings(as.integer(args[3L])) else 20261130L
+if (length(args) == 3L && (action == "report" || !grepl("^[0-9]+$", args[3L]) ||
+    is.na(seed) || seed < 1L)) stop(usage, call. = FALSE)
+out <- if (length(args) >= 2L) args[2L] else
   file.path(section, "output", if (action == "report") "archived" else "panel_001")
 dir.create(out, recursive = TRUE, showWarnings = FALSE)
 out <- normalizePath(out, winslash = "/", mustWork = TRUE)
@@ -52,7 +55,7 @@ prepare_panel <- function() {
     stage <- tempfile("panel-", tmpdir = out)
     dir.create(stage)
     on.exit(unlink(stage, recursive = TRUE), add = TRUE)
-    save_grid_inputs(stage, 20261130L)
+    save_grid_inputs(stage, seed)
     for (name in c("generator_summary.csv", "pilot_calibration.csv"))
       if (!file.copy(file.path(stage, name), out, overwrite = TRUE))
         stop("Could not write ", name)
@@ -61,19 +64,21 @@ prepare_panel <- function() {
   }
   summary_file <- file.path(out, "generator_summary.csv")
   expected <- read.csv(file.path(reference, "generator_summary.csv"))
-  count_hashes <- read.csv(file.path(reference, "count_checksums.csv"))
+  hash_file <- if (seed == 20261130L) file.path(reference, "count_checksums.csv") else
+    file.path(input_dir, "count_checksums.csv")
+  count_hashes <- read.csv(hash_file)
   actual <- read.csv(summary_file)
-  stopifnot(isTRUE(all.equal(actual, expected, tolerance = 1e-7)),
+  stopifnot(identical(actual$case, expected$case), identical(actual$signal, expected$signal),
+            isTRUE(all.equal(actual$gain, expected$gain, tolerance = 1e-7)),
+            seed != 20261130L || isTRUE(all.equal(actual, expected, tolerance = 1e-7)),
             file.exists(file.path(out, "pilot_calibration.csv")))
   for (id in case_ids) {
     panel <- readRDS(file.path(input_dir, paste0(id, ".rds")))
     # Column-major, little-endian integer counts give the same fingerprint
     # across R serialization versions and compression libraries.
-    counts <- tempfile()
-    writeBin(as.integer(panel$Y), counts, size = 4L, endian = "little")
-    checksum <- unname(tools::md5sum(counts))
-    unlink(counts)
-    stopifnot(identical(panel$case_id, id), identical(panel$metadata$seed, 20261130L),
+    checksum <- grid_count_checksum(panel$Y)
+    stopifnot(identical(panel$case_id, id), identical(panel$metadata$seed, seed),
+              identical(panel$metadata$final_noise_seed, actual$noise_seed[actual$case == id]),
               identical(checksum, count_hashes$md5[count_hashes$case_id == id]),
               identical(panel$split, split_grid), identical(dim(panel$Y), c(1800L, 24L)),
               nrow(panel$pairs) == 576L,
@@ -97,7 +102,13 @@ if (action == "report") {
     stop("Install bdynets from this checkout using GLS-paper/setup_environment.R.")
   if (action == "full" && !requireNamespace("glmnet", quietly = TRUE))
     stop("The lasso benchmark requires glmnet. Install it with install.packages('glmnet').")
-  prepare_panel()
+  tryCatch(prepare_panel(), error = function(e) {
+    # Distinguish a non-generatable panel from an installation, I/O or model error.
+    if (action != "generate" || !conditionMessage(e) %in%
+        c("Unstable grid DGP.", "No source available for the requested rewiring.")) stop(e)
+    message(conditionMessage(e))
+    quit(status = 42L)
+  })
   if (action == "full") {
     for (id in names(condition_labels)) {
       input <- file.path(out, "inputs", paste0(id, ".rds"))

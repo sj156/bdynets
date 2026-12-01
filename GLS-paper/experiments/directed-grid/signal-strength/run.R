@@ -3,15 +3,15 @@
 legacy_grid_main <- function(script) {
   args <- commandArgs(TRUE)
   if (identical(args, "--help")) {
-    cat("Rscript GLS-paper/run_simulation.R --action=plan|run|report",
+    cat("Rscript GLS-paper/experiments/directed-grid/signal-strength/run.R --action=plan|run|report",
         "--profile=smoke|quick|full --cores=12 [--chunk-size=100]",
-        "--output=/external/new-directory\n")
+        "--output=/external/new-directory [--seed=20261011]\n")
     return(invisible(NULL))
   }
   paper <- dirname(dirname(dirname(dirname(script))))
   helper_file <- file.path(paper, "R", "launcher_helpers.R")
   sys.source(helper_file, envir = environment())
-  config <- gls_paper_options(args, dirname(paper))
+  config <- gls_paper_options(args, dirname(paper), extra = "seed")
   action <- config$action
   profile <- config$profile
   cores <- config$cores
@@ -38,12 +38,18 @@ legacy_grid_main <- function(script) {
     return(invisible(NULL))
   }
   control <- bdynets::gls_study_control(profile)
+  if (!is.null(config$seed)) {
+    seed <- suppressWarnings(as.integer(config$seed))
+    if (!grepl("^[0-9]+$", config$seed) || is.na(seed) || seed < 1L)
+      stop("--seed must be a positive integer.")
+    control$seed <- seed
+  }
   workers <- gls_paper_chain_workers(control, cores)
   control$parallel_chains <- workers > 1L
   cat("Action:", action, "| profile:", profile,
       "| package:", as.character(utils::packageVersion("bdynets")), "\n")
   cat("Signals:", paste(control$signal_grid, collapse = ", "),
-      "| times:", control$n_total, "| grid side:", control$grid_side, "\n")
+      "| seed:", control$seed, "| times:", control$n_total, "| grid side:", control$grid_side, "\n")
   cat("Iterations per chain:", control$n_iter, "| warmup:", control$burn_mcmc,
       "| chains:", control$n_chains, "| chain workers:", workers,
       "| requested core limit:", cores, "\n")
@@ -55,7 +61,7 @@ legacy_grid_main <- function(script) {
     return(invisible(NULL))
   }
   if (!dir.create(output)) stop("Could not create the new output directory.")
-  provenance <- c(list(launcher = "GLS-paper/run_simulation.R", control = control),
+  provenance <- c(list(launcher = "GLS-paper/experiments/directed-grid/signal-strength/run.R", control = control),
                   gls_paper_provenance(config, script, helper_file, workers))
   saveRDS(provenance, file.path(output, "launcher_provenance.rds"))
   study <- tryCatch(bdynets::gls_run_grid_study(control, output_dir = output,

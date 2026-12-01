@@ -103,6 +103,13 @@ calibrate_grid <- function() {
   list(gains=gains,history=do.call(rbind,history),pooled=pooled)
 }
 
+grid_count_checksum <- function(Y) {
+  path <- tempfile()
+  on.exit(unlink(path))
+  writeBin(as.integer(Y), path, size = 4L, endian = "little")
+  unname(tools::md5sum(path))
+}
+
 save_grid_inputs <- function(directory, seed=20261130L) {
   out <- file.path(directory,"inputs")
   dir.create(out,recursive=TRUE,showWarnings=FALSE)
@@ -115,6 +122,7 @@ save_grid_inputs <- function(directory, seed=20261130L) {
   official <- grid_noise(get_seed("final"))
   prep <- lapply(1:3,function(i) grid_noise(get_seed(paste("intercept",i))))
   summary <- list()
+  hashes <- setNames(character(length(case_ids)), case_ids)
   for (case in case_ids) {
     gain <- if (case %in% moderate) cal$gains[[case]] else 1
     # Nuisance intercepts target the same 24 predeclared means, using independent
@@ -152,6 +160,7 @@ save_grid_inputs <- function(directory, seed=20261130L) {
         train_center=standardized$center,train_scale=standardized$scale,
         truth_scale="training-standardized log1p lag"))
     dest <- file.path(out,paste0(case,".rds"))
+    hashes[case] <- grid_count_checksum(z$Y)
     tmp <- tempfile(tmpdir=out); saveRDS(input,tmp)
     if (!file.rename(tmp,dest)) stop("Could not publish ",dest)
     summary[[case]] <- data.frame(case=case,signal=z$signal,gain=gain,panel_rms=z$rms,
@@ -159,6 +168,8 @@ save_grid_inputs <- function(directory, seed=20261130L) {
       observed_max=max(colMeans(z$Y)),noise_seed=get_seed("final"))
   }
   write.csv(do.call(rbind,summary),file.path(directory,"generator_summary.csv"),row.names=FALSE)
+  write.csv(data.frame(case_id=case_ids, md5=unname(hashes)),
+            file.path(out,"count_checksums.csv"),row.names=FALSE)
 }
 
 if (sys.nframe()==0L) {

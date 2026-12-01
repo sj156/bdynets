@@ -49,7 +49,7 @@ signal_arg <- value_arg("--signals", if ("--smoke" %in% args) "0.10" else
 cfg$signals <- as.numeric(strsplit(signal_arg, ",", fixed = TRUE)[[1L]])
 default_cores <- if (.Platform$OS.type == "windows") 1L else
   max(1L, min(4L, parallel::detectCores(logical = FALSE) - 1L), na.rm = TRUE)
-cfg$tuning_workers <- as.integer(value_arg("--cores", default_cores))
+cfg$tuning_workers <- as.integer(value_arg("--cores", Sys.getenv("GLS_GRID_WORKERS_PER_RUN", default_cores)))
 stopifnot(length(cfg$tuning_workers) == 1L, is.finite(cfg$tuning_workers), cfg$tuning_workers > 0L)
 split_file <- file.path(data_dir, "chronological_split.csv")
 if (file.exists(split_file)) {
