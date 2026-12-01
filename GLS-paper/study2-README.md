@@ -1,144 +1,173 @@
-# Study 2 — Multi-panel protocol for the directed grid
+# Study 2 — Manuscript Sections 5.1 and 5.2
 
-The manuscript's directed-grid simulation has two subsections: a signal-strength forecast comparison and a distance-by-dynamics comparison. This guide describes the separate 50-replicate protocol for the second question. Its generator calibrates to specified RMS targets and its physical models learn a Graph-Laplace affinity weight. For the exact one-panel Graph-Laplace fits and external benchmarks, use the [two-subsection manuscript guide](experiments/directed-grid/README.md).
+Study 2 uses the [directed-grid manuscript driver](experiments/directed-grid/run_replicates.py)
+for both subsections. Generate each replicate once, fit GLS and benchmarks
+independently on the saved panels, then summarize matched results. The default
+range is 1–50 in each subsection.
 
-## Design and methods
+| Subsection | Conditions | GLS arm | Benchmark arm |
+| --- | --- | --- | --- |
+| 5.1, `signal` | Signals 0, 0.10 and 0.15 | GLS and GLSS | PNAR(1), PNAR(2), sa-PGSS, STGCN and Graph WaveNet |
+| 5.2, `paired` | One-hop or mixed-distance support crossed with static or smooth dynamic effects at 0.10, a seasonal null and a mixed-dynamic reference at 0.15 | Dynamic physical, static physical and dynamic constant-affinity GLS, with two DSS decisions | Poisson lasso and the same five external benchmarks |
 
-A 24-link directed grid gives 576 ordered pairs. The 1,200 training bins are followed by 300 validation bins and 300 test bins. Each non-null panel has 24 self effects and 20 active cross-link effects. The moderate cells cross local or mixed-distance support with static or sinusoidal effects at signal 0.10. A seasonal null and a stronger mixed-dynamic cell at 0.20 complete the six conditions. Signal is the RMS combined lag contribution to log intensity.
+Both subsections have 24 directed road links, 576 candidate pairs and consecutive
+1,200 / 300 / 300 training, validation and test windows. Section 5.1 generates
+dynamic factors using the covariance-discount model. Section 5.2 uses a bounded
+sinusoidal path and paired innovations across conditions. Ten independent
+calibration pilots are fixed across replicates. See the
+[scientific design and archived panels](experiments/directed-grid/README.md).
 
-Separate pilot draws calibrate signal. If the initial scale is unstable or misses its RMS target by over 2%, the generator brackets and bisects using the same pilot innovations. The scale is fixed before the evaluation counts are drawn. Each saved panel records its realized RMS.
+All physical GLS fits use learned Graph-Laplace affinity. The precision on the
+undirected road-link incidence graph is `I + D - 0.9 A`. Correlations from its
+inverse are standardized over candidate pairs and receive a learned positive
+weight. The constant-affinity fit is the flat comparison. The global shrinkage
+scale is learned. Each formal GLS fit uses three chains of 5,000 iterations,
+including 4,000 warmup iterations, with thinning 1.
 
-| Driver | Fitted models |
-| --- | --- |
-| [GLS](tools/study2-gls.R) | `gls` fits dynamic coefficients with learned Graph-Laplace affinity. `gls-static` learns the same Graph-Laplace weight with constant coefficients. `gls-flat` is the dynamic constant-affinity comparator. |
-| [Competitors](tools/study2-competitors.R) | Pooled PNAR, PNAR(1), PNAR(2), Poisson lasso, sa-PGSS, STGCN and Graph WaveNet, using the Study 1 implementations. |
+## Install once
 
-Six conditions × 50 replicate IDs give **300 panels** and 3,000 scheduled method jobs. The manuscript's two intermediate mixed-dynamic signals, 0.05 and 0.15, are planned extensions.
-
-## Run 50 replicates with separate fitting arms
-
-The following commands are for a Linux terminal. Install R 4.1 or later and the
-[C and C++17 build tools](REPLICATION.md#environment), then download the package
-and paper scripts.
+Use a Linux terminal with R 4.1+, C/C++17 tools and Python 3.9+.
 
 ```sh
 git clone --depth 1 --filter=blob:none --sparse https://github.com/sj156/bdynets.git
 cd bdynets
 git sparse-checkout set bdynets GLS-paper
-Rscript --vanilla GLS-paper/setup_environment.R
+
+Rscript --vanilla GLS-paper/setup_environment.R --directed-grid
+python3 -m venv "$HOME/.venvs/gls-grid"
+. "$HOME/.venvs/gls-grid/bin/activate"
+python -m pip install -r GLS-paper/experiments/directed-grid/benchmarks/requirements.txt
 ```
 
-For a downloaded ZIP, open its extracted repository root and run the setup
-command. The root contains both `bdynets/` and `GLS-paper/`. Run every command
-below from that root. Each terminal sets its own absolute `RESULTS` path.
+Run subsequent commands from the repository root. Store results outside the
+checkout and activate the same Python environment in each benchmark terminal.
 
-### Generate shared panels once
-
-The full profile uses replicate IDs 1–50 for each of the six conditions,
-giving 300 panels. These panels supply 900 GLS method jobs and 2,100 competitor
-jobs. The condition names are `seasonal-null`, `local-static`,
-`local-dynamic`, `mixed-static`, `mixed-dynamic` and
-`mixed-dynamic-strong`.
+## Generate 50 shared replicates
 
 ```sh
-RESULTS="$PWD/GLS-paper/results/study2-50-graph-laplace"
+GRID=GLS-paper/experiments/directed-grid
+OUT="$HOME/bdynets-results/study2-section5-graph-laplace"
 
-Rscript GLS-paper/tools/study2-gls.R \
-  --action=data --cores=12 --profile=full --replicate=1:50 \
-  --output="$RESULTS"
+python "$GRID/run_replicates.py" plan --study both --arm all --workers 3 --cores 9
+python "$GRID/run_replicates.py" data --study both --first 1 --last 50 \
+  --output "$OUT" --workers 3 --cores 3 --unstable redraw
 ```
 
-### Run GLS
+This creates 150 signal-strength panels and 300 paired-design panels. Both arms
+read the same saved counts, truth and splits. Inputs are checksummed. An arm
+can also generate a missing replicate under the shared data lock.
 
-This arm fits dynamic Graph-Laplace GLS, static Graph-Laplace GLS and the
-constant-affinity dynamic comparator. DSS and the tolerance summary are
-computed from each dynamic posterior.
+Only explicit generator rejections invoke `--unstable`. The `redraw` policy
+replaces an entire subsection replicate using the next reserved seed. The
+`record` policy retains the assigned seed and records the rejected replicate.
+Generation attempts and accepted seeds accompany the summaries. Fitting and
+software errors stop the affected invocation and remain visible in its logs.
+
+## Run GLS independently
 
 ```sh
-RESULTS="$PWD/GLS-paper/results/study2-50-graph-laplace"
+GRID=GLS-paper/experiments/directed-grid
+OUT="$HOME/bdynets-results/study2-section5-graph-laplace"
 
-Rscript GLS-paper/tools/study2-gls.R \
-  --action=run --profile=full --replicate=1:50 \
-  --method=gls,gls-static,gls-flat --cores=12 \
-  --output="$RESULTS"
+python "$GRID/run_replicates.py" run --arm gls --study both \
+  --first 1 --last 50 --output "$OUT" --workers 3 --cores 9 --unstable redraw
 ```
 
-Each MCMC fit has four chains with 5,000 iterations per chain, including
-4,000 warmup iterations and thinning 1. Each chain retains 1,000 draws.
-Each invocation defaults to 12 cores, capped by the detected allocation.
-With 12 available cores, GLS fits three panels concurrently with four chain
-workers per panel. Each panel runs its selected methods in sequence. Panel
-generation and the competitor arm can each process up to 12 panels concurrently.
-Use `--cores=1` for a serial run. Divide the core budget between arms if
-both run on the same machine. Use `--action=plan` on either fitting command
-to inspect its schedule before starting.
+This arm fits and scores GLS/GLSS in Section 5.1 and the three GLS models in
+Section 5.2. All sparse decisions use validation before test scoring.
+Section 5.1 uses the 0.7% tolerance. Section 5.2 uses the paired one-standard-error
+rule as primary and the 0.7% tolerance as a sensitivity.
 
-The Graph-Laplace score is calculated on the undirected edge-incidence graph
-of the 24 directed road links. With adjacency `A` and degree matrix `D`,
-the precision is `I + D - 0.9 A`. Correlations from its inverse are
-standardized over the candidate pairs. Both graph-informed fits learn
-`chi` in `g = exp(chi * score)` with the package's Graph-Laplace prior.
-Static coefficients and dynamic loadings use the same affinity construction.
-The `gls-flat` ablation has affinity one. GLS estimates the global
-shrinkage scale under the existing prior.
+## Run benchmarks independently
 
-### Run competitors independently
-
-After data generation finishes, this arm can run in another terminal on
-the same saved panels. Use the same result directory so the report can
-match panels across methods. STGCN and Graph WaveNet require [R torch and LibTorch](study1-README.md).
-The command runs all seven methods. Use `--method=pnar1,pnar2`, for example,
-to run a subset.
+After data generation, this command can run in another terminal while GLS fits.
+It allocates three CPU workers to benchmarks.
 
 ```sh
-RESULTS="$PWD/GLS-paper/results/study2-50-graph-laplace"
+GRID=GLS-paper/experiments/directed-grid
+OUT="$HOME/bdynets-results/study2-section5-graph-laplace"
 
-Rscript GLS-paper/tools/study2-competitors.R \
-  --action=run --profile=full --replicate=1:50 \
-  --cores=12 --output="$RESULTS"
+python "$GRID/run_replicates.py" run --arm benchmarks --study both \
+  --first 1 --last 50 --output "$OUT" --workers 3 --cores 3 \
+  --device cpu --unstable redraw
 ```
 
-The arms save method-specific jobs and can be rerun independently.
-When using different machines, provide the same frozen panels through
-`--data-root` and a shared result store through `--output`.
-Workers sharing results should use the same R and installed package environment.
+This arm fits PNAR(1), PNAR(2), sa-PGSS, STGCN and Graph WaveNet in both
+subsections, plus Poisson lasso in Section 5.2. It can run first on the frozen
+panels. Neural methods supply point forecasts. Distributional scores and
+intervals apply to methods that provide predictive distributions.
 
-### Render the joint report
+With CUDA-enabled PyTorch, use `--device cuda`. Neural GPU stages are serialized
+across workers and commands sharing the output root.
 
-After both arms finish, run the report once. It collects the full study,
-so omit the replicate, scenario and method filters.
+## Parallelism, subsets and recovery
+
+`--workers` limits simultaneous independent replicates. Within a replicate,
+the selected subsections run in sequence. GLS and combined invocations allocate
+up to three CPU workers per replicate and reduce active replicates to fit the
+`--cores` budget. Benchmark and data invocations allocate one worker per
+replicate. BLAS uses one thread. Windows retains serial chains for the Section
+5.1 study kernel and allows independent replicates in parallel.
+
+For simultaneous GLS and benchmark commands, add their core budgets. The
+examples allocate at most 9 + 3 = 12 compute workers. Use `--study signal` for
+Section 5.1, `--study paired` for Section 5.2, or `--first 1 --last 1` for one
+formal replicate. Supply `--rscript /path/to/Rscript` if needed.
+
+Repeat the same command and output path to reuse completed stages. Inputs,
+settings, code and software identities are verified. Section 5.1 reuses
+completed per-signal fits and restarts interrupted fits. Section 5.2 reuses
+completed chains. Each arm has its own lock and completion record. The
+generator and collector use shared locks. Concurrent attempts on the same
+arm and replicate are rejected.
+
+Use a fresh root for this unified Graph-Laplace workflow. Historical RMS-target
+`02-sparse-grid` runs and the older combined driver have different identities.
+
+## Collect both arms
+
+The last completing arm joins a replicate when both arms are ready.
+After the requested range finishes, rebuild and verify the summaries.
 
 ```sh
-RESULTS="$PWD/GLS-paper/results/study2-50-graph-laplace"
+GRID=GLS-paper/experiments/directed-grid
+OUT="$HOME/bdynets-results/study2-section5-graph-laplace"
 
-Rscript GLS-paper/tools/study2-gls.R \
-  --action=report --profile=full --output="$RESULTS"
+python "$GRID/run_replicates.py" summary --study both \
+  --first 1 --last 50 --output "$OUT"
 ```
 
-Open `$RESULTS/reports/02-sparse-grid.html`. Rendering requires
-`rmarkdown`, `knitr` and Pandoc, as described in the
-[environment guide](README.md#check-the-paper-environment).
+Open `$OUT/summaries/rep-001-050/`. The `signal_forecast_*` and
+`paired_forecast_*` tables compare forecasts. The `paired_fitted_*` and
+`paired_recovery_*` tables describe sparse decisions and coefficient recovery.
+Each has individual replicate records and summaries with mean, SD, defined
+replicate count and Monte Carlo standard error. Independent panels supply
+Monte Carlo uncertainty.
 
-### Preview, subsets and recovery
+Per-replicate outputs are under `rep-001/signal/results/` and
+`rep-001/paired/results/`. Inspect chain diagnostics and support stability
+alongside forecast accuracy. Section 5.1 exports diagnostics and the DSS path in
+its per-replicate tables directory. A failed or incomplete arm prevents that
+replicate from being counted as complete in the joint summary.
 
-Replace `--action=run` with `--action=plan` in either fit command to inspect
-the selected conditions, methods and job count. To run one condition 50 times,
-add `--scenario=mixed-dynamic` to data generation and both fitting commands.
-For a short execution check, use `--profile=smoke --replicate=1` throughout
-and a separate output directory.
+## R entry points
 
-Repeat the original run command with matching inputs, sampler settings and
-software to resume committed GLS checkpoints or reuse completed jobs.
-Each method has its own output directory. The Graph-Laplace commands above
-use a fresh result directory because the former distance-affinity fits
-have a different model identity.
+The existing R entry points delegate to the same Python driver.
 
-## Read the results
+```sh
+export BDYNETS_PYTHON="$(command -v python)"
+OUT="$HOME/bdynets-results/study2-section5-graph-laplace"
 
-Open `$RESULTS/reports/02-sparse-grid.html` for the joint report. The [R Markdown source](reports/02-sparse-grid.Rmd) and [archived one-replicate HTML](reports/02-sparse-grid.html) are available in the repository. The default panel manifest under `$RESULTS/02-sparse-grid/panels.csv` identifies each panel by condition, replicate, seed and checksum. The following exports are under `$RESULTS/02-sparse-grid/`.
+Rscript GLS-paper/tools/study2-gls.R --action=data --profile=full \
+  --study=both --replicate=1:50 --workers=3 --cores=3 --output="$OUT"
+Rscript GLS-paper/tools/study2-gls.R --action=run --profile=full \
+  --study=both --replicate=1:50 --workers=3 --cores=9 --output="$OUT"
+Rscript GLS-paper/tools/study2-competitors.R --action=run --profile=full \
+  --study=both --replicate=1:50 --workers=3 --cores=3 --output="$OUT"
+Rscript GLS-paper/tools/study2-gls.R --action=report --profile=full \
+  --study=both --replicate=1:50 --output="$OUT"
+```
 
-The main structural outcome is training-period trajectory RMSE for cross-link coefficients. In `comparison.csv`, use `window=pairs-cross` and `metric=trajectory_rmse`. Within each support pattern, compute dynamic GLS minus static GLS on each replicate, then compare that difference under dynamic and static truth. Inspect `active_amplitude_bias` and recall alongside RMSE. All 552 cross-links enter the cross-link RMSE, including inactive ones.
-
-The joint report also shows held-out deviance relative to Poisson lasso. `support-path.csv` relates the number of retained pairs to held-out deviance along the frozen validation path. Use the saved validation selection when reporting the chosen graph. The historical [single-realization grid](run_simulation.R) uses a different signal definition.
-
-Check `jobs.csv` and `failures.csv` for incomplete fits. In `paired.csv`, read `paired_n`, `finite_n` and `nonfinite_n` with each difference and its Monte Carlo standard error. Retain split R-hat and effective-sample-size flags from the dynamic GLS fits' `diagnostics.csv` files when presenting comparisons. The default monitoring thresholds are split R-hat ≤ 1.01 and ESS ≥ 400. These diagnostics describe within-fit sampling accuracy. The paired standard error describes variability across independent replicates.
+The historical `--method`, `--scenario` and `--data-root` protocol options are
+replaced by the named arm, `--study` and one shared external output root.
+The formal workflow accepts the full profile.

@@ -2,16 +2,19 @@
 args <- commandArgs(TRUE)
 script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
 section <- dirname(normalizePath(gsub("~+~", " ", script, fixed = TRUE), winslash = "/"))
-usage <- paste("Rscript run.R report|generate|full [output-directory] [seed]",
+usage <- paste("Rscript run.R report|generate|gls|lasso|collect|full [output-directory] [seed]",
   "report     Rebuild the tables and figures from the compact reference results.",
   "generate   Create the six paired inputs for all methods.",
+  "gls        Fit and score the three GLS models on frozen inputs.",
+  "lasso      Fit and score Poisson lasso on frozen inputs.",
+  "collect    Combine completed GLS and lasso results and plot.",
   "full       Generate data, fit four models per condition, score and plot.",
   sep = "\n")
 if (identical(args, "--help")) {
   cat(usage, "\n")
   quit(status = 0L)
 }
-if (!length(args) || length(args) > 3L || !args[1L] %in% c("report", "generate", "full"))
+if (!length(args) || length(args) > 3L || !args[1L] %in% c("report", "generate", "gls", "lasso", "collect", "full"))
   stop(usage, call. = FALSE)
 action <- args[1L]
 reference <- file.path(section, "reference")
@@ -102,8 +105,10 @@ if (action == "report") {
   Sys.setenv(OPENBLAS_NUM_THREADS = "1", MKL_NUM_THREADS = "1", OMP_NUM_THREADS = "1")
   if (!requireNamespace("bdynets", quietly = TRUE))
     stop("Install bdynets from this checkout using GLS-paper/setup_environment.R.")
-  if (action == "full" && !requireNamespace("glmnet", quietly = TRUE))
+  if (action %in% c("full","lasso") && !requireNamespace("glmnet", quietly = TRUE))
     stop("The lasso benchmark requires glmnet. Install it with install.packages('glmnet').")
+  if (action %in% c("gls","lasso","collect") && !dir.exists(file.path(out,"inputs")))
+    stop("Generate the shared paired panel before running this arm.")
   tryCatch(prepare_panel(), error = function(e) {
     # Distinguish a non-generatable panel from an installation, I/O or model error.
     if (action != "generate" || !conditionMessage(e) %in%
@@ -111,16 +116,20 @@ if (action == "report") {
     message(conditionMessage(e))
     quit(status = 42L)
   })
-  if (action == "full") {
+  if (action %in% c("full","gls","lasso")) {
+    methods <- if (action=="gls") setdiff(names(method_labels),"lasso") else
+      if (action=="lasso") "lasso" else names(method_labels)
     for (id in names(condition_labels)) {
       input <- file.path(out, "inputs", paste0(id, ".rds"))
-      for (method in names(method_labels)) {
+      for (method in methods) {
         folder <- file.path(out, "fits", id, method)
         if (method == "lasso") run_script("fit_lasso.R", input, folder) else
           run_script("fit_grid.R", input, folder, method, "formal", "learn")
         run_script("score_grid.R", input, file.path(folder, "fit.rds"), file.path(folder, "score.rds"))
       }
     }
+  }
+  if (action %in% c("full","collect")) {
     summarise_grid(out)
     run_script("plot_trajectories.R", out)
   }
