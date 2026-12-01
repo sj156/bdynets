@@ -1,7 +1,11 @@
-# Combine one complete 6-condition, 4-method paired panel.
-condition_labels <- c(null = "No network effect", physical_static = "Physical, static",
-  physical_dynamic = "Physical, dynamic", mixed_static = "Mixed, static",
-  mixed_dynamic = "Mixed, dynamic", strong_mixed_dynamic = "Mixed, dynamic, strong signal")
+# Combine a paired panel with four core methods per condition.
+condition_labels <- c(physical_static="Physical, static, q=0.10",
+  physical_dynamic="Physical, dynamic, q=0.10", mixed_static="Mixed, static, q=0.10",
+  mixed_dynamic="Mixed, dynamic, q=0.10", physical_static_q015="Physical, static, q=0.15",
+  physical_dynamic_q015="Physical, dynamic, q=0.15", mixed_static_q015="Mixed, static, q=0.15",
+  mixed_dynamic_q015="Mixed, dynamic, q=0.15")
+archived_condition_labels <- c(null="No network effect",
+  strong_mixed_dynamic="Mixed, dynamic, strong signal")
 method_labels <- c(dynamic_physical = "Dynamic physical GLS", dynamic_constant = "Dynamic constant GLS",
                    static_physical = "Static physical GLS", lasso = "Poisson lasso")
 method_colours <- c(dynamic_physical = "#176484", dynamic_constant = "#A34F13",
@@ -69,14 +73,19 @@ grid_plot_paths <- function(d) {
   # tick labels give exact untransformed pair counts and include the dense GLS fit.
   ticks <- c(0, 10, 25, 50, 100, 250, 576)
   scale_size <- function(size) asinh(size / 20)
-  layout(matrix(c(1:6, 7, 7, 7), ncol = 3, byrow = TRUE), heights = c(1, 1, .28))
+  labels <- c(condition_labels,archived_condition_labels)
+  cases <- intersect(names(labels),unique(d$case_id))
+  n_rows <- ceiling(length(cases)/3L)
+  panels <- c(seq_along(cases),rep(0L,n_rows*3L-length(cases)))
+  layout(rbind(matrix(panels,ncol=3,byrow=TRUE),rep(length(cases)+1L,3)),
+         heights=c(rep(1,n_rows),.28))
   par(oma = c(2.7, 3.1, .7, .4), mar = c(2.2, 2.5, 2.1, .8),
       mgp = c(2.4, .55, 0), tcl = -.23, las = 1, bty = "l",
       cex.axis = .82, col.axis = "#333333", col.lab = "#333333")
-  for (case in names(condition_labels)) {
+  for (case in cases) {
     panel <- d[d$case_id == case, ]
     plot(NA, xlim = range(scale_size(ticks)), ylim = extendrange(panel$test_deviance, f = .08),
-         xaxt = "n", xlab = "", ylab = "", main = condition_labels[[case]], cex.main = 1.03)
+         xaxt = "n", xlab = "", ylab = "", main = labels[[case]], cex.main = 1.03)
     axis(1, scale_size(ticks), labels = ticks)
     abline(h = axTicks(2), col = "#E3E5E6", lwd = .7)
     for (method in names(method_labels)) {
@@ -156,7 +165,8 @@ grid_primary_comparison <- function(tables) {
   all_pairs <- tables$recovery[is_primary(tables$recovery) & tables$recovery$group == "all",
     c("case_id","method","summary","active_pairs","TP","FP","FN","precision","recall","F1")]
   result <- merge(primary, all_pairs, by = c("case_id","method","summary"))
-  stopifnot(nrow(result) == 24L, !anyDuplicated(result[c("case_id", "method")]))
+  stopifnot(nrow(result) == length(unique(primary$case_id))*length(method_labels),
+            !anyDuplicated(result[c("case_id", "method")]))
   result
 }
 
@@ -167,9 +177,11 @@ summarise_grid <- function(run) {
   dir.create(out, recursive = TRUE, showWarnings = FALSE)
   for (name in names(tables))
     write.csv(tables[[name]], file.path(out, paste0(name, ".csv")), row.names = FALSE)
-  save_grid_plot(out, "test_deviance_by_support", 11.5, 7.1, grid_plot_paths, tables$path)
+  save_grid_plot(out, "test_deviance_by_support", 11.5,
+    if(length(unique(tables$path$case_id))>6L) 9.5 else 7.1,
+    grid_plot_paths, tables$path)
   save_grid_plot(out, "active_trajectory_recovery", 10.1, 5.5, grid_plot_recovery, tables$recovery)
-  message("Summarised 24 fits in ", normalizePath(out))
+  message("Summarised ",nrow(tables$primary_comparison)," fits in ",normalizePath(out))
   invisible(tables)
 }
 

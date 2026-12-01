@@ -2,8 +2,8 @@
 args <- commandArgs(TRUE)
 stopifnot(length(args) == 1L)
 root <- args[1L]
-cases <- c("null", "physical_static", "mixed_static", "physical_dynamic",
-           "mixed_dynamic", "strong_mixed_dynamic")
+base_cases <- c("physical_static","physical_dynamic","mixed_static","mixed_dynamic")
+cases <- c(base_cases,paste0(base_cases,"_q015"))
 deviance <- function(y, mu) {
   loss <- mu - y
   pos <- y > 0

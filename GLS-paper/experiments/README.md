@@ -13,7 +13,7 @@ Study 2 delegates to `directed-grid/run_replicates.py`. It has separate GLS and
 benchmark arms on shared frozen inputs, parallel replicates, and joint CSV
 summaries. Use `--study=both|signal|paired` in the R wrappers or the corresponding
 Python options. Follow the [Study 2 guide](../study2-README.md) for installation,
-50-replicate commands and output paths.
+10-replicate commands and output paths.
 
 ## Shared options for Studies 1 and 3
 
@@ -45,4 +45,4 @@ Use the same `--output` throughout. To reuse frozen panels in a new run director
 
 Check the number of matched panels and nonfinite differences before interpreting a comparison. Empty windows and undefined precision or recall yield missing scores. Each fit directory also contains validation paths and MCMC diagnostics.
 
-Dynamic GLS reports continuous forecasts and two sparse selections. DSS takes the smallest graph within one paired block standard error of the validation minimum. The tolerance rule takes the smallest graph within 0.7% of continuous validation deviance. Forecasts are sequential and one step ahead. Study 2 saves its forecast and recovery tables by replicate under `summaries/rep-001-050/` as described in its run guide.
+Dynamic GLS reports continuous forecasts and two sparse selections. DSS takes the smallest graph within one paired block standard error of the validation minimum. The tolerance rule takes the smallest graph within 0.7% of continuous validation deviance. Forecasts are sequential and one step ahead. Study 2 saves its forecast and recovery tables by replicate under `summaries/rep-001-010/` as described in its run guide.

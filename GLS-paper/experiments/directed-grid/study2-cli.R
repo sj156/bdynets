@@ -9,7 +9,7 @@ study2_cli <- function(arm, entry, args=commandArgs(TRUE)) {
                 "device","unstable","output")
   if(anyDuplicated(keys) || any(!keys %in% accepted))
     stop("Study 2 now runs manuscript Sections 5.1 and 5.2. Use --study=both|signal|paired, ",
-      "--replicate=1:50, --workers and --cores. See GLS-paper/study2-README.md.")
+      "--replicate=1:10, --workers and --cores. See GLS-paper/study2-README.md.")
   opt <- setNames(sub("^[^=]+=","",args),keys)
   get <- function(key,default) if(key %in% names(opt)) opt[[key]] else default
   if(get("profile","full")!="full")
@@ -25,7 +25,7 @@ study2_cli <- function(arm, entry, args=commandArgs(TRUE)) {
   if("replicate" %in% names(opt)) {
     if(any(c("first","last") %in% names(opt)) ||
        !grepl("^[0-9]+(:[0-9]+)?$",opt[["replicate"]]))
-      stop("Use one replicate ID or one increasing range, such as --replicate=1:50.")
+      stop("Use one replicate ID or one increasing range, such as --replicate=1:10.")
     bounds <- strsplit(opt[["replicate"]],":",fixed=TRUE)[[1]]
     flags <- c(flags,paste0("--first=",bounds[1]),paste0("--last=",tail(bounds,1)))
   }

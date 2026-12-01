@@ -10,8 +10,10 @@ import subprocess
 import sys
 
 HERE = Path(__file__).resolve().parent
-SIGNALS = dict(mixed_dynamic=.1, physical_dynamic=.1, physical_static=.1,
-               mixed_static=.1, strong_mixed_dynamic=.15, null=0.)
+sys.path.insert(0, str(HERE.parent))
+from replicate_tables import PAIRED_SIGNALS
+
+SIGNALS = PAIRED_SIGNALS
 
 
 def main():
@@ -29,7 +31,7 @@ def main():
     with (root / "generator_summary.csv").open(encoding="utf-8-sig", newline="") as stream:
         rows = list(csv.DictReader(stream))
     if len(rows) != len(SIGNALS) or {r["case"]: float(r["signal"]) for r in rows} != SIGNALS:
-        raise ValueError("Expected a paired panel with high signal 0.15. Generate it in a fresh directory.")
+        raise ValueError("Expected eight paired conditions: four at 0.10 and four at 0.15. Generate them in a fresh directory.")
     shared = args.shared.resolve()
     logs = root / "logs"
     logs.mkdir(parents=True, exist_ok=True)

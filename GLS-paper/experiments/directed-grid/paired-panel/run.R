@@ -4,7 +4,7 @@ script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)
 section <- dirname(normalizePath(gsub("~+~", " ", script, fixed = TRUE), winslash = "/"))
 usage <- paste("Rscript run.R report|generate|gls|lasso|collect|full [output-directory] [seed]",
   "report     Rebuild the tables and figures from the compact reference results.",
-  "generate   Create the six paired inputs for all methods.",
+  "generate   Create the eight paired inputs for all methods.",
   "gls        Fit and score the three GLS models on frozen inputs.",
   "lasso      Fit and score Poisson lasso on frozen inputs.",
   "collect    Combine completed GLS and lasso results and plot.",
@@ -23,7 +23,7 @@ seed <- if (length(args) == 3L) suppressWarnings(as.integer(args[3L])) else 2026
 if (length(args) == 3L && (action == "report" || !grepl("^[0-9]+$", args[3L]) ||
     is.na(seed) || seed < 1L)) stop(usage, call. = FALSE)
 out <- if (length(args) >= 2L) args[2L] else
-  file.path(section, "output", if (action == "report") "archived" else "panel_001_q015")
+  file.path(section, "output", if (action == "report") "archived" else "panel_001_q010_q015")
 dir.create(out, recursive = TRUE, showWarnings = FALSE)
 out <- normalizePath(out, winslash = "/", mustWork = TRUE)
 sys.source(file.path(scripts, "summarise_grid.R"), envir = globalenv())
@@ -54,7 +54,7 @@ prepare_panel <- function() {
   source(file.path(scripts, "generate_grid.R"), local = TRUE)
   input_dir <- file.path(out, "inputs")
   if (!dir.exists(input_dir)) {
-    # Publish inputs only after all six conditions and calibration checks finish.
+    # Publish inputs only after all eight conditions and calibration checks finish.
     stage <- tempfile("panel-", tmpdir = out)
     dir.create(stage)
     on.exit(unlink(stage, recursive = TRUE), add = TRUE)
@@ -66,7 +66,7 @@ prepare_panel <- function() {
       stop("Could not publish the generated panel.")
   }
   summary_file <- file.path(out, "generator_summary.csv")
-  expected <- read.csv(file.path(section, "first-panel-q015.csv"))
+  expected <- read.csv(file.path(section, "first-panel-signals.csv"))
   count_hashes <- if (seed == 20261130L) setNames(expected$md5, expected$case) else {
     saved <- read.csv(file.path(input_dir, "count_checksums.csv"))
     setNames(saved$md5, saved$case_id)
@@ -87,9 +87,9 @@ prepare_panel <- function() {
               identical(checksum, unname(count_hashes[id])),
               identical(panel$split, split_grid), identical(dim(panel$Y), c(1800L, 24L)),
               nrow(panel$pairs) == 576L,
-              sum(rowSums(panel$truth_theta^2) > 0) == if (id == "null") 0L else 44L)
+              sum(rowSums(panel$truth_theta^2) > 0) == 44L)
   }
-  message("Verified the six panel inputs in ", input_dir)
+  message("Verified the eight panel inputs in ", input_dir)
 }
 
 run_script <- function(file, ...) {
