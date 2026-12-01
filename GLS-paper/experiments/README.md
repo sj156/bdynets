@@ -9,11 +9,11 @@
 
 ## Study 2 — the two manuscript subsections
 
-Study 2 delegates to `directed-grid/run_replicates.py`. It has separate GLS and
-benchmark arms on shared frozen inputs, parallel replicates, and joint CSV
-summaries. Use `--study=both|signal|paired` in the R wrappers or the corresponding
-Python options. Follow the [Study 2 guide](../study2-README.md) for installation,
-10-replicate commands and output paths.
+Study 2 uses separate native R entry points for GLS and competitors, shared
+fixed-seed inputs, bounded parallel workers and a separate joint summary script.
+Plan prints task counts and CPU allocation; run executes. Use
+--study=both|signal|paired to select subsections. Follow the
+[Study 2 guide](../study2-README.md) for the ten-replicate design and commands.
 
 ## Shared options for Studies 1 and 3
 

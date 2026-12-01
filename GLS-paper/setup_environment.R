@@ -2,7 +2,7 @@
 # From R, source this file and call setup_gls_environment() at the repository root.
 setup_gls_environment <- function(repo_root = ".", check = FALSE,
                                   repos = getOption("repos"), directed_grid = FALSE,
-                                  sign_reversal = FALSE) {
+                                  sign_reversal = FALSE, neural = FALSE) {
   pkg <- normalizePath(file.path(repo_root, "bdynets"), winslash = "/", mustWork = TRUE)
   description <- read.dcf(file.path(pkg, "DESCRIPTION"))
   stopifnot(description[1L, "Package"] == "bdynets")
@@ -13,6 +13,7 @@ setup_gls_environment <- function(repo_root = ".", check = FALSE,
   deps <- setdiff(trimws(sub("[(].*$", "", entries)), c("R", ""))
   deps <- union(deps, c("processx", "parallelly"))
   if (directed_grid) deps <- union(deps, "glmnet")
+  if (neural) deps <- union(deps, "torch")
   has_glmnet_52 <- function() {
     path <- find.package("glmnet", quiet = TRUE)
     length(path) == 1L && read.dcf(file.path(path, "DESCRIPTION"), fields = "Version")[1L] == "5.2"
@@ -43,6 +44,7 @@ setup_gls_environment <- function(repo_root = ".", check = FALSE,
     }
     if (sign_reversal && !has_glmnet_52())
       remotes::install_version("glmnet", version = "5.2", lib = lib, repos = repos, upgrade = "never")
+    if (neural && !torch::torch_is_installed()) torch::install_torch()
 
     # R CMD INSTALL runs in a child process. Pass along libraries added in R.
     old_libs <- Sys.getenv("R_LIBS", unset = NA_character_)
@@ -62,6 +64,8 @@ setup_gls_environment <- function(repo_root = ".", check = FALSE,
     stop("Cannot load bdynets. Run GLS-paper/setup_environment.R without --check to install it.",
          call. = FALSE)
   installed <- getNamespaceVersion("bdynets")
+  if (neural && (!requireNamespace("torch", quietly = TRUE) || !torch::torch_is_installed()))
+    stop("Run GLS-paper/setup_environment.R --neural to install R torch and LibTorch.")
   if (directed_grid && !requireNamespace("glmnet", quietly = TRUE))
     stop("Run GLS-paper/setup_environment.R --directed-grid to install glmnet for the grid study.")
   if (sign_reversal && (!has_glmnet_52() || !requireNamespace("glmnet", quietly = TRUE)))
@@ -95,10 +99,11 @@ setup_gls_environment <- function(repo_root = ".", check = FALSE,
 
 if (sys.nframe() == 0L) {
   args <- commandArgs(trailingOnly = TRUE)
-  if (any(!args %in% c("--check", "--directed-grid", "--sign-reversal")))
-    stop("Usage: Rscript GLS-paper/setup_environment.R [--check] [--directed-grid] [--sign-reversal]", call. = FALSE)
+  if (any(!args %in% c("--check", "--directed-grid", "--sign-reversal", "--neural")))
+    stop("Usage: Rscript GLS-paper/setup_environment.R [--check] [--directed-grid] [--sign-reversal] [--neural]", call. = FALSE)
   script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
   root <- dirname(dirname(normalizePath(gsub("~+~", " ", script, fixed = TRUE), mustWork = TRUE)))
   setup_gls_environment(root, check = "--check" %in% args, directed_grid = "--directed-grid" %in% args,
-                        sign_reversal = "--sign-reversal" %in% args)
+                        sign_reversal = "--sign-reversal" %in% args, neural = "--neural" %in% args)
 }
+

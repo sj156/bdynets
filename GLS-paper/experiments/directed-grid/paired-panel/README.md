@@ -49,19 +49,19 @@ subsequent fits.
 Rscript GLS-paper/experiments/directed-grid/paired-panel/run.R generate output/paired-grid
 ```
 
-## Run the five external benchmarks
+## Run the external benchmarks
 
-Following the core `full` command above, use its saved eight inputs to
-fit PNAR(1), PNAR(2), sa-PGSS, STGCN and Graph WaveNet. The Python launcher
-uses CPU by default and accepts `--device cuda` for a compatible GPU.
-The [benchmark implementation](../benchmarks/README.md) describes the models
-and software dependencies. Substitute the custom panel directory in the last
-command if the core fits were saved elsewhere.
+Use the native R [Study 2 workflow](../../../study2-README.md) for matching GLS
+and benchmarks, including the five external methods and Poisson lasso:
 
-```sh
-python -m pip install -r GLS-paper/experiments/directed-grid/benchmarks/requirements.txt
-python GLS-paper/experiments/directed-grid/paired-panel/run_benchmarks.py GLS-paper/experiments/directed-grid/paired-panel/output/panel_001_q010_q015
-```
+~~~sh
+Rscript GLS-paper/tools/study2-gls.R --action=plan --study=paired --cores=12
+Rscript GLS-paper/tools/study2-competitors.R --action=plan --study=paired --cores=12
+~~~
+
+Replace `plan` with `run` to execute ten replicates. Add `--replicate=1`
+for the first paired panel. Both groups create or verify identical fixed-seed
+inputs. The [benchmark guide](../benchmarks/README.md) describes native R models.
 
 ## Design and outputs
 
@@ -101,3 +101,4 @@ For physical static truth, the same primary rule chose all 576 pairs.
 All 18 GLS fits missed at least one of the two network RMS convergence
 thresholds (split Rhat ≤ 1.01 and ESS ≥ 400). This single paired panel
 provides within-panel contrasts only.
+

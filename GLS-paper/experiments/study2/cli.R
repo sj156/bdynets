@@ -1,0 +1,58 @@
+# The public GLS and competitors scripts have their own fixed entry points.
+s2_options <- function(group, entry, args) {
+  if (any(!grepl("^--[a-z-]+=.+$", args))) stop("Use --option=value.")
+  keys <- sub("^--([^=]+)=.*$", "\\1", args)
+  if (anyDuplicated(keys)) stop("Repeated option.")
+  opt <- setNames(sub("^--[^=]+=", "", args), keys)
+  allowed <- c("action", "cores", "workers", "profile", "study", "replicate", "data-root",
+               "output", "gls-root", "competitors-root", "unstable", "method", "task")
+  if (any(!keys %in% allowed)) stop("Unknown option: ", paste(setdiff(keys, allowed), collapse = ", "))
+  get <- function(key, fallback) if (key %in% names(opt)) opt[[key]] else fallback
+  integer_option <- function(key, fallback) {
+    x <- get(key, as.character(fallback))
+    if (!grepl("^[1-9][0-9]*$", x) || !is.finite(as.numeric(x)) || as.numeric(x) > .Machine$integer.max)
+      stop("--", key, " must be a positive integer.")
+    as.integer(x)
+  }
+  profile <- match.arg(get("profile", "full"), c("full", "smoke"))
+  replicas <- strsplit(get("replicate", if (profile == "smoke") "1" else "1:10"), ",", fixed = TRUE)[[1L]]
+  reps <- unique(unlist(lapply(replicas, function(x) {
+    if (!grepl("^[0-9]+(:[0-9]+)?$", x)) stop("Use --replicate=1:10 or --replicate=1,3.")
+    z <- as.integer(strsplit(x, ":", fixed = TRUE)[[1L]])
+    if (anyNA(z) || any(z < 1L | z > 50L)) stop("Replicate IDs must be in 1:50.")
+    if (length(z) == 2L) seq.int(z[1L], z[2L]) else z
+  })))
+  root <- path.expand("~/bdynets-results")
+  out <- path.expand(get("output", file.path(root, paste0("study2-", group))))
+  studies <- match.arg(get("study", "both"), c("both", "signal", "paired"))
+  config <- list(group = group, entry = entry, here = file.path(dirname(dirname(entry)), "experiments", "study2"),
+    action = match.arg(get("action", "plan"), c("plan", "run", "data", "report")),
+    profile = profile, studies = if (studies == "both") c("signal", "paired") else studies,
+    reps = reps, cores = integer_option("cores", 12L), workers = integer_option("workers", 1000L),
+    output = out, data_root = path.expand(get("data-root", file.path(root, "study2-data"))),
+    gls_root = path.expand(get("gls-root", if (group == "gls") out else file.path(root, "study2-gls"))),
+    competitors_root = path.expand(get("competitors-root", if (group == "competitors") out else file.path(root, "study2-competitors"))),
+    unstable = match.arg(get("unstable", "redraw"), c("redraw", "record")),
+    methods = get("method", "all"))
+  for (path in config[c("output", "data_root", "gls_root", "competitors_root")])
+    if (!grepl("^(/|[A-Za-z]:[/\\\\])", path)) stop("Use absolute output and data paths.")
+  if (group != "competitors" && config$methods != "all") stop("--method is for the competitors script.")
+  if (config$methods != "all" && any(!strsplit(config$methods, ",", fixed = TRUE)[[1L]] %in%
+      c("pnar1", "pnar2", "sa-pgss", "stgcn", "graph-wavenet", "lasso"))) stop("Unknown competitor.")
+  config
+}
+s2_cases <- function(study, profile = "full") {
+  if (study == "signal") return(sprintf("signal_%.2f", if (profile == "smoke") .10 else c(0, .10, .15)))
+  base <- c("physical_static", "physical_dynamic", "mixed_static", "mixed_dynamic")
+  c(base, paste0(base, "_q015"))
+}
+s2_methods <- function(group, study) {
+  if (group == "gls") return(if (study == "signal") "gls" else
+    c("static_physical", "dynamic_physical", "dynamic_constant"))
+  c("pnar1", "pnar2", "sa-pgss", "stgcn", "graph-wavenet", if (study == "paired") "lasso")
+}
+s2_selected <- function(config, study) {
+  methods <- s2_methods(config$group, study)
+  if (config$methods == "all") methods else intersect(methods, strsplit(config$methods, ",", fixed = TRUE)[[1L]])
+}
+s2_folder <- function(root, rep, study) file.path(root, sprintf("rep-%03d", rep), study)

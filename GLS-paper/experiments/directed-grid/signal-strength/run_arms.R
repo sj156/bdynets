@@ -49,7 +49,7 @@ prepare_signal_panel <- function(folder, seed, profile="full") {
     function(tmp) write.csv(manifest,tmp,row.names=FALSE))
 }
 
-fit_signal_gls <- function(folder, saved) {
+fit_signal_gls <- function(folder, saved, fit_model = bdynets::gls_fit_study) {
   cfg <- saved$control
   limit <- as.integer(Sys.getenv("GLS_GRID_WORKERS_PER_RUN",unset="3"))
   cfg$parallel_chains <- .Platform$OS.type != "windows" && limit >= cfg$n_chains
@@ -75,7 +75,7 @@ fit_signal_gls <- function(folder, saved) {
     } else {
       fitfile <- file.path(dir,"fit.rds")
       if(file.exists(fitfile)) fit <- readRDS(fitfile) else {
-        fit <- bdynets::gls_fit_study(sim,design,cfg,
+        fit <- fit_model(sim,design,cfg,
           draw_dir=file.path(dir,"draws"),chunk_size=100L)
         save_result(fit,fitfile)
       }
@@ -151,3 +151,4 @@ if(sys.nframe()==0L) {
       collect=collect_signal_arms(folder))
   }
 }
+
