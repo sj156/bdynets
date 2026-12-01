@@ -45,9 +45,7 @@ gls_pnar_forecast <- function(Y, graph, covariates, train_rows, test_rows,
     exp(design[[a]][test_rows, , drop = FALSE] %*% coefficients[[a]]), numeric(length(test_rows)))
   dim(mean) <- c(length(test_rows), k)
   if (any(!is.finite(mean))) stop("Nonfinite PNAR forecast")
-  list(mean = mean, coefficients = coefficients,
-    logprob = stats::dpois(Y[test_rows,,drop=FALSE], mean, log=TRUE),
-    lower = stats::qpois(.025, mean), upper = stats::qpois(.975, mean))
+  c(poisson_count_forecast(Y[test_rows,,drop=FALSE], mean), list(coefficients = coefficients))
 }
 
 # An SE for the mean of matched losses based on circular overlapping blocks.

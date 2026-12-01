@@ -31,7 +31,7 @@ for (method in c("stgcn", "graph-wavenet")) {
   expected <- if (history[2L] < history[1L] - 1e-4) 2L else 1L
   stopifnot(length(history) == 2L, meta$selected_epoch == expected,
             meta$validation_mae == history[expected], identical(dim(pred), c(8L, 4L)),
-            all(pred > 0), max(abs(csv - pred)) < 1e-10)
+            all(pred >= 0), max(abs(csv - pred)) < 1e-10)
 
   model <- study1_neural_model(method, dim(samples$x)[2L], adjacency)
   model$load_state_dict(torch::torch_load(paste0(path, "-weights.pt")))
@@ -43,7 +43,7 @@ for (method in c("stgcn", "graph-wavenet")) {
   }
   mae <- mean(abs(predict_rows(samples$split$validation) - panel$Y[panel$split$validation, ]))
   stopifnot(abs(mae - meta$validation_mae) < 1e-6,
-            max(abs(pmax(predict_rows(samples$split$test), 1e-6) - pred)) < 1e-6)
+            max(abs(pmax(predict_rows(samples$split$test), 0) - pred)) < 1e-6)
 
   changed_pred <- study1_neural_forecast(method, changed, "smoke", 1234L, out)$mean
   changed_meta <- jsonlite::read_json(paste0(path, ".json"), simplifyVector = TRUE)

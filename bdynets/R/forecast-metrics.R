@@ -43,7 +43,7 @@ forecast_metrics <- function(observed, predicted, lower = NULL, upper = NULL,
 
 # Poisson plug-in scores for count forecasts. Supply rates on the count
 # scale, applying any model-specific clipping before calling this helper.
-poisson_forecast_metrics <- function(observed, rate, level = 0.95) {
+poisson_count_forecast <- function(observed, rate, level = 0.95) {
   if (!is.numeric(observed) || !length(observed) || any(!is.finite(observed)) ||
       any(observed < 0 | observed != floor(observed)))
     stop("observed must contain nonnegative integer counts.")
@@ -53,8 +53,17 @@ poisson_forecast_metrics <- function(observed, rate, level = 0.95) {
   if (!is.numeric(level) || length(level) != 1L || !is.finite(level) ||
       level <= 0 || level >= 1) stop("level must lie strictly between 0 and 1.")
   tail_prob <- (1 - level) / 2
-  forecast_metrics(observed, rate,
+  list(mean = rate,
                    lower = stats::qpois(tail_prob, rate),
                    upper = stats::qpois(tail_prob, rate, lower.tail = FALSE),
-                   log_prob = stats::dpois(observed, rate, log = TRUE))
+                   logprob = stats::dpois(observed, rate, log = TRUE))
+}
+
+score_count_forecast <- function(observed, forecast) {
+  forecast_metrics(observed, forecast$mean, forecast$lower, forecast$upper,
+                   forecast$logprob)
+}
+
+poisson_forecast_metrics <- function(observed, rate, level = 0.95) {
+  score_count_forecast(observed, poisson_count_forecast(observed, rate, level))
 }
