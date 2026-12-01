@@ -52,7 +52,9 @@ Rscript --vanilla GLS-paper/setup_environment.R --check
 ```
 
 Rendering the case reports requires the R packages `rmarkdown` and `knitr` and
-an installation of Pandoc. The [Study 1 run guide](study1-README.md#run-the-study) gives the R torch installation command for STGCN and Graph WaveNet. For the other Graph WaveNet comparisons, point
+an installation of Pandoc. The [Study 1 run guide](study1-README.md#run-the-study) gives the R torch installation command for STGCN and Graph WaveNet. Study 2 also uses native R torch; install with
+`Rscript GLS-paper/setup_environment.R --directed-grid --neural`.
+For historical Graph WaveNet comparisons, point
 `BDYNETS_PYTHON` to a Python environment with NumPy and PyTorch. For offline
 use, set `BDYNETS_GWNET_MODEL` to the checksum-verified
 [upstream model.py](https://github.com/nnzhan/Graph-WaveNet/blob/6b162e80c59a1d494809252eca055cff93dc66b1/model.py).
@@ -106,3 +108,4 @@ Use `--action=plan` to inspect settings before fitting. To restart an interrupte
 - [Fit GLS to your own count panel](REPLICATION.md#prepared-data-application)
 - [Reproduce the archived Divvy result](REPLICATION.md#divvy-experiment-archive)
 - [Configure workers, checkpoints and saved draws](REPLICATION.md#workers-and-saved-draws)
+

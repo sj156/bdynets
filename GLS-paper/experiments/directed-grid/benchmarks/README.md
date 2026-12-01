@@ -1,17 +1,42 @@
 # Forecast benchmarks on saved directed-grid data
 
-PNAR(1) and PNAR(2) in the signal-strength subsection use the target-specific Poisson regressions in bdynets. They receive each target's calendar, self lag and row-normalized physical predecessor average. [Package implementation](../../../../bdynets/R/gls-benchmark-pnar.R)
+The current [Study 2 workflow](../../../study2-README.md) runs all comparators
+in R on the same fixed-seed inputs as GLS. Use its separate entry point:
 
-The sa-PGSS script implements Irie, Glynn and Aktekin's edgewise state-augmented Poisson–Gamma filter. This paper-based implementation tunes each edge's discount-process parameters on validation over 84 candidates with 300 particles and uses 2,000 particles for final forecasts. Pass `--cores=4` to the R script to distribute the candidates across four workers; a fixed seed per candidate preserves the validation scores. [Model reference](https://doi.org/10.1214/21-AOAS1505)
+~~~sh
+Rscript GLS-paper/tools/study2-competitors.R --action=plan --cores=12
+~~~
 
-The neural runner implements STGCN as a PyTorch translation of the two spatiotemporal convolution blocks. Graph WaveNet loads the authors' network definition; three convolution constructors in the bundled snapshot use Conv2d for four-dimensional input. Both methods use 12 observed lags and calendar channels, train on the training window and select epochs by validation count MAE. They supply point forecasts. [STGCN source and version](https://github.com/VeritasYin/STGCN_IJCAI-18/tree/4ab75ab69af354d6a0ab86aefa082d389b187127) · [STGCN license](external/STGCN_IJCAI-18/LICENSE) · [Graph WaveNet source and version](https://github.com/nnzhan/Graph-WaveNet/tree/6b162e80c59a1d494809252eca055cff93dc66b1) · [Graph WaveNet license](external/Graph-WaveNet/LICENSE)
+Replace `plan` with `run`. Install once with
+`Rscript GLS-paper/setup_environment.R --directed-grid --neural`.
+Study 2 does not call the historical Python training scripts.
 
-Install the Python dependencies in the environment used for training. From the repository root on Linux or macOS:
+PNAR(1) and PNAR(2) fit target-specific Poisson regressions using calendars,
+self lags and row-normalized physical predecessor averages. The paired-panel
+Poisson lasso considers all ordered lag pairs, leaves calendars and intercepts
+unpenalized and selects a common penalty by validation.
 
-```sh
-python3 -m venv "$HOME/.venvs/gls-grid"
-. "$HOME/.venvs/gls-grid/bin/activate"
-python -m pip install -r GLS-paper/experiments/directed-grid/benchmarks/requirements.txt
-```
+sa-PGSS uses bdynets' native implementation of Irie, Glynn and Aktekin's
+edgewise state-augmented Poisson–Gamma filter. Validation selects its
+discount-process parameters. [Model reference](https://doi.org/10.1214/21-AOAS1505)
 
-The CPU runner is the default. A CUDA-enabled PyTorch build also accepts `--device cuda`. Results on different hardware can vary. Each run saves its validation history, chosen epochs, test predictions and numerical metrics. [Run both subsections](../README.md)
+STGCN and Graph WaveNet reuse Study 1's
+[R torch architectures](../../01-graph-error/neural-models.R) and
+[training code](../../01-graph-error/neural-training.R). They use 12 observed
+lags, calendar channels, training-only standardization, validation count MAE
+for epoch selection and one CPU thread per task. Their point forecasts are
+scored without constructing predictive coverage.
+
+Architectures follow the pinned source versions below. The native
+[regression test](../../tests/study1-neural-models.R) checks forward predictions
+against fixed upstream references and checks backpropagation. Each run saves
+validation history, selected epoch, predictions, weights and R torch / LibTorch
+runtime identity.
+
+- [STGCN source](https://github.com/VeritasYin/STGCN_IJCAI-18/tree/4ab75ab69af354d6a0ab86aefa082d389b187127) · [License](external/STGCN_IJCAI-18/LICENSE)
+- [Graph WaveNet source](https://github.com/nnzhan/Graph-WaveNet/tree/6b162e80c59a1d494809252eca055cff93dc66b1) · [License](external/Graph-WaveNet/LICENSE)
+
+Bundled source snapshots and old training scripts preserve provenance for
+archived results and other historical drivers. They are not dependencies of
+the current Study 2 entry points.
+
