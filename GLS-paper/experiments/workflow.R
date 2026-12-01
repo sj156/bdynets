@@ -38,5 +38,37 @@ source(file.path(study1_dir, "neural-training.R"), local = TRUE)
 source(file.path(study1_dir, "neural-runtime.R"), local = TRUE)
 source(file.path(study1_dir, "discount-options.R"), local = TRUE)
 environment(study1_fit_runner)$experiment_job_identity <- study1_discount_identity
+# Append the grid competitors after its four established methods. The method
+# index determines the RNG seed and must stay stable for existing jobs.
+grid <- experiment_catalog[["02-sparse-grid"]]
+grid$arms$competitors <- experiment_catalog[["01-graph-error"]]$arms$competitors
+grid_new_methods <- setdiff(grid$arms$competitors, grid$methods)
+grid$methods <- c(grid$methods, grid_new_methods)
+experiment_catalog[["02-sparse-grid"]] <- grid
+
+grid_fit_runner <- local({
+  worker <- core_experiment_runner
+  core <- environment(worker)
+  experiment_job_identity <- function(source_dir, spec, runtime, fit_sources) {
+    original <- core$experiment_job_identity(source_dir, spec, runtime, fit_sources)
+    benchmark <- study1_native_neural_identity(source_dir, spec, runtime, fit_sources)
+    function(method, ...) {
+      if (method %in% grid_new_methods) benchmark(method, ...) else original(method, ...)
+    }
+  }
+  fit_experiment_method <- function(method, panel, profile, seed, dir, ...) {
+    if (method %in% c("pnar1", "pnar2", "stgcn", "graph-wavenet"))
+      return(fit_study1_benchmark(method, panel, profile, seed, dir))
+    core$fit_experiment_method(method, panel, profile, seed, dir, ...)
+  }
+  save_atomic <- environment(study1_fit_runner)$save_atomic
+  environment(worker) <- environment()
+  worker
+})
+run_experiment <- function(case, action, ...) {
+  if (action == "fit" && case == "02-sparse-grid") return(grid_fit_runner(case, action, ...))
+  if (action == "fit" && case == "01-graph-error") return(study1_fit_runner(case, action, ...))
+  core_experiment_runner(case, action, ...)
+}
 source(file.path(dirname(workflow_file), "01-graph-error", "design.R"), local = TRUE)
 source(file.path(study1_dir, "strong-signal.R"), local = TRUE)

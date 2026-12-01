@@ -35,7 +35,8 @@ check_study_arms <- function() {
   stopifnot(identical(head(graph_error$methods, 4L), c("pooled-pnar","gls-restricted","gls","gls-flat")),
             identical(graph_error$arms$competitors, c("pooled-pnar","pnar1","pnar2","poisson-lasso",
                                                      "sa-pgss","stgcn","graph-wavenet")))
-  stopifnot(identical(experiment_catalog[[2L]]$methods, c("poisson-lasso","gls-static","gls","gls-flat")),
+  stopifnot(identical(experiment_catalog[[2L]]$arms$competitors, graph_error$arms$competitors),
+            identical(head(experiment_catalog[[2L]]$methods, 4L), c("poisson-lasso","gls-static","gls","gls-flat")),
             identical(experiment_catalog[[3L]]$methods, c("gls-own","gls","pnar","sa-pgss","graph-wavenet")))
   cases <- c("T100-error0","mixed-dynamic","local-on-transmit-on")
   competitors <- c("pooled-pnar","poisson-lasso","pnar")
@@ -53,7 +54,7 @@ check_study_arms <- function() {
       plan <- cli(entry,profile=NULL,output=plan_root)
       stopifnot(any(grepl("49, 50",plan)),any(grepl("Method jobs: ",plan)),
                 !file.exists(plan_root))
-      if (entry == competitor) stopifnot(paste("Method jobs:", c(2100L,300L,600L)[i]) %in% plan)
+      if (entry == competitor) stopifnot(paste("Method jobs:", c(2100L,2100L,600L)[i]) %in% plan)
       subset_plan <- cli(entry,"--action=plan",scenario,"--replicate=1,3",output=NULL)
       stopifnot(any(subset_plan == "Replicate IDs: 1, 3"), any(subset_plan == "Shared panels: 2"))
     }

@@ -11,9 +11,9 @@ Separate pilot draws calibrate signal. If the initial scale is unstable or misse
 | Driver | Fitted models |
 | --- | --- |
 | [GLS](tools/study2-gls.R) | `gls` fits dynamic coefficients with learned Graph-Laplace affinity. `gls-static` learns the same Graph-Laplace weight with constant coefficients. `gls-flat` is the dynamic constant-affinity comparator. |
-| [Competitors](tools/study2-competitors.R) | `poisson-lasso` applies an absolute-value penalty to lag coefficients, leaves the calendar and intercept unpenalized, and tunes the penalty on validation. |
+| [Competitors](tools/study2-competitors.R) | Pooled PNAR, PNAR(1), PNAR(2), Poisson lasso, sa-PGSS, STGCN and Graph WaveNet, using the Study 1 implementations. |
 
-Six conditions × 50 replicate IDs give **300 panels** and 1,200 scheduled method jobs. The manuscript's two intermediate mixed-dynamic signals, 0.05 and 0.15, are planned extensions.
+Six conditions × 50 replicate IDs give **300 panels** and 3,000 scheduled method jobs. The manuscript's two intermediate mixed-dynamic signals, 0.05 and 0.15, are planned extensions.
 
 ## Run 50 replicates with separate fitting arms
 
@@ -35,8 +35,8 @@ below from that root. Each terminal sets its own absolute `RESULTS` path.
 ### Generate shared panels once
 
 The full profile uses replicate IDs 1–50 for each of the six conditions,
-giving 300 panels. These panels supply 900 GLS method jobs and 300 Poisson
-lasso jobs. The condition names are `seasonal-null`, `local-static`,
+giving 300 panels. These panels supply 900 GLS method jobs and 2,100 competitor
+jobs. The condition names are `seasonal-null`, `local-static`,
 `local-dynamic`, `mixed-static`, `mixed-dynamic` and
 `mixed-dynamic-strong`.
 
@@ -68,7 +68,7 @@ Each MCMC fit has four chains with 5,000 iterations per chain, including
 Each invocation defaults to 12 cores, capped by the detected allocation.
 With 12 available cores, GLS fits three panels concurrently with four chain
 workers per panel. Each panel runs its selected methods in sequence. Panel
-generation and Poisson lasso can each process up to 12 panels concurrently.
+generation and the competitor arm can each process up to 12 panels concurrently.
 Use `--cores=1` for a serial run. Divide the core budget between arms if
 both run on the same machine. Use `--action=plan` on either fitting command
 to inspect its schedule before starting.
@@ -86,15 +86,16 @@ shrinkage scale under the existing prior.
 
 After data generation finishes, this arm can run in another terminal on
 the same saved panels. Use the same result directory so the report can
-match panels across methods. Poisson lasso is the implemented Study 2
-competitor and tunes its penalty on validation.
+match panels across methods. STGCN and Graph WaveNet require [R torch and LibTorch](study1-README.md).
+The command runs all seven methods. Use `--method=pnar1,pnar2`, for example,
+to run a subset.
 
 ```sh
 RESULTS="$PWD/GLS-paper/results/study2-50-graph-laplace"
 
 Rscript GLS-paper/tools/study2-competitors.R \
   --action=run --profile=full --replicate=1:50 \
-  --method=poisson-lasso --cores=12 --output="$RESULTS"
+  --cores=12 --output="$RESULTS"
 ```
 
 The arms save method-specific jobs and can be rerun independently.
