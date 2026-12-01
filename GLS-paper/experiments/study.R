@@ -8,13 +8,14 @@ study_arm_cli <- function(study, arm, entry, args) {
   if (any(grepl("^--discount-(grid|range)(=|$)", args)) &&
       !(study == 1L && arm == "gls" && length(action) == 1L && action %in% c("run", "plan")))
     stop("Discount options apply to Study 1 GLS --action=run or --action=plan.", call. = FALSE)
-  if (study != 1L || length(action) != 1L || !action %in% c("run", "plan"))
+  scheduled <- c("plan", "run", if (study == 2L) "data")
+  if (!study %in% 1:2 || length(action) != 1L || !action %in% scheduled)
     return(serial_study_cli(study, arm, entry, args))
   shared <- file.path(dirname(dirname(entry)), "experiments")
   for (name in c("designs.R", "methods.R", "external.R", "workflow.R", "panel-schedule.R"))
     source(file.path(shared, name), local = environment(study_arm_cli))
-  queue <- Sys.getenv("BDYNETS_STUDY1_QUEUE")
-  if (action == "run" && nzchar(queue)) {
+  queue <- Sys.getenv(sprintf("BDYNETS_STUDY%d_QUEUE", study))
+  if (action != "plan" && nzchar(queue)) {
     run_panel_worker(queue, shared, study, arm, entry)
   } else {
     schedule_panels(shared, study, arm, entry, action, args)

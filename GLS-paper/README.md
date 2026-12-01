@@ -28,56 +28,18 @@ just the last command. Then load the package in R.
 library(bdynets)
 ```
 
-<details>
-<summary>Install directly from an R session with remotes</summary>
+## Try GLS in R
 
-This route downloads the entire repository archive, including the datasets for
-other studies. Use a longer timeout on slower connections.
-
-```r
-options(timeout = max(3600, getOption("timeout")))
-if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes", repos = "https://cloud.r-project.org")
-remotes::install_github("sj156/bdynets", subdir = "bdynets", upgrade = "never")
-library(bdynets)
-```
-
-</details>
-
-## Fit a network, select relationships, and predict counts
-
-Imagine four intersections connected in a square. Each direction on each street
-has its own count series, giving eight directed links. This example simulates
-160 time points with two injected two-hop effects. It uses the first 106 time
-points for fitting, the next 26 for selection, and the final 28 for forecasting.
-It runs using the installed package alone.
-
-**Fit the network.** Run the example with short chains and inspect the fitted
-model. The fit summary prints the number of candidate relationships and saved draws.
+Fit a short chain example on eight directed links, inspect the relationships selected on validation, and compare continuous GLS and sparse GLSS on held-out counts.
 
 ```r
 demo <- gls_run_multihop_example("smoke", side = 2L)
 print(demo$fit)
-```
-
-**Inspect the sparse selection.** This example models self and one-hop
-effects separately, leaving 48 candidate relationships for DSS. The table
-gives the source and target link for each relationship retained on validation.
-
-```r
-keep <- demo$dss$selected
-demo$fit$pairs[keep, c("source", "target", "pair"), drop = FALSE]
-```
-
-**Compare test forecasts.** The two rows compare continuous GLS and sparse GLSS.
-`MAECount` measures absolute error in counts. `Coverage95` is the fraction of
-held-out counts inside the model's 95% predictive interval.
-
-```r
+demo$fit$pairs[demo$dss$selected, c("source", "target", "pair"), drop = FALSE]
 demo$scores[, c("Model", "MAECount", "Coverage95")]
 ```
 
-The short chains are for learning the workflow. For inference, use longer
-chains and examine the diagnostics for the parameters you report.
+The smoke run checks execution. Use longer chains and inspect convergence for inference.
 
 ## Check the paper environment
 
@@ -95,9 +57,9 @@ an installation of Pandoc. The [Study 1 run guide](study1-README.md#run-the-stud
 use, set `BDYNETS_GWNET_MODEL` to the checksum-verified
 [upstream model.py](https://github.com/nnzhan/Graph-WaveNet/blob/6b162e80c59a1d494809252eca055cff93dc66b1/model.py).
 
-## Cases for collaborator review
+## Studies and applications
 
-All four studies use 50 replicates per condition and compare methods on shared synthetic panels. Study 4 uses four sign-reversal strengths, for 200 panels. Its guide includes commands to extend an existing 20-replicate run and summarize all 50. Each study reports the number of matched panels and Monte Carlo standard errors for estimable forecast comparisons.
+The study guides give full-run commands. The linked reports include smoke runs and single-panel pilots.
 
 | Case | Scientific question | Walkthrough | Rendered example |
 | --- | --- | --- | --- |
@@ -108,30 +70,7 @@ All four studies use 50 replicates per condition and compare methods on shared s
 | Divvy | Forecast departures on six training-selected origin–destination links during the bundled Chicago day | [Rmd](reports/divvy.Rmd) | [HTML](reports/divvy.html) |
 | PeMS | Forecast five-minute flow at four adjacent US-101 northbound stations during the bundled California day | [Rmd](reports/pems.Rmd) | [HTML](reports/pems.html) |
 
-## Run the three experiments
-
-Studies 1–3 share the package's fitting, forecasting and scoring functions through six [study drivers](tools). Running either arm without arguments prints its plan. Use one arm to generate the data, then run both arms on the saved panels. Either arm can collect their paired scores and render one joint report. Study 1 compares GLS with pooled PNAR(1), target-specific PNAR(1) and PNAR(2), Poisson lasso, sa-PGSS, STGCN and Graph WaveNet. The example runs one short graph-error condition from the repository root. Study 4 has a [separate driver for the sign-reversal benchmarks and figures](experiments/04-sign-reversal/README.md).
-
-```sh
-RESULTS="$PWD/GLS-paper/results/graph-error-smoke"
-TOOLS=GLS-paper/tools
-Rscript "$TOOLS/study1-gls.R" --action=data --profile=smoke --scenario=T100-error25 --output="$RESULTS"
-Rscript "$TOOLS/study1-gls.R" --action=run --profile=smoke --scenario=T100-error25 --output="$RESULTS"
-Rscript "$TOOLS/study1-competitors.R" --action=run --profile=smoke --scenario=T100-error25 --output="$RESULTS"
-Rscript "$TOOLS/study1-gls.R" --action=report --profile=smoke --output="$RESULTS"
-```
-
-Open `$RESULTS/reports/01-graph-error.html`. In the full profile each arm defaults to replicate IDs 1–50. For a separate frozen dataset directory, pass the same `--data-root` to all commands. The study guides above give the complete runs and outputs. [Driver options and scenarios](experiments/README.md)
-
-### Study 2 with 50 replicates
-
-The [Study 2 run guide](study2-README.md#run-50-replicates-with-separate-fitting-arms)
-includes Linux download and installation commands, one-time generation of shared
-panels, independent GLS and competitor runs, checkpoint recovery and the joint
-report command. It runs 50 replicates in each of six conditions, giving 300
-panels. Dynamic and static graph-informed GLS learn Graph-Laplace affinity.
-The GLS arm also fits the constant-affinity dynamic comparator. The competitor
-arm fits validation-tuned Poisson lasso.
+For Studies 1–3, generate panels once, fit both arms on the same panels, then render the joint report. See the [shared driver options and output files](experiments/README.md).
 
 ## Run the applications
 
@@ -157,34 +96,13 @@ Rscript GLS-paper/reports/render.R "$case_id" "$RESULTS/$case_id" "$RESULTS/repo
 
 Use `--action=plan` to inspect settings before fitting. To restart an interrupted application, repeat its fit command with `--action=resume` and the same inputs and settings. The application fits the training window, selects the DSS projection on validation, and compares sequential one-step forecasts on the test window. Compact outputs include cell-wise predictive summaries, diagnostics, selection and provenance. `--retention=draws` additionally saves predictive draws. The historical [application launcher](run_application.R) retains its original output convention.
 
-## SSD storage and workers
-
-Dynamic general GLS fits support on-disk draw chunks, a checkpoint interval in **MCMC iterations** (including warmup), and restart from the last committed state. Chunk size controls the number of **retained draws** buffered per chain. Each worker has its own chain directory. Keep the complete run directory and its input for restart. For a selected subset of draws or fields, use `gls_read_general_draws()`. Diagnostics and some DSS/post-processing operations can still require substantial memory on large panels.
-
-Set `--cores` to budget chain workers. A three-chain general GLS fit can use two workers, and `parallel_chains = FALSE` in the prepared control selects serial execution. Use one layer of parallelism at a time, or divide the available cores between simultaneous method jobs. General GLS supports Unix fork and Windows socket workers. The static comparison and older directed-grid launcher have their own worker settings. The result tables report the actual configuration and diagnostics for review.
-
-## Directed-grid simulation and prepared-data workflows
+## Replication details
 
 <a id="directed-grid-simulation"></a>
-
-The manuscript's grid study has two subsections. The first varies signal strength and compares GLS with five external forecast methods. The second pairs propagation distance with coefficient dynamics. The commands below run a short execution check of the first and redraw the archived one-panel results of the second. For formal fitting, benchmark comparisons and summaries across independent panels, follow the [50-replicate Section 5 instructions](experiments/directed-grid/README.md#run-50-parallel-replicates-of-manuscript-section-5).
-
-```sh
-GRID=GLS-paper/experiments/directed-grid
-Rscript --vanilla "$GRID/signal-strength/run.R" --action=run --profile=smoke --cores=1 --output="$HOME/gls-grid-smoke"
-Rscript --vanilla "$GRID/paired-panel/run.R" report "$HOME/gls-grid-paired-report"
-```
-
 <a id="prepared-data-application"></a>
 <a id="divvy-experiment-archive"></a>
 
-| Analysis | Inputs |
-| --- | --- |
-| [Directed-grid simulation](experiments/directed-grid/README.md) | Two designs, each with its own generated counts, model comparisons and reported results. |
-| [Fit GLS to prepared counts](REPLICATION.md#prepared-data-application) | Use the example data generator or supply your own counts, graph, covariates and time split. |
-| [Reproduce the Divvy manuscript result](REPLICATION.md#divvy-experiment-archive) | Requires the external projected Divvy data, archived fit and expanded DSS search that selected 970 relationships. |
-
-The [general GLS functions](../bdynets/R/gls-general-api.R) and [compiled kernels](../bdynets/src)
-implement the models. [Data generation](data/generate_example_data.R) creates
-a prepared example without fitting. The [simulation](run_simulation.R) and
-[prepared-data](run_application.R) scripts call the package and save results.
+- [Directed-grid manuscript runs](experiments/directed-grid/README.md)
+- [Fit GLS to your own count panel](REPLICATION.md#prepared-data-application)
+- [Reproduce the archived Divvy result](REPLICATION.md#divvy-experiment-archive)
+- [Configure workers, checkpoints and saved draws](REPLICATION.md#workers-and-saved-draws)
