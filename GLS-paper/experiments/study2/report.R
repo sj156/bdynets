@@ -7,8 +7,9 @@ s2_summary <- function(rows, groups, metrics) {
       x <- rows[[metric]][ix]; finite <- is.finite(x); z <- x[finite]; n <- length(z)
       pieces[[length(pieces) + 1L]] <- data.frame(rows[ix[1L], groups, drop = FALSE],
         metric = metric, paired_n = length(ix), finite_n = n, nonfinite_n = sum(!finite),
-        mean = if (n) mean(z) else NA_real_, sd = if (n > 1L) sd(z) else NA_real_,
-        MCSE = if (n > 1L) sd(z) / sqrt(n) else NA_real_, row.names = NULL)
+        mean = if (any(!is.na(x))) mean(x, na.rm = TRUE) else NA_real_,
+        sd = if (n > 1L && !any(is.infinite(x))) sd(z) else NA_real_,
+        MCSE = if (n > 1L && !any(is.infinite(x))) sd(z) / sqrt(n) else NA_real_, row.names = NULL)
     }
   }
   s2_bind(pieces)
@@ -58,8 +59,11 @@ s2_report <- function(config) {
   jobs <- s2_bind(records); export(jobs, "jobs"); export(s2_bind(generation), "generation")
   export(jobs[jobs$status != "complete", , drop = FALSE], "failures")
   if (any(jobs$status != "complete")) stop("Results are incomplete; inspect jobs.csv and failures.csv. No partial averages were published.")
-  rows <- s2_bind(scores); export(rows, "forecast_by_replicate")
-  metrics <- c("test_deviance", "count_MAE", "intensity_RMSE")
+  rows <- s2_bind(scores)
+  metrics <- c(s2_primary_metrics, "test_deviance", "intensity_RMSE")
+  # Older completed runs contain only the original scores.
+  for (metric in setdiff(metrics, names(rows))) rows[[metric]] <- NA_real_
+  export(rows, "forecast_by_replicate")
   export(s2_summary(rows, c("study", "case", "method"), metrics), "forecast_summary")
   differences <- list()
   for (study in config$studies) {
