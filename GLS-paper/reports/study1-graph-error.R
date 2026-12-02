@@ -1,5 +1,5 @@
 # Summaries from comparison.csv and jobs.csv; each replicate receives equal weight.
-study1_edge_rules <- c("gls" = "GLS (marginal)", "gls-restricted" = "Restricted GLS (marginal)",
+study1_edge_rules <- c("gls" = "GLS (marginal)", "gls-dss" = "GLSS", "gls-restricted" = "Restricted GLS (marginal)",
                        "gls-flat" = "Flat GLS (marginal)", "poisson-lasso" = "Poisson lasso")
 
 study1_predictive_sparsification <- function(scores) {
