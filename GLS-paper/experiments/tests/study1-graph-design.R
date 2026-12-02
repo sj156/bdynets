@@ -12,7 +12,9 @@ check_panel <- function(panel) {
   W <- A / pmax(1, degree)
   slope <- if (is.null(panel$neighbor_slope)) 0.30 else panel$neighbor_slope
   B <- diag(0.2, nrow(A)) + slope*W
-  stopifnot(identical(panel$design_version, "variable-neighbors-lag1-v1"),
+  stopifnot(identical(panel$design_version, "variable-neighbors-lag1-100-periods-v2"),
+            identical(panel$split$train, 1:40), identical(panel$split$validation, 41:50),
+            identical(panel$split$test, 51:100), nrow(panel$Y) == 100L,
             length(unique(degree)) > 1L, identical(panel$site_truth$true_degree, degree),
             is.null(panel$base_lag2), is.null(panel$site_truth$true_lag_order),
             !any(c("lag1-sites", "lag2-sites") %in% names(panel$windows)),
@@ -24,19 +26,19 @@ check_panel <- function(panel) {
   log_intensity <- 0.2 + log1p(observed[rows + 1L, ]) %*% t(B)
   stopifnot(max(abs(log_intensity - log(panel$lambda))) < 1e-12)
 }
-for (training in c("T100", "T200")) {
-  panels <- lapply(c("error0", "error25", "error50"), function(error)
-    generate(paste(training, error, sep="-"), "smoke", 200829L))
+{
+  panels <- lapply(c("error0", "error25"), function(error)
+    generate(paste("T100", error, sep="-"), "smoke", 200829L))
   lapply(panels, check_panel)
   invariant <- c("Y", "lambda", "true_A", "pre_history", "split", "base", "site_truth")
   stopifnot(all(vapply(panels, function(panel) identical(panel[invariant], panels[[1L]][invariant]), logical(1))),
-            identical(panels[[1L]]$graph_error, 0), panels[[3L]]$graph_error > 0)
+            identical(panels[[1L]]$graph_error, 0), panels[[2L]]$graph_error > 0)
 }
-check_panel(generate("T100-error50", "pilot", 200830L))
+check_panel(generate("T100-error25", "pilot", 200830L))
 
 strong_name <- "T100-error25-strong"
 spec <- experiment_catalog[["01-graph-error"]]
-stopifnot(length(study_scenarios(spec, "all")) == 6L,
+stopifnot(length(study_scenarios(spec, "all")) == 2L,
           !strong_name %in% study_scenarios(spec, "all"),
           strong_name %in% study_scenarios(spec),
           identical(study_scenarios(spec, paste("T100-error25", strong_name, sep = ",")),

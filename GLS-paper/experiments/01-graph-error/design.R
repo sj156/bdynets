@@ -1,13 +1,12 @@
 # Graph error with a common one-step lag and site-specific numbers of true parents.
-study1_design_version <- "variable-neighbors-lag1-v1"
+study1_design_version <- "variable-neighbors-lag1-100-periods-v2"
 
 study1_lag1_panel <- function(scenario, profile, seed) {
   fields <- strsplit(scenario, "-", fixed = TRUE)[[1L]]
-  ntrain <- as.integer(sub("^T", "", fields[1L]))
+  stopifnot(fields[1L] == "T100")
   fraction <- as.integer(sub("^error", "", fields[2L])) / 100
   k <- if (profile == "smoke") 10L else 20L
-  sizes <- if (profile == "smoke") c(if (ntrain == 100L) 28L else 40L, 12L, 16L) else
-    c(ntrain, 100L, 200L)
+  sizes <- c(40L, 10L, 50L)
   split <- panel_split(sizes)
   site <- seq_len(k)
   set.seed(seed)

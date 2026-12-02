@@ -108,6 +108,24 @@ run_study <- function(source_dir, action, args, study=NULL, arm=NULL, entry=NULL
     if (action=="report") {
       results <- path.expand(opt[["output"]])
       case_root <- file.path(results,case)
+      if (study == 1L) {
+        panels <- file.path(path.expand(get("data-root", results)), case)
+        manifest <- file.path(panels, "panels.csv")
+        if (!file.exists(manifest)) stop("Generate panels before rendering Study 1.")
+        config <- readRDS(file.path(panels, "config.rds"))
+        if (!identical(config$profile, profile) ||
+            ("seed" %in% names(opt) && config$seed != as.integer(opt[["seed"]])))
+          stop("Report options differ from the saved panels")
+        Sys.setenv(BDYNETS_STUDY1_REPORT_PANELS = normalizePath(panels))
+        if (!length(Sys.glob(file.path(case_root, "*", "rep-*", "*", "job.rds")))) {
+          renderer <- file.path(dirname(source_dir), "reports", "render.R")
+          status <- system2(file.path(R.home("bin"), "Rscript"),
+            shQuote(c(renderer, case, panels, file.path(results, "reports"))),
+            env = "BDYNETS_STUDY1_EDA_ONLY=1")
+          if (status != 0L) stop("Study 1 EDA rendering failed")
+          return(invisible(NULL))
+        }
+      }
       if (!file.exists(file.path(case_root,"config.rds"))) stop("No saved study to report: ",case_root)
       # Both public arms produce the same joint report.
       lock <- job_lock(file.path(case_root,".report-lock"),timeout=Inf)

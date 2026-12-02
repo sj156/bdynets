@@ -13,6 +13,14 @@
     .Call(`_bdynets_gls_pair_product_cpp`, X, source, target, value, k)
 }
 
+gls_nnlasso_path_cpp <- function(gram, linear, penalties, tolerance, max_iterations, relative) {
+    .Call(`_bdynets_gls_nnlasso_path_cpp`, gram, linear, penalties, tolerance, max_iterations, relative)
+}
+
+gls_serial_gram_cpp <- function(design) {
+    .Call(`_bdynets_gls_serial_gram_cpp`, design)
+}
+
 .gmde_inverse_trigamma_cpp <- function(variance, tolerance, max_iterations) {
     .Call(`_bdynets_gmde_inverse_trigamma_cpp`, variance, tolerance, max_iterations)
 }

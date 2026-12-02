@@ -91,3 +91,56 @@ Rcpp::NumericMatrix gls_pair_product_cpp(const Rcpp::NumericMatrix& X,
     }
     return product;
 }
+
+// Warm-started nonnegative coordinate descent for the joint DSS path.
+// [[Rcpp::export]]
+Rcpp::NumericMatrix gls_nnlasso_path_cpp(Rcpp::NumericMatrix gram,
+        Rcpp::NumericVector linear, Rcpp::NumericVector penalties,
+        double tolerance, int max_iterations, bool relative) {
+    const int p = linear.size();
+    if (gram.nrow() != p || gram.ncol() != p)
+        Rcpp::stop("Gram matrix dimensions must match the linear term.");
+    Rcpp::NumericVector d(p);
+    Rcpp::NumericMatrix path(p, penalties.size());
+    for (int l = 0; l < penalties.size(); ++l) {
+        for (int iter = 0; iter < max_iterations; ++iter) {
+            double change = 0, scale = 1;
+            for (int j = 0; j < p; ++j) {
+                const double old = d[j];
+                long double dot = 0;
+                for (int i = 0; i < p; ++i)
+                    dot += gram(j, i) * d[i];
+                const double partial = static_cast<double>(dot) - gram(j, j) * old;
+                d[j] = std::max(0.0, (linear[j] - partial - penalties[l] / 2)
+                                      / std::max(gram(j, j), 1e-12));
+                change = std::max(change, std::abs(d[j] - old));
+                if (relative) scale = std::max(scale, 1 + std::abs(old));
+            }
+            if (change < tolerance * scale) break;
+        }
+        std::copy(d.begin(), d.end(), path.begin() + l * p);
+    }
+    return path;
+}
+
+// Independent partial sums let the compiler vectorize within one thread.
+// [[Rcpp::export(rng = false)]]
+Rcpp::NumericMatrix gls_serial_gram_cpp(Rcpp::NumericMatrix design) {
+    const int n = design.nrow(), p = design.ncol();
+    Rcpp::NumericMatrix gram(p, p);
+    for (int j = 0; j < p; ++j) {
+        const double* x = design.begin() + static_cast<R_xlen_t>(j) * n;
+        for (int k = 0; k <= j; ++k) {
+            const double* y = design.begin() + static_cast<R_xlen_t>(k) * n;
+            double partial[8] = {};
+            int i = 0;
+            for (; i <= n - 8; i += 8)
+                for (int lane = 0; lane < 8; ++lane)
+                    partial[lane] += x[i + lane] * y[i + lane];
+            double sum = std::accumulate(partial, partial + 8, 0.0);
+            for (; i < n; ++i) sum += x[i] * y[i];
+            gram(j, k) = gram(k, j) = sum;
+        }
+    }
+    return gram;
+}
