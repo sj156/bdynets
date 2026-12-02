@@ -55,12 +55,17 @@ check_study_arms <- function() {
       plan_root <- file.path(tmp,"no-such-output")
       plan <- cli(entry,profile=NULL,output=plan_root)
       stopifnot(any(grepl("49, 50",plan)),any(grepl("Method jobs: ",plan)),
-                !file.exists(plan_root))
+                file.exists(plan_root) == (i == 1L))
       if (entry == competitor) stopifnot(paste("Method jobs:", c(700L,2100L,600L)[i]) %in% plan)
-      subset_plan <- cli(entry,"--action=plan",scenario,"--replicate=1,3",output=NULL)
+      subset_plan <- cli(entry,"--action=plan",scenario,"--replicate=1,3",output=file.path(tmp,"subset-plan"))
       stopifnot(any(subset_plan == "Replicate IDs: 1, 3"), any(subset_plan == "Shared panels: 2"))
     }
-    cli(gls,"--action=run",scenario,"--method=gls",error="Generate the shared panels first")
+    if (i == 1L) {
+      direct <- file.path(tmp,"direct-run")
+      log <- cli(competitor,"--action=run",scenario,"--method=pooled-pnar",output=direct)
+      stopifnot(any(log == "Method jobs: 1"),
+                file.exists(file.path(direct,study_cases[i],cases[i],"rep-00001","pooled-pnar","job.rds")))
+    } else cli(gls,"--action=run",scenario,"--method=gls",error="Generate the shared panels first")
     cli(gls,"--action=data",scenario,"--replicate=1:2")
     paths <- read.csv(file.path(panels_root,"panels.csv"))
     stopifnot(identical(paths$replicate,1:2),length(unique(paths$seed))==2,
