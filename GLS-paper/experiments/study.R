@@ -1,8 +1,15 @@
 study_file <- tail(Filter(Negate(is.null), lapply(sys.frames(), function(f) f$ofile)), 1L)[[1L]]
 source(file.path(dirname(study_file), "study-worker.R"), local = TRUE)
+source(file.path(dirname(study_file), "..", "setup-experiment.r"), local = TRUE)
 serial_study_cli <- study_arm_cli
 
 study_arm_cli <- function(study, arm, entry, args) {
+  if (study == 1L) {
+    supplied <- sub("=.*$", "", sub("^--", "", args))
+    missing <- setdiff(names(study1_defaults), supplied)
+    for (key in missing)
+      args <- c(args, paste0("--", key, "=", study1_defaults[[key]]))
+  }
   action <- sub("^--action=", "", args[startsWith(args, "--action=")])
   if (!length(action)) action <- "plan"
   if (any(grepl("^--discount-(grid|range)(=|$)", args)) &&
