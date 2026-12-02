@@ -66,6 +66,11 @@ schedule_panels <- function(shared, study, arm, entry, action, args) {
   absolute <- function(path) grepl("^(/|[A-Za-z]:[/\\\\])", path)
   if (!absolute(output) || !absolute(data)) stop("--output and --data-root must be absolute")
   panel_dirs <- file.path(case, panels$scenario, sprintf("rep-%05d", panels$replicate))
+  if (study == 1L && !generating) {
+    # The shared data action checks existing identities and generates missing panels.
+    data_flags <- flags[grepl("^--(profile|seed|replicate|scenario)=", flags)]
+    serial_study_cli(study, arm, entry, c("--action=data", data_flags, paste0("--output=", data)))
+  }
   if (!generating) {
     saved <- unlist(lapply(methods, function(m) file.path(output, panel_dirs, m, "job.rds")), use.names = FALSE)
     saved <- saved[file.exists(saved)]
