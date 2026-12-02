@@ -3,7 +3,15 @@
 # from its null space, including when there are more effects than observations.
 .gls_global_transport_block <- function(design, y, omega, coefficient, prior_sd) {
     sw <- sqrt(omega)
-    f <- svd(sweep(design * sw, 2L, prior_sd, "*"))
+    weighted <- sweep(design * sw, 2L, prior_sd, "*")
+    f <- tryCatch(svd(weighted), error = function(e) {
+        if (!all(is.finite(weighted)) || !grepl("dgesdd", conditionMessage(e), fixed = TRUE))
+            stop(e)
+        # The transposed problem can converge when the original SVD fails.
+        # Its right and left singular vectors exchange roles in the original.
+        transposed <- svd(t(weighted))
+        list(d = transposed$d, u = transposed$v, v = transposed$u)
+    })
     response <- as.numeric(crossprod(f$u, sw * y))
     old <- coefficient / prior_sd
     proj <- as.numeric(crossprod(f$v, old))
