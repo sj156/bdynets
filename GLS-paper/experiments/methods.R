@@ -22,6 +22,17 @@ poisson_lasso <- function(panel, X, smoke) {
 
 forecast_metrics <- function(panel, fc) {
   rows <- panel$split$test
+  if (isTRUE(panel$design_version %in% c("variable-neighbors-lag1-v1",
+                                      "variable-neighbors-lag1-100-periods-v2"))) {
+    observed <- panel$Y[rows, , drop = FALSE]
+    if (is.null(fc$lower) && is.null(fc$upper) && is.null(fc$logprob))
+      fc <- bdynets::poisson_count_forecast(observed, fc$mean)
+    values <- bdynets::score_count_forecast(observed, fc)
+    # Deviance also describes the validation-selected sparse projection.
+    values["deviance"] <- mean(bdynets::poisson_deviance(observed, fc$mean))
+    return(data.frame(window = "all", metric = names(values), value = unname(values),
+                      cells = length(observed)))
+  }
   windows <- lapply(panel$windows, function(mask) mask[rows, , drop = FALSE])
   bdynets::gls_forecast_metrics(panel$Y[rows, , drop = FALSE], fc,
     intensity = panel$lambda[rows, , drop = FALSE], windows = windows)
@@ -189,6 +200,7 @@ fit_experiment_method <- function(method,panel,profile,seed,dir,cores,checkpoint
         control$n_chains*floor((control$n_iter-control$burn_mcmc)/control$thin))
     }
     decisions <- list(continuous=rep(1,nrow(pairs)),dss=dss$d,tolerance=dss$d_tolerance)
+    if (case == "01-graph-error") decisions$tolerance <- NULL
     forecasts <- lapply(decisions,function(d){
       pred <- predict(fit,test,conditioning_rows=val,d=d,label="paired test forecast")
       fc <- bdynets::gls_poisson_mixture_forecast(pred$lambda, observed, draws = pred$y)
@@ -206,5 +218,7 @@ fit_experiment_method <- function(method,panel,profile,seed,dir,cores,checkpoint
     rbind(saved$forecasts[[rule]],coefficient_metrics(panel,pairs,
       sweep(saved$trajectory,2,d,"*"),sel,scaled$scale))
   })
-  setNames(ans,c(method,paste0(method,"-dss"),paste0(method,"-tolerance")))
+  names(ans) <- c(method, paste0(method,"-dss"), paste0(method,"-tolerance"))[seq_along(ans)]
+  if (case == "01-graph-error") return(ans[1:2])
+  ans
 }

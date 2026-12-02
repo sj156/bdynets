@@ -53,6 +53,32 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// gls_nnlasso_path_cpp
+Rcpp::NumericMatrix gls_nnlasso_path_cpp(Rcpp::NumericMatrix gram, Rcpp::NumericVector linear, Rcpp::NumericVector penalties, double tolerance, int max_iterations, bool relative);
+RcppExport SEXP _bdynets_gls_nnlasso_path_cpp(SEXP gramSEXP, SEXP linearSEXP, SEXP penaltiesSEXP, SEXP toleranceSEXP, SEXP max_iterationsSEXP, SEXP relativeSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type gram(gramSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type linear(linearSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type penalties(penaltiesSEXP);
+    Rcpp::traits::input_parameter< double >::type tolerance(toleranceSEXP);
+    Rcpp::traits::input_parameter< int >::type max_iterations(max_iterationsSEXP);
+    Rcpp::traits::input_parameter< bool >::type relative(relativeSEXP);
+    rcpp_result_gen = Rcpp::wrap(gls_nnlasso_path_cpp(gram, linear, penalties, tolerance, max_iterations, relative));
+    return rcpp_result_gen;
+END_RCPP
+}
+// gls_serial_gram_cpp
+Rcpp::NumericMatrix gls_serial_gram_cpp(Rcpp::NumericMatrix design);
+RcppExport SEXP _bdynets_gls_serial_gram_cpp(SEXP designSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type design(designSEXP);
+    rcpp_result_gen = Rcpp::wrap(gls_serial_gram_cpp(design));
+    return rcpp_result_gen;
+END_RCPP
+}
 // gmde_inverse_trigamma_cpp
 NumericVector gmde_inverse_trigamma_cpp(NumericVector variance, double tolerance, int max_iterations);
 RcppExport SEXP _bdynets_gmde_inverse_trigamma_cpp(SEXP varianceSEXP, SEXP toleranceSEXP, SEXP max_iterationsSEXP) {
@@ -251,6 +277,8 @@ static const R_CallMethodDef CallEntries[] = {
     {"_bdynets_gls_reference_path_native", (DL_FUNC) &_bdynets_gls_reference_path_native, 6},
     {"_bdynets_gls_ffbs_rank1_cpp", (DL_FUNC) &_bdynets_gls_ffbs_rank1_cpp, 4},
     {"_bdynets_gls_pair_product_cpp", (DL_FUNC) &_bdynets_gls_pair_product_cpp, 5},
+    {"_bdynets_gls_nnlasso_path_cpp", (DL_FUNC) &_bdynets_gls_nnlasso_path_cpp, 6},
+    {"_bdynets_gls_serial_gram_cpp", (DL_FUNC) &_bdynets_gls_serial_gram_cpp, 1},
     {"_bdynets_gmde_inverse_trigamma_cpp", (DL_FUNC) &_bdynets_gmde_inverse_trigamma_cpp, 3},
     {"_bdynets_gmde_discount_guide_cpp", (DL_FUNC) &_bdynets_gmde_discount_guide_cpp, 10},
     {"_bdynets_gmde_transition_log_density_cpp", (DL_FUNC) &_bdynets_gmde_transition_log_density_cpp, 3},

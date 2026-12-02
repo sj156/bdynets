@@ -53,21 +53,7 @@
 
 .gls_study_nnlasso_path <- function(G, cvec, penalties, tolerance = 1e-9,
                          max_iterations = 5000L) {
-  p <- length(cvec); d <- numeric(p); out <- matrix(0, p, length(penalties))
-  diagonal <- pmax(diag(G), 1e-12)
-  for (li in seq_along(penalties)) {
-    penalty <- penalties[li]
-    for (iter in seq_len(max_iterations)) {
-      previous <- d
-      for (j in seq_len(p)) {
-        partial <- sum(G[j, ] * d) - G[j, j] * d[j]
-        d[j] <- max(0, (cvec[j] - partial - penalty / 2) / diagonal[j])
-      }
-      if (max(abs(d - previous)) < tolerance) break
-    }
-    out[, li] <- d
-  }
-  out
+  gls_nnlasso_path_cpp(G, cvec, penalties, tolerance, max_iterations, FALSE)
 }
 
 .gls_study_build_dss_path <- function(fit, Xtrain, Qtrain, Ytrain, signal, cfg) {

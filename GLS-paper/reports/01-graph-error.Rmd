@@ -14,31 +14,88 @@ output:
 ```{r setup, include=FALSE}
 source("report.R", local = TRUE)
 source("study1-graph-error.R", local = TRUE)
-x <- read_experiment(params$results, "01-graph-error")
-graph <- study1_graph_error(x$scores, x$jobs)
-version <- x$config$runtime$study1_design$version
-fixed_design <- identical(version, "variable-neighbors-lag1-v1")
-if (fixed_design) {
-  # Varying in-degree guarantees that the original graph has at least one edge.
-  metadata <- unique(subset(x$jobs, status == "complete", select = c(scenario, replicate, graph_error)))
-  available <- match(paste(graph$panels$scenario, graph$panels$replicate), paste(metadata$scenario, metadata$replicate))
-  graph$panels$graph_error <- metadata$graph_error[available]
-}
-neighbors <- study1_neighbor_tables(x$scores, graph$panels)
+panel_root <- Sys.getenv("BDYNETS_STUDY1_REPORT_PANELS", params$results)
+if (!file.exists(file.path(panel_root, "panels.csv")))
+  panel_root <- file.path(dirname(params$results), "panels", "01-graph-error")
+manifest <- read.csv(file.path(panel_root, "panels.csv"))
+rows <- subset(manifest, scenario %in% c("T100-error25", "T100-error0"))
+rows <- rows[order(rows$replicate, rows$scenario != "T100-error25"), ]
+stopifnot(nrow(rows) > 0)
+example <- rows[1, ]
+panel_path <- file.path(panel_root, example$path)
+stopifnot(unname(tools::md5sum(panel_path)) == example$panel_md5)
+p <- readRDS(panel_path)
+Y <- p$Y
+has_results <- Sys.getenv("BDYNETS_STUDY1_EDA_ONLY") != "1" &&
+  file.exists(file.path(params$results, "comparison.csv"))
+knitr::opts_chunk$set(echo = FALSE)
 ```
 
-## Shared synthetic datasets
+## Paired count panels
 
-`r if (fixed_design) "Study 1 fixes the generating and fitted GLS lag at one for every site. The sites have different numbers of true incoming neighbors. Each target averages the preceding counts of its true neighbors, on the log(1 + count) scale. Within a replicate, changing the supplied map preserves the counts and each target’s number of incoming links." else if (identical(version, "variable-neighbors-lag2-v1")) "Archived mixed-lag panel. These data were generated with delayed effects at some sites and are separate from the fixed-lag Study 1." else "Archived one-lag panel from the earlier graph-error design."`
+The full study pairs the correct map with a map targeting 25% displaced links for each of 50 replicates. Both conditions share the same count history. This panel uses periods 1–`r max(p$split$train)` for fitting, `r min(p$split$validation)`–`r max(p$split$validation)` for validation, and `r min(p$split$test)`–`r max(p$split$test)` for rolling one-step evaluation. The figures show **`r example$scenario`, replicate `r example$replicate`**, from the **`r example$profile`** profile.
 
-The GLS arm fits graph-informed, restricted and constant-affinity GLS. The external benchmarks are pooled PNAR, target-specific PNAR(1) and PNAR(2), all-pairs Poisson lasso, edgewise sa-PGSS, STGCN and Graph WaveNet. The lasso and sa-PGSS forecasts use the counts alone. All graph-based forecasts use the supplied map for the condition. Both arms read the same saved counts and chronological split for each condition and replicate. The full study uses 50 independent replicates per condition.
+```{r trajectories, fig.height=4.2, fig.cap="Counts at the first three sites. Dotted lines mark the start of validation and testing."}
+par(mfrow=c(3,1), mar=c(2.4,3.8,.3,.4))
+for (site in 1:3) {
+  plot(Y[,site], type="h", col="#245773", xlab="Time", ylab=paste("Site",site))
+  abline(v=c(min(p$split$validation),min(p$split$test))-.5, lty=3)
+}
+```
 
-**Data in this report.** Profile **`r x$config$profile`**, with completed fits on `r nrow(unique(subset(x$jobs, status == "complete", select = c(scenario, replicate))))` condition–replicate panels. `r if (x$config$profile == "smoke") "The displayed values are from a short execution check." else "The paired comparisons below use the available matched replicates."`
+```{r distributions, fig.height=4.5, fig.cap="Count distributions and the fraction of observations equal to zero at each site."}
+par(mfrow=c(2,1), mar=c(3.5,4,.5,.5))
+boxplot(as.data.frame(Y), names=seq_len(ncol(Y)), xlab="Site", ylab="Count")
+plot(colMeans(Y==0), type="h", lwd=3, ylim=c(0,1), xlab="Site", ylab="Zero fraction")
+```
 
-`r if (any(x$jobs$scenario[x$jobs$status == "complete"] == "T100-error25-strong")) "The separately labeled T100-error25-strong sensitivity doubles the total neighbor coefficient from 0.30 to 0.60. The per-site own-lag coefficient stays at 0.20. Within each replicate, the two strengths use the same graph, map errors and count-generating random innovations. The 0%-to-50% contrast uses the baseline strength."`
+```{r map, fig.height=4.5, fig.cap="Directed links in the true and supplied maps. Each cell represents a source (column) and target (row)."}
+truth <- p$true_A != 0
+supplied <- p$graph$A != 0
+state <- truth + 2 * supplied
+par(mar=c(4,4,2,1))
+image(seq_len(ncol(Y)), seq_len(ncol(Y)), t(state), zlim=c(0,3),
+      col=c("white","#D55E00","#0072B2","#36454F"), xlab="Source", ylab="Target",
+      main=sprintf("%.1f%% of true links displaced",100*p$graph_error))
+legend("top", inset=c(0,-.12), xpd=NA, horiz=TRUE, bty="n", cex=.8,
+       legend=c("Removed","Inserted","Retained"), fill=c("#D55E00","#0072B2","#36454F"))
+```
 
-```{r shared-panels, echo=FALSE}
+```{r results}
+if (!has_results) {
+  cat("Fit diagnostics, neighbor recovery and forecast comparisons will appear as fits finish.")
+  knitr::knit_exit()
+}
+```
+
+```{r fitted-panels}
+x <- read_experiment(params$results, "01-graph-error")
+graph <- study1_graph_error(x$scores, x$jobs)
+neighbors <- study1_neighbor_tables(x$scores, graph$panels)
 report_panels(x)
+```
+
+## Chain mixing
+
+GLS and its validation-selected sparse projection (GLSS) share one posterior fit. Within each completed fit, flags identify split R-hat above 1.01 or ESS below 400.
+
+```{r mixing}
+done <- subset(x$jobs, status=="complete" & method=="gls")
+diagnostics <- lapply(seq_len(nrow(done)), function(i) {
+  f <- file.path(params$results, done$scenario[i], sprintf("rep-%05d",done$replicate[i]), "gls","diagnostics.csv")
+  if (!file.exists(f)) return(NULL)
+  d <- read.csv(f)
+  data.frame(condition=done$scenario[i], replicate=done$replicate[i], parameter=d$ParameterType,
+             rhat=d$SplitRhat, ess=d$ESS)
+})
+d <- do.call(rbind, diagnostics)
+if (NROW(d)) {
+  print(knitr::kable(aggregate(cbind(rhat_flag=d$rhat>1.01, ess_flag=d$ess<400,
+    unavailable=!is.finite(d$rhat)|!is.finite(d$ess)), d[c("condition","parameter")],
+    sum, na.rm=TRUE), caption="Counts of flagged parameter diagnostics across available fits"))
+  boxplot(rhat ~ condition, d, ylab="Split R-hat")
+  abline(h=1.01,lty=2)
+} else cat("No completed GLS diagnostics available.")
 ```
 
 ## Recovery of incoming neighbors
@@ -110,39 +167,39 @@ if (nrow(sparse)) {
 
 ### Forecasts across methods and map errors
 
-The paired forecast contrast measures how admitting sources outside the map changes test Poisson deviance as the map deteriorates. Within each replicate, we subtract restricted GLS deviance from full GLS deviance at each target error, then subtract the 0% difference from the 50% difference. A negative change favors full GLS as graph error increases. Each training condition is summarized separately. A replicate contributes when all four scores are finite. The Monte Carlo standard error (MCSE) is the sample standard deviation of the replicate changes divided by the square root of the paired count.
+All methods forecast one step ahead at the same test origins. MAE and RMSE measure count error. Lower mean negative log predictive probability indicates higher probability assigned to the observed counts. Read mean interval width alongside coverage relative to 0.95. Point forecasts use plug-in Poisson distributions. GLS, GLSS and sa-PGSS use their predictive distributions.
 
-```{r primary-contrast, echo=FALSE}
-knitr::kable(graph$contrasts, digits = 3, row.names = FALSE,
-             col.names = c("Training condition (T)", "Paired replicates", "Mean change", "MCSE"))
-```
-
-The benchmark table gives each method's test deviance minus pooled PNAR deviance on the same panel. Negative differences favor the listed method.
-
-```{r benchmark-contrasts, echo=FALSE}
-primary_report(x, "pooled-pnar", "all", "deviance")
-```
-
-Each point shows full minus restricted GLS deviance against the fraction of true edges actually displaced on that panel. The horizontal line marks equal test deviance. Panels with an empty true graph have undefined displacement.
-
-```{r graph-error, echo=FALSE, fig.width=7, fig.height=3.4, fig.alt="Panel-level full minus restricted GLS test deviance against achieved edge displacement by training condition."}
-points_by_panel <- subset(graph$panels, is.finite(difference) & is.finite(graph_error))
-if (nrow(points_by_panel)) {
-  training <- sort(unique(points_by_panel$training))
-  limits <- extendrange(c(0, points_by_panel$difference))
-  graphics::par(mfrow = c(1L, length(training)), mar = c(4.1, 4, 2, .7))
-  for (t in training) {
-    z <- points_by_panel[points_by_panel$training == t, ]
-    strong <- z$scenario == "T100-error25-strong"
-    plot(100*z$graph_error, z$difference, pch = ifelse(strong, 17, 16),
-         col = ifelse(strong, "#A64721", grDevices::adjustcolor("#25566B", .65)),
-         xlim = c(0, max(50, 100*points_by_panel$graph_error)), ylim = limits,
-         main = paste0("T", t), xlab = "True edges displaced (%)", ylab = "Full minus restricted deviance")
-    abline(h = 0, lty = 2, col = "grey45")
-    if (any(strong)) legend("topright", c("Baseline", "Stronger signal"),
-                            pch = c(16, 17), col = c("#25566B", "#A64721"), bty = "n", cex = .75)
+```{r rolling-scores, results="asis"}
+metrics <- c("mae","rmse","coverage","mean_width","mean_neg_log_prob")
+z <- subset(x$scores, window=="all" & metric %in% metrics)
+z$method[z$method=="gls-dss"] <- "GLSS"
+if (nrow(z)) {
+  tab <- aggregate(z["value"],z[c("scenario","method","metric")],mean)
+  print(knitr::kable(reshape(tab,idvar=c("scenario","method"),timevar="metric",direction="wide"),
+    digits=3,row.names=FALSE,caption="Means across available replicate scores"))
+  for (metric in metrics) {
+    cat("\n\n#### ",metric," relative to pooled PNAR(1)\n\n",sep="")
+    print(primary_report(x,"pooled-pnar","all",metric))
+    cat("\n\n")
   }
-} else cat("No panel yet has both GLS forecasts and a defined displacement.")
+}
+```
+
+### Effect of supplying a corrupted map
+
+Each point is a replicate-paired increase in mean absolute error from the correct map to the 25% condition. Positive values indicate that map corruption increased forecast error. Methods using counts alone should give zero change on the paired data.
+
+```{r paired-map-error, fig.height=4.6}
+mae <- subset(z, metric=="mae")
+paired <- merge(subset(mae,scenario=="T100-error0"), subset(mae,scenario=="T100-error25"),
+                by=c("method","replicate"),suffixes=c(".correct",".corrupt"))
+if (nrow(paired)) {
+  paired$change <- paired$value.corrupt - paired$value.correct
+  par(mar=c(4,8,1,1))
+  stripchart(change ~ method, paired, method="stack", pch=16, las=1,
+             xlab="MAE at 25% displacement minus MAE on the correct map")
+  abline(v=0,lty=2)
+} else cat("Both map conditions must finish for a paired contrast.")
 ```
 
 ## Method completion
@@ -161,12 +218,12 @@ if (nrow(problems)) print(knitr::kable(problems[c("scenario", "replicate", "meth
 Generate all conditions once, then point both fitting arms to the same SSD directory. The full profile defaults to replicate IDs 1–50. The comparison collects both arms into this single study report.
 
 ```sh
-RESULTS="$PWD/GLS-paper/results/study1-fixed-lag"
+RESULTS="$PWD/GLS-paper/results/study1-100periods-200426"
 TOOLS=GLS-paper/tools
-Rscript "$TOOLS/study1-gls.R" --action=data --profile=full --output="$RESULTS"
-Rscript "$TOOLS/study1-gls.R" --action=run --profile=full --output="$RESULTS"
-Rscript "$TOOLS/study1-competitors.R" --action=run --profile=full --output="$RESULTS"
-Rscript "$TOOLS/study1-gls.R" --action=report --profile=full --output="$RESULTS"
+Rscript "$TOOLS/study1-gls.R" --action=data --profile=full --seed=200426 --output="$RESULTS"
+Rscript "$TOOLS/study1-gls.R" --action=run --profile=full --seed=200426 --output="$RESULTS"
+Rscript "$TOOLS/study1-competitors.R" --action=run --profile=full --seed=200426 --output="$RESULTS"
+Rscript "$TOOLS/study1-gls.R" --action=report --profile=full --seed=200426 --output="$RESULTS"
 ```
 
 To check a single panel, use a separate output root, select `--profile=smoke` throughout and pass `--scenario=T100-error25` to generation and both fitting arms. Each method records the input checksum in `jobs.csv`. The collector writes per-panel metrics in `comparison.csv` and matched differences in `paired-replicates.csv`.

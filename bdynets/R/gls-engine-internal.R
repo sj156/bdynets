@@ -43,7 +43,8 @@ rmvn_precision <- function(P, rhs) {
 
 .gls_weighted_precision <- function(Z, weights, prior_precision) {
     # A symmetric rank-k product uses only one weighted design matrix.
-    P <- crossprod(Z * sqrt(weights))
+    weighted <- Z * sqrt(weights)
+    P <- gls_serial_gram_cpp(weighted)
     diag(P) <- diag(P) + prior_precision
     P
 }
@@ -891,24 +892,14 @@ convergence_summary <- function(diagnostics, cfg = CFG) {
 }
 
 nnlasso_path <- function(G, cvec, lambdas) {
-    p <- length(cvec)
-    d <- numeric(p)
-    out <- matrix(0, p, length(lambdas))
-    dg <- pmax(diag(G), 1e-12)
-    for (li in seq_along(lambdas)) {
-        for (it in seq_len(2000L)) {
-            old <- d
-            for (j in seq_len(p)) d[j] <- max(0, (cvec[j] - (sum(G[j, ] * d) - G[j, j] * d[j]) - lambdas[li]/2)/dg[j])
-            if (max(abs(d - old)) < 1e-08 * (1 + max(abs(old)))) 
-                break
-        }
-        out[, li] <- d
-    }
-    out
+    gls_nnlasso_path_cpp(G, cvec, lambdas, 1e-8, 2000L, TRUE)
 }
 
 validation_gls_loss <- function(fit, X, WX, time_covariate, season_covariate, Y, rows, d, draw_ids, seed, cfg = CFG, criterion = "mean_neg_log_prob") {
-    H <- length(rows)
+    Xseq <- X[rows, , drop = FALSE]
+    rn <- vapply(rows, function(tt)
+        r_nb_from_previous(Y[max(1L, tt - 1L), ], cfg), numeric(1L))
+    evolution <- stored_evolution(fit)
     k <- ncol(X)
     r <- ncol(fit$final_beta)
     lambda <- array(NA_real_, c(length(rows), k, length(draw_ids)))
@@ -919,14 +910,20 @@ validation_gls_loss <- function(fit, X, WX, time_covariate, season_covariate, Y,
         beta <- as.numeric(fit$final_beta[s, ])
         ref <- stored_reference(fit, s)
         L <- matrix(fit$L[s, , , drop = TRUE], nrow = nrow(fit$pairs), ncol = r)
+        discount <- stored_discount(fit, s)
+        static <- static_network(Xseq, fit$pairs, if (is.null(fit$B)) NULL else fit$B[s, ], d)
+        loadings <- if (is.null(d)) L else L * d
+        design <- array(0, c(length(rows), k, r))
+        for (j in seq_len(r))
+            design[, , j] <- Xseq %*% pair_coefficient_matrix(loadings[, j], fit$pairs, k)
         for (h in seq_along(rows)) {
             tt <- rows[h]
-            Ht <- factor_design_one_time(X[tt, ], fit$pairs, L, k, d)
+            Ht <- matrix(design[h, , ], k, r)
             baseline <- alpha + fit$trend_coef[s, 1L] * time_covariate[tt] + fit$season_coef[s, 1L] * season_covariate[tt] + 
                 fit$self_coef[s, ] * X[tt, ] + fit$w_coef[s, ] * WX[tt, ]
-            baseline <- baseline + as.numeric(static_network(X[tt, , drop = FALSE], fit$pairs, if (is.null(fit$B)) NULL else fit$B[s, ], d))
-            step <- forecast_factor_step(beta, ref, stored_discount(fit, s), stored_evolution(fit), Ht, baseline,
-                Y[tt, ], r_nb_from_previous(Y[max(1L, tt - 1L), ], cfg),
+            baseline <- baseline + static[h, ]
+            step <- forecast_factor_step(beta, ref, discount, evolution, Ht, baseline,
+                Y[tt, ], rn[h],
                 reference_backend = cfg$reference_backend)
             eta <- step$eta
             beta <- step$beta; ref <- step$ref

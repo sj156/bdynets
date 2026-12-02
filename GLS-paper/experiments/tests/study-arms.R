@@ -4,6 +4,7 @@ script <- sub("^--file=","",grep("^--file=",commandArgs(FALSE),value=TRUE))
 if (!file.exists(script)) script <- gsub("~+~"," ",script,fixed=TRUE)
 src <- dirname(dirname(normalizePath(script)))
 source(file.path(src,"designs.R"))
+source(file.path(src,"methods.R"))
 source(file.path(src,"workflow.R"))
 source(file.path(src,"study.R"))
 
@@ -33,7 +34,8 @@ check_study_arms <- function() {
             inherits(try(study_replicates("51","full"),silent=TRUE),"try-error"),
             inherits(try(study_replicates("1:2,2","full"),silent=TRUE),"try-error"))
   graph_error <- experiment_catalog[["01-graph-error"]]
-  stopifnot(identical(head(graph_error$methods, 4L), c("pooled-pnar","gls-restricted","gls","gls-flat")),
+  stopifnot(identical(graph_error$arms$gls, "gls"),
+            identical(graph_error$scenarios, c("T100-error0","T100-error25")),
             identical(graph_error$arms$competitors, c("pooled-pnar","pnar1","pnar2","poisson-lasso",
                                                      "sa-pgss","stgcn","graph-wavenet")))
   stopifnot(identical(experiment_catalog[[2L]]$arms$competitors, graph_error$arms$competitors),
@@ -54,7 +56,7 @@ check_study_arms <- function() {
       plan <- cli(entry,profile=NULL,output=plan_root)
       stopifnot(any(grepl("49, 50",plan)),any(grepl("Method jobs: ",plan)),
                 !file.exists(plan_root))
-      if (entry == competitor) stopifnot(paste("Method jobs:", c(2100L,2100L,600L)[i]) %in% plan)
+      if (entry == competitor) stopifnot(paste("Method jobs:", c(700L,2100L,600L)[i]) %in% plan)
       subset_plan <- cli(entry,"--action=plan",scenario,"--replicate=1,3",output=NULL)
       stopifnot(any(subset_plan == "Replicate IDs: 1, 3"), any(subset_plan == "Shared panels: 2"))
     }
