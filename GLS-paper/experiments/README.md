@@ -7,6 +7,15 @@
 | 3. Upstream surges | [Compare forecasts after surge onset](../study3-README.md) |
 | 4. Sign reversal | [Separate GLS and competitors R drivers](../study4-README.md) |
 
+## Study 1 example
+
+1. Generate the paired panels.
+2. Plan the GLS and competitor arms.
+3. Run each arm on the shared panels.
+4. Render the joint report. The same command previews the EDA immediately after generation.
+
+The [Study 1 commands](../study1-README.md#run-study-1) give the task, directories, and cores explicitly. The [experiment setup](../setup-experiment.r) supplies the default profile and seed.
+
 ## Study 2 — the two manuscript subsections
 
 Study 2 uses separate native R entry points for GLS and competitors, shared
