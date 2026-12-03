@@ -23,7 +23,7 @@ poisson_lasso <- function(panel, X, smoke) {
 forecast_metrics <- function(panel, fc) {
   rows <- panel$split$test
   if (isTRUE(panel$design_version %in% c("variable-neighbors-lag1-v1",
-                                      "variable-neighbors-lag1-100-periods-v2"))) {
+                                      "signed-parents-count80-50-periods-v1", "variable-neighbors-lag1-100-periods-v2"))) {
     observed <- panel$Y[rows, , drop = FALSE]
     if (is.null(fc$lower) && is.null(fc$upper) && is.null(fc$logprob))
       fc <- bdynets::poisson_count_forecast(observed, fc$mean)

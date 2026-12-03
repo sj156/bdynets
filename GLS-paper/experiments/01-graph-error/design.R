@@ -1,37 +1,31 @@
 # Graph error with a common one-step lag and site-specific numbers of true parents.
-study1_design_version <- "variable-neighbors-lag1-100-periods-v2"
+study1_design_version <- "signed-parents-count80-50-periods-v1"
 
 study1_lag1_panel <- function(scenario, profile, seed) {
   fields <- strsplit(scenario, "-", fixed = TRUE)[[1L]]
-  stopifnot(fields[1L] == "T100")
+  stopifnot(fields[1L] == "T50")
   fraction <- as.integer(sub("^error", "", fields[2L])) / 100
   k <- if (profile == "smoke") 10L else 20L
-  sizes <- c(40L, 10L, 50L)
+  sizes <- c(24L, 6L, 20L)
   split <- panel_split(sizes)
   site <- seq_len(k)
   set.seed(seed)
-  blocks <- sample.int(5L, k, replace = TRUE)
-  probability <- ifelse(outer(blocks, blocks, "=="), k^(-0.3), 1/k)
-  # Require the realized indegrees to vary before drawing any count outcomes.
-  repeat {
-    A <- matrix(as.numeric(runif(k*k) < probability), k)
-    diag(A) <- 0
-    degree <- rowSums(A)
-    if (length(unique(degree)) > 1L) break
+  upstream <- seq_len(k / 2L)
+  A <- signed <- matrix(0, k, k)
+  for (target in setdiff(site, upstream)) {
+    parents <- sample(upstream, 2L)
+    A[target, parents] <- 1
+    signed[target, parents] <- c(1, -1)
   }
-  truth <- network_graph(A)
-  # Rows index targets. A site with d parents receives coefficient 0.30/d
-  # from each parent at the preceding time step. Isolates use only their own lag.
-  W <- truth$W
-  B <- 0.2*diag(k) + 0.3*W
-  site_truth <- data.frame(site = site, block = blocks, true_degree = degree)
+  B <- 0.2 * diag(k) + 0.75 * signed
+  site_truth <- data.frame(site = site, true_degree = rowSums(A))
   chol_R <- chol(0.5 ^ abs(outer(site, site, "-")))
   n <- sum(sizes)
   burn <- 100L
   Y <- mu <- matrix(0, n + burn, k)
-  lag1 <- rep(1, k)
+  lag1 <- rep(80, k)
   for (t in seq_len(nrow(Y))) {
-    mu[t, ] <- exp(0.2 + B %*% log1p(lag1))
+    mu[t, ] <- exp(log(80) + B %*% (log1p(lag1) - log(81)))
     lag1 <- Y[t, ] <- copula_poisson(mu[t, ], chol_R)
   }
   keep <- burn + seq_len(n)
@@ -39,7 +33,7 @@ study1_lag1_panel <- function(scenario, profile, seed) {
   supplied <- swap_graph(A, fraction)
   list(Y = Y[keep, ], lambda = mu[keep, ], pre_history = Y[c(burn-1L, burn), ],
        graph = network_graph(supplied), covariates = matrix(0, n, 0L), split = split,
-       base = B, modulation = 0*W, factor = numeric(n),
+       base = B, modulation = 0*A, factor = numeric(n),
        generating_scale = rep(1, k), true_A = A, site_truth = site_truth,
        graph_error = sum(A == 1 & supplied == 0) / sum(A), requested_error = fraction,
        design_version = study1_design_version)

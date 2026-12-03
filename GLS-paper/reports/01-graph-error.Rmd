@@ -18,8 +18,8 @@ panel_root <- Sys.getenv("BDYNETS_STUDY1_REPORT_PANELS", params$results)
 if (!file.exists(file.path(panel_root, "panels.csv")))
   panel_root <- file.path(dirname(params$results), "panels", "01-graph-error")
 manifest <- read.csv(file.path(panel_root, "panels.csv"))
-rows <- subset(manifest, scenario %in% c("T100-error25", "T100-error0"))
-rows <- rows[order(rows$replicate, rows$scenario != "T100-error25"), ]
+rows <- subset(manifest, scenario %in% c("T50-error25", "T50-error0"))
+rows <- rows[order(rows$replicate, rows$scenario != "T50-error25"), ]
 stopifnot(nrow(rows) > 0)
 example <- rows[1, ]
 panel_path <- file.path(panel_root, example$path)
@@ -191,7 +191,7 @@ Each point is a replicate-paired increase in mean absolute error from the correc
 
 ```{r paired-map-error, fig.height=4.6}
 mae <- subset(z, metric=="mae")
-paired <- merge(subset(mae,scenario=="T100-error0"), subset(mae,scenario=="T100-error25"),
+paired <- merge(subset(mae,scenario=="T50-error0"), subset(mae,scenario=="T50-error25"),
                 by=c("method","replicate"),suffixes=c(".correct",".corrupt"))
 if (nrow(paired)) {
   paired$change <- paired$value.corrupt - paired$value.correct
@@ -218,7 +218,7 @@ if (nrow(problems)) print(knitr::kable(problems[c("scenario", "replicate", "meth
 Generate all conditions once, then point both fitting arms to the same SSD directory. The full profile defaults to replicate IDs 1–50. The comparison collects both arms into this single study report.
 
 ```sh
-RESULTS="$PWD/GLS-paper/results/study1-100periods-200426"
+RESULTS="$PWD/GLS-paper/results/study1-signed80-200426"
 TOOLS=GLS-paper/tools
 Rscript "$TOOLS/study1-gls.R" --action=data --profile=full --seed=200426 --output="$RESULTS"
 Rscript "$TOOLS/study1-gls.R" --action=run --profile=full --seed=200426 --output="$RESULTS"
@@ -226,4 +226,4 @@ Rscript "$TOOLS/study1-competitors.R" --action=run --profile=full --seed=200426 
 Rscript "$TOOLS/study1-gls.R" --action=report --profile=full --seed=200426 --output="$RESULTS"
 ```
 
-To check a single panel, use a separate output root, select `--profile=smoke` throughout and pass `--scenario=T100-error25` to generation and both fitting arms. Each method records the input checksum in `jobs.csv`. The collector writes per-panel metrics in `comparison.csv` and matched differences in `paired-replicates.csv`.
+To check a single panel, use a separate output root, select `--profile=smoke` throughout and pass `--scenario=T50-error25` to generation and both fitting arms. Each method records the input checksum in `jobs.csv`. The collector writes per-panel metrics in `comparison.csv` and matched differences in `paired-replicates.csv`.

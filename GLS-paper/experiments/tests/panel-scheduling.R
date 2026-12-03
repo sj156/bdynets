@@ -50,7 +50,7 @@ check_scheduling <- function() {
     stopifnot(!dir.exists(parallel_output))
   }
 
-  selection <- c("--scenario=T100-error0,T100-error25", "--replicate=1:2")
+  selection <- c("--scenario=T50-error0,T50-error25", "--replicate=1:2")
   cli("gls", inputs, "--action=data", selection, root = direct)
   methods <- c(gls = "gls", competitors = "pooled-pnar")
   jobs <- function(output, method) {
@@ -61,7 +61,7 @@ check_scheduling <- function() {
     method <- methods[[arm]]
     reference_cap <- paste0("--cores=", if (arm == "gls") min(4L, detected) else 4L)
     run <- c("--action=run", paste0("--method=", method))
-    cli(arm, parallel_output, run, "--scenario=T100-error0", "--replicate=1", reference_cap, root = direct)
+    cli(arm, parallel_output, run, "--scenario=T50-error0", "--replicate=1", reference_cap, root = direct)
     completed <- jobs(parallel_output, method)
     stopifnot(length(completed) == 1L)
     completed_record <- tools::md5sum(completed)
@@ -100,7 +100,7 @@ check_scheduling <- function() {
       interrupted$status <- "running"
       saveRDS(interrupted, completed)
       unlink(file.path(fit_dir, c("fit.rds", "scored-posterior.rds")))
-      cli(arm, parallel_output, run, "--scenario=T100-error0", "--replicate=1", "--cores=12")
+      cli(arm, parallel_output, run, "--scenario=T50-error0", "--replicate=1", "--cores=12")
       resumed <- readRDS(completed)
       stopifnot(identical(resumed$status, "complete"), identical(resumed$scores, expected_scores),
                 identical(original_chunks, tools::md5sum(chunks)))

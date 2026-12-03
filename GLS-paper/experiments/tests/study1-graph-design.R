@@ -10,12 +10,12 @@ check_panel <- function(panel) {
   A <- panel$true_A
   degree <- rowSums(A)
   W <- A / pmax(1, degree)
-  slope <- if (is.null(panel$neighbor_slope)) 0.30 else panel$neighbor_slope
-  B <- diag(0.2, nrow(A)) + slope*W
-  stopifnot(identical(panel$design_version, "variable-neighbors-lag1-100-periods-v2"),
-            identical(panel$split$train, 1:40), identical(panel$split$validation, 41:50),
-            identical(panel$split$test, 51:100), nrow(panel$Y) == 100L,
-            length(unique(degree)) > 1L, identical(panel$site_truth$true_degree, degree),
+  slope <- if (is.null(panel$neighbor_slope)) 0.75 else panel$neighbor_slope
+  B <- diag(0.2, nrow(A)) + slope*sign(panel$base)*A
+  stopifnot(identical(panel$design_version, "signed-parents-count80-50-periods-v1"),
+            identical(panel$split$train, 1:24), identical(panel$split$validation, 25:30),
+            identical(panel$split$test, 31:50), nrow(panel$Y) == 50L,
+            all(degree == rep(c(0,2), each=nrow(A)/2)), all(rowSums(sign(panel$base)*A)==0), identical(panel$site_truth$true_degree, degree),
             is.null(panel$base_lag2), is.null(panel$site_truth$true_lag_order),
             !any(c("lag1-sites", "lag2-sites") %in% names(panel$windows)),
             identical(nrow(panel$pre_history), 2L), isTRUE(all.equal(panel$base, B)),
@@ -23,38 +23,38 @@ check_panel <- function(panel) {
             identical(panel$graph_error, sum(A == 1 & panel$graph$A == 0) / sum(A)))
   observed <- rbind(panel$pre_history, panel$Y)
   rows <- seq_len(nrow(panel$Y))
-  log_intensity <- 0.2 + log1p(observed[rows + 1L, ]) %*% t(B)
+  log_intensity <- log(80) + (log1p(observed[rows + 1L, ]) - log(81)) %*% t(B)
   stopifnot(max(abs(log_intensity - log(panel$lambda))) < 1e-12)
 }
 {
   panels <- lapply(c("error0", "error25"), function(error)
-    generate(paste("T100", error, sep="-"), "smoke", 200829L))
+    generate(paste("T50", error, sep="-"), "smoke", 200829L))
   lapply(panels, check_panel)
   invariant <- c("Y", "lambda", "true_A", "pre_history", "split", "base", "site_truth")
   stopifnot(all(vapply(panels, function(panel) identical(panel[invariant], panels[[1L]][invariant]), logical(1))),
             identical(panels[[1L]]$graph_error, 0), panels[[2L]]$graph_error > 0)
 }
-check_panel(generate("T100-error25", "pilot", 200830L))
+check_panel(generate("T50-error25", "pilot", 200830L))
 
-strong_name <- "T100-error25-strong"
+strong_name <- "T50-error25-strong"
 spec <- experiment_catalog[["01-graph-error"]]
 stopifnot(length(study_scenarios(spec, "all")) == 2L,
           !strong_name %in% study_scenarios(spec, "all"),
           strong_name %in% study_scenarios(spec),
-          identical(study_scenarios(spec, paste("T100-error25", strong_name, sep = ",")),
-                    c("T100-error25", strong_name)))
+          identical(study_scenarios(spec, paste("T50-error25", strong_name, sep = ",")),
+                    c("T50-error25", strong_name)))
 for (seed in c(800200829L, 800201040L, 1400000000L)) {
-  baseline <- generate("T100-error25", "full", seed)
-  frozen <- study1_lag1_panel("T100-error25", "full", seed)
+  baseline <- generate("T50-error25", "full", seed)
+  frozen <- study1_lag1_panel("T50-error25", "full", seed)
   stopifnot(identical(serialize(baseline, NULL), serialize(frozen, NULL)))
   # Using the original slope in the paired replay reproduces every count
   # and intensity, including the initial history of the recorded panel.
-  replay <- study1_paired_signal_panel("full", seed, 0.30)
+  replay <- study1_paired_signal_panel("full", seed, 0.75)
   stopifnot(identical(serialize(replay[names(frozen)], NULL), serialize(frozen, NULL)))
   strong <- generate(strong_name, "full", seed)
   paired <- c("true_A", "graph", "graph_error", "site_truth", "split")
   check_panel(strong)
-  stopifnot(identical(strong$scenario, strong_name), identical(strong$neighbor_slope, 0.60),
+  stopifnot(identical(strong$scenario, strong_name), identical(strong$neighbor_slope, 1.50),
             identical(strong[paired], baseline[paired]), !identical(strong$Y, baseline$Y),
             !identical(strong$lambda, baseline$lambda), !identical(strong$pre_history, baseline$pre_history),
             identical(strong, generate(strong_name, "full", seed)))
@@ -63,7 +63,7 @@ for (seed in c(800200829L, 800201040L, 1400000000L)) {
 # Each strength is a separate condition. The confirmatory 0%-to-50% contrast
 # uses just the baseline. A completed stronger panel must not change it.
 source(file.path(dirname(shared), "reports", "study1-graph-error.R"))
-scenarios <- c("T100-error0", "T100-error50", strong_name)
+scenarios <- c("T50-error0", "T50-error50", strong_name)
 jobs <- expand.grid(scenario = scenarios, method = c("gls", "gls-restricted"),
                     stringsAsFactors = FALSE)
 jobs$replicate <- jobs$seed <- 1L

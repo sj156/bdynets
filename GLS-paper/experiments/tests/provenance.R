@@ -20,7 +20,7 @@ test <- function() {
   output <- file.path(tmp,"model output")
   cli <- function(action,rep=1L,success=TRUE) {
     shell_args <- c(file.path(src,case,paste0(action,".R")),paste0("--output=",output),
-      "--scenario=T100-error0","--profile=smoke","--method=pooled-pnar",paste0("--replicate=",rep))
+      "--scenario=T50-error0","--profile=smoke","--method=pooled-pnar",paste0("--replicate=",rep))
     result <- suppressWarnings(system2(file.path(R.home("bin"),"Rscript"),
       vapply(shell_args,shQuote,character(1)),stdout=TRUE,stderr=TRUE))
     stopifnot(identical(is.null(attr(result,"status")),success))
@@ -39,7 +39,7 @@ test <- function() {
   # must not enter a paired estimate of a different scientific implementation.
   cli("generate",3L); cli("fit",3L)
   stopifnot(any(grepl("Incompatible saved method versions",cli("compare",success=FALSE))))
-  new_case <- file.path(root,"T100-error0","rep-00003")
+  new_case <- file.path(root,"T50-error0","rep-00003")
   unlink(new_case,recursive=TRUE)
   config_path <- file.path(root,"config.rds")
   original <- readRDS(config_path)
@@ -48,7 +48,7 @@ test <- function() {
   saveRDS(changed,config_path)
   stopifnot(any(grepl("different generator code, R runtime",cli("generate",success=FALSE))))
   saveRDS(original,config_path)
-  job_path <- file.path(root,"T100-error0","rep-00001","pooled-pnar","job.rds")
+  job_path <- file.path(root,"T50-error0","rep-00001","pooled-pnar","job.rds")
   job <- readRDS(job_path)
   job$scores$value[1] <- job$scores$value[1]+1
   saveRDS(job,job_path)

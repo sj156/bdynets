@@ -29,8 +29,8 @@ study1_predictive_sparsification <- function(scores) {
 study1_graph_error <- function(scores, jobs) {
   key <- c("scenario", "replicate")
   panels <- unique(jobs[key])
-  panels$strength <- ifelse(panels$scenario == "T100-error25-strong", "strong", "baseline")
-  conditions <- ifelse(panels$strength == "strong", "T100-error25", panels$scenario)
+  panels$strength <- ifelse(grepl("-strong$", panels$scenario), "strong", "baseline")
+  conditions <- sub("-strong$", "", panels$scenario)
   fields <- strcapture("^T([0-9]+)-error([0-9]+)$", conditions,
                        data.frame(training = integer(), target = integer()))
   stopifnot(!anyNA(fields))
