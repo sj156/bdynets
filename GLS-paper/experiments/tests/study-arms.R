@@ -35,13 +35,13 @@ check_study_arms <- function() {
             inherits(try(study_replicates("1:2,2","full"),silent=TRUE),"try-error"))
   graph_error <- experiment_catalog[["01-graph-error"]]
   stopifnot(identical(graph_error$arms$gls, "gls"),
-            identical(graph_error$scenarios, c("T100-error0","T100-error25")),
+            identical(graph_error$scenarios, c("T50-error0","T50-error25")),
             identical(graph_error$arms$competitors, c("pooled-pnar","pnar1","pnar2","poisson-lasso",
                                                      "sa-pgss","stgcn","graph-wavenet")))
   stopifnot(identical(experiment_catalog[[2L]]$arms$competitors, graph_error$arms$competitors),
             identical(head(experiment_catalog[[2L]]$methods, 4L), c("poisson-lasso","gls-static","gls","gls-flat")),
             identical(experiment_catalog[[3L]]$methods, c("gls-own","gls","pnar","sa-pgss","graph-wavenet")))
-  cases <- c("T100-error0","mixed-dynamic","local-on-transmit-on")
+  cases <- c("T50-error0","mixed-dynamic","local-on-transmit-on")
   competitors <- c("pooled-pnar","poisson-lasso","pnar")
   for (i in c(1L, 3L)) {
     data_parent <- tmp
@@ -52,7 +52,7 @@ check_study_arms <- function() {
     gls <- file.path("..","tools",paste0("study",i,"-gls.R"))
     competitor <- file.path("..","tools",paste0("study",i,"-competitors.R"))
     for (entry in c(gls,competitor)) {
-      plan_root <- file.path(tmp,"no-such-output")
+      plan_root <- file.path(tmp,paste0("plan-",i,"-",basename(entry)))
       plan <- cli(entry,profile=NULL,output=plan_root)
       stopifnot(any(grepl("49, 50",plan)),any(grepl("Method jobs: ",plan)),
                 file.exists(plan_root) == (i == 1L))

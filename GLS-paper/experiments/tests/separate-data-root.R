@@ -24,7 +24,7 @@ check_separate_roots <- function() {
       stop("Expected ",error,"\n",paste(log,collapse="\n"))
     TRUE
   }
-  scenario <- "--scenario=T100-error0"
+  scenario <- "--scenario=T50-error0"
   cli("gls","data",scenario)
   stopifnot(file.exists(file.path(dataset,"panels.csv")),!file.exists(output))
   files <- list.files(frozen,recursive=TRUE,full.names=TRUE,all.files=TRUE)
@@ -46,7 +46,7 @@ check_separate_roots <- function() {
             !length(list.files(output,"^panel(-info)?[.]rds$",recursive=TRUE)))
   cli("gls","run",scenario,"--seed=1",error="seed differs from the shared dataset")
   Sys.chmod(dirs,"0755"); Sys.chmod(files,"0644")
-  dir <- file.path(dataset,"T100-error0","rep-00001")
+  dir <- file.path(dataset,"T50-error0","rep-00001")
   path <- file.path(dir,"panel.rds")
   info_path <- file.path(dir,"panel-info.rds")
   p <- readRDS(path)

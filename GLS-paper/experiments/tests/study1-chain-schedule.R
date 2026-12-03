@@ -5,7 +5,7 @@ for (file in c("designs.R", "methods.R", "workflow.R")) source(file.path(shared,
 check_schedule <- function() {
   case <- "01-graph-error"
   spec <- experiment_catalog[[case]]
-  panel <- spec$generator("T100-error0", "smoke", 12345L)
+  panel <- spec$generator("T50-error0", "smoke", 12345L)
   root <- tempfile("study1-schedules-")
   on.exit(unlink(root, recursive = TRUE))
   signature <- study1_discount_identity(shared, spec, list(), "study.R")
@@ -13,7 +13,7 @@ check_schedule <- function() {
   for (profile in c("smoke", "pilot", "full")) {
     expected <- if (profile == "smoke") c(4L, 16L, 8L, 1L) else c(4L, 17000L, 2000L, 1L)
     for (method in spec$arms$gls) {
-      out <- file.path(root, case, "T100-error0", "rep-00001", method)
+      out <- file.path(root, case, "T50-error0", "rep-00001", method)
       dir.create(out, recursive = TRUE, showWarnings = FALSE)
       id <- signature(method, profile, 123L, list(), out)
       old <- previous(method, profile, 123L, list(), out)

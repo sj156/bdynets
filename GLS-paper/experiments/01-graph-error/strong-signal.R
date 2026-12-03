@@ -30,18 +30,18 @@ study1_paired_signal_panel <- function(profile, seed, neighbor_slope) {
   }
   baseline_generator <- study1_lag1_panel
   environment(baseline_generator) <- environment()
-  panel <- baseline_generator("T100-error25", profile, seed)
+  panel <- baseline_generator("T50-error25", profile, seed)
 
   k <- ncol(panel$Y)
-  B <- 0.2 * diag(k) + neighbor_slope * (panel$true_A / pmax(1, rowSums(panel$true_A)))
+  B <- 0.2 * diag(k) + neighbor_slope * sign(panel$base - 0.2 * diag(k))
   chol_R <- chol(0.5 ^ abs(outer(seq_len(k), seq_len(k), "-")))
   Y <- mu <- matrix(0, length(waiting), k)
-  previous <- rep(1, k)
+  previous <- rep(80, k)
   # Extra arrivals in the strong trajectory come from a dedicated stream.
   # They cannot consume an innovation assigned to a later baseline time bin.
   set.seed((as.double(seed) + 1e9) %% .Machine$integer.max)
   for (t in seq_along(waiting)) {
-    mu[t, ] <- exp(0.2 + B %*% log1p(previous))
+    mu[t, ] <- exp(log(80) + B %*% (log1p(previous) - log(81)))
     bin <- waiting[[t]]
     event <- 0L
     previous <- Y[t, ] <- study1_clock_count(mu[t, ], function() {
@@ -59,10 +59,10 @@ study1_paired_signal_panel <- function(profile, seed, neighbor_slope) {
 }
 
 experiment_catalog[["01-graph-error"]]$optional_sources <-
-  list(`T100-error25-strong` = "01-graph-error/strong-signal.R")
+  list(`T50-error25-strong` = "01-graph-error/strong-signal.R")
 experiment_catalog[["01-graph-error"]]$generator <- function(scenario, profile, seed) {
-  if (identical(scenario, "T100-error25-strong")) {
-    panel <- study1_paired_signal_panel(profile, seed, neighbor_slope = 0.60)
+  if (identical(scenario, "T50-error25-strong")) {
+    panel <- study1_paired_signal_panel(profile, seed, neighbor_slope = 1.50)
     panel$scenario <- scenario
     return(panel)
   }

@@ -1,6 +1,6 @@
 experiment_catalog <- list(
   `01-graph-error`=list(generator=graph_error_panel,ref="pooled-pnar",
-    scenarios=c("T100-error0", "T100-error25"),
+    scenarios=c("T50-error0", "T50-error25"),
     arms=list(competitors="pooled-pnar", gls="gls")),
   `02-sparse-grid`=list(generator=sparse_grid_panel,ref="poisson-lasso",
     scenarios=c("seasonal-null","local-static","local-dynamic","mixed-static",
