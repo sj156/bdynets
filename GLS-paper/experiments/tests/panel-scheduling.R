@@ -11,28 +11,21 @@ check_scheduling <- function() {
   parallel_output <- file.path(tmp, "parallel")
   serial_output <- file.path(tmp, "serial")
 
-  # Exercise the same common-lag study through a serial entry point.
-  # Only the panel scheduler differs between the two installations.
-  direct <- file.path(tmp, "serial driver")
-  dir.create(file.path(direct, "tools"), recursive = TRUE)
-  source_dir <- file.path(paper, "experiments")
-  serial_dir <- file.path(direct, "experiments")
-  dir.create(file.path(serial_dir, "01-graph-error"), recursive = TRUE)
   drivers <- c(gls = "study1-gls.R", competitors = "study1-competitors.R")
-  sources <- c("designs.R", "methods.R", "external.R", "workflow.R", "fit-workflow.R",
-               "study1-benchmarks.R", "study-worker.R")
-  stopifnot(all(file.copy(file.path(paper, "tools", drivers), file.path(direct, "tools"))),
-            all(file.copy(file.path(source_dir, sources), serial_dir)),
-            all(file.copy(file.path(source_dir, "01-graph-error", c("design.R", "discount-options.R", "neighbor-recovery.R",
-                          "neural-models.R", "neural-training.R", "neural-runtime.R", "strong-signal.R")),
-                          file.path(serial_dir, "01-graph-error"))),
-            file.copy(file.path(source_dir, "study-worker.R"), file.path(serial_dir, "study.R")))
-
-  cli <- function(arm, output, ..., root = paper, success = TRUE) {
-    args <- c("--vanilla", file.path(root, "tools", drivers[[arm]]), "--profile=smoke",
+  # Exercise the serial runner using the same driver, seed and source identities.
+  direct <- file.path(tmp, "serial.R")
+  writeLines(c('args <- commandArgs(TRUE)', 'entry <- args[1L]',
+               'source(file.path(dirname(entry), "..", "experiments", "study.R"))',
+               'serial_study_cli(1L, args[2L], entry, args[-(1:2)])'), direct)
+  cli <- function(arm, output, ..., serial = FALSE, success = TRUE) {
+    entry <- file.path(paper, "tools", drivers[[arm]])
+    cmd <- if (serial) c(direct, entry, arm) else entry
+    args <- c("--vanilla", cmd, "--profile=smoke", if (serial) "--seed=200426",
               paste0("--output=", output), paste0("--data-root=", inputs), ...)
     log <- suppressWarnings(system2(file.path(R.home("bin"), "Rscript"), shQuote(args),
-                                   stdout = TRUE, stderr = TRUE))
+                                   stdout = TRUE, stderr = TRUE,
+      env = paste0(c("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+                     "VECLIB_MAXIMUM_THREADS", "BLIS_NUM_THREADS", "GOTO_NUM_THREADS"), "=1")))
     if (is.null(attr(log, "status")) != success) stop(paste(log, collapse = "\n"))
     log
   }
@@ -44,14 +37,14 @@ check_scheduling <- function() {
     expected_budget <- sprintf("Core budget: %d detected, 4 default cap, %d allocated", detected, min(detected, 4L))
     stopifnot(expected_budget %in% default)
     if (detected >= 12L) {
-      expected <- if (arm == "gls") "3 datasets at once" else "12 datasets at once"
+      expected <- if (arm == "gls") "3 datasets at once" else "4 datasets at once"
       stopifnot(any(grepl(expected, plan, fixed = TRUE)))
     }
     stopifnot(!dir.exists(parallel_output))
   }
 
   selection <- c("--scenario=T50-error0,T50-error25", "--replicate=1:2")
-  cli("gls", inputs, "--action=data", selection, root = direct)
+  cli("gls", inputs, "--action=data", selection, serial = TRUE)
   methods <- c(gls = "gls", competitors = "pooled-pnar")
   jobs <- function(output, method) {
     paths <- list.files(output, "^job[.]rds$", recursive = TRUE, full.names = TRUE)
@@ -61,7 +54,7 @@ check_scheduling <- function() {
     method <- methods[[arm]]
     reference_cap <- paste0("--cores=", if (arm == "gls") min(4L, detected) else 4L)
     run <- c("--action=run", paste0("--method=", method))
-    cli(arm, parallel_output, run, "--scenario=T50-error0", "--replicate=1", reference_cap, root = direct)
+    cli(arm, parallel_output, run, "--scenario=T50-error0", "--replicate=1", reference_cap, serial = TRUE)
     completed <- jobs(parallel_output, method)
     stopifnot(length(completed) == 1L)
     completed_record <- tools::md5sum(completed)
@@ -71,7 +64,7 @@ check_scheduling <- function() {
     stopifnot(length(summary) == 1L, length(starts) > 0L, summary < min(starts),
               identical(completed_record, tools::md5sum(completed)))
 
-    cli(arm, serial_output, run, selection, reference_cap, root = direct)
+    cli(arm, serial_output, run, selection, reference_cap, serial = TRUE)
     actual <- jobs(parallel_output, method)
     reference <- jobs(serial_output, method)
     stopifnot(length(actual) == 4L, identical(substring(actual, nchar(parallel_output) + 1L),

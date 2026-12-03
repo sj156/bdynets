@@ -66,10 +66,30 @@ schedule_panels <- function(shared, study, arm, entry, action, args) {
   absolute <- function(path) grepl("^(/|[A-Za-z]:[/\\\\])", path)
   if (!absolute(output) || !absolute(data)) stop("--output and --data-root must be absolute")
   panel_dirs <- file.path(case, panels$scenario, sprintf("rep-%05d", panels$replicate))
+  inputs <- file.path(data, panel_dirs)
+  panel_files <- file.path(inputs, "panel.rds")
+  info_files <- file.path(inputs, "panel-info.rds")
   if (study == 1L && !generating) {
-    # The shared data action checks existing identities and generates missing panels.
-    data_flags <- flags[grepl("^--(profile|seed|replicate|scenario)=", flags)]
-    serial_study_cli(study, arm, entry, c("--action=data", data_flags, paste0("--output=", data)))
+    case_dir <- file.path(data, case)
+    if (!all(file.exists(c(panel_files, info_files, file.path(case_dir, "panels.csv"))))) {
+      data_flags <- flags[grepl("^--(profile|seed|replicate|scenario)=", flags)]
+      serial_study_cli(study, arm, entry, c("--action=data", data_flags, paste0("--output=", data)))
+    } else if (action == "plan") {
+      # Completed inputs can be mounted read-only. Fits perform these checks
+      # in the worker; a plan has no worker and verifies the selected inputs here.
+      config <- readRDS(file.path(case_dir, "config.rds"))
+      seed <- whole_number(get("seed", "200425"), 50000000)
+      if (!identical(config$case, case) || !identical(config$seed, seed) ||
+          !identical(config$profile, profile)) stop("Requested case, profile or seed differs from the shared dataset")
+      for (i in seq_len(nrow(panels))) {
+        scenario <- panels$scenario[i]
+        rep <- panels$replicate[i]
+        files <- spec$optional_sources[[scenario]]
+        check_panel_info(info_files[i], panel_files[i], case, scenario, rep,
+                         experiment_panel_seed(case, profile, rep, seed), profile,
+                         if (length(files)) experiment_source_digest(shared, files))
+      }
+    }
   }
   if (!generating) {
     saved <- unlist(lapply(methods, function(m) file.path(output, panel_dirs, m, "job.rds")), use.names = FALSE)
@@ -102,8 +122,7 @@ schedule_panels <- function(shared, study, arm, entry, action, args) {
       sep = "")
   flush.console()
   if (action == "plan") return(invisible(NULL))
-  inputs <- file.path(data, panel_dirs)
-  missing <- !file.exists(file.path(inputs, "panel.rds")) | !file.exists(file.path(inputs, "panel-info.rds"))
+  missing <- !file.exists(panel_files) | !file.exists(info_files)
   if (!generating && any(missing)) stop("Generate the shared panels first: ", inputs[which(missing)[1L]], call. = FALSE)
   if (!requireNamespace("processx", quietly = TRUE))
     stop("Run GLS-paper/setup_environment.R to install processx for scheduling.", call. = FALSE)

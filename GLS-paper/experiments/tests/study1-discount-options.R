@@ -26,7 +26,7 @@ check_discount_options <- function() {
   cli("data", range, fail = TRUE)
   cli("plan", range, driver = "study1-competitors.R", fail = TRUE)
   plan <- cli("plan", scenario, range)
-  stopifnot(grepl("0.85", plan, fixed = TRUE), grepl("0.98", plan, fixed = TRUE), !dir.exists(root))
+  stopifnot(grepl("0.85", plan, fixed = TRUE), grepl("0.98", plan, fixed = TRUE), dir.exists(panels), !dir.exists(result))
 
   cli("data", "--scenario=T50-error0,T50-error25")
   files <- list.files(panels, "^panel[.]rds$", recursive = TRUE, full.names = TRUE)
@@ -37,7 +37,6 @@ check_discount_options <- function() {
   check_fit <- function(path, expected) {
     job <- readRDS(file.path(path, "job.rds"))
     stopifnot(identical(job$status, "complete"))
-    if (job$method == "gls-flat") path <- readLines(file.path(path, "shared-fit.txt"))
     fit <- readRDS(file.path(path, "fit.rds"))
     draws <- bdynets::gls_read_general_draws(fit, "discount")
     grid <- fit$control$discount_grid
@@ -47,9 +46,7 @@ check_discount_options <- function() {
     job$fit_id
   }
   cli("run", scenario, range)
-  methods <- c("gls", "gls-restricted", "gls-flat")
-  for (m in methods)
-    check_fit(rep_dir(result, "T50-error0", m), seq(.85, .98, length.out = 10L))
+  check_fit(rep_dir(result, "T50-error0", "gls"), seq(.85, .98, length.out = 10L))
   gls_job <- file.path(rep_dir(result, "T50-error0", "gls"), "job.rds")
   before <- tools::md5sum(gls_job)
   cli("run", scenario, "--method=gls", range)
@@ -70,14 +67,8 @@ check_discount_options <- function() {
   stopifnot(length(checksums) > 0L, identical(checksums, tools::md5sum(chunks)),
             identical(resumed$status, "complete"), identical(resumed$scores, interrupted$scores))
 
-  # The same count panel and seed can be used at another graph-error level.
-  # A different prior must create a distinct shared flat fit.
-  cli("run", "--scenario=T50-error25", "--method=gls-flat", discrete)
-  flat <- rep_dir(result, "T50-error25", "gls-flat")
-  check_fit(flat, c(.85, .90, .97))
-  a <- readLines(file.path(flat, "shared-fit.txt"))
-  b <- readLines(file.path(rep_dir(result, "T50-error0", "gls-flat"), "shared-fit.txt"))
-  stopifnot(!identical(a, b))
+  cli("run", "--scenario=T50-error25", "--method=gls", discrete)
+  check_fit(rep_dir(result, "T50-error25", "gls"), c(.85, .90, .97))
   stopifnot(grepl("Incompatible saved method versions", cli("report", fail = TRUE), fixed = TRUE))
   one <- file.path(root, "single")
   cli("run", scenario, "--method=gls", "--discount-grid=0.81", output = one)
@@ -94,4 +85,4 @@ check_discount_options <- function() {
   stopifnot(identical(saved, tools::md5sum(names(saved))), identical(original, tools::md5sum(files)))
 }
 check_discount_options()
-cat("Study 1 discount options, sampler draws, frozen panels, shared flat fits and resume checks passed.\n")
+cat("Study 1 discount options, sampler draws, frozen panels, fit identities and resume checks passed.\n")

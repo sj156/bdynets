@@ -12,7 +12,7 @@ test <- function() {
   dir.create(src)
   case <- "01-graph-error"
   dir.create(file.path(src,case))
-  files <- c("designs.R","methods.R","workflow.R","fit-workflow.R","study1-benchmarks.R")
+  files <- c("designs.R","methods.R","workflow.R","fit-workflow.R","study3-benchmarks.R", "study1-benchmarks.R")
   stopifnot(all(file.copy(file.path(experiments,files),src)))
   wk <- c("generate.R","fit.R","compare.R","design.R","discount-options.R","neighbor-recovery.R",
           "neural-models.R","neural-training.R","neural-runtime.R","strong-signal.R")
