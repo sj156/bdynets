@@ -57,7 +57,41 @@ Across the seven forecasting methods, GLSS had the lowest pilot Poisson deviance
 
 The pilot forecast figure compares each method with full-edge GLS at the same test time. Points and bars give the median and interquartile range of 75 loss ratios. A ratio below one favors the comparison method. Each strength has its own axis range. [Pilot forecast figure](reference/pilot-001/figures/GLS-sign-reversal-forecasts.pdf) · [Time-level scores](reference/pilot-001/paper-evaluation/by-time.csv)
 
-## Redraw archived figures
+## Four-metric forecast report
+
+The four-metric forecast report uses count MAE, count RMSE, 90% predictive
+interval coverage and mean 90% interval width. Scores include all 2,250
+test counts in each panel, including zeros. GLS and GLSS use the 5th and
+95th quantiles of their posterior Poisson mixtures. sa-PGSS uses empirical
+count quantiles from its predictive particles. PNAR and Poisson lasso use
+their fitted Poisson distributions. Graph WaveNet contributes MAE and RMSE,
+with unavailable interval metrics left blank.
+
+To obtain this report from completed fits, set `OUT` to the directory
+containing `rep-001/` through `rep-050/` and run from the repository root.
+The last numeric argument controls concurrent panel replays. Each replay
+uses one CPU thread.
+
+~~~sh
+STUDY=GLS-paper/experiments/04-sign-reversal
+Rscript --vanilla "$STUDY/run_four_metrics.R" "$OUT" 1 50 8
+~~~
+
+The replay uses stored posterior draws, selected DSS decisions and sa-PGSS
+settings. It verifies agreement with the archived forecast means and
+sa-PGSS 95% intervals before reporting 90% intervals. Use the fitting
+package version and grid forecast scripts associated with the stored
+results. An optional fifth argument supplies that grid-script directory.
+Completed panel reports can be reused when the inputs and scoring code
+match.
+
+Outputs are written under `$OUT/four-metrics-90/`. The
+`summary/rep-001-050/` directory contains per-panel scores, means and
+standard deviations, an MAE/RMSE boxplot figure and a four-metric LaTeX table.
+The R entry point was also checked by replaying the first replicate with
+two workers.
+
+## Redraw archived pilot figures
 
 The archive retains its original single-panel scores and provenance.
 These commands use R and do not refit models:
