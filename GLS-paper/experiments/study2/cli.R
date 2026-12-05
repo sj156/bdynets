@@ -38,6 +38,18 @@ s2_options <- function(group, entry, args) {
   if (group == "gls") config$output <- file.path(config$output, criterion)
   config$gls_root <- file.path(config$gls_root, criterion)
   if (group == "report") config$output <- file.path(config$output, criterion)
+  config$study_root <- Sys.getenv("BDYNETS_FLAT_STUDY_ROOT")
+  if (nzchar(config$study_root)) {
+    suffix <- if (criterion == "mean_neg_log_prob") "" else paste0("-",gsub("_","-",criterion))
+    state <- file.path(config$study_root,"workers")
+    config$data_root <- file.path(state,"generation")
+    config$gls_root <- file.path(state,paste0("gls",suffix))
+    config$competitors_root <- file.path(state,"competitors")
+    reports <- file.path(config$study_root,"reports")
+    if (nzchar(suffix)) reports <- file.path(reports,gsub("_","-",criterion))
+    config$output <- if (group == "report" || config$action == "report") reports else
+      config[[paste0(group,"_root")]]
+  }
   for (path in config[c("output", "data_root", "gls_root", "competitors_root")])
     if (!grepl("^(/|[A-Za-z]:[/\\\\])", path)) stop("Use absolute output and data paths.")
   if (group != "competitors" && config$methods != "all") stop("--method is for the competitors script.")
@@ -59,4 +71,25 @@ s2_selected <- function(config, study) {
   methods <- s2_methods(config$group, study)
   if (config$methods == "all") methods else intersect(methods, strsplit(config$methods, ",", fixed = TRUE)[[1L]])
 }
-s2_folder <- function(root, rep, study) file.path(root, "rolling-half", sprintf("rep-%03d", rep), study)
+s2_folder <- function(root, rep, study) {
+  if (nzchar(Sys.getenv("BDYNETS_FLAT_STUDY_ROOT"))) return(file.path(root,sprintf("%s-rep-%03d",study,rep)))
+  file.path(root,"rolling-half",sprintf("rep-%03d",rep),study)
+}
+s2_flat <- function(config) length(config$study_root) == 1L && nzchar(config$study_root)
+s2_case_dir <- function(config,rep,id) {
+  condition <- if (startsWith(id,"signal_")) sprintf("signal-%03d",round(100*as.numeric(sub("signal_","",id)))) else
+    paste("paired",if(endsWith(id,"_q015")) "015" else "010",gsub("_","-",sub("_q015$","",id)),sep="-")
+  file.path(config$study_root,condition,sprintf("rep-%03d",rep))
+}
+s2_method_dir <- function(config,rep,folder,id,method,group=config$group) {
+  if (s2_flat(config)) {
+    if (group == "gls" && config$dss_loss != "mean_neg_log_prob") method <- paste(method,config$dss_loss,sep="-")
+    return(file.path(s2_case_dir(config,rep,id),gsub("_","-",method)))
+  }
+  if (group == "gls" && startsWith(id,"signal_")) return(file.path(folder,"gls"))
+  file.path(folder,if(group=="gls") "fits" else "benchmarks",id,method)
+}
+s2_input <- function(config,rep,folder,id) {
+  if (s2_flat(config)) file.path(s2_case_dir(config,rep,id),"data.rds") else
+    file.path(folder,"inputs",paste0(id,".rds"))
+}

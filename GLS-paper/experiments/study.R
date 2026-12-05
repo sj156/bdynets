@@ -28,3 +28,10 @@ study_arm_cli <- function(study, arm, entry, args) {
     schedule_panels(shared, study, arm, entry, action, args)
   }
 }
+
+source(file.path(dirname(study_file), "results-layout.R"), local = TRUE)
+study_scheduler <- study_arm_cli
+study_arm_cli <- function(study, arm, entry, args) {
+  if (!study %in% c(1L,3L)) return(study_scheduler(study, arm, entry, args))
+  study_entry(study, args, function(opts) study_scheduler(study, arm, entry, opts))
+}

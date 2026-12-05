@@ -2,6 +2,12 @@
 
 Can an unexpected increase in a source count improve its target's next forecast? The first downstream forecast after onset measures the value of the upstream observation before the forecaster has seen the target's own response.
 
+## Output layout
+
+`--results-dir` takes the parent of the four study directories. For example, `--results-dir="$PWD/results"` writes `results/study3-upstream-surges/local-off-transmit-on/rep-001/data.rds`. Each of the four surge conditions contains its own replicate and method folders. Equal replicate IDs identify paired simulations across conditions. Reports are collected under `reports/`.
+
+Repeat the original fit command to resume. Existing split-root runs accept their original paths and options. Keep draw-backed runs at their original absolute paths so their saved draw manifests can resolve the chunks. Use separate results roots for smoke and full runs.
+
 ## Design and methods
 
 Each full panel contains eight source–target pairs and eight unaffected series. Training, validation and testing use 600, 150 and 250 bins. Source surges recur in all conditions. Cross independent target-local surges (off or on) with transmission from the designated source (off or on). When transmission is on, a one-standard-deviation rise in the observed source log count multiplies the next target mean by 1.25. The same replicate ID links counts driven by common observation noise and source-event times across conditions.
@@ -33,15 +39,14 @@ Plan only prints. Run fits the selected group on frozen inputs. Like Study 1,
 generate shared inputs once, then run the two short entry scripts in either order:
 
 ~~~sh
-RESULTS="$HOME/bdynets-results/study3"
-PANELS="$HOME/bdynets-results/study3-data"
-Rscript GLS-paper/tools/study3-gls.R --action=data --cores=12 --data-root="$PANELS" --output="$RESULTS"
-Rscript GLS-paper/tools/study3-gls.R --action=run --cores=12 --data-root="$PANELS" --output="$RESULTS"
-Rscript GLS-paper/tools/study3-competitors.R --action=run --cores=12 --data-root="$PANELS" --output="$RESULTS"
-Rscript GLS-paper/tools/study3-report.R --data-root="$PANELS" --output="$RESULTS"
+RESULTS="$PWD/results"
+Rscript GLS-paper/tools/study3-gls.R --action=data --cores=12 --results-dir="$RESULTS"
+Rscript GLS-paper/tools/study3-gls.R --action=run --cores=12 --results-dir="$RESULTS"
+Rscript GLS-paper/tools/study3-competitors.R --action=run --cores=12 --results-dir="$RESULTS"
+Rscript GLS-paper/tools/study3-report.R --results-dir="$RESULTS"
 ~~~
 
-Use those same data and output options with plan to inspect an existing run.
+Use those same results root with plan to inspect an existing run.
 Both groups use fixed-seed inputs and may run on machines sharing the result
 store. A fresh output directory is needed when replacing historical Python
 Graph WaveNet fits with R torch fits; their software identities are distinct.
@@ -89,7 +94,7 @@ The validation-selected DSS recovered all eight designated directions in both tr
 
 ## Read the results
 
-Open `$RESULTS/reports/03-surges.html` for the joint report. The [R Markdown source](reports/03-surges.Rmd) and [archived one-replicate HTML](reports/03-surges.html) are available in the repository. The default panel manifest under `$RESULTS/03-surges/panels.csv` identifies each panel by condition, replicate, seed and checksum. The following exports are under `$RESULTS/03-surges/`.
+Open `$RESULTS/study3-upstream-surges/reports/03-surges.html` for the joint report. The [R Markdown source](reports/03-surges.Rmd) and [archived one-replicate HTML](reports/03-surges.html) are available in the repository. The default panel manifest under `$RESULTS/study3-upstream-surges/panels.csv` identifies each panel by condition, replicate, seed and checksum. The following exports are under `$RESULTS/study3-upstream-surges/reports/`.
 
 Start with downstream count MAE in the `first` window, one bin after each source onset. The report gives each method minus own-history GLS. A negative value for full GLS means that the source history improved that forecast. For the paper's primary contrast, compute own-history minus full GLS at transmission on and off within the same replicate, then take their difference separately for local surges on and off.
 

@@ -13,12 +13,13 @@ s4_data <- function(config,rep) {
   saved <- read.csv(manifest)
   stopifnot(identical(saved$case,c("rho-015","rho-020","rho-025","rho-030")),all(saved$replicate==rep))
   for(i in seq_len(nrow(saved))) {
-    paths <- file.path(folder,saved$case[i],c("panel.rds","truth.rds"))
+    paths <- s4_inputs(s4_case(folder,saved$case[i]))
     stopifnot(identical(unname(s4_hash(paths)),unname(unlist(saved[i,c("panel_sha256","truth_sha256")]))))
   }
   invisible(folder)
 }
 s4_copy_inputs <- function(config,rep,id) {
+  if(s4_flat()) return(s4_case(s4_rep(config$data_root,rep),id))
   source <- s4_rep(config$data_root,rep);target <- s4_rep(config$output,rep)
   lock <- s4_lock(file.path(target,"inputs.lock"),wait=TRUE);on.exit(filelock::unlock(lock))
   files <- c("panels.csv",file.path(id,c("panel.rds","truth.rds","rng-stream.rds")))

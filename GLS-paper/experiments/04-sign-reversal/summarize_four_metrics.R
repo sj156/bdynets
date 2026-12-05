@@ -12,6 +12,8 @@ metrics <- c(MAE="Count MAE", RMSE="Count RMSE", Coverage90="90% coverage (%)",
              Width90="90% interval width")
 scores <- do.call(rbind,lapply(ids,function(id) do.call(rbind,lapply(strengths,function(rho) {
   path <- file.path(root,sprintf("rep-%03d",id),sprintf("rho-%03d",round(rho*100)),"scores.rds")
+  if (dir.exists(file.path(root,sprintf("rho-%03d",round(rho*100)))))
+    path <- file.path(root,sprintf("rho-%03d",round(rho*100)),sprintf("rep-%03d",id),"scores.rds")
   x <- readRDS(path)
   z <- x$scores
   stopifnot(identical(x$identity$level,.90),nrow(z)==7L,

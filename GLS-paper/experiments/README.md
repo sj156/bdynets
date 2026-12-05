@@ -44,7 +44,7 @@ Run from the repository root. Studies 1 and 3 each have a GLS driver and a compe
 2. Run each arm with `--action=run` on the same panels, in either order.
 3. Collect scores and render the joint report once with `--action=report`.
 
-Use the same `--output` throughout. To reuse frozen panels in a new run directory, pass the same `--data-root` and new `--output` to both arms and the report command.
+Use the same `--results-dir` throughout. Existing split-root runs use their original `--output` and `--data-root` values.
 
 | Option | Use |
 | --- | --- |
@@ -59,11 +59,13 @@ Use the same `--output` throughout. To reuse frozen panels in a new run director
 | File | Contents |
 | --- | --- |
 | `panels.csv` | Scenario, replicate, seed, panel path and checksum |
-| `jobs.csv`, `failures.csv` | Scheduled jobs and failed or pending fits |
-| `provenance.csv` | Code and runtime identities for verifying cached fits |
-| `comparison.csv` | Scores by metric, window, method and replicate |
-| `paired-replicates.csv`, `paired.csv` | Method-minus-reference differences and summaries with panel-level Monte Carlo standard errors |
+| `reports/jobs.csv`, `reports/failures.csv` | Scheduled jobs and failed or pending fits |
+| `reports/provenance.csv` | Code and runtime identities for verifying cached fits |
+| `reports/comparison.csv` | Scores by metric, window, method and replicate |
+| `reports/paired-replicates.csv`, `reports/paired.csv` | Method-minus-reference differences and summaries with panel-level Monte Carlo standard errors |
 
 Check the number of matched panels and nonfinite differences before interpreting a comparison. Empty windows and undefined precision or recall yield missing scores. Each fit directory also contains validation paths and MCMC diagnostics.
 
-Dynamic GLS reports continuous forecasts and two sparse selections. DSS takes the smallest graph within one paired block standard error of the validation minimum. The tolerance rule takes the smallest graph within 0.7% of continuous validation deviance. Forecasts are sequential and one step ahead. Study 2 saves its forecast and recovery tables by replicate under `summaries/rep-001-010/` as described in its run guide.
+Dynamic GLS reports continuous forecasts and two sparse selections. DSS takes the smallest graph within one paired block standard error of the validation minimum. The tolerance rule takes the smallest graph within 0.7% of continuous validation deviance. Forecasts are sequential and one step ahead. Study 2 saves its forecast and recovery tables by replicate under `study2-directed-grid/reports/` as described in its run guide.
+
+Legacy checkpoint checks use the source digests from revision `dda9994` for the exact storage-only revisions listed in [layout-source-ids.csv](layout-source-ids.csv). Further source edits receive their own fingerprints.

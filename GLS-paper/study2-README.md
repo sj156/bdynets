@@ -11,6 +11,14 @@ eight conditions. Each non-null panel has 24 self effects and 20 cross effects.
 Within each strength, the four cells share a template and innovations; ten
 independent pilot panels calibrate their RMS contributions before evaluation.
 
+## Output layout
+
+`--results-dir` takes the parent of the four study directories. For example, `--results-dir="$PWD/results"` writes `results/study2-directed-grid/paired-010-physical-static/rep-001/data.rds`. Each condition has its own dataset and method folders. The three signal conditions and eight paired conditions sit at the same level. The alternative DSS loss adds `-poisson-deviance` to GLS method directories and writes its tables under `reports/poisson-deviance/`. It reuses the same datasets and competitor fits. The `workers/` directory holds replicate-level generation records, job status and logs. Reports are collected under `reports/`.
+
+Repeat the original fit command to resume. Existing split-root runs accept their original paths and options. Keep draw-backed runs at their original absolute paths so their saved draw manifests can resolve the chunks. Use separate results roots for smoke and full runs.
+
+For the full paired GLS run, use `Rscript GLS-paper/tools/resume-study2.R plan --results-dir="$PWD/results"` to inspect progress. Replace `plan` with `run` to continue pending replicates. The helper also recognizes a parent containing the original `study2-gls/` and `study2-data/` directories. The external-drive invocation still accepts `STUDY2_ROOT`.
+
 ## Run the experiment
 
 Use the [paper environment](README.md#install-from-github) and run from the
@@ -23,16 +31,14 @@ Rscript GLS-paper/setup_environment.R --directed-grid --neural
 Preview the workload and CPU allocation:
 
 ~~~sh
-Rscript GLS-paper/tools/study2-gls.R --action=plan --cores=12
-Rscript GLS-paper/tools/study2-competitors.R --action=plan --cores=12
+Rscript GLS-paper/tools/study2-gls.R --action=plan --cores=12 --results-dir="$PWD/results"
+Rscript GLS-paper/tools/study2-competitors.R --action=plan --cores=12 --results-dir="$PWD/results"
 ~~~
 
 Replace `plan` with `run` to fit each group. **Plan only prints; run executes.**
 There is no arm selector and no Python environment. Both commands create or
 reuse the same fixed-seed inputs and can run on separate machines with the same
-R/package environment. Outputs default to `~/bdynets-results/study2-gls/` and
-`~/bdynets-results/study2-competitors/`; frozen inputs default to
-`~/bdynets-results/study2-data/`. Use `--output` and `--data-root` for other locations.
+R/package environment. New runs write under `study2-directed-grid/` in the selected results root.
 
 - **GLS** uses learned Graph-Laplace affinity at rho = 0.9 and learned global
   shrinkage. Section 5.1 reports continuous GLS and its GLSS projection from
@@ -81,11 +87,11 @@ directories with the new native R records.
 The optional data-only action needs no neural installation:
 
 ~~~sh
-Rscript GLS-paper/tools/study2-gls.R --action=data --cores=12
+Rscript GLS-paper/tools/study2-gls.R --action=data --cores=12 --results-dir="$PWD/results"
 ~~~
 
 Unstable panels follow a deterministic reserved redraw sequence. Attempts and
-accepted seeds are recorded in `data.rds`. Only recognized simulation-instability
+accepted seeds are recorded in the generation metadata and exported by the report. Only recognized simulation-instability
 errors trigger redraws. Use `--unstable=record` consistently to record unstable
 replicates without replacement. Installation, fitting and I/O failures stop.
 
@@ -94,13 +100,10 @@ replicates without replacement. Installation, fitting and I/O failures stop.
 After both groups finish, collect matching replicates:
 
 ~~~sh
-Rscript GLS-paper/tools/study2-report.R
+Rscript GLS-paper/tools/study2-report.R --results-dir="$PWD/results"
 ~~~
 
-For custom directories pass `--data-root`, `--gls-root`, `--competitors-root`
-and `--output` to the report script. Default output is
-`~/bdynets-results/study2-report/`. Pass the same study, profile and replicate
-selection used for fitting.
+Open `study2-directed-grid/reports/` under the same results root. Use the same study, profile and replicate selection as the fit.
 
 | Output | Contents |
 | --- | --- |
@@ -117,7 +120,7 @@ Coverage is the fraction inside the inclusive 2.5% and 97.5% predictive count
 quantiles; width is their mean difference in counts. Mean negative log predictive
 probability scores the marginal count mass in nats. GLS/GLSS and sa-PGSS use
 predictive mixtures; PNAR, lasso and both neural methods use plug-in Poisson
-rates. A zero mass gives infinite loss. New inputs and fits use the rolling-half subdirectory of each result root.
+rates. A zero mass gives infinite loss.
 Replicate MCSE
 measures between-panel variation; retain within-fit MCMC diagnostics separately.
 
@@ -125,7 +128,7 @@ measures between-panel variation; retain within-fit MCMC diagnostics separately.
 
 | File | Role |
 | --- | --- |
-| `tools/study2-gls.R`, `tools/study2-competitors.R` | Separate five-line public R entry points. |
+| `tools/study2-gls.R`, `tools/study2-competitors.R` | Public R entry points. |
 | `tools/study2-report.R` | Joint summary entry point. |
 | `experiments/study2/cli.R`, `schedule.R` | Options, plan printing and bounded process scheduling. |
 | `experiments/study2/data.R`, `io.R` | Inputs, seeds, locks and durable records. |
@@ -153,5 +156,4 @@ links and compare each candidate to the minimum using paired validation-time
 differences with circular blocks of eight (shortened for small validation sets).
 For selection by Poisson deviance at the predictive mean, pass
 `--dss-loss=poisson_deviance` to the GLS and report commands. The default is
-`--dss-loss=mean_neg_log_prob`. GLS and report output directories include the
-criterion; the two comparisons share frozen data and competitor forecasts.
+`--dss-loss=mean_neg_log_prob`. The two comparisons share frozen data and competitor forecasts.

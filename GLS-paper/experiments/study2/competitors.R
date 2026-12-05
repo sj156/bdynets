@@ -12,7 +12,16 @@ s2_scores <- function(panel, prediction) {
 }
 s2_competitors <- function(config, rep, study, meta, folder) {
   data <- file.path(s2_folder(config$data_root, rep, study), "results")
-  panels <- s2_panels(config, data, study, meta$seed)
+  ids <- s2_cases(study,config$profile)
+  panels <- if (s2_flat(config)) setNames(lapply(ids,function(id) {
+    panel <- readRDS(s2_input(config,rep,data,id))
+    if (study == "signal") {
+      panel$pre_history <- matrix(round(expm1(panel$X_raw[1L,]*panel$scale+panel$center)),nrow=1L)
+      panel$truth_lambda <- panel$lambda
+    }
+    panel
+  }),ids) else
+    s2_panels(config, data, study, meta$seed)
   code <- s2_competitor_code(config); native <- NULL; rows <- list()
   for (id in names(panels)) for (method in s2_selected(config, study)) {
     panel <- panels[[id]]
@@ -22,7 +31,7 @@ s2_competitors <- function(config, rep, study, meta, folder) {
     identity <- list(runtime = config$runtime, data = meta$hashes, method = method, case = id,
                      seed = seed, profile = config$profile, torch = if (neural) native,
                      glmnet = if (method == "lasso") as.character(utils::packageVersion("glmnet")))
-    out <- file.path(folder, "benchmarks", id, method)
+    out <- s2_method_dir(config,rep,folder,id,method)
     rows[[paste(id, method)]] <- s2_stage(out, identity, function() {
       if (method == "lasso") {
         scripts <- file.path(dirname(config$here), "directed-grid", "paired-panel", "scripts")
@@ -35,7 +44,7 @@ s2_competitors <- function(config, rep, study, meta, folder) {
           pred <- bdynets::poisson_count_forecast(panel$Y[panel$split$test, , drop = FALSE], fit$mu_test)
           return(data.frame(case = id, method = method, s2_scores(panel, pred)))
         }
-        input <- file.path(data, "inputs", paste0(id, ".rds"))
+        input <- s2_input(config,rep,data,id)
         s2_script(file.path(scripts, "fit_lasso.R"), c(input, out), file.path(out, "fit.log"))
         s2_script(file.path(scripts, "score_grid.R"),
           c(input, file.path(out, "fit.rds"), file.path(out, "score.rds")), file.path(out, "score.log"))

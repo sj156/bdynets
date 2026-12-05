@@ -19,8 +19,12 @@ s2_report <- function(config) {
   export <- function(rows, name) write.csv(rows, file.path(config$output, paste0(name, ".csv")), row.names = FALSE)
   records <- scores <- generation <- extra <- list()
   for (rep in config$reps) for (study in config$studies) {
-    data_file <- file.path(s2_folder(config$data_root, rep, study), "data.rds")
+    data_file <- file.path(s2_folder(config$data_root, rep, study), if(s2_flat(config)) "generation.rds" else "data.rds")
     meta <- if (file.exists(data_file)) readRDS(data_file) else NULL
+    if (s2_flat(config) && identical(meta$status,"complete")) {
+      files <- setNames(file.path(config$study_root,names(meta$hashes)),names(meta$hashes))
+      if (!identical(s2_hash(files),meta$hashes)) stop("Frozen inputs changed: ",data_file)
+    }
     if (!is.null(meta) && !identical(meta$identity$split_design, "rolling-half"))
       stop("Incompatible Study 2 split: ", data_file)
     if (!is.null(meta)) for (i in seq_along(meta$history)) generation[[length(generation) + 1L]] <-
@@ -47,7 +51,9 @@ s2_report <- function(config) {
             seed = meta$seed, group = group, value)
           if (study == "paired") for (name in c("recovery", "pair_recovery", "path",
               "chain_jaccard", "chains", "diagnostics")) {
-            paths <- list.files(folder, paste0("^", name, "[.]csv$"), recursive = TRUE, full.names = TRUE)
+            directories <- if (s2_flat(config)) unlist(lapply(s2_cases(study,config$profile),function(id)
+              vapply(s2_methods(group,study),function(m) s2_method_dir(config,rep,folder,id,m,group),character(1)))) else folder
+            paths <- list.files(directories, paste0("^", name, "[.]csv$"), recursive = TRUE, full.names = TRUE)
             for (p in paths) extra[[name]] <- c(extra[[name]], list(
               data.frame(study = study, replicate = rep, driver = group, read.csv(p))))
           }

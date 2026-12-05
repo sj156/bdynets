@@ -57,9 +57,13 @@ s2_runtime <- function(here) {
       recursive = TRUE, full.names = TRUE),
     list.files(file.path(dirname(here), "01-graph-error"), pattern = "^neural-.*[.]R$", full.names = TRUE))
   binaries <- list.files(file.path(pkg, c("R", "libs")), recursive = TRUE, full.names = TRUE)
+  experiments <- dirname(here)
+  source(file.path(experiments,"results-layout.R"), local=TRUE)
+  if (flat_results()) sources <- c(sources,file.path(experiments,"results-layout.R"))
+  code <- layout_legacy_ids(s2_hash(sort(sources)),experiments)
   list(R = as.character(getRversion()), platform = R.version$platform,
     package = as.character(utils::packageVersion("bdynets")),
-    package_hashes = unname(s2_hash(binaries)), code = unname(s2_hash(sort(sources))))
+    package_hashes = unname(s2_hash(binaries)), code = unname(code))
 }
 s2_bind <- function(rows) {
   rows <- Filter(function(x) is.data.frame(x) && nrow(x) > 0L, rows)

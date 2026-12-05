@@ -1,4 +1,6 @@
 # Rscript summarize_replicates.R ROOT FIRST LAST OUT
+script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value=TRUE))
+source(file.path(dirname(normalizePath(gsub("~+~", " ", script, fixed=TRUE))), "driver-options.R"))
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 4L || any(!grepl("^[0-9]{1,3}$", args[2:3])))
   stop("Usage: Rscript summarize_replicates.R ROOT FIRST LAST OUT")
@@ -21,7 +23,7 @@ sha256 <- function(path) {
 }
 
 read_replicate <- function(id) {
-  dir <- if (single_dir) root else file.path(root, sprintf("rep-%03d",id))
+  dir <- if (single_dir) root else s4_rep(root,id)
   manifest <- read.csv(file.path(dir,"panels.csv"))
   scores <- read.csv(file.path(dir,"paper-evaluation","forecasts.csv"))
   times <- read.csv(file.path(dir,"paper-evaluation","by-time.csv"))
@@ -48,7 +50,7 @@ read_replicate <- function(id) {
   require_condition(compare(times) && nrow(times)==2100L &&
     all(times$time %in% 376:450) && !anyDuplicated(times[c("rho","method","time")]),
     "expected seven methods on the same 75 test times for every strength")
-  hashes <- vapply(manifest$case, function(case) sha256(file.path(dir,case,"panel.rds")), character(1))
+  hashes <- vapply(manifest$case, function(case) sha256(file.path(s4_case(dir,case),s4_data_name())), character(1))
   require_condition(all(hashes==manifest$panel_sha256), "frozen panel checksum mismatch")
   for (data in list(scores, times)) {
     require_condition("panel_sha256" %in% names(data) &&

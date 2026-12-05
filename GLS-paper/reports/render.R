@@ -7,7 +7,9 @@ case <- match.arg(args[1], cases)
 script <- gsub("~+~", " ", sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)), fixed = TRUE)
 here <- dirname(normalizePath(script, mustWork = TRUE))
 results <- normalizePath(args[2], mustWork = TRUE)
-output <- if (length(args) == 3L) args[3] else here
+modern <- basename(results) %in% c("study1-graph-error","study3-upstream-surges")
+if (modern) Sys.setenv(BDYNETS_FLAT_STUDY_ROOT=results)
+output <- if (length(args) == 3L) args[3] else if (modern) file.path(results,"reports") else here
 if (!dir.exists(output)) dir.create(output, recursive = TRUE)
 if (!requireNamespace("rmarkdown", quietly = TRUE)) stop("Install the rmarkdown package for rendering.")
 rmarkdown::render(file.path(here, paste0(case, ".Rmd")), output_dir = output,

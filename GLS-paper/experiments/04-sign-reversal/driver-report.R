@@ -6,15 +6,15 @@ s4_report <- function(config) {
   rows<-versions<-list()
   for(rep in config$reps) for(id in config$cases)
     for(method in c("gls","poisson-lasso","pnar-1","pnar-2","pdp","sa-pgss","graph-wavenet")) {
-      case<-file.path(s4_rep(config$output,rep),id)
-      file<-file.path(case,"run-records",method,"job.rds")
+      case<-s4_case(s4_rep(config$output,rep),id)
+      file<-file.path(s4_records(case),method,"job.rds")
       job<-if(file.exists(file)) readRDS(file) else NULL
       status<-if(is.null(job)) "missing" else job$status
       if(status=="complete") {
         if(method=="gls" && !is.null(job$identity$sampling) &&
            !identical(job$identity$sampling,s4_chain_schedule(config$profile)))
           stop("Changed GLS sampling settings: ",case,"; use a matching output root.")
-        inputs<-s4_hash(setNames(file.path(case,c("panel.rds","truth.rds")),c("panel.rds","truth.rds")))
+        inputs<-s4_hash(setNames(s4_inputs(case),c(s4_data_name(),"truth.rds")))
         if(!identical(job$identity$inputs,inputs) || job$identity$profile!=config$profile ||
            !identical(job$hashes,s4_hash(setNames(file.path(case,names(job$hashes)),names(job$hashes)))))
           stop("Changed inputs, profile or scored outputs: ",case," / ",method)
@@ -24,7 +24,7 @@ s4_report <- function(config) {
       rows[[length(rows)+1L]]<-data.frame(replicate=rep,case=id,method=method,status=status,
         error=if(!is.null(job$error)) job$error else "")
     }
-  summary<-file.path(config$output,"summary",sprintf("rep-%03d-%03d",min(config$reps),max(config$reps)))
+  summary<-file.path(config$output,if(s4_flat()) "reports" else "summary",sprintf("rep-%03d-%03d",min(config$reps),max(config$reps)))
   dir.create(summary,recursive=TRUE,showWarnings=FALSE)
   lock<-s4_lock(file.path(summary,"report.lock"));on.exit(filelock::unlock(lock))
   jobs<-do.call(rbind,rows)

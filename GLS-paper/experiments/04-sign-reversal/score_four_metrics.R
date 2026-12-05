@@ -12,36 +12,40 @@ for (name in c("fit_panel.R","grid_recovery.R","grid_forecast.R","study_rank_one
 source(file.path(here, "predictive_intervals.R"))
 source(file.path(here, "..", "..", "..", "bdynets", "R", "forecast-metrics.R"))
 folder <- normalizePath(args[1], mustWork=TRUE)
+source(file.path(here,"driver-options.R"))
+source(file.path(dirname(here),"results-layout.R"))
+if (file.exists(file.path(folder,"data.rds")) && grepl("^rep-[0-9]+$",basename(folder)))
+  Sys.setenv(BDYNETS_FLAT_STUDY_ROOT=dirname(dirname(folder)))
 output <- args[2]
 dir.create(dirname(output), recursive=TRUE, showWarnings=FALSE)
 lock <- filelock::lock(paste0(output, ".lock"), timeout=0)
 if (is.null(lock)) stop("Another process is scoring this panel")
-p <- readRDS(file.path(folder,"panel.rds"))
+p <- readRDS(file.path(folder,s4_data_name()))
 test <- p$split$test
 stopifnot(identical(as.integer(test),376:450))
 y <- unname(p$Y[test,,drop=FALSE])
-rep_id <- as.integer(sub("^rep-","",basename(dirname(folder))))
-manifest <- read.csv(file.path(dirname(folder),"panels.csv"))
-rho <- manifest$rho[manifest$case==basename(folder)]
+rep_id <- as.integer(sub("^rep-","",basename(s4_rep_parent(folder))))
+manifest <- read.csv(file.path(s4_rep_parent(folder),"panels.csv"))
+rho <- manifest$rho[manifest$case==s4_case_id(folder)]
 stopifnot(length(rho)==1L)
-panel_hash <- digest::digest(file=file.path(folder,"panel.rds"),algo="sha256")
-stopifnot(panel_hash==manifest$panel_sha256[manifest$case==basename(folder)])
+panel_hash <- digest::digest(file=file.path(folder,s4_data_name()),algo="sha256")
+stopifnot(panel_hash==manifest$panel_sha256[manifest$case==s4_case_id(folder)])
 methods <- c("GLS","GLSS","poisson-lasso","graph-wavenet","pnar-1","pnar-2","sa-pgss")
-old_scores <- read.csv(file.path(dirname(folder),"paper-evaluation","forecasts.csv"))
+old_scores <- read.csv(file.path(s4_rep_parent(folder),"paper-evaluation","forecasts.csv"))
 old_scores <- old_scores[old_scores$rho==rho,]
-gls_dir <- file.path(folder,"methods","gls-dynamic")
+gls_dir <- s4_gls_dir(folder,"methods")
 saved <- readRDS(file.path(gls_dir,"scored.rds"))
 compact <- readRDS(file.path(gls_dir,"fit.rds"))
-stopifnot(saved$panel_md5==unname(tools::md5sum(file.path(folder,"panel.rds"))),
+stopifnot(saved$panel_md5==unname(tools::md5sum(file.path(folder,s4_data_name()))),
           identical(saved$panel_md5,compact$input_md5))
 identity <- list(panel_sha256=panel_hash, fit_md5=unname(tools::md5sum(file.path(gls_dir,"fit.rds"))),
   scored_md5=unname(tools::md5sum(file.path(gls_dir,"scored.rds"))),
-  forecast_md5=unname(tools::md5sum(file.path(folder,"methods",
+  forecast_md5=unname(tools::md5sum(file.path(s4_methods(folder),
     methods[!methods %in% c("GLS","GLSS")],"test-mean.csv"))),
-  sa_fit_md5=unname(tools::md5sum(file.path(folder,"methods","sa-pgss","fit.rds"))),
-  code_md5=unname(tools::md5sum(c(file.path(here,"score_four_metrics.R"),
+  sa_fit_md5=unname(tools::md5sum(file.path(s4_methods(folder),"sa-pgss","fit.rds"))),
+  code_md5=unname(layout_legacy_ids(tools::md5sum(c(file.path(here,"score_four_metrics.R"),
     file.path(here,"predictive_intervals.R"),file.path(scripts,
-    c("grid_forecast.R","rolling_grid.c","study_rank_one.R","fit_panel.R","select_dss.R"))))),
+    c("grid_forecast.R","rolling_grid.c","study_rank_one.R","fit_panel.R","select_dss.R")))),dirname(here))),
   level=.90, gwn_intervals="unavailable")
 if(file.exists(output)) {
   old <- readRDS(output)
@@ -80,7 +84,7 @@ for (key in c("GLS","GLSS")) {
 rm(predict,lambda,fit,path); invisible(gc())
 read_matrix <- function(file) unname(as.matrix(read.csv(file,header=FALSE)))
 for(key in methods[!methods %in% c("GLS","GLSS")]) {
-  method_dir <- file.path(folder,"methods",key)
+  method_dir <- file.path(s4_methods(folder),key)
   mu <- read_matrix(file.path(method_dir,"test-mean.csv"))
   forecasts[[key]] <- mu
   if(key=="graph-wavenet") next

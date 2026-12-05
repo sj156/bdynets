@@ -1,9 +1,11 @@
 # Examine chain agreement for full-edge GLS and its pooled DSS selection.
+script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value=TRUE))
+source(file.path(dirname(normalizePath(gsub("~+~", " ", script, fixed=TRUE))), "driver-options.R"))
 args <- commandArgs(TRUE)
 stopifnot(length(args) %in% 1:2)
 cases <- c("rho-015", "rho-020", "rho-025", "rho-030")
 if (length(args) == 2L) cases <- match.arg(args[2], cases)
-cases <- file.path(args[1], cases, Sys.getenv("BDYNETS_REVERSAL_METHODS","methods"), "gls-dynamic")
+cases <- s4_gls_dir(s4_case(args[1],cases),Sys.getenv("BDYNETS_REVERSAL_METHODS","methods"))
 for (folder in cases) {
   stopifnot(file.exists(file.path(folder, "scored.rds")))
   fit <- bdynets::gls_load_draws(readRDS(file.path(folder, "fit.rds")))
@@ -11,7 +13,7 @@ for (folder in cases) {
   pooled <- pooled[pooled$decision == "paired_1se", ]
   pairs <- fit$pairs
   stopifnot(identical(pooled$target, pairs$target), identical(pooled$source, pairs$source))
-  truth <- readRDS(file.path(dirname(dirname(folder)), "truth.rds"))
+  truth <- readRDS(file.path(if(s4_flat()) dirname(folder) else dirname(dirname(folder)), "truth.rds"))
   before <- fit$split$train < truth$change_response
   chain_ids <- sort(unique(fit$chain_id))
   stopifnot(identical(as.integer(chain_ids),seq_len(fit$control$n_chains)))

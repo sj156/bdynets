@@ -1,6 +1,7 @@
 read_experiment <- function(path, case) {
   config <- readRDS(file.path(path, "config.rds"))
   if (!identical(config$case, case)) stop("Report and saved experiment do not match.")
+  if (nzchar(Sys.getenv("BDYNETS_FLAT_STUDY_ROOT"))) path <- file.path(path,"reports")
   list(config = config,
        jobs = read.csv(file.path(path, "jobs.csv")),
        scores = read.csv(file.path(path, "comparison.csv")),

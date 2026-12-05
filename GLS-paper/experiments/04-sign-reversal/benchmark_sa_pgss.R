@@ -2,6 +2,7 @@
 # Rscript --vanilla benchmark_sa_pgss.R REP_DIR [workers] [rho-NNN]
 source_file_arg <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
 source(file.path(dirname(normalizePath(gsub("~+~", " ", source_file_arg, fixed=TRUE))), "study_io.R"))
+source(file.path(dirname(normalizePath(gsub("~+~", " ", source_file_arg, fixed=TRUE))), "driver-options.R"))
 args <- commandArgs(TRUE)
 stopifnot(length(args) %in% 1:3)
 replication <- normalizePath(args[1], mustWork = TRUE)
@@ -29,13 +30,13 @@ fit_series <- function(i, y, split, seed) {
 }
 
 save_panel <- function(folder, cluster) {
-  path <- file.path(folder, "panel.rds")
+  path <- file.path(folder,s4_data_name())
   p <- readRDS(path)
   split <- p$split
   y <- p$Y
   stopifnot(identical(dim(y),c(450L,30L)), identical(as.integer(split$train),1:300),
             identical(as.integer(split$validation),301:375), identical(as.integer(split$test),376:450))
-  dest <- file.path(folder,"methods","sa-pgss")
+  dest <- file.path(s4_methods(folder),"sa-pgss")
   dir.create(dest, recursive=TRUE, showWarnings=FALSE)
   hash <- study_sha256(path)
   message("sa-PGSS: ",basename(folder)," (",ncol(y)," series, 84 candidate settings)")
@@ -95,6 +96,6 @@ main <- function() {
   }
   cases <- c("rho-015", "rho-020", "rho-025", "rho-030")
   if (length(args) == 3L) cases <- match.arg(args[3], cases)
-  for (case in cases) save_panel(file.path(replication, case), cluster)
+  for (case in cases) save_panel(s4_case(replication,case), cluster)
 }
 main()

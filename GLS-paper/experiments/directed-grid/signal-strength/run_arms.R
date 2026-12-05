@@ -65,7 +65,9 @@ signal_fit_control <- function(saved) {
   cfg
 }
 
-fit_signal_gls <- function(folder, saved, fit_model = bdynets::gls_fit_study, criterion = "mean_neg_log_prob") {
+fit_signal_gls <- function(folder, saved, fit_model = bdynets::gls_fit_study, criterion = "mean_neg_log_prob",
+                           input_file = file.path(folder,"inputs","panels.rds"),
+                           arm_directory = function(signal) file.path(folder,sprintf("signal_%.2f",signal))) {
   cfg <- signal_fit_control(saved)
   limit <- as.integer(Sys.getenv("GLS_GRID_WORKERS_PER_RUN",unset=as.character(cfg$n_chains)))
   cfg$parallel_chains <- .Platform$OS.type != "windows" && limit >= cfg$n_chains
@@ -76,10 +78,10 @@ fit_signal_gls <- function(folder, saved, fit_model = bdynets::gls_fit_study, cr
   design$control <- cfg
   performance <- vector("list",length(saved$views))
   scenarios <- vector("list",length(saved$views))
-  checksum <- unname(tools::md5sum(file.path(folder,"inputs","panels.rds")))
+  checksum <- unname(tools::md5sum(input_file))
   for (i in seq_along(saved$views)) {
     view <- saved$views[[i]]; sim <- view$simulation; split <- view$split
-    dir <- file.path(folder,sprintf("signal_%.2f",sim$signal))
+    dir <- arm_directory(sim$signal)
     dir.create(dir,showWarnings=FALSE)
     identity <- list(control=cfg,input_md5=checksum,affinity_features=design$affinity_features,
       package_version=as.character(utils::packageVersion("bdynets")))

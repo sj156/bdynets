@@ -20,13 +20,13 @@ s2_plan <- function(config, tasks, cap) {
   counts <- c(new = 0L, incomplete = 0L, complete = 0L)
   for (i in seq_len(nrow(tasks))) {
     task <- tasks[i, ]; out <- s2_folder(config$output, task$replicate, task$study)
-    if (config$group == "gls" && task$study == "signal") {
+    if (!s2_flat(config) && config$group == "gls" && task$study == "signal") {
       record <- file.path(out, "gls", "job.rds")
       state <- if (!file.exists(record)) "new" else
         if (readRDS(record)$status == "complete") "complete" else "incomplete"
       counts[state] <- counts[state] + task$jobs
     } else for (id in s2_cases(task$study, config$profile)) for (method in s2_selected(config, task$study)) {
-      record <- file.path(out, if (config$group == "gls") "fits" else "benchmarks", id, method, "job.rds")
+      record <- file.path(s2_method_dir(config,task$replicate,out,id,method),"job.rds")
       state <- if (!file.exists(record)) "new" else
         if (readRDS(record)$status == "complete") "complete" else "incomplete"
       counts[state] <- counts[state] + 1L
@@ -64,7 +64,12 @@ s2_worker <- function(config, rep, study) {
       s2_competitors(config, rep, study, meta, folder)
     # Include previously completed methods when a selected subset was run.
     if (config$group == "competitors") {
-      files <- list.files(file.path(folder, "benchmarks"), "^job[.]rds$", recursive = TRUE, full.names = TRUE)
+      if (s2_flat(config)) {
+        files <- unlist(lapply(s2_cases(study,config$profile),function(id)
+          vapply(s2_methods("competitors",study),function(m)
+            file.path(s2_method_dir(config,rep,folder,id,m),"job.rds"),character(1))))
+        files <- files[file.exists(files)]
+      } else files <- list.files(file.path(folder,"benchmarks"), "^job[.]rds$",recursive=TRUE,full.names=TRUE)
       records <- lapply(files, readRDS)
       complete <- Filter(function(x) identical(x$status, "complete") &&
         identical(x$identity$data, meta$hashes) && identical(x$identity$runtime, config$runtime), records)
