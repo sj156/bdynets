@@ -1,52 +1,89 @@
-args <- commandArgs(TRUE)
-at <- match("--output",args)
-if (is.na(at) || is.na(args[at+1]) || startsWith(args[at+1],"--") ||
-    any(!args[-c(at,at+1)] %in% "--smoke"))
-  stop("Usage: Rscript run.R --output DIRECTORY [--smoke]")
-root <- dirname(normalizePath(sub("^--file=","",grep("^--file=",commandArgs(),value=TRUE))))
-out <- args[at+1]
-dir.create(out,recursive=TRUE,showWarnings=FALSE)
-out <- normalizePath(out)
-mode <- if ("--smoke" %in% args) "smoke" else "full"
-matched <- TRUE
-seeds <- if (mode=="smoke") 20260911L else 20260911:20260915
-files <- c(list.files(root,pattern="\\.(R|zip|gz)$",full.names=TRUE),
-           file.path(root,"../../../../bdynets/R/rolling-neural-models.R"),
-           file.path(root,"../../../experiments/directed-grid/benchmarks/sa_pgss_filter.R"))
-stopifnot(all(file.exists(files)))
-spec <- list(mode=mode,matched=matched,seeds=seeds,hash=setNames(unname(tools::md5sum(files)),basename(files)))
-manifest <- file.path(out,paste0(group,"-configuration.rds"))
-if (file.exists(file.path(out,"configuration.json")) ||
-    (file.exists(manifest) && !identical(readRDS(manifest),spec))) stop("Choose a fresh output directory.")
-saveRDS(spec,manifest)
-lib <- file.path(out,paste0(group,"-R-library"))
-dir.create(lib,showWarnings=FALSE)
-Sys.setenv(R_LIBS=paste(c(lib,.libPaths()),collapse=.Platform$path.sep),
-           OPENBLAS_NUM_THREADS=1,OMP_NUM_THREADS=1,MKL_NUM_THREADS=1)
-run <- function(script,args,log="") {
-  status <- system2(file.path(R.home("bin"),"Rscript"),shQuote(c(file.path(root,script),args)),
-                    stdout=log,stderr=if (nzchar(log)) log else "")
-  if (status!=0) stop(script," failed. ",log)
+divvy_main <- function(group, root, args) {
+  if (any(!grepl("^--[a-z-]+=.+$", args))) stop("Use --option=value.")
+  keys <- sub("^--([^=]+)=.*$", "\\1", args)
+  if (anyDuplicated(keys) || any(!keys %in% c("action","profile","cores","results-dir")))
+    stop("Repeated or unknown option.")
+  opts <- setNames(sub("^--[^=]+=", "", args), keys)
+  get <- function(key, default) if (key %in% keys) opts[[key]] else default
+  action <- match.arg(get("action","plan"), c("plan","data","run","report"))
+  mode <- match.arg(get("profile","full"), c("full","smoke"))
+  cores <- get("cores","12")
+  if (!grepl("^[1-9][0-9]*$", cores) || is.na(as.integer(cores))) stop("Invalid --cores.")
+  parent <- path.expand(get("results-dir","~/bdynets-results"))
+  if (!grepl("^(/|[A-Za-z]:/)", parent)) stop("--results-dir must be absolute.")
+  out <- file.path(parent,"divvy-summer")
+  root <- normalizePath(root)
+  if (action == "plan") {
+    cat("Divvy summer |", group, "|", mode, "|", out, "\n",
+        "24 OD pairs, three August blocks of 56 origins each.\n")
+    if (group == "glss") cat("3 fits x 10 chains x", if (mode=="full") 50000 else 20,
+      "iterations; at most", min(10L,as.integer(cores)), "concurrent chains.\n")
+    else cat("7 competitors; neural seeds per method:", if (mode=="full") 5 else 1,
+      "; sequential single-core fits.\n")
+    return(invisible(NULL))
+  }
+  if (action == "data") {
+    archive <- file.path(root,"divvy-summer-common-inputs.zip")
+    edges <- read.csv(unz(archive,"edges.csv"))$Edge
+    evaluation <- read.csv(unz(archive,"evaluation.csv"))
+    times <- unique(evaluation$timestamp)
+    stopifnot(length(edges)==24L,length(times)==168L,
+              identical(evaluation$edge,rep(edges,168L)),
+              identical(evaluation$timestamp,rep(times,each=24L)))
+    archives <- list.files(root,pattern="[.]zip$",full.names=TRUE)
+    stopifnot(length(archives)==2L)
+    print(tools::md5sum(archives))
+    cat("Verified 4,032 evaluation cells. Shared input archives are bundled above.\n")
+    return(invisible(NULL))
+  }
+  matched <- TRUE
+  seeds <- if (mode=="smoke") 20260911L else 20260911:20260915
+  files <- c(list.files(root,pattern="\\.(R|zip|gz)$",full.names=TRUE),
+             file.path(root,"../../../../bdynets/R/rolling-neural-models.R"),
+             file.path(root,"../../../experiments/directed-grid/benchmarks/sa_pgss_filter.R"))
+  stopifnot(all(file.exists(files)))
+  spec <- list(mode=mode,matched=matched,seeds=seeds,hash=setNames(unname(tools::md5sum(files)),basename(files)))
+  manifest <- file.path(out,paste0(group,"-configuration.rds"))
+  if (file.exists(file.path(out,"configuration.json")) ||
+      (file.exists(manifest) && !identical(readRDS(manifest),spec))) stop("Choose a fresh output directory.")
+  if (action == "report") {
+    if (!file.exists(manifest)) stop("Run the selected group before requesting its report.")
+    score <- file.path(root, "score.R")
+    status <- system2(file.path(R.home("bin"), "Rscript"), shQuote(c(score, root, out, group)))
+    if (status != 0) stop("Scoring failed.")
+    return(invisible(NULL))
+  }
+  dir.create(out, recursive = TRUE, showWarnings = FALSE)
+  saveRDS(spec,manifest)
+  lib <- file.path(out,paste0(group,"-R-library"))
+  dir.create(lib,showWarnings=FALSE)
+  Sys.setenv(R_LIBS=paste(c(lib,.libPaths()),collapse=.Platform$path.sep),
+             OPENBLAS_NUM_THREADS=1,OMP_NUM_THREADS=1,MKL_NUM_THREADS=1)
+  run <- function(script,args,log="") {
+    status <- system2(file.path(R.home("bin"),"Rscript"),shQuote(c(file.path(root,script),args)),
+                      stdout=log,stderr=if (nzchar(log)) log else "")
+    if (status!=0) stop(script," failed. ",log)
+  }
+  stage <- function(dir,name,script,args) {
+    dir.create(dir,recursive=TRUE,showWarnings=FALSE)
+    old <- setwd(dir)
+    on.exit(setwd(old))
+    marker <- paste0(name,".done")
+    if (file.exists(marker)) return()
+    message("Running ",dir,"/",name)
+    run(script,args,file.path(dir,paste0(name,".log")))
+    stopifnot(file.create(marker))
+  }
+  run("setup.R",c(root,lib))
+  folder <- file.path(out,"competitors")
+  if (group=="glss") {
+    for (b in 1:3)
+      stage(file.path(out,paste0("gls-block-",b)),
+            "glss","glss.R",c(root,"reference",mode,b,cores))
+  } else {
+    stage(folder,"count-benchmarks","counts.R",root)
+    for (model in c("Graph-WaveNet","STGCN"))
+      for (seed in seeds) stage(folder,paste(model,seed,sep="-"),"neural.R",c(root,model,seed,"reference",mode))
+  }
+  run("score.R",c(root,out,group))
 }
-stage <- function(dir,name,script,args) {
-  dir.create(dir,recursive=TRUE,showWarnings=FALSE)
-  old <- setwd(dir)
-  on.exit(setwd(old))
-  marker <- paste0(name,".done")
-  if (file.exists(marker)) return()
-  message("Running ",dir,"/",name)
-  run(script,args,file.path(dir,paste0(name,".log")))
-  stopifnot(file.create(marker))
-}
-run("setup.R",c(root,lib))
-folder <- file.path(out,"reference")
-if (group=="glss") {
-  for (b in 1:3)
-    stage(if (b==1) folder else file.path(folder,paste0("block-",b)),
-          "glss","glss.R",c(root,"reference",mode,b))
-} else {
-  stage(file.path(out,"counts"),"count-benchmarks","counts.R",root)
-  for (model in c("Graph-WaveNet","STGCN"))
-    for (seed in seeds) stage(folder,paste(model,seed,sep="-"),"neural.R",c(root,model,seed,"reference",mode))
-}
-run("score.R",c(root,out,group))

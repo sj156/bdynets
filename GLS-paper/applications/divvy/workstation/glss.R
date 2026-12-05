@@ -34,7 +34,7 @@ lock <- bdynets:::.gls_checkpoint_lock(file.path(cp,"run.lock"))
 store <- bdynets:::.gls_checkpoint_store(cp,NULL,100L,100L,file.exists(file.path(cp,"run.rds")),
  list(Y=Y[tr,],X=X[tr,],Q=Q[tr,],pairs=pairs,control=ctrl))
 fit <- bdynets:::fit_general_gls(Y[tr,],X[tr,],Q[tr,],pairs,means,0,ctrl,
-  draw_store=store,affinity_features=aff,max_workers=10L)
+  draw_store=store,affinity_features=aff,max_workers=min(10L,as.integer(args[5])))
 fit$X <- X; fit$Y <- Y; fit$covariates <- Q; fit$train_rows <- tr; fit$signal <- 0; fit$control <- ctrl
 fit$label <- "summer"; class(fit) <- c("gls_general_fit","list")
 # Late-July selection in the matched six-lag pilot chose the continuous endpoint.
