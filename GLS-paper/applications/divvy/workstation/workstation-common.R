@@ -1,7 +1,7 @@
 divvy_main <- function(group, root, args) {
   if (any(!grepl("^--[a-z-]+=.+$", args))) stop("Use --option=value.")
   keys <- sub("^--([^=]+)=.*$", "\\1", args)
-  if (anyDuplicated(keys) || any(!keys %in% c("action","profile","cores","results-dir")))
+  if (anyDuplicated(keys) || any(!keys %in% c("action","profile","cores","results-dir","horizon")))
     stop("Repeated or unknown option.")
   opts <- setNames(sub("^--[^=]+=", "", args), keys)
   get <- function(key, default) if (key %in% keys) opts[[key]] else default
@@ -9,6 +9,8 @@ divvy_main <- function(group, root, args) {
   mode <- match.arg(get("profile","full"), c("full","smoke"))
   if (action %in% c("plan","run") && !"cores" %in% keys)
     stop("Specify the CPU budget for this launcher with --cores=N (a positive integer).")
+  horizon <- match.arg(get("horizon","one-step"),c("one-step","24h"))
+  secondary <- horizon=="24h"
   cores <- get("cores","1")
   if (!grepl("^[1-9][0-9]*$", cores) || is.na(as.integer(cores))) stop("Invalid --cores.")
   cores <- as.integer(cores)
@@ -17,7 +19,7 @@ divvy_main <- function(group, root, args) {
   n_edges <- 24L
   parent <- path.expand(get("results-dir","~/bdynets-results"))
   if (!grepl("^(/|[A-Za-z]:/)", parent)) stop("--results-dir must be absolute.")
-  out <- file.path(parent,"divvy-summer")
+  out <- file.path(parent,if (secondary) "divvy-summer-24h" else "divvy-summer")
   root <- normalizePath(root)
   folder <- file.path(out,"competitors")
   if (group=="glss") {
@@ -33,6 +35,13 @@ divvy_main <- function(group, root, args) {
     for (j in seq_len(n_edges))
       jobs[[length(jobs)+1L]] <- list(folder,sprintf("sa-PGSS-edge-%02d",j),"counts.R",
                                      c(root,"sa-PGSS",j))
+  }
+  if (secondary) {
+    if (group=="glss") jobs <- list(list(file.path(out,"gls"),"glss","glss.R",c(root,"24h",mode)))
+    jobs <- lapply(jobs,function(job) {
+      job[[3]] <- file.path("24h",job[[3]])
+      job
+    })
   }
   total <- length(jobs)
   complete <- vapply(jobs,function(job) file.exists(file.path(job[[1]],paste0(job[[2]],".done"))),logical(1))
@@ -76,8 +85,9 @@ divvy_main <- function(group, root, args) {
   files <- c(list.files(root,pattern="\\.(R|zip|gz|csv)$",full.names=TRUE),
              file.path(root,"../../../../bdynets/R/rolling-neural-models.R"),
              file.path(root,"../../../experiments/directed-grid/benchmarks/sa_pgss_filter.R"))
+  if (secondary) files <- c(files,list.files(file.path(root,"24h"),pattern="[.]R$",full.names=TRUE))
   stopifnot(all(file.exists(files)))
-  spec <- list(mode=mode,seeds=seeds,hash=setNames(unname(tools::md5sum(files)),basename(files)))
+  spec <- list(mode=mode,seeds=seeds,hash=setNames(unname(tools::md5sum(files)),ifelse(dirname(files)==file.path(root,"24h"),paste0("24h/",basename(files)),basename(files))))
   manifest <- file.path(out,paste0(group,"-configuration.rds"))
   # Scheduling is the only change from this known release. Preserve its
   # manifest for resumes and joint reports when every scientific input matches.
@@ -89,7 +99,7 @@ divvy_main <- function(group, root, args) {
       prior <- old$hash[["workstation-common.R"]]
       known <- c("e12148791a4d342794513ba033ca2e4f","b2add060754ce9918796f2ba50c7f639")
       if (prior %in% known) compatible$hash["counts.R"] <- "105359a783f09282ed2b3e5cc254b92d"
-      if (prior %in% c(known,"b6c9553b0e7294fbcf149d6d8ce2f064","d7f1afdacdebc4de5d3d73545bd081bb"))
+      if (prior %in% c(known,"b6c9553b0e7294fbcf149d6d8ce2f064","d7f1afdacdebc4de5d3d73545bd081bb","71c2a6cdc76783e935cc3e17bf63816b"))
         compatible$hash["workstation-common.R"] <- prior
       if (identical(old,compatible)) spec <- old
     }
