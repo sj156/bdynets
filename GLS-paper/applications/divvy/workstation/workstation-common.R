@@ -7,8 +7,14 @@ divvy_main <- function(group, root, args) {
   get <- function(key, default) if (key %in% keys) opts[[key]] else default
   action <- match.arg(get("action","plan"), c("plan","data","run","report"))
   mode <- match.arg(get("profile","full"), c("full","smoke"))
-  cores <- get("cores","12")
+  cores <- get("cores",if (group=="glss") "20" else "11")
   if (!grepl("^[1-9][0-9]*$", cores) || is.na(as.integer(cores))) stop("Invalid --cores.")
+  cores <- as.integer(cores)
+  seeds <- if (mode=="smoke") 20260911L else 20260911:20260915
+  gls_budget <- min(20L,cores)
+  # With one available core the fits run in sequence.
+  fit_cores <- pmax(1L,c(ceiling(gls_budget/2),floor(gls_budget/2)))
+  competitor_workers <- min(cores,1L+2L*length(seeds))
   parent <- path.expand(get("results-dir","~/bdynets-results"))
   if (!grepl("^(/|[A-Za-z]:/)", parent)) stop("--results-dir must be absolute.")
   out <- file.path(parent,"divvy-summer")
@@ -17,9 +23,10 @@ divvy_main <- function(group, root, args) {
     cat("Divvy summer |", group, "|", mode, "|", out, "\n",
         "24 OD pairs, three August blocks of 56 origins each.\n")
     if (group == "glss") cat("2 fits (annual smoothing and summer forecasting) x 10 chains x", if (mode=="full") 50000 else 20,
-      "iterations; at most", min(10L,as.integer(cores)), "concurrent chains.\n")
+      "iterations; annual/summer chain workers:", paste(fit_cores,collapse="/"),
+      "; total concurrent chain workers:",gls_budget,"\n")
     else cat("7 competitors; neural seeds per method:", if (mode=="full") 5 else 1,
-      "; sequential single-core fits.\n")
+      "; up to",competitor_workers,"concurrent single-core jobs including count benchmarks.\n")
     return(invisible(NULL))
   }
   if (action == "data") {
@@ -40,13 +47,23 @@ divvy_main <- function(group, root, args) {
     cat("Verified 4,032 evaluation cells. Shared input archives are bundled above.\n")
     return(invisible(NULL))
   }
-  seeds <- if (mode=="smoke") 20260911L else 20260911:20260915
   files <- c(list.files(root,pattern="\\.(R|zip|gz|csv)$",full.names=TRUE),
              file.path(root,"../../../../bdynets/R/rolling-neural-models.R"),
              file.path(root,"../../../experiments/directed-grid/benchmarks/sa_pgss_filter.R"))
   stopifnot(all(file.exists(files)))
   spec <- list(mode=mode,seeds=seeds,hash=setNames(unname(tools::md5sum(files)),basename(files)))
   manifest <- file.path(out,paste0(group,"-configuration.rds"))
+  # Scheduling is the only change from this known release. Preserve its
+  # manifest for resumes and joint reports when every scientific input matches.
+  for (name in c(group,if (group=="glss") "competitors" else "glss")) {
+    previous <- file.path(out,paste0(name,"-configuration.rds"))
+    if (file.exists(previous)) {
+      old <- readRDS(previous)
+      compatible <- spec
+      compatible$hash["workstation-common.R"] <- "e12148791a4d342794513ba033ca2e4f"
+      if (identical(old,compatible)) spec <- old
+    }
+  }
   if (file.exists(file.path(out,"configuration.json")) ||
       (file.exists(manifest) && !identical(readRDS(manifest),spec))) stop("Choose a fresh output directory.")
   if (action == "report") {
@@ -80,12 +97,26 @@ divvy_main <- function(group, root, args) {
   run("setup.R",c(root,lib))
   folder <- file.path(out,"competitors")
   if (group=="glss") {
-    stage(file.path(out,"annual-gls"),"retrospective","glss.R",c(root,"annual",mode,cores))
-    stage(file.path(out,"gls"),"glss","glss.R",c(root,"reference",mode,cores))
+    jobs <- list(
+      list(file.path(out,"annual-gls"),"retrospective","glss.R",c(root,"annual",mode,fit_cores[1])),
+      list(file.path(out,"gls"),"glss","glss.R",c(root,"reference",mode,fit_cores[2])))
+    workers <- min(cores,2L)
   } else {
-    stage(folder,"count-benchmarks","counts.R",root)
+    jobs <- list(list(folder,"count-benchmarks","counts.R",root))
     for (model in c("Graph-WaveNet","STGCN"))
-      for (seed in seeds) stage(folder,paste(model,seed,sep="-"),"neural.R",c(root,model,seed,"reference",mode))
+      for (seed in seeds) {
+        jobs[[length(jobs)+1L]] <- list(folder,paste(model,seed,sep="-"),"neural.R",
+                                       c(root,model,seed,"reference",mode))
+      }
+    workers <- competitor_workers
+  }
+  dispatch <- function(job) do.call(stage,job)
+  if (workers == 1L) {
+    lapply(jobs,dispatch)
+  } else {
+    pool <- parallel::makePSOCKcluster(workers)
+    tryCatch(parallel::parLapplyLB(pool,jobs,dispatch),
+             finally=parallel::stopCluster(pool))
   }
   run("score.R",c(root,out,group))
 }
