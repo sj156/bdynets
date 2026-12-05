@@ -5,20 +5,37 @@ root <- normalizePath(args[1]); arm <- args[2]; smoke <- args[3]=="smoke"
 source(file.path(root,"design.R"))
 starts <- divvy_refits
 lags <- divvy_lags
-zip <- file.path(root,"divvy-summer-common-inputs.zip")
-readm <- function(n,...) read.csv(unz(zip,n),...)
-tab <- do.call(rbind,lapply(c("training","validation","evaluation"),function(n)readm(paste0(n,".csv"))))
-id <- readm("edges.csv")$Edge
-ts <- unique(tab$timestamp)
-stopifnot(identical(tab$edge,rep(id,length(ts))),identical(tab$timestamp,rep(ts,each=24)))
-A <- as.matrix(readm("A.csv",header=FALSE));dimnames(A) <- list(id,id)
-mat <- function(x) matrix(x,ncol=24,byrow=TRUE,dimnames=list(NULL,id))
-Y <- mat(tab$observed)
-tr <- which(ts<starts[1]);va <- which(ts>="2026-07-16" & ts<"2026-08");te <- which(ts>=starts[1] & ts<"2026-09")
-X <- do.call(cbind,lapply(lags,function(k) {
-  divvy_log_history(mat(tab[[paste0("lag_",k)]]), tr)
-}))
+annual <- arm == "annual"
+if (annual) {
+  source(file.path(root,"annual-data.R"))
+  data <- divvy_annual_data(root)
+  ts <- data$times
+  Y <- data$Y
+  X <- data$X
+  A <- data$A
+  id <- data$edges$Edge
+  tr <- seq_along(ts)
+} else {
+  zip <- file.path(root,"divvy-summer-common-inputs.zip")
+  readm <- function(n,...) read.csv(unz(zip,n),...)
+  tab <- do.call(rbind,lapply(c("training","validation","evaluation"),function(n)readm(paste0(n,".csv"))))
+  id <- readm("edges.csv")$Edge
+  ts <- unique(tab$timestamp)
+  stopifnot(identical(tab$edge,rep(id,length(ts))),identical(tab$timestamp,rep(ts,each=24)))
+  A <- as.matrix(readm("A.csv",header=FALSE));dimnames(A) <- list(id,id)
+  mat <- function(x) matrix(x,ncol=24,byrow=TRUE,dimnames=list(NULL,id))
+  Y <- mat(tab$observed)
+  tr <- which(ts<starts[1]);va <- which(ts>="2026-07-16" & ts<"2026-08");te <- which(ts>=starts[1] & ts<"2026-09")
+  X <- do.call(cbind,lapply(lags,function(k) {
+    divvy_log_history(mat(tab[[paste0("lag_",k)]]), tr)
+  }))
+}
 Q <- model.matrix(~factor(substr(ts,12,13))+factor(format(as.Date(ts),"%u")))[,-1]
+if (annual) {
+  phase <- 2*pi*as.numeric(as.Date(ts)-as.Date("2025-11-01"))/365
+  Q <- cbind(Q,annual_sine=sin(phase),annual_cosine=cos(phase))
+}
+dimnames(A) <- list(id,id)
 graph <- gls_graph(data.frame(name=id),A)
 iters <- if(smoke) 20L else 50000L
 ctrl <- gls_control("quick",n_iter=iters,burn_mcmc=iters%/%2L,n_chains=10L,thin=1L,
@@ -37,17 +54,20 @@ fit <- bdynets:::fit_general_gls(Y[tr,],X[tr,],Q[tr,],pairs,means,0,ctrl,
   draw_store=store,affinity_features=aff,max_workers=min(10L,as.integer(args[4])))
 fit$X <- X; fit$Y <- Y; fit$covariates <- Q; fit$train_rows <- tr; fit$signal <- 0; fit$control <- ctrl
 fit$label <- "summer"; class(fit) <- c("gls_general_fit","list")
-# Late-July selection in the matched six-lag pilot chose the continuous endpoint.
-prediction <- predict(fit,rows=te,d=rep(1,nrow(pairs)),label="summer")
-mu <- apply(prediction$lambda,1:2,mean)
-logmass <- dpois(as.numeric(Y[te,]), prediction$lambda, log=TRUE)
-logprob <- apply(logmass,1:2,function(x) max(x) + log(mean(exp(x-max(x)))))
-saveRDS(list(timestamp=ts[te],ids=id,lower=apply(prediction$y,1:2,quantile,.025,type=1),
-             upper=apply(prediction$y,1:2,quantile,.975,type=1),logprob=logprob),"GLSS-distribution.rds")
-source(file.path(root,"retrospective.R"))
-divvy_case_study(fit,pairs,readm("edges.csv"),ts[tr],Y[tr,],if(smoke) 100L else 450L)
-colnames(mu)<-id
-write.csv(data.frame(timestamp=ts[te],mu),"august-forecasts.csv",row.names=FALSE)
+if (annual) {
+  source(file.path(root,"retrospective.R"))
+  divvy_case_study(fit,pairs,data$edges,ts,Y,if(smoke) 100L else 450L,data$groups)
+} else {
+  # Late-July selection in the matched six-lag pilot chose the continuous endpoint.
+  prediction <- predict(fit,rows=te,d=rep(1,nrow(pairs)),label="summer")
+  mu <- apply(prediction$lambda,1:2,mean)
+  logmass <- dpois(as.numeric(Y[te,]), prediction$lambda, log=TRUE)
+  logprob <- apply(logmass,1:2,function(x) max(x) + log(mean(exp(x-max(x)))))
+  saveRDS(list(timestamp=ts[te],ids=id,lower=apply(prediction$y,1:2,quantile,.025,type=1),
+               upper=apply(prediction$y,1:2,quantile,.975,type=1),logprob=logprob),"GLSS-distribution.rds")
+  colnames(mu)<-id
+  write.csv(data.frame(timestamp=ts[te],mu),"august-forecasts.csv",row.names=FALSE)
+}
 
 chain <- bdynets:::.gls_general_chain_ids(fit)
 stopifnot(length(unique(chain))==10L,all(table(chain)==iters%/%2L))
