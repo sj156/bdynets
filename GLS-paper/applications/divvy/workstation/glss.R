@@ -1,7 +1,7 @@
 library(bdynets)
 args <- commandArgs(TRUE)
 root <- normalizePath(args[1]); arm <- args[2]; smoke <- args[3]=="smoke"
-block <- as.integer(args[4])
+
 source(file.path(root,"design.R"))
 starts <- divvy_refits
 lags <- divvy_lags
@@ -14,7 +14,7 @@ stopifnot(identical(tab$edge,rep(id,length(ts))),identical(tab$timestamp,rep(ts,
 A <- as.matrix(readm("A.csv",header=FALSE));dimnames(A) <- list(id,id)
 mat <- function(x) matrix(x,ncol=24,byrow=TRUE,dimnames=list(NULL,id))
 Y <- mat(tab$observed)
-tr <- which(ts<starts[block]);va <- which(ts>="2026-07-16" & ts<"2026-08");te <- which(ts>=starts[block] & ts<if(block==1) "2026-09" else starts[block+1])
+tr <- which(ts<starts[1]);va <- which(ts>="2026-07-16" & ts<"2026-08");te <- which(ts>=starts[1] & ts<"2026-09")
 X <- do.call(cbind,lapply(lags,function(k) {
   divvy_log_history(mat(tab[[paste0("lag_",k)]]), tr)
 }))
@@ -34,13 +34,13 @@ lock <- bdynets:::.gls_checkpoint_lock(file.path(cp,"run.lock"))
 store <- bdynets:::.gls_checkpoint_store(cp,NULL,100L,100L,file.exists(file.path(cp,"run.rds")),
  list(Y=Y[tr,],X=X[tr,],Q=Q[tr,],pairs=pairs,control=ctrl))
 fit <- bdynets:::fit_general_gls(Y[tr,],X[tr,],Q[tr,],pairs,means,0,ctrl,
-  draw_store=store,affinity_features=aff,max_workers=min(10L,as.integer(args[5])))
+  draw_store=store,affinity_features=aff,max_workers=min(10L,as.integer(args[4])))
 fit$X <- X; fit$Y <- Y; fit$covariates <- Q; fit$train_rows <- tr; fit$signal <- 0; fit$control <- ctrl
 fit$label <- "summer"; class(fit) <- c("gls_general_fit","list")
 # Late-July selection in the matched six-lag pilot chose the continuous endpoint.
 mu <- apply(predict(fit,rows=te,d=rep(1,nrow(pairs)),label="summer")$lambda,1:2,mean)
 colnames(mu)<-id
-write.csv(data.frame(timestamp=ts[te],mu),sprintf("%s-glss-%d.csv",arm,block),row.names=FALSE)
+write.csv(data.frame(timestamp=ts[te],mu),"august-forecasts.csv",row.names=FALSE)
 
 chain <- bdynets:::.gls_general_chain_ids(fit)
 stopifnot(length(unique(chain))==10L,all(table(chain)==iters%/%2L))

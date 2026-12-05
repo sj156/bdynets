@@ -24,14 +24,7 @@ for (arm in "reference") {
     }))
   }
   if (group=="glss") {
-  base <- file.path(out,"gls-block-1",paste0(arm,"-glss-1.csv"))
-  rows <- c(rows,list(score("GLSS",base)))
-  if (spec$matched) {
-    parts <- lapply(2:3,function(b) read(file.path(out,paste0("gls-block-",b),sprintf("%s-glss-%d.csv",arm,b))))
-    path <- file.path(out,"gls-block-1","matched-refits.csv")
-    write.csv(do.call(rbind,c(list(read(base)[1:56,]),parts)),path,row.names=FALSE)
-    rows <- c(rows,list(score("GLSS matched refits",path)))
-  }
+    rows <- list(score("GLSS",file.path(out,"gls","august-forecasts.csv")))
   } else {
     for (m in c("PNAR1","PNAR2","Ridge-PNAR2","Threshold-NAR","sa-PGSS"))
       rows <- c(rows,list(score(m,file.path(folder,paste0(m,".csv")))))
