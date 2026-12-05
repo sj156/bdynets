@@ -7,29 +7,53 @@ divvy_main <- function(group, root, args) {
   get <- function(key, default) if (key %in% keys) opts[[key]] else default
   action <- match.arg(get("action","plan"), c("plan","data","run","report"))
   mode <- match.arg(get("profile","full"), c("full","smoke"))
-  cores <- get("cores",if (group=="glss") "20" else "38")
+  if (action %in% c("plan","run") && !"cores" %in% keys)
+    stop("Specify the CPU budget for this launcher with --cores=N (a positive integer).")
+  cores <- get("cores","1")
   if (!grepl("^[1-9][0-9]*$", cores) || is.na(as.integer(cores))) stop("Invalid --cores.")
   cores <- as.integer(cores)
   seeds <- if (mode=="smoke") 20260911L else 20260911:20260915
-  gls_budget <- min(20L,cores)
-  # With one available core the fits run in sequence.
-  fit_cores <- pmax(1L,c(ceiling(gls_budget/2),floor(gls_budget/2)))
   count_methods <- c("PNAR1","PNAR2","Ridge-PNAR2","Threshold-NAR")
   n_edges <- 24L
-  competitor_workers <- min(cores,length(count_methods)+n_edges+2L*length(seeds))
   parent <- path.expand(get("results-dir","~/bdynets-results"))
   if (!grepl("^(/|[A-Za-z]:/)", parent)) stop("--results-dir must be absolute.")
   out <- file.path(parent,"divvy-summer")
   root <- normalizePath(root)
-  if (action == "plan") {
-    cat("Divvy summer |", group, "|", mode, "|", out, "\n",
-        "24 OD pairs, three August blocks of 56 origins each.\n")
-    if (group == "glss") cat("2 fits (annual smoothing and summer forecasting) x 10 chains x", if (mode=="full") 50000 else 20,
-      "iterations; annual/summer chain workers:", paste(fit_cores,collapse="/"),
-      "; total concurrent chain workers:",gls_budget,"\n")
-    else cat("7 competitors; neural seeds per method:", if (mode=="full") 5 else 1,
-      "; up to",competitor_workers,"concurrent single-core jobs including count benchmarks.\n")
-    return(invisible(NULL))
+  folder <- file.path(out,"competitors")
+  if (group=="glss") {
+    jobs <- list(
+      list(file.path(out,"annual-gls"),"retrospective","glss.R",c(root,"annual",mode)),
+      list(file.path(out,"gls"),"glss","glss.R",c(root,"reference",mode)))
+  } else {
+    jobs <- lapply(count_methods,function(method) list(folder,method,"counts.R",c(root,method)))
+    for (seed in seeds)
+      for (model in c("Graph-WaveNet","STGCN"))
+        jobs[[length(jobs)+1L]] <- list(folder,paste(model,seed,sep="-"),"neural.R",
+                                       c(root,model,seed,"reference",mode))
+    for (j in seq_len(n_edges))
+      jobs[[length(jobs)+1L]] <- list(folder,sprintf("sa-PGSS-edge-%02d",j),"counts.R",
+                                     c(root,"sa-PGSS",j))
+  }
+  total <- length(jobs)
+  complete <- vapply(jobs,function(job) file.exists(file.path(job[[1]],paste0(job[[2]],".done"))),logical(1))
+  jobs <- jobs[!complete]
+  workers <- min(cores,length(jobs))
+  peak <- workers
+  if (group=="glss" && workers>0L) {
+    peak <- min(cores,10L*workers)
+    for (i in seq_along(jobs)) {
+      share <- peak %/% workers + as.integer(i <= peak %% workers)
+      jobs[[i]][[4]] <- c(jobs[[i]][[4]],share)
+    }
+  }
+  if (action %in% c("plan","run")) {
+    cat(sprintf("Divvy %s (%s): %d cores requested, %d peak compute workers.\n",group,mode,cores,peak))
+    cat(sprintf("%d of %d jobs pending in %s.\n",length(jobs),total,out))
+    if (group=="glss") {
+      for (job in jobs) cat(sprintf("  %s: %s concurrent chains out of 10.\n",job[[4]][2],job[[4]][4]))
+      if (length(jobs)>workers) cat("Fits run sequentially.\n")
+    } else cat(sprintf("%d single-core jobs run concurrently; remaining jobs queue.\n",workers))
+    if (action=="plan") return(invisible(NULL))
   }
   if (action == "data") {
     archive <- file.path(root,"divvy-summer-common-inputs.zip")
@@ -65,7 +89,7 @@ divvy_main <- function(group, root, args) {
       prior <- old$hash[["workstation-common.R"]]
       known <- c("e12148791a4d342794513ba033ca2e4f","b2add060754ce9918796f2ba50c7f639")
       if (prior %in% known) compatible$hash["counts.R"] <- "105359a783f09282ed2b3e5cc254b92d"
-      if (prior %in% c(known,"b6c9553b0e7294fbcf149d6d8ce2f064"))
+      if (prior %in% c(known,"b6c9553b0e7294fbcf149d6d8ce2f064","d7f1afdacdebc4de5d3d73545bd081bb"))
         compatible$hash["workstation-common.R"] <- prior
       if (identical(old,compatible)) spec <- old
     }
@@ -101,28 +125,8 @@ divvy_main <- function(group, root, args) {
     stopifnot(file.create(marker))
   }
   run("setup.R",c(root,lib))
-  folder <- file.path(out,"competitors")
-  if (group=="glss") {
-    jobs <- list(
-      list(file.path(out,"annual-gls"),"retrospective","glss.R",c(root,"annual",mode,fit_cores[1])),
-      list(file.path(out,"gls"),"glss","glss.R",c(root,"reference",mode,fit_cores[2])))
-    workers <- min(cores,2L)
-  } else {
-    jobs <- lapply(count_methods,function(method) list(folder,method,"counts.R",c(root,method)))
-    # Route the first seed of both neural methods before queuing extra seeds.
-    for (seed in seeds)
-      for (model in c("Graph-WaveNet","STGCN")) {
-        jobs[[length(jobs)+1L]] <- list(folder,paste(model,seed,sep="-"),"neural.R",
-                                       c(root,model,seed,"reference",mode))
-      }
-    for (j in seq_len(n_edges)) {
-      jobs[[length(jobs)+1L]] <- list(folder,sprintf("sa-PGSS-edge-%02d",j),"counts.R",
-                                     c(root,"sa-PGSS",j))
-    }
-    workers <- competitor_workers
-  }
   dispatch <- function(job) do.call(stage,job)
-  if (workers == 1L) {
+  if (workers <= 1L) {
     lapply(jobs,dispatch)
   } else {
     pool <- parallel::makePSOCKcluster(workers)
