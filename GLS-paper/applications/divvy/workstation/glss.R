@@ -2,8 +2,9 @@ library(bdynets)
 args <- commandArgs(TRUE)
 root <- normalizePath(args[1]); arm <- args[2]; smoke <- args[3]=="smoke"
 block <- as.integer(args[4])
-starts <- c("2026-08-03","2026-08-12","2026-08-21","2026-09")
-lags <- switch(arm,no_recent=c(8,56),reference=c(1,2,3,4,8,56))
+source(file.path(root,"design.R"))
+starts <- divvy_refits
+lags <- divvy_lags
 zip <- file.path(root,"divvy-summer-common-inputs.zip")
 readm <- function(n,...) read.csv(unz(zip,n),...)
 tab <- do.call(rbind,lapply(c("training","validation","evaluation"),function(n)readm(paste0(n,".csv"))))
@@ -15,8 +16,7 @@ mat <- function(x) matrix(x,ncol=24,byrow=TRUE,dimnames=list(NULL,id))
 Y <- mat(tab$observed)
 tr <- which(ts<starts[block]);va <- which(ts>="2026-07-16" & ts<"2026-08");te <- which(ts>=starts[block] & ts<if(block==1) "2026-09" else starts[block+1])
 X <- do.call(cbind,lapply(lags,function(k) {
-  z <- log1p(mat(tab[[paste0("lag_",k)]]))
-  sweep(sweep(z,2,colMeans(z[tr,]),"-"),2,pmax(apply(z[tr,],2,sd),1e-8),"/")
+  divvy_log_history(mat(tab[[paste0("lag_",k)]]), tr)
 }))
 Q <- model.matrix(~factor(substr(ts,12,13))+factor(format(as.Date(ts),"%u")))[,-1]
 graph <- gls_graph(data.frame(name=id),A)
@@ -41,19 +41,6 @@ fit$label <- "summer"; class(fit) <- c("gls_general_fit","list")
 mu <- apply(predict(fit,rows=te,d=rep(1,nrow(pairs)),label="summer")$lambda,1:2,mean)
 colnames(mu)<-id
 write.csv(data.frame(timestamp=ts[te],mu),sprintf("%s-glss-%d.csv",arm,block),row.names=FALSE)
-
-if(arm=="no_recent" && block==1L){
-  open_loop <- bdynets:::predict_general_gls
-  environment(open_loop) <- list2env(list(forecast_factor_step=function(beta,ref,discount,evolution,H,base,y,rn,reference_backend){
-    W <- if(evolution=="unit") 1 else (1/discount-1)*ref$C
-    next_beta <- beta+rnorm(length(beta),sd=sqrt(W))
-    if(evolution!="unit") ref$C <- ref$C+W
-    list(eta=base+as.numeric(H%*%next_beta),beta=next_beta,ref=ref)
-  }),parent=environment(open_loop))
-  p <- open_loop(fit,X,Q,Y,te,d=rep(1,nrow(pairs)),label="summer",signal=0,cfg=ctrl)
-  open_mu <- apply(p$lambda,1:2,mean); colnames(open_mu)<-id
-  write.csv(data.frame(timestamp=ts[te],open_mu),"open-loop.csv",row.names=FALSE)
-}
 
 chain <- bdynets:::.gls_general_chain_ids(fit)
 stopifnot(length(unique(chain))==10L,all(table(chain)==iters%/%2L))

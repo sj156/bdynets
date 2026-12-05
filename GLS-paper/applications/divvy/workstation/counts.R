@@ -35,8 +35,7 @@ pick <- function(name, candidates) {
 tuning <- list()
 for(p in 1:2) {
   hist <- do.call(cbind,lapply(seq_len(p),history))
-  options <- list(clock=logfit(cbind(model.matrix(~clock),hist),0),
-                  clock_weekday=logfit(cbind(calendar,hist),0))
+  options <- list(clock_weekday=logfit(cbind(calendar,hist),0))
   tuning[[p]] <- pick(paste0("PNAR",p),options)
 }
 x <- cbind(calendar,history(1),history(2))
@@ -59,12 +58,13 @@ tuning[[4]] <- pick("Threshold-NAR",setNames(lapply(thresholds,threshold_fit),th
 tune <- do.call(rbind,tuning)
 choice <- setNames(tune$setting[tune$chosen],tune$method[tune$chosen])
 pieces <- list()
-starts <- c("2026-08-03","2026-08-12","2026-08-21","2026-09")
+source(file.path(root,"design.R"))
+starts <- divvy_refits
 for(i in 1:3){
   tr <- celltime<starts[i]; testblock <- celltime>=starts[i] & celltime<starts[i+1]
   for(p in 1:2){
     name <- paste0("PNAR",p)
-    cal <- if(choice[[name]]=="clock") model.matrix(~clock) else calendar
+    cal <- calendar
     mu <- logfit(cbind(cal,do.call(cbind,lapply(seq_len(p),history))),0)
     pieces[[name]] <- c(pieces[[name]],mu[testblock])
   }
