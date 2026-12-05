@@ -7,7 +7,7 @@ divvy_main <- function(group, root, args) {
   get <- function(key, default) if (key %in% keys) opts[[key]] else default
   action <- match.arg(get("action","plan"), c("plan","data","run","report"))
   mode <- match.arg(get("profile","full"), c("full","smoke"))
-  cores <- get("cores",if (group=="glss") "20" else "36")
+  cores <- get("cores",if (group=="glss") "20" else "38")
   if (!grepl("^[1-9][0-9]*$", cores) || is.na(as.integer(cores))) stop("Invalid --cores.")
   cores <- as.integer(cores)
   seeds <- if (mode=="smoke") 20260911L else 20260911:20260915
@@ -62,10 +62,11 @@ divvy_main <- function(group, root, args) {
     if (file.exists(previous)) {
       old <- readRDS(previous)
       compatible <- spec
-      compatible$hash["counts.R"] <- "105359a783f09282ed2b3e5cc254b92d"
+      prior <- old$hash[["workstation-common.R"]]
       known <- c("e12148791a4d342794513ba033ca2e4f","b2add060754ce9918796f2ba50c7f639")
-      if (old$hash[["workstation-common.R"]] %in% known)
-        compatible$hash["workstation-common.R"] <- old$hash["workstation-common.R"]
+      if (prior %in% known) compatible$hash["counts.R"] <- "105359a783f09282ed2b3e5cc254b92d"
+      if (prior %in% c(known,"b6c9553b0e7294fbcf149d6d8ce2f064"))
+        compatible$hash["workstation-common.R"] <- prior
       if (identical(old,compatible)) spec <- old
     }
   }
