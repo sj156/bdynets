@@ -16,7 +16,7 @@ divvy_main <- function(group, root, args) {
   if (action == "plan") {
     cat("Divvy summer |", group, "|", mode, "|", out, "\n",
         "24 OD pairs, three August blocks of 56 origins each.\n")
-    if (group == "glss") cat("1 fit x 10 chains x", if (mode=="full") 50000 else 20,
+    if (group == "glss") cat("2 fits (annual smoothing and summer forecasting) x 10 chains x", if (mode=="full") 50000 else 20,
       "iterations; at most", min(10L,as.integer(cores)), "concurrent chains.\n")
     else cat("7 competitors; neural seeds per method:", if (mode=="full") 5 else 1,
       "; sequential single-core fits.\n")
@@ -30,6 +30,10 @@ divvy_main <- function(group, root, args) {
     stopifnot(length(edges)==24L,length(times)==168L,
               identical(evaluation$edge,rep(edges,168L)),
               identical(evaluation$timestamp,rep(times,each=24L)))
+    source(file.path(root,"design.R"),local=TRUE)
+    source(file.path(root,"annual-data.R"),local=TRUE)
+    annual <- divvy_annual_data(root)
+    cat("Verified",nrow(annual$Y),"annual workday slots with complete lags.\n")
     archives <- list.files(root,pattern="[.]zip$",full.names=TRUE)
     stopifnot(length(archives)==2L)
     print(tools::md5sum(archives))
@@ -37,7 +41,7 @@ divvy_main <- function(group, root, args) {
     return(invisible(NULL))
   }
   seeds <- if (mode=="smoke") 20260911L else 20260911:20260915
-  files <- c(list.files(root,pattern="\\.(R|zip|gz)$",full.names=TRUE),
+  files <- c(list.files(root,pattern="\\.(R|zip|gz|csv)$",full.names=TRUE),
              file.path(root,"../../../../bdynets/R/rolling-neural-models.R"),
              file.path(root,"../../../experiments/directed-grid/benchmarks/sa_pgss_filter.R"))
   stopifnot(all(file.exists(files)))
@@ -76,6 +80,7 @@ divvy_main <- function(group, root, args) {
   run("setup.R",c(root,lib))
   folder <- file.path(out,"competitors")
   if (group=="glss") {
+    stage(file.path(out,"annual-gls"),"retrospective","glss.R",c(root,"annual",mode,cores))
     stage(file.path(out,"gls"),"glss","glss.R",c(root,"reference",mode,cores))
   } else {
     stage(folder,"count-benchmarks","counts.R",root)
