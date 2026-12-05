@@ -1,3 +1,4 @@
+method <- match.arg(commandArgs(TRUE)[2],c("PNAR1","PNAR2","Ridge-PNAR2","Threshold-NAR","sa-PGSS"))
 root <- normalizePath(commandArgs(TRUE)[1])
 zip <- file.path(root,"divvy-24-od-202511-202610-workdays.zip")
 readm <- function(n,...) read.csv(unz(zip,n),...)
@@ -32,15 +33,6 @@ pick <- function(name, candidates) {
   best <- which.min(mae)
   data.frame(method=name,setting=names(candidates),July_MAE=mae,chosen=seq_along(mae)==best)
 }
-tuning <- list()
-for(p in 1:2) {
-  hist <- do.call(cbind,lapply(seq_len(p),history))
-  options <- list(clock_weekday=logfit(cbind(calendar,hist),0))
-  tuning[[p]] <- pick(paste0("PNAR",p),options)
-}
-x <- cbind(calendar,history(1),history(2))
-ridge <- c(.001,.01,.1,1)
-tuning[[3]] <- pick("Ridge-PNAR2",setNames(lapply(ridge,function(r)logfit(x,r)),ridge))
 # Two identity-link count regimes selected by predecessor activity. Positive
 # time-slot baselines and nonnegative autoregressive slopes in each regime.
 z <- history(1,FALSE); thresholds <- unique(as.numeric(quantile(z[tr,"neighbor"],c(.25,.5,.75))))
@@ -54,47 +46,45 @@ threshold_fit <- function(cut){
     lower=c(rep(.001,8),rep(0,4)),control=list(maxit=1500))
   stopifnot(res$convergence==0); drop(x%*%res$par)
 }
-tuning[[4]] <- pick("Threshold-NAR",setNames(lapply(thresholds,threshold_fit),thresholds))
-tune <- do.call(rbind,tuning)
-choice <- setNames(tune$setting[tune$chosen],tune$method[tune$chosen])
-pieces <- list()
-source(file.path(root,"design.R"))
-starts <- divvy_refits
-for(i in 1:3){
-  tr <- celltime<starts[i]; testblock <- celltime>=starts[i] & celltime<starts[i+1]
-  for(p in 1:2){
-    name <- paste0("PNAR",p)
-    cal <- calendar
-    mu <- logfit(cbind(cal,do.call(cbind,lapply(seq_len(p),history))),0)
-    pieces[[name]] <- c(pieces[[name]],mu[testblock])
+if (method != "sa-PGSS") {
+  if (method %in% c("PNAR1","PNAR2")) {
+    order <- match(method,c("PNAR1","PNAR2"))
+    x <- cbind(calendar,do.call(cbind,lapply(seq_len(order),history)))
+    fit <- function(setting) logfit(x,0)
+    settings <- "clock_weekday"
+  } else if (method=="Ridge-PNAR2") {
+    x <- cbind(calendar,history(1),history(2))
+    fit <- function(setting) logfit(x,as.numeric(setting))
+    settings <- c(.001,.01,.1,1)
+  } else {
+    fit <- threshold_fit
+    settings <- thresholds
   }
-  mu <- logfit(x,as.numeric(choice[["Ridge-PNAR2"]]))
-  pieces[["Ridge-PNAR2"]] <- c(pieces[["Ridge-PNAR2"]],mu[testblock])
-  mu <- threshold_fit(as.numeric(choice[["Threshold-NAR"]]))
-  pieces[["Threshold-NAR"]] <- c(pieces[["Threshold-NAR"]],mu[testblock])
+  tuning <- pick(method,setNames(lapply(settings,fit),settings))
+  selected <- settings[tuning$chosen]
+  source(file.path(root,"design.R"))
+  values <- numeric()
+  for (i in 1:3) {
+    tr <- celltime<divvy_refits[i]
+    test <- celltime>=divvy_refits[i] & celltime<divvy_refits[i+1]
+    values <- c(values,fit(selected)[test])
+  }
+  save_predictions(method,values)
+  write.csv(tuning,paste0(method,"-tuning.csv"),row.names=FALSE)
+  quit(status=0)
 }
-for(name in names(pieces)) save_predictions(name,pieces[[name]])
 source(file.path(root,"../../../experiments/directed-grid/benchmarks/sa_pgss_filter.R"))
 summer <- Yall[target,]; val <- ts>="2026-07-16" & month=="07"; test <- month=="08"
 grid <- expand.grid(discount_centre=c(.3,.7,.95),ar_coefficient=.9,innovation_sd=c(.15,.5))
 cfg <- list(prior_shape=1,prior_window=8L,validation_end=sum(ts<"2026-07-16"),total=sum(month!="08"))
-result <- matrix(NA_real_,sum(test),24)
-lower <- upper <- logprob <- result
-logs <- list()
-for(j in seq_along(ids)) {
-  july <- lapply(seq_len(nrow(grid)),function(i)filter_one_edge(summer[month!="08",j],
-    rep(NA_real_,cfg$total),grid[i,],100L,4100+j,cfg)$Prediction)
-  loss <- sapply(july,function(mu)mean(abs(mu-summer[val,j])))
-  best <- which.min(loss)
-  logs[[j]] <- data.frame(edge=ids[j],grid,July_MAE=loss,chosen=seq_along(loss)==best)
-  final <- modifyList(cfg,list(total=nrow(summer),validation_end=sum(month!="08")))
-  dist <- filter_one_edge(summer[,j],rep(NA_real_,nrow(summer)),grid[best,],300L,4100+j,final)
-  result[,j] <- dist$Prediction
-  lower[,j] <- dist$Lower95
-  upper[,j] <- dist$Upper95
-  logprob[,j] <- dist$LogPredictive
-}
-saveRDS(list(timestamp=ts[test],ids=ids,lower=lower,upper=upper,logprob=logprob),"sa-PGSS-distribution.rds")
-save_predictions("sa-PGSS",c(t(result)))
-write.csv(do.call(rbind,logs),"sa-PGSS-tuning.csv",row.names=FALSE)
-write.csv(do.call(rbind,tuning),"PNAR-tuning.csv",row.names=FALSE)
+j <- as.integer(commandArgs(TRUE)[3])
+stopifnot(length(j)==1L,j %in% seq_along(ids))
+july <- lapply(seq_len(nrow(grid)),function(i)filter_one_edge(summer[month!="08",j],
+  rep(NA_real_,cfg$total),grid[i,],100L,4100+j,cfg)$Prediction)
+loss <- sapply(july,function(mu)mean(abs(mu-summer[val,j])))
+best <- which.min(loss)
+tuning <- data.frame(edge=ids[j],grid,July_MAE=loss,chosen=seq_along(loss)==best)
+final <- modifyList(cfg,list(total=nrow(summer),validation_end=sum(month!="08")))
+dist <- filter_one_edge(summer[,j],rep(NA_real_,nrow(summer)),grid[best,],300L,4100+j,final)
+saveRDS(list(id=ids[j],timestamp=ts[test],dist=dist,tuning=tuning),
+        sprintf("sa-PGSS-edge-%02d.rds",j))
