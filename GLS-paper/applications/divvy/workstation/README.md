@@ -25,3 +25,13 @@ Use `--action=run` to fit, `--action=data` to check the bundled panel, and `--ac
 Both neural methods use five seeds (20260911–15), select training duration by late-July count MAE (up to 35 epochs), then refit three times. Regression competitors use the same three cutoffs. The sa-PGSS filter updates continuously. Structural input restrictions above preserve the seven original competitors. All methods forecast the same 4,032 August OD/time cells.
 
 Each command writes its own seed-level and aggregate CSVs (glss- or competitors- prefix) with results for all August and each block. Neural summaries average seed losses. The single GLSS fit uses 10 chains in total. Check chain diagnostics before interpreting production results.
+
+## Retrospective case study and forecast comparison
+
+The single GLSS fit smooths lag coefficients over the June–July training workdays. In gls/neighbor-effects.csv each row is a candidate directed source–target–lag relationship, including self effects. RMS coefficient measures magnitude per training-standardized log-count unit. The signed time-average and posterior interval distinguish direction from magnitude. The projection used full support, so these rankings describe relative strength among the allowed neighbors. They are neither inclusion probabilities nor causal effects.
+
+For the busiest training OD target, smoothed-theta.pdf and smoothed-theta.csv show the three distinct incoming routes with largest posterior RMS coefficient at their strongest lag. The file neighbor-effects.csv maps route IDs to station names. The plot reconstructs each trajectory from the joint posterior factor and loading draws, with pointwise 95% intervals. Production summaries use 45 evenly spaced draws per chain. August observations enter only the prospective evaluation.
+
+The two August comparison tables use the five Study 2 metrics on the same counts, including zeros: count MAE, count RMSE, inclusive 95% predictive coverage, mean interval width in counts, and mean negative log predictive probability in nats. GLSS and sa-PGSS use predictive count mixtures; regression and neural forecasts use plug-in Poisson laws. Neural summaries average each metric across seeds. Read coverage against 0.95 and compare width at similar coverage.
+
+Once both groups finish with the same configuration, reports/august-comparison.csv collects all eight methods for August and its three scoring blocks.

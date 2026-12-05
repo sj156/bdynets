@@ -38,7 +38,14 @@ fit <- bdynets:::fit_general_gls(Y[tr,],X[tr,],Q[tr,],pairs,means,0,ctrl,
 fit$X <- X; fit$Y <- Y; fit$covariates <- Q; fit$train_rows <- tr; fit$signal <- 0; fit$control <- ctrl
 fit$label <- "summer"; class(fit) <- c("gls_general_fit","list")
 # Late-July selection in the matched six-lag pilot chose the continuous endpoint.
-mu <- apply(predict(fit,rows=te,d=rep(1,nrow(pairs)),label="summer")$lambda,1:2,mean)
+prediction <- predict(fit,rows=te,d=rep(1,nrow(pairs)),label="summer")
+mu <- apply(prediction$lambda,1:2,mean)
+logmass <- dpois(as.numeric(Y[te,]), prediction$lambda, log=TRUE)
+logprob <- apply(logmass,1:2,function(x) max(x) + log(mean(exp(x-max(x)))))
+saveRDS(list(timestamp=ts[te],ids=id,lower=apply(prediction$y,1:2,quantile,.025,type=1),
+             upper=apply(prediction$y,1:2,quantile,.975,type=1),logprob=logprob),"GLSS-distribution.rds")
+source(file.path(root,"retrospective.R"))
+divvy_case_study(fit,pairs,readm("edges.csv"),ts[tr],Y[tr,],if(smoke) 100L else 450L)
 colnames(mu)<-id
 write.csv(data.frame(timestamp=ts[te],mu),"august-forecasts.csv",row.names=FALSE)
 
