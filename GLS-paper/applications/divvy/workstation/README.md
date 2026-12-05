@@ -3,9 +3,11 @@
 From the repository root, preview each workload. The default action is plan.
 
 ```sh
-Rscript GLS-paper/tools/divvy-gls.R --action=plan --cores=12 --results-dir="$PWD/results"
-Rscript GLS-paper/tools/divvy-competitors.R --action=plan --cores=12 --results-dir="$PWD/results"
+Rscript GLS-paper/tools/divvy-gls.R --action=plan --cores=20 --results-dir="$PWD/results"
+Rscript GLS-paper/tools/divvy-competitors.R --action=plan --cores=11 --results-dir="$PWD/results"
 ```
+
+The GLS command divides its core budget between the annual and summer fits, up to ten chains per fit. With one core it fits them sequentially. The competitor command schedules one job per neural model and seed plus one for the count benchmarks. Each job uses one computational thread. Running the two full commands concurrently uses at most 20 + 11 = 31 compute workers on the 56-core workstation. To limit both commands together to 20, pass 12 and 8 respectively. Core limits are per command. A running launcher keeps the schedule with which it started.
 
 Use `--action=run` to fit, `--action=data` to check the bundled data, and `--action=report` to regenerate a group's score tables. For a pilot use `--profile=smoke` and a separate results parent. The full profile is the default. Outputs go under `divvy-summer/` and score tables under `divvy-summer/reports/`. The annual fit and its checkpoint are under `annual-gls/`, and the summer fit is under `gls/`, alongside `competitors/` and `reports/`. Repeat the same run command to resume. GLSS checkpoints every 100 iterations. An interrupted neural seed restarts. Each group builds its pinned R package in its output-local library. First-time installation needs a C++17 toolchain and may need internet access.
 
