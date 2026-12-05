@@ -79,6 +79,7 @@ summer <- Yall[target,]; val <- ts>="2026-07-16" & month=="07"; test <- month=="
 grid <- expand.grid(discount_centre=c(.3,.7,.95),ar_coefficient=.9,innovation_sd=c(.15,.5))
 cfg <- list(prior_shape=1,prior_window=8L,validation_end=sum(ts<"2026-07-16"),total=sum(month!="08"))
 result <- matrix(NA_real_,sum(test),24)
+lower <- upper <- logprob <- result
 logs <- list()
 for(j in seq_along(ids)) {
   july <- lapply(seq_len(nrow(grid)),function(i)filter_one_edge(summer[month!="08",j],
@@ -87,8 +88,13 @@ for(j in seq_along(ids)) {
   best <- which.min(loss)
   logs[[j]] <- data.frame(edge=ids[j],grid,July_MAE=loss,chosen=seq_along(loss)==best)
   final <- modifyList(cfg,list(total=nrow(summer),validation_end=sum(month!="08")))
-  result[,j] <- filter_one_edge(summer[,j],rep(NA_real_,nrow(summer)),grid[best,],300L,4100+j,final)$Prediction
+  dist <- filter_one_edge(summer[,j],rep(NA_real_,nrow(summer)),grid[best,],300L,4100+j,final)
+  result[,j] <- dist$Prediction
+  lower[,j] <- dist$Lower95
+  upper[,j] <- dist$Upper95
+  logprob[,j] <- dist$LogPredictive
 }
+saveRDS(list(timestamp=ts[test],ids=ids,lower=lower,upper=upper,logprob=logprob),"sa-PGSS-distribution.rds")
 save_predictions("sa-PGSS",c(t(result)))
 write.csv(do.call(rbind,logs),"sa-PGSS-tuning.csv",row.names=FALSE)
 write.csv(do.call(rbind,tuning),"PNAR-tuning.csv",row.names=FALSE)

@@ -1,4 +1,5 @@
 args <- commandArgs(TRUE)
+source(file.path(args[1],"../../../../bdynets/R/forecast-metrics.R"))
 out <- args[2]
 archive <- file.path(args[1],"divvy-summer-common-inputs.zip")
 obs <- read.csv(unz(archive,"evaluation.csv"))
@@ -17,10 +18,15 @@ for (arm in "reference") {
     stopifnot(identical(names(df),c("timestamp",ids)),identical(df$timestamp,times))
     p <- as.matrix(df[ids])
     stopifnot(all(is.finite(p)),all(p>=0))
+    if (model %in% c("GLSS","sa-PGSS")) {
+      dist <- readRDS(file.path(dirname(path),paste0(model,"-distribution.rds")))
+      stopifnot(identical(dist$timestamp,times),identical(dist$ids,ids))
+    } else dist <- poisson_count_forecast(Y,p)
     do.call(rbind,lapply(0:3,function(block) {
       i <- if (block==0) 1:168 else (1:56)+56*(block-1)
-      e <- p[i,]-Y[i,]
-      data.frame(arm,model,seed,block,cells=length(e),mae=mean(abs(e)),mse=mean(e^2),bias=mean(e))
+      m <- forecast_metrics(Y[i,],p[i,],dist$lower[i,],dist$upper[i,],dist$logprob[i,])
+      data.frame(arm,model,seed,block,cells=length(i)*24L,count_MAE=m[[1]],count_RMSE=m[[2]],
+                 coverage95=m[[3]],width95=m[[4]],mean_neg_log_prob=m[[5]])
     }))
   }
   if (group=="glss") {
@@ -37,8 +43,20 @@ reports <- file.path(out,"reports")
 dir.create(reports,showWarnings=FALSE)
 raw <- do.call(rbind,rows)
 write.csv(raw,file.path(reports,paste0(group,"-seed-scores.csv")),row.names=FALSE)
-summary <- aggregate(cbind(mae,mse,bias)~arm+model+block+cells,raw,mean)
-summary$rmse <- sqrt(summary$mse)
-summary$mse <- NULL
-write.csv(summary,file.path(reports,paste0(group,"-august-comparison.csv")),row.names=FALSE)
+metrics <- c("count_MAE","count_RMSE","coverage95","width95","mean_neg_log_prob")
+summary <- aggregate(raw[metrics],raw[c("arm","model","block","cells")],mean)
+publish <- function(table, name) {
+  tmp <- tempfile(tmpdir=reports)
+  on.exit(unlink(tmp))
+  write.csv(table,tmp,row.names=FALSE)
+  stopifnot(file.rename(tmp,file.path(reports,name)))
+}
+publish(summary,paste0(group,"-august-comparison.csv"))
+other <- if (group=="glss") "competitors" else "glss"
+peer <- file.path(reports,paste0(other,"-august-comparison.csv"))
+if (file.exists(peer) && identical(spec,readRDS(file.path(out,paste0(other,"-configuration.rds"))))) {
+  both <- rbind(summary,read(peer))
+  stopifnot(nrow(both)==32L,length(unique(both$model))==8L)
+  publish(both[order(both$block,both$model),],"august-comparison.csv")
+}
 print(subset(summary,block==0),row.names=FALSE)
