@@ -16,7 +16,7 @@ divvy_main <- function(group, root, args) {
   if (action == "plan") {
     cat("Divvy summer |", group, "|", mode, "|", out, "\n",
         "24 OD pairs, three August blocks of 56 origins each.\n")
-    if (group == "glss") cat("3 fits x 10 chains x", if (mode=="full") 50000 else 20,
+    if (group == "glss") cat("1 fit x 10 chains x", if (mode=="full") 50000 else 20,
       "iterations; at most", min(10L,as.integer(cores)), "concurrent chains.\n")
     else cat("7 competitors; neural seeds per method:", if (mode=="full") 5 else 1,
       "; sequential single-core fits.\n")
@@ -36,13 +36,12 @@ divvy_main <- function(group, root, args) {
     cat("Verified 4,032 evaluation cells. Shared input archives are bundled above.\n")
     return(invisible(NULL))
   }
-  matched <- TRUE
   seeds <- if (mode=="smoke") 20260911L else 20260911:20260915
   files <- c(list.files(root,pattern="\\.(R|zip|gz)$",full.names=TRUE),
              file.path(root,"../../../../bdynets/R/rolling-neural-models.R"),
              file.path(root,"../../../experiments/directed-grid/benchmarks/sa_pgss_filter.R"))
   stopifnot(all(file.exists(files)))
-  spec <- list(mode=mode,matched=matched,seeds=seeds,hash=setNames(unname(tools::md5sum(files)),basename(files)))
+  spec <- list(mode=mode,seeds=seeds,hash=setNames(unname(tools::md5sum(files)),basename(files)))
   manifest <- file.path(out,paste0(group,"-configuration.rds"))
   if (file.exists(file.path(out,"configuration.json")) ||
       (file.exists(manifest) && !identical(readRDS(manifest),spec))) stop("Choose a fresh output directory.")
@@ -77,9 +76,7 @@ divvy_main <- function(group, root, args) {
   run("setup.R",c(root,lib))
   folder <- file.path(out,"competitors")
   if (group=="glss") {
-    for (b in 1:3)
-      stage(file.path(out,paste0("gls-block-",b)),
-            "glss","glss.R",c(root,"reference",mode,b,cores))
+    stage(file.path(out,"gls"),"glss","glss.R",c(root,"reference",mode,cores))
   } else {
     stage(folder,"count-benchmarks","counts.R",root)
     for (model in c("Graph-WaveNet","STGCN"))
