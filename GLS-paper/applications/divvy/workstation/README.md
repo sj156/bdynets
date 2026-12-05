@@ -39,3 +39,18 @@ smoothed-theta.pdf and smoothed-theta.csv display the underlying posterior coeff
 The two August comparison tables use the five Study 2 metrics on the same counts, including zeros: count MAE, count RMSE, inclusive 95% predictive coverage, mean interval width in counts, and mean negative log predictive probability in nats. GLSS and sa-PGSS use predictive count mixtures; regression and neural forecasts use plug-in Poisson laws. Neural summaries average each metric across seeds. Read coverage against 0.95 and compare width at similar coverage.
 
 Once both groups finish with the same configuration, reports/august-comparison.csv collects all eight methods for August and its three scoring blocks.
+
+## Secondary 24-hour comparison
+
+Use the same two R entry points with `--horizon=24h`. Omitting the option selects the primary one-step analysis and its annual retrospective fit. The secondary GLSS launcher runs one summer fit. Both horizons use the bundled data, the same 168 August workday targets on 24 routes, and the same five metrics. Reports, checkpoints, configurations and completion markers for the secondary analysis live in the sibling directory `divvy-summer-24h/`. The joint table is `reports/august-comparison.csv` within that directory.
+
+From the repository root, preview both full budgets:
+
+```sh
+Rscript GLS-paper/tools/divvy-gls.R --action=plan --horizon=24h --cores=10 --results-dir="$PWD/results"
+Rscript GLS-paper/tools/divvy-competitors.R --action=plan --horizon=24h --cores=38 --results-dir="$PWD/results"
+```
+
+Use `--action=run` to execute or resume. GLSS runs ten randomly initialized loading chains of 50,000 iterations, with 25,000 warmup per chain and 450 predictive draws. Each neural model uses five seeds and selects its training duration on July validation MAE (up to 35 epochs per seed). The four regression jobs and 24 route filters use the primary budgets, including 100 tuning and 300 evaluation particles per sa-PGSS route.
+
+Forecast horizons are measured between **slot ends**. A forecast can use the completed count from the slot exactly 24 hours before its target. The six-lag design uses target-relative clock lags 8, 9, 10, 11, 15 and 63, including weekend observations. Smaller autoregressions retain their order relative to the origin. Each batch fit uses only responses available by the first origin of its scoring block. This gives 257 training rows before late-July validation and 360, 409 and 465 before the three August blocks. GLSS learns parameters from June–July once, assimilates available workday responses, and propagates its state uncertainty over the intervening unobserved workday slots. sa-PGSS simulates intermediate counts. August outcomes enter scoring and become eligible for later origins once observed.
