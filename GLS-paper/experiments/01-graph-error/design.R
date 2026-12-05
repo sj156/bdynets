@@ -45,7 +45,7 @@ run_experiment <- function(case, action, args, source_dir = NULL, runtime = NULL
   if (case == "01-graph-error" && action == "compare") {
     options <- cli_options(args)
     if ("output" %in% names(options)) {
-      path <- file.path(path.expand(options[["output"]]), case, "config.rds")
+      path <- file.path(study_case_root(path.expand(options[["output"]]),case),"config.rds")
       if (file.exists(path)) {
         version <- readRDS(path)$runtime$study1_design$version
         label <- if (is.null(version)) "archived one-lag PNAR" else switch(version,
@@ -66,7 +66,7 @@ run_experiment <- function(case, action, args, source_dir = NULL, runtime = NULL
     options <- cli_options(args)
     data <- if ("data-root" %in% names(options)) options[["data-root"]] else options["output"]
     if (length(data) && !is.na(data)) {
-      config_file <- file.path(path.expand(data), case, "config.rds")
+      config_file <- file.path(study_case_root(path.expand(data),case),"config.rds")
       if (file.exists(config_file) && !identical(readRDS(config_file)$runtime$study1_design, design))
         stop("Study 1 uses a different generation design. Generate fresh panels in a new data directory.")
     }

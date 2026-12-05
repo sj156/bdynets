@@ -62,6 +62,8 @@ use, set `BDYNETS_GWNET_MODEL` to the checksum-verified
 
 ## Studies and applications
 
+The four study drivers accept a common results parent, for example `--results-dir="$PWD/results"`. Fresh runs default to `~/bdynets-results/`. With no path options, Studies 2 and 4 continue to use existing default split roots when present. Each study has a named directory containing the generated datasets (`data.rds`), method fits and `reports/`. Study 1 groups its two maps within each replicate. Studies 2–4 group replicates by condition. The study guides give complete commands and paths. To resume a historical run, use its original command and roots.
+
 The study guides give full-run commands. The linked reports include smoke runs and single-panel pilots.
 
 | Case | Scientific question | Walkthrough | Rendered example |

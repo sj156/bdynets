@@ -24,12 +24,17 @@ write_panel_manifest <- function(root,scenarios) {
   paths <- panel_records(root,scenarios)
   entries <- lapply(paths,function(path) {
     info <- readRDS(path)
-    relative <- file.path(info$scenario,sprintf("rep-%05d",info$replicate))
+    relative <- study_rep_path(info$case,info$scenario,info$replicate)
     if (!identical(dirname(path),file.path(root,relative)))
       stop("Panel identity does not match its path: ",path)
-    data.frame(case=info$case,profile=info$profile,scenario=info$scenario,
-      replicate=info$replicate,seed=info$seed,path=file.path(relative,"panel.rds"),
+    record <- data.frame(case=info$case,profile=info$profile,scenario=info$scenario,
+      replicate=info$replicate,seed=info$seed,path=study_input(relative,info$case,info$scenario),
       panel_md5=info$panel_md5)
+    if (flat_results() && info$case == "01-graph-error") {
+      record$map <- if(is.null(info$map_md5)) NA_character_ else file.path(relative,"map.rds")
+      record$map_md5 <- if(is.null(info$map_md5)) NA_character_ else info$map_md5
+    }
+    record
   })
   manifest <- do.call(rbind,entries)
   write_table(manifest[order(manifest$scenario,manifest$replicate),],
@@ -107,9 +112,9 @@ run_study <- function(source_dir, action, args, study=NULL, arm=NULL, entry=NULL
       replicate=seq_len(50L),stringsAsFactors=FALSE)
     if (action=="report") {
       results <- path.expand(opt[["output"]])
-      case_root <- file.path(results,case)
+      case_root <- study_case_root(results,case)
       if (study == 1L) {
-        panels <- file.path(path.expand(get("data-root", results)), case)
+        panels <- study_case_root(path.expand(get("data-root", results)), case)
         manifest <- file.path(panels, "panels.csv")
         if (!file.exists(manifest)) stop("Generate panels before rendering Study 1.")
         config <- readRDS(file.path(panels, "config.rds"))
@@ -117,7 +122,7 @@ run_study <- function(source_dir, action, args, study=NULL, arm=NULL, entry=NULL
             ("seed" %in% names(opt) && config$seed != as.integer(opt[["seed"]])))
           stop("Report options differ from the saved panels")
         Sys.setenv(BDYNETS_STUDY1_REPORT_PANELS = normalizePath(panels))
-        if (!length(Sys.glob(file.path(case_root, "*", "rep-*", "*", "job.rds")))) {
+        if (!any(file.exists(unlist(lapply(replicate_directories(case_root,study_scenarios(spec)),function(dir) file.path(dir,spec$methods,"job.rds")))))) {
           renderer <- file.path(dirname(source_dir), "reports", "render.R")
           status <- system2(file.path(R.home("bin"), "Rscript"),
             shQuote(c(renderer, case, panels, file.path(results, "reports"))),
@@ -134,7 +139,7 @@ run_study <- function(source_dir, action, args, study=NULL, arm=NULL, entry=NULL
     run_experiment(case,"compare",args,source_dir=source_dir,planned=planned)
     if (action=="report") {
       renderer <- file.path(dirname(source_dir),"reports","render.R")
-      paths <- c(renderer,case,file.path(results,case),file.path(results,"reports"))
+      paths <- c(renderer,case,study_case_root(results,case),file.path(results,"reports"))
       status <- system2(file.path(R.home("bin"), "Rscript"),shQuote(paths))
       if (status != 0L) stop("Joint report rendering failed for ",case)
       message("Joint report: ",file.path(results,"reports",paste0(case,".html")))
@@ -150,5 +155,5 @@ run_study <- function(source_dir, action, args, study=NULL, arm=NULL, entry=NULL
     run_experiment(case,action,c(args,paste0("--replicate=",replicate)),
                    source_dir=source_dir,runtime=runtime,fit_sources=fit_sources)
   }
-  if(action=="generate") write_panel_manifest(file.path(path.expand(get("data-root",opt[["output"]])),case),study_scenarios(spec))
+  if(action=="generate") write_panel_manifest(study_case_root(path.expand(get("data-root",opt[["output"]])),case),study_scenarios(spec))
 }

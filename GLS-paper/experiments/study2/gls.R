@@ -4,6 +4,25 @@ s2_gls <- function(config, rep, study, meta, folder) {
   data <- file.path(s2_folder(config$data_root, rep, study), "results")
   key <- list(runtime = config$runtime, data = meta$hashes, profile = config$profile, seed = meta$seed)
   if (study == "signal") {
+    if (s2_flat(config)) {
+      env <- new.env(parent=globalenv())
+      sys.source(file.path(source_root,"signal-strength","run_arms.R"),env)
+      saved <- readRDS(file.path(dirname(data),"design.rds"))
+      rows <- lapply(s2_cases(study,config$profile),function(id) {
+        out <- s2_method_dir(config,rep,folder,id,"gls")
+        s2_stage(out,c(key,list(case=id)),function() {
+          input <- readRDS(s2_input(config,rep,data,id))
+          view <- c(list(simulation=input[setdiff(names(input),c("split","covariates"))]),input[c("split","covariates")])
+          one <- saved
+          one$views <- list(view)
+          env$fit_signal_gls(out,one,fit_model=s2_signal_fit,criterion=config$dss_loss,
+            input_file=s2_input(config,rep,data,id),arm_directory=function(signal) out)
+          scores <- read.csv(file.path(out,"tables","gls_performance.csv"))
+          data.frame(case=id,method=tolower(scores$Model),setNames(scores[unname(s2_metric_names)],s2_primary_metrics))
+        })
+      })
+      return(s2_bind(rows))
+    }
     return(s2_stage(file.path(folder, "gls"), key, function() {
       out <- file.path(folder, "gls")
       for (name in c("inputs", "benchmark_data")) {
@@ -23,9 +42,9 @@ s2_gls <- function(config, rep, study, meta, folder) {
   scripts <- file.path(source_root, "paired-panel", "scripts")
   rows <- list()
   for (id in s2_cases(study)) for (method in s2_methods("gls", study)) {
-    out <- file.path(folder, "fits", id, method)
+    out <- s2_method_dir(config,rep,folder,id,method)
     rows[[paste(id, method)]] <- s2_stage(out, c(key, list(case = id, method = method)), function() {
-      input <- file.path(data, "inputs", paste0(id, ".rds"))
+      input <- s2_input(config,rep,data,id)
       s2_script(file.path(scripts, "fit_grid.R"),
         c(input, out, method, if (config$profile == "full") "formal" else "smoke", "learn"),
         file.path(out, "fit.log"))

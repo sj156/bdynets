@@ -72,6 +72,12 @@ experiment_runtime <- function() {
 
 # Inspect the two layout levels only; MCMC chunk directories can be large.
 replicate_directories <- function(root,scenarios) {
+  if (flat_results() && basename(root) == study_names[1L]) {
+    reps <- Sys.glob(file.path(root, "rep-*"))
+    paths <- unlist(lapply(reps, function(rep)
+      file.path(root, study_rep_path("01-graph-error", scenarios, as.integer(sub("rep-", "", basename(rep)))))))
+    return(paths[dir.exists(paths)])
+  }
   reps <- unlist(lapply(file.path(root,scenarios),function(dir)
     list.dirs(dir,full.names=TRUE,recursive=FALSE)),use.names=FALSE)
   if (!length(reps)) return(character())
@@ -91,9 +97,16 @@ check_panel_info <- function(info_path,panel_path,case,scenario,replicate,seed,p
     stop("Saved panel belongs to a different study, condition, replicate, seed or profile: ",panel_path)
   if(!file.exists(panel_path) || !identical(info$panel_md5,unname(tools::md5sum(panel_path))))
     stop("Saved panel checksum changed: ",panel_path)
+  map <- study_map_file(dirname(info_path),case,scenario)
+  if (length(map) && (!file.exists(map) || !identical(info$map_md5,unname(tools::md5sum(map)))))
+    stop("Saved map checksum changed: ", map)
   if (!is.null(scenario_files) && !identical(info$scenario_files, scenario_files))
     stop("The optional scenario generator differs from the saved panel: ", panel_path)
   info
+}
+
+panel_identity <- function(info) {
+  if (is.null(info$map_md5)) info$panel_md5 else digest::digest(c(info$panel_md5, info$map_md5), algo="md5")
 }
 
 experiment_panel_seed <- function(case,profile,replicate,base_seed) {
@@ -128,6 +141,8 @@ experiment_job_identity <- function(source_dir,spec,runtime,fit_sources) {
 }
 
 collect_experiment <- function(root,case,profile,spec,config,source_dir,planned=NULL,data_root=root) {
+  tables <- if (flat_results()) file.path(root,"reports") else root
+  dir.create(tables,recursive=TRUE,showWarnings=FALSE)
   available <- study_scenarios(spec)
   panel_info <- panel_records(data_root,available)
   # Enumerate completed jobs on the results volume independently. A missing
@@ -142,12 +157,15 @@ collect_experiment <- function(root,case,profile,spec,config,source_dir,planned=
   if(!length(jobs)) stop("No jobs for this profile")
   info <- lapply(panel_info,function(path) {
     rep_dir <- dirname(path)
-    replicate <- as.integer(sub("^rep-","",basename(rep_dir)))
-    scenario <- basename(dirname(rep_dir))
+    saved <- readRDS(path)
+    replicate <- saved$replicate
+    scenario <- saved$scenario
+    if (!identical(rep_dir,file.path(data_root,study_rep_path(case,scenario,replicate))))
+      stop("Panel record is in the wrong directory: ",path)
     seed <- experiment_panel_seed(case,profile,replicate,config$seed)
-    check_panel_info(path,file.path(rep_dir,"panel.rds"),case,scenario,replicate,seed,profile)
+    check_panel_info(path,study_input(rep_dir,case,scenario),case,scenario,replicate,seed,profile)
   })
-  lookup <- setNames(lapply(info,"[[","panel_md5"),vapply(info,function(x)
+  lookup <- setNames(lapply(info,panel_identity),vapply(info,function(x)
     paste(x$scenario,x$replicate),character(1)))
   for (scenario in names(spec$optional_sources)) {
     extras <- Filter(function(x) x$scenario == scenario, info)
@@ -168,7 +186,7 @@ collect_experiment <- function(root,case,profile,spec,config,source_dir,planned=
     if(!identical(expected_seed,j$method_seed) || is.null(j$execution_controls))
       stop("Invalid stored job controls or method seed: ",j$method," ",j$scenario)
     if(identical(j$status,"complete")) {
-      method_dir <- file.path(root,j$scenario,sprintf("rep-%05d",j$replicate),j$method)
+      method_dir <- file.path(root,study_rep_path(case,j$scenario,j$replicate),j$method)
       id <- j$identity
       controls_match <- identical(id$controls,j$execution_controls) &&
         identical(id$seed,expected_seed) && identical(id$method,j$method) &&
@@ -202,7 +220,7 @@ collect_experiment <- function(root,case,profile,spec,config,source_dir,planned=
                     function(x) length(unique(x))>1L,logical(1))
     if(any(mixed)) stop("Incompatible saved method versions across panels: ",
                         paste(names(mixed)[mixed],collapse=", "))
-    write_table(version,file.path(root,"provenance.csv"))
+    write_table(version,file.path(tables,"provenance.csv"))
     if(any(!version$current_source_matches))
       message("Collecting consistent archived fits; the current checkout differs. See provenance.csv.")
   }
@@ -222,21 +240,21 @@ collect_experiment <- function(root,case,profile,spec,config,source_dir,planned=
   }
   status <- merge(plan,status,all.x=TRUE)
   status$status[is.na(status$status)] <- "pending"
-  write_table(status,file.path(root,"jobs.csv"))
-  write_table(status[status$status!="complete",,drop=FALSE],file.path(root,"failures.csv"))
+  write_table(status,file.path(tables,"jobs.csv"))
+  write_table(status[status$status!="complete",,drop=FALSE],file.path(tables,"failures.csv"))
   scores <- do.call(rbind,lapply(jobs,function(x) if(x$status=="complete") x$scores))
   if (is.null(scores)) scores <- data.frame(case=character(),scenario=character(),
     replicate=integer(),method=character(),window=character(),metric=character(),value=numeric(),cells=integer())
-  write_table(scores,file.path(root,"comparison.csv"))
+  write_table(scores,file.path(tables,"comparison.csv"))
   if(case=="02-sparse-grid") {
     curves <- lapply(jobs,function(j) {
       if(j$status!="complete" || !j$method%in%c("gls","gls-flat")) return(NULL)
-      path <- file.path(root,j$scenario,sprintf("rep-%05d",j$replicate),j$method,"validation.csv")
+      path <- file.path(root,study_rep_path(case,j$scenario,j$replicate),j$method,"validation.csv")
       d <- read.csv(path)
       data.frame(case=case,scenario=j$scenario,replicate=j$replicate,method=j$method,d)
     })
     curves <- do.call(rbind,curves)
-    if(!is.null(curves)) write_table(curves,file.path(root,"support-path.csv"))
+    if(!is.null(curves)) write_table(curves,file.path(tables,"support-path.csv"))
   }
   key <- c("case","scenario","replicate","window","metric")
   references <- unique(c(spec$ref, spec$arms$gls))
@@ -250,7 +268,7 @@ collect_experiment <- function(root,case,profile,spec,config,source_dir,planned=
     pairs
   })
   pairs <- do.call(rbind,comparisons)
-  write_table(pairs,file.path(root,"paired-replicates.csv"))
+  write_table(pairs,file.path(tables,"paired-replicates.csv"))
   cols <- c("case","scenario","method","window","metric","reference")
   if(nrow(pairs)) {
     groups <- split(seq_len(nrow(pairs)),interaction(pairs[cols],drop=TRUE))
@@ -266,7 +284,7 @@ collect_experiment <- function(root,case,profile,spec,config,source_dir,planned=
 
     }))
   } else out <- data.frame(pairs[,cols,drop=FALSE],paired_n=integer(),finite_n=integer(),nonfinite_n=integer(),difference=numeric(),finite_mean=numeric(),mcse=numeric())
-  write_table(out,file.path(root,"paired.csv"))
+  write_table(out,file.path(tables,"paired.csv"))
   message("Collected ",nrow(status)," expected jobs at ",root)
 }
 
@@ -279,8 +297,8 @@ run_experiment <- function(case,action,args,source_dir=NULL,runtime=NULL,planned
   if (!grepl("^(/|[A-Za-z]:[/\\\\])",output)) stop("--output must be an absolute result root")
   data_parent <- path.expand(get("data-root",output))
   if (!grepl("^(/|[A-Za-z]:[/\\\\])",data_parent)) stop("--data-root must be absolute")
-  data_root <- file.path(data_parent,case)
-  root <- if(action=="generate") data_root else file.path(output,case)
+  data_root <- study_case_root(data_parent,case)
+  root <- if(action=="generate") data_root else study_case_root(output,case)
   separate <- !identical(normalizePath(root,mustWork=FALSE),normalizePath(data_root,mustWork=FALSE))
   # Each root represents a single study configuration across replicates.
   base_seed <- whole_number(get("seed","200425"),50000000)
@@ -342,10 +360,11 @@ run_experiment <- function(case,action,args,source_dir=NULL,runtime=NULL,planned
 
   failed <- character()
   for (scenario in scenarios) {
-    rel <- file.path(scenario,sprintf("rep-%05d",rep))
+    rel <- study_rep_path(case,scenario,rep)
     dir <- file.path(root,rel)
     panel_dir <- file.path(data_root,rel)
-    panel_path <- file.path(panel_dir,"panel.rds")
+    panel_path <- study_input(panel_dir,case,scenario)
+    map_path <- study_map_file(panel_dir,case,scenario)
     info_path <- file.path(panel_dir,"panel-info.rds")
     files <- spec$optional_sources[[scenario]]
     scenario_files <- if (length(files)) experiment_source_digest(source_dir, files)
@@ -355,10 +374,11 @@ run_experiment <- function(case,action,args,source_dir=NULL,runtime=NULL,planned
       tryCatch({
         if(!file.exists(info_path)) {
           panel <- spec$generator(scenario,profile,seed)
-          save_atomic(panel,panel_path)
+          study_save_input(panel,panel_path,map_path)
           info <- list(case=case,scenario=scenario,replicate=rep,seed=seed,profile=profile,
             panel_md5=unname(tools::md5sum(panel_path)),R=R.version.string,
             package=as.character(utils::packageVersion("bdynets")))
+          if (length(map_path)) info$map_md5 <- unname(tools::md5sum(map_path))
           if (!is.null(scenario_files)) info$scenario_files <- scenario_files
           save_atomic(info,info_path)
         }
@@ -368,6 +388,7 @@ run_experiment <- function(case,action,args,source_dir=NULL,runtime=NULL,planned
     }
     if (!file.exists(info_path)) stop("Generate the shared panel first: ",panel_dir)
     info <- check_panel_info(info_path,panel_path,case,scenario,rep,seed,profile,scenario_files)
+    info$panel_md5 <- panel_identity(info)
     if (separate) {
       # Bind both arms to the same bytes, even across different mount paths.
       panel_key <- info[c("case","profile","scenario","replicate","seed","panel_md5")]
@@ -379,7 +400,7 @@ run_experiment <- function(case,action,args,source_dir=NULL,runtime=NULL,planned
           stop("The saved results use a different shared panel: ",panel_dir)
       },finally=filelock::unlock(lock))
     }
-    panel <- readRDS(panel_path)
+    panel <- study_read_input(panel_path,map_path)
     for(method in methods) {
       method_dir <- file.path(dir,method)
       lock <- job_lock(method_dir)

@@ -3,6 +3,7 @@
 # Set PDP_VERIFY_ONLY=1 to reuse a completed C++ search and still rerun all R checks.
 source_file_arg <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
 source(file.path(dirname(normalizePath(gsub("~+~", " ", source_file_arg, fixed=TRUE))), "study_io.R"))
+source(file.path(dirname(normalizePath(gsub("~+~", " ", source_file_arg, fixed=TRUE))), "driver-options.R"))
 args <- commandArgs(TRUE)
 stopifnot(length(args) >= 2L)
 exe <- normalizePath(args[1],mustWork=TRUE)
@@ -116,9 +117,9 @@ change_score <- function(method,fit,truth) {
 }
 fit_panel <- function(path,small_validation_error) {
   path <- normalizePath(path,mustWork=TRUE)
-  out <- file.path(path,"methods","pdp")
+  out <- file.path(s4_methods(path),"pdp")
   dir.create(out,recursive=TRUE,showWarnings=FALSE)
-  p <- readRDS(file.path(path,"panel.rds"))
+  p <- readRDS(file.path(path,s4_data_name()))
   y <- unname(p$Y)
   n <- nrow(y)
   train <- max(p$split$train)
@@ -139,7 +140,7 @@ fit_panel <- function(path,small_validation_error) {
   stopifnot(max(differences)<1e-7)
   saveRDS(list(training=trainfit, retrospective=retrofit, minimum_spacing_delta=delta,
     maximum_spacing_delta2=delta2,native_lambda=.03,native_gamma=.1,native_intercept=.5,
-    native_cap=6, panel_md5=unname(tools::md5sum(file.path(path,"panel.rds"))),
+    native_cap=6, panel_md5=unname(tools::md5sum(file.path(path,s4_data_name()))),
     package_version=as.character(packageVersion("glmnet")),tested_intervals=work[checked,c("start","end")],
     max_validation_error=max(small_validation_error,differences,trainfit$native$max_error,
                              retrofit$native$max_error)),file.path(out,"fit-audit.rds"))

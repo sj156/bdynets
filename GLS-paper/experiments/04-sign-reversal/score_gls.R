@@ -4,6 +4,7 @@ args <- commandArgs(TRUE)
 stopifnot(length(args) %in% 2:3)
 file_arg <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value=TRUE))
 here <- dirname(normalizePath(gsub("~+~"," ",file_arg,fixed=TRUE)))
+source(file.path(here,"driver-options.R"))
 scripts <- normalizePath(Sys.getenv("BDYNETS_GRID_SCRIPTS", file.path(here,
   "..", "directed-grid", "paired-panel", "scripts")),winslash="/", mustWork=TRUE)
 for(s in c("fit_panel.R","grid_recovery.R","grid_forecast.R","study_rank_one.R","select_dss.R"))
@@ -11,7 +12,7 @@ for(s in c("fit_panel.R","grid_recovery.R","grid_forecast.R","study_rank_one.R",
 data_file <- normalizePath(args[1L],winslash="/",mustWork=TRUE)
 type <- match.arg(args[2L], "dynamic")
 formal <- match.arg(if(length(args)==3L) args[3L] else "formal",c("formal","smoke"))=="formal"
-folder <- file.path(dirname(data_file), if(formal) "methods" else "smoke-methods",paste0("gls-",type))
+folder <- s4_gls_dir(dirname(data_file),if(formal) "methods" else "smoke-methods")
 lock <- filelock::lock(file.path(folder,"score.lock"),timeout=0L)
 if(is.null(lock)) stop("Score in use")
 input <- readRDS(data_file)

@@ -7,6 +7,12 @@ drive 58 cross-series effects and two self effects; their signs reverse at
 response 151. Counts used in the generating lag are capped at six. Training,
 validation and testing contain 300, 75 and 75 observations.
 
+## Output layout
+
+`--results-dir` takes the parent of the four study directories. For example, `--results-dir="$PWD/results"` writes `results/study4-sign-reversal/rho-015/rep-001/data.rds`. Each strength contains replicate directories, with `data.rds`, `truth.rds`, and a directory per fitted method. Continuous GLS and GLSS share the `gls/` fit. The `replicates/` directory holds manifests and evaluations shared across the four strengths. Reports are collected under `reports/`.
+
+Repeat the original fit command to resume. Existing split-root runs accept their original paths and options. Keep draw-backed runs at their original absolute paths so their saved draw manifests can resolve the chunks. Use separate results roots for smoke and full runs.
+
 ## Design and methods
 
 The four strengths are **0.15, 0.20, 0.25 and 0.30**, each with **50 independent
@@ -45,18 +51,14 @@ Rscript GLS-paper/tools/study4-competitors.R --action=plan --cores=12
 
 Replace `plan` with `run` to execute each group. There is no arm selector or
 Python environment. Both groups generate or verify identical fixed-seed inputs.
-Default shared inputs are `~/bdynets-results/study4-data/`; both groups write
-their different method subdirectories under `~/bdynets-results/study4/`.
-Use the same `--data-root` and `--output` for generation, both groups and
-reporting, as in Study 1:
+Use the same results root for data generation, both fitting commands and the joint report.
 
 ~~~sh
-RESULTS="$HOME/bdynets-results/study4"
-PANELS="$HOME/bdynets-results/study4-data"
-Rscript GLS-paper/tools/study4-gls.R --action=data --cores=12 --data-root="$PANELS" --output="$RESULTS"
-Rscript GLS-paper/tools/study4-gls.R --action=run --cores=12 --data-root="$PANELS" --output="$RESULTS"
-Rscript GLS-paper/tools/study4-competitors.R --action=run --cores=12 --data-root="$PANELS" --output="$RESULTS"
-Rscript GLS-paper/tools/study4-report.R --data-root="$PANELS" --output="$RESULTS"
+RESULTS="$PWD/results"
+Rscript GLS-paper/tools/study4-gls.R --action=data --cores=12 --results-dir="$RESULTS"
+Rscript GLS-paper/tools/study4-gls.R --action=run --cores=12 --results-dir="$RESULTS"
+Rscript GLS-paper/tools/study4-competitors.R --action=run --cores=12 --results-dir="$RESULTS"
+Rscript GLS-paper/tools/study4-report.R --results-dir="$RESULTS"
 ~~~
 
 The data-only step is optional because run also prepares missing inputs.
@@ -100,10 +102,10 @@ before averaging an incomplete study. Reporting needs all four strengths and
 a contiguous selected replicate range.
 
 ~~~sh
-Rscript GLS-paper/tools/study4-report.R --data-root="$PANELS" --output="$RESULTS"
+Rscript GLS-paper/tools/study4-report.R --results-dir="$RESULTS"
 ~~~
 
-Outputs are under `$RESULTS/summary/rep-001-050/` for the default selection:
+Outputs are under `$RESULTS/study4-sign-reversal/reports/rep-001-050/` for the default selection:
 
 | File | Contents |
 | --- | --- |
@@ -123,7 +125,7 @@ and does not estimate variation across repeated panels.
 
 ## Code layout
 
-The five-line public scripts select GLS, competitors or reporting.
+The public scripts select GLS, competitors or reporting.
 `experiments/04-sign-reversal/driver-options.R`, `driver-schedule.R`,
 `driver-data.R`, `driver-io.R`, `driver-gls.R`, `driver-competitors.R`
 and `driver-report.R` separate planning, inputs, scheduling, fitting and summaries.

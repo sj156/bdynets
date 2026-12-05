@@ -7,6 +7,8 @@ main <- function() {
   file_arg <- sub("^--file=","",grep("^--file=",commandArgs(FALSE),value=TRUE))
   here <- dirname(normalizePath(gsub("~+~"," ",file_arg,fixed=TRUE)))
   root <- normalizePath(args[1],mustWork=TRUE)
+  modern <- dir.exists(file.path(root,"replicates")) && basename(root) == "study4-sign-reversal"
+  if (modern) Sys.setenv(BDYNETS_FLAT_STUDY_ROOT=root)
   first <- if(length(args)>=2L) as.integer(args[2]) else 1L
   last <- if(length(args)>=3L) as.integer(args[3]) else 50L
   workers <- if(length(args)>=4L) as.integer(args[4]) else 3L
@@ -14,13 +16,14 @@ main <- function() {
   scripts <- if(length(args)>=5L) args[5] else
     file.path(here,"..","directed-grid","paired-panel","scripts")
   scripts <- normalizePath(scripts,mustWork=TRUE)
-  out <- file.path(root,"four-metrics-90")
+  out <- file.path(if(modern) file.path(root,"reports") else root,"four-metrics-90")
   dir.create(out,recursive=TRUE,showWarnings=FALSE)
   rscript <- file.path(R.home("bin"),if(.Platform$OS.type=="windows") "Rscript.exe" else "Rscript")
   cases <- expand.grid(rho=c(15L,20L,25L,30L),rep=seq.int(first,last))
   jobs <- lapply(seq_len(nrow(cases)),function(i) {
     row <- cases[i,]
     label <- file.path(sprintf("rep-%03d",row$rep),sprintf("rho-%03d",row$rho))
+    if (modern) label <- file.path(sprintf("rho-%03d",row$rho),sprintf("rep-%03d",row$rep))
     target <- file.path(out,label)
     dir.create(target,recursive=TRUE,showWarnings=FALSE)
     list(label=label,command=rscript,

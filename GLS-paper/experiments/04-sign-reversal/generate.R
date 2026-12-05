@@ -2,6 +2,7 @@
 # Rscript --vanilla generate.R OUTPUT_ROOT FIRST_REPLICATE LAST_REPLICATE
 source_file_arg <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
 source(file.path(dirname(normalizePath(gsub("~+~", " ", source_file_arg, fixed=TRUE))), "study_io.R"))
+source(file.path(dirname(normalizePath(gsub("~+~", " ", source_file_arg, fixed=TRUE))), "driver-options.R"))
 args <- commandArgs(trailingOnly = TRUE)
 stopifnot(length(args) == 3L, all(grepl("^[0-9]{1,3}$", args[2:3])))
 out <- normalizePath(args[1], winslash = "/", mustWork = FALSE)
@@ -70,11 +71,11 @@ for (id in seq_len(ids[2])) {
     panel <- list(Y = Y, pre_history = pre, split = split,
                   covariates = matrix(numeric(0), nrow = 450L, ncol = 0L), graph = graph)
     truth <- list(A_pre = A, A_post = -A, change_response = 151L, rho = rho)
-    rep_dir <- file.path(out, sprintf("rep-%03d", id))
+    rep_dir <- s4_rep(out,id)
     case <- sprintf("rho-%03d", round(rho * 100))
-    folder <- file.path(rep_dir, case)
+    folder <- s4_case(rep_dir,case)
     dir.create(folder, recursive = TRUE, showWarnings = FALSE)
-    input <- file.path(folder, "panel.rds")
+    input <- file.path(folder,s4_data_name())
     keep_rds(panel, input)
     keep_rds(truth, file.path(folder, "truth.rds"))
     keep_rds(seed, file.path(folder, "rng-stream.rds"))
@@ -86,6 +87,7 @@ for (id in seq_len(ids[2])) {
   # unused fifth stream so every retained panel has its original identity.
   stream <- parallel::nextRNGStream(stream)
   if (id >= ids[1]) {
+    dir.create(rep_dir,recursive=TRUE,showWarnings=FALSE)
     manifest <- do.call(rbind, records)
     bdynets::bdynets_atomic_write(file.path(rep_dir, "panels.csv"),
       function(dest) write.csv(manifest, dest, row.names = FALSE))

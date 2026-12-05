@@ -127,12 +127,12 @@ if (nrow(problems)) print(knitr::kable(problems[c("scenario", "replicate", "meth
 Generate all conditions once, then point both fitting arms to the same SSD directory. The full profile defaults to replicate IDs 1–50. The comparison collects both arms into this single study report.
 
 ```sh
-RESULTS="$PWD/GLS-paper/results"
+RESULTS="$PWD/results"
 TOOLS=GLS-paper/tools
-Rscript "$TOOLS/study3-gls.R" --action=data --profile=full --output="$RESULTS"
-Rscript "$TOOLS/study3-gls.R" --action=run --profile=full --output="$RESULTS"
-Rscript "$TOOLS/study3-competitors.R" --action=run --profile=full --output="$RESULTS"
-Rscript "$TOOLS/study3-gls.R" --action=report --profile=full --output="$RESULTS"
+Rscript "$TOOLS/study3-gls.R" --action=data --profile=full --results-dir="$RESULTS"
+Rscript "$TOOLS/study3-gls.R" --action=run --profile=full --results-dir="$RESULTS"
+Rscript "$TOOLS/study3-competitors.R" --action=run --profile=full --results-dir="$RESULTS"
+Rscript "$TOOLS/study3-gls.R" --action=report --profile=full --results-dir="$RESULTS"
 ```
 
 To check a single panel, use a separate output root, select `--profile=smoke` throughout and pass `--scenario=local-on-transmit-on` to generation and both fitting arms. Each method records the input checksum in `jobs.csv`. The collector writes per-panel metrics in `comparison.csv` and matched differences in `paired-replicates.csv`.

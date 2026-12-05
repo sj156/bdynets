@@ -65,12 +65,12 @@ schedule_panels <- function(shared, study, arm, entry, action, args) {
   data <- path.expand(get("data-root", output))
   absolute <- function(path) grepl("^(/|[A-Za-z]:[/\\\\])", path)
   if (!absolute(output) || !absolute(data)) stop("--output and --data-root must be absolute")
-  panel_dirs <- file.path(case, panels$scenario, sprintf("rep-%05d", panels$replicate))
-  inputs <- file.path(data, panel_dirs)
-  panel_files <- file.path(inputs, "panel.rds")
+  panel_dirs <- study_rep_path(case, panels$scenario, panels$replicate)
+  inputs <- file.path(study_case_root(data,case), panel_dirs)
+  panel_files <- study_input(inputs,case,panels$scenario)
   info_files <- file.path(inputs, "panel-info.rds")
   if (study == 1L && !generating) {
-    case_dir <- file.path(data, case)
+    case_dir <- study_case_root(data, case)
     if (!all(file.exists(c(panel_files, info_files, file.path(case_dir, "panels.csv"))))) {
       data_flags <- flags[grepl("^--(profile|seed|replicate|scenario)=", flags)]
       serial_study_cli(study, arm, entry, c("--action=data", data_flags, paste0("--output=", data)))
@@ -92,7 +92,7 @@ schedule_panels <- function(shared, study, arm, entry, action, args) {
     }
   }
   if (!generating) {
-    saved <- unlist(lapply(methods, function(m) file.path(output, panel_dirs, m, "job.rds")), use.names = FALSE)
+    saved <- unlist(lapply(methods, function(m) file.path(study_case_root(output,case),panel_dirs,m,"job.rds")), use.names = FALSE)
     saved <- saved[file.exists(saved)]
     status <- vapply(saved, function(path) readRDS(path)$status, character(1))
     jobs <- nrow(panels) * length(methods)
@@ -118,7 +118,7 @@ schedule_panels <- function(shared, study, arm, entry, action, args) {
               slots, if (slots == 1L) "dataset" else "datasets", active_per_fit,
               if (generating) "generator worker" else if (arm == "competitors") "competitor worker" else if (active_per_fit == 1L) "chain worker" else "chain workers",
               slots * active_per_fit, capacity$budget),
-      sprintf("Panel directory: %s\nFit directory: %s\n", file.path(data, case), file.path(output, case)),
+      sprintf("Panel directory: %s\nFit directory: %s\n", study_case_root(data, case), study_case_root(output, case)),
       sep = "")
   flush.console()
   if (action == "plan") return(invisible(NULL))
@@ -158,6 +158,6 @@ schedule_panels <- function(shared, study, arm, entry, action, args) {
     if (!length(active)) break
     children[[active[1L]]]$wait(timeout = 150L)
   }
-  if (generating) write_panel_manifest(file.path(data, case), study_scenarios(spec))
+  if (generating) write_panel_manifest(study_case_root(data, case), study_scenarios(spec))
   invisible(NULL)
 }

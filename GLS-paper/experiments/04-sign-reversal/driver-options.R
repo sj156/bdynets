@@ -42,12 +42,31 @@ s4_options <- function(group, entry, args) {
     cases=pick(get("scenario","all"),cases),methods=pick(get("method","all"),methods),
     cores=int(get("cores","4")),workers=int(get("workers","100000")),
     output=path.expand(get("output",file.path(root,"study4"))),
-    data_root=path.expand(get("data-root",file.path(root,"study4-data"))),
+    data_root=path.expand(get("data-root",if(s4_flat()) get("output",NULL) else file.path(root,"study4-data"))),
     cxx=get("cxx",Sys.getenv("CXX17","g++")))
   for(path in config[c("output","data_root")])
     if(!grepl("^(/|[A-Za-z]:[/\\\\])",path)) stop("Use absolute output and data paths.")
   config
 }
 s4_tasks <- function(config) expand.grid(replicate=config$reps,case=config$cases,stringsAsFactors=FALSE)
-s4_rep <- function(root,rep) file.path(root,sprintf("rep-%03d",rep))
+s4_flat <- function() nzchar(Sys.getenv("BDYNETS_FLAT_STUDY_ROOT"))
+s4_rep <- function(root,rep) {
+  if (s4_flat()) root <- file.path(root,"replicates")
+  file.path(root,sprintf("rep-%03d",rep))
+}
+s4_case <- function(rep_dir,id) {
+  if (s4_flat()) file.path(dirname(dirname(rep_dir)),id,basename(rep_dir)) else file.path(rep_dir,id)
+}
+s4_rep_parent <- function(case) {
+  if (s4_flat()) file.path(dirname(dirname(case)),"replicates",basename(case)) else dirname(case)
+}
+s4_case_id <- function(case) if (s4_flat()) basename(dirname(case)) else basename(case)
+s4_data_name <- function() if (s4_flat()) "data.rds" else "panel.rds"
+s4_methods <- function(case) if (s4_flat()) case else file.path(case,"methods")
+s4_gls_dir <- function(case,methods) {
+  if (s4_flat()) file.path(case,"gls") else file.path(case,methods,"gls-dynamic")
+}
+s4_records <- function(case) if (s4_flat()) case else file.path(case,"run-records")
+s4_inputs <- function(case) file.path(case,c(s4_data_name(),"truth.rds"))
+
 s4_method_dir <- function(config) if(config$profile=="smoke") "smoke-methods" else "methods"

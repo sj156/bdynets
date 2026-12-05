@@ -1,4 +1,6 @@
 # Rscript plot_structure_replicates.R ROOT FIRST LAST OUTPUT.csv|OUTPUT.pdf
+script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value=TRUE))
+source(file.path(dirname(normalizePath(gsub("~+~", " ", script, fixed=TRUE))), "driver-options.R"))
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 4L || any(!grepl("^[0-9]+$", args[2:3])))
   stop("Usage: Rscript plot_structure_replicates.R ROOT FIRST LAST OUTPUT.csv|OUTPUT.pdf")
@@ -13,9 +15,9 @@ n_active <- 58L
 n_inactive <- 812L
 
 read_fit <- function(id, strength) {
-  directory <- file.path(root, sprintf("rep-%03d", id),
-                         sprintf("rho-%03d", round(100 * strength)), "methods")
-  gls_dir <- file.path(dirname(directory),Sys.getenv("BDYNETS_REVERSAL_METHODS","methods"),"gls-dynamic")
+  case <- s4_case(s4_rep(root,id),sprintf("rho-%03d",round(100*strength)))
+  directory <- s4_methods(case)
+  gls_dir <- s4_gls_dir(case,Sys.getenv("BDYNETS_REVERSAL_METHODS","methods"))
   pairs <- read.csv(file.path(gls_dir, "pairs.csv"))
   scores <- read.csv(file.path(gls_dir, "scores.csv"))
   decisions <- c("continuous", "paired_1se")

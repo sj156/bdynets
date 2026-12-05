@@ -5,7 +5,7 @@ s2_data <- function(config, rep, study) {
   job <- s2_folder(config$data_root, rep, study)
   lock <- s2_lock(file.path(job, "data.lock"), wait = TRUE)
   on.exit(filelock::unlock(lock))
-  path <- file.path(job, "data.rds")
+  path <- file.path(job, if(s2_flat(config)) "generation.rds" else "data.rds")
   identity <- list(split_design = "rolling-half", study = study, replicate = rep, profile = config$profile,
                    runtime = config$runtime, policy = config$unstable)
   history <- list()
@@ -14,7 +14,8 @@ s2_data <- function(config, rep, study) {
     if (!identical(meta$identity, identity)) stop("Frozen data settings differ: ", job)
     history <- meta$history
     if (meta$status == "complete") {
-      if (!identical(meta$hashes, s2_hash(setNames(file.path(job, "results", names(meta$hashes)), names(meta$hashes)))))
+      base <- if (s2_flat(config)) config$study_root else file.path(job,"results")
+      if (!identical(meta$hashes, s2_hash(setNames(file.path(base,names(meta$hashes)), names(meta$hashes)))))
         stop("Frozen inputs changed: ", job)
       return(meta)
     }
@@ -23,7 +24,7 @@ s2_data <- function(config, rep, study) {
   repeat {
     attempt <- length(history) + 1L; seed <- s2_seed(study, rep, attempt)
     if (is.na(seed) || seed > 2100000000) stop("Reserved generation seeds exhausted.")
-    stage <- tempfile("inputs-", tmpdir = job); dir.create(stage)
+    stage <- tempfile("inputs-", tmpdir = if(s2_flat(config)) tempdir() else job); dir.create(stage)
     target <- file.path(dirname(config$here), "directed-grid")
     message(sprintf("[%03d %s] generating seed %d", rep, study, seed))
     result <- tryCatch({
@@ -43,7 +44,10 @@ s2_data <- function(config, rep, study) {
     })
     history[[attempt]] <- list(seed = seed, status = result)
     meta <- list(identity = identity, seed = seed, status = result, history = history)
-    if (result == "complete") {
+    if (result == "complete" && s2_flat(config)) {
+      meta$hashes <- s2_publish_data(config,rep,study,job,stage,seed)
+      unlink(stage,recursive=TRUE)
+    } else if (result == "complete") {
       files <- list.files(stage, recursive = TRUE)
       meta$hashes <- s2_hash(setNames(file.path(stage, files), files))
       destination <- file.path(job, "results")
@@ -66,4 +70,40 @@ s2_panels <- function(config, folder, study, seed) {
     list(Y = z$Y, pre_history = pre_history, X_raw = z$X_raw, truth_lambda = z$lambda, split = view$split,
          covariates = view$covariates, graph = saved$design$graph, signal = z$signal)
   }), s2_cases(study, config$profile))
+}
+
+# The generation lock covers all conditions in this paired batch. Replaying a
+# partially published batch verifies each existing file before writing the rest.
+s2_publish_data <- function(config,rep,study,job,stage,seed) {
+  ids <- s2_cases(study,config$profile)
+  paths <- vapply(ids,function(id) s2_input(config,rep,stage,id),character(1))
+  publish <- function(value,path) {
+    if (file.exists(path)) {
+      if (!identical(readRDS(path),value)) stop("Partial generation differs: ",path)
+    } else s2_save(value,path)
+  }
+  if (study == "signal") {
+    env <- new.env(parent=globalenv())
+    sys.source(file.path(dirname(config$here),"directed-grid","signal-strength","run_arms.R"),env)
+    saved <- env$read_signal_panel(stage,seed,config$profile)
+    design <- file.path(job,"design.rds")
+    publish(saved[setdiff(names(saved),"views")],design)
+    for (i in seq_along(ids)) {
+      view <- saved$views[[i]]
+      stopifnot(identical(ids[i],sprintf("signal_%.2f",view$simulation$signal)))
+      publish(c(view$simulation,view[c("split","covariates")]),paths[i])
+    }
+    paths <- c(paths,design)
+  } else {
+    for (id in ids) publish(readRDS(file.path(stage,"inputs",paste0(id,".rds"))),paths[id])
+    tables <- list.files(stage,"[.]csv$",recursive=TRUE,full.names=TRUE)
+    for (table in tables) {
+      dest <- file.path(job,basename(table))
+      if (file.exists(dest)) {
+        if (unname(tools::md5sum(dest)) != unname(tools::md5sum(table))) stop("Partial generation differs: ",dest)
+      } else bdynets::bdynets_atomic_write(dest,function(tmp) stopifnot(file.copy(table,tmp,overwrite=TRUE)))
+      paths <- c(paths,dest)
+    }
+  }
+  s2_hash(setNames(paths,substring(paths,nchar(config$study_root)+2L)))
 }

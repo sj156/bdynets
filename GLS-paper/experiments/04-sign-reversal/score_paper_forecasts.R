@@ -2,6 +2,7 @@
 # Rscript --vanilla score_paper_forecasts.R REP_DIR [output_directory]
 source_file_arg <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
 source(file.path(dirname(normalizePath(gsub("~+~", " ", source_file_arg, fixed=TRUE))), "study_io.R"))
+source(file.path(dirname(normalizePath(gsub("~+~", " ", source_file_arg, fixed=TRUE))), "driver-options.R"))
 args <- commandArgs(TRUE)
 stopifnot(length(args) %in% 1:2)
 rep_dir <- normalizePath(args[1], winslash = "/")
@@ -21,8 +22,8 @@ read_matrix <- function(path) unname(as.matrix(read.csv(path, header = FALSE)))
 for (rho in strengths) {
   row <- manifest[manifest$rho == rho,]
   stopifnot(nrow(row) == 1L)
-  panel_dir <- file.path(rep_dir, row$case)
-  panel_path <- file.path(panel_dir, "panel.rds")
+  panel_dir <- s4_case(rep_dir,row$case)
+  panel_path <- file.path(panel_dir,s4_data_name())
   stopifnot(study_sha256(panel_path) == row$panel_sha256)
   panel <- readRDS(panel_path)
   stopifnot(identical(dim(panel$Y), c(450L,30L)),
@@ -31,8 +32,8 @@ for (rho in strengths) {
             identical(as.integer(panel$split$test), test_times))
   y <- unname(panel$Y[test_times,,drop = FALSE])
   stopifnot(all(is.finite(y)), all(y >= 0), all(y == floor(y)))
-  methods_dir <- file.path(panel_dir, "methods")
-  gls <- file.path(panel_dir, Sys.getenv("BDYNETS_REVERSAL_METHODS","methods"), "gls-dynamic")
+  methods_dir <- s4_methods(panel_dir)
+  gls <- s4_gls_dir(panel_dir,Sys.getenv("BDYNETS_REVERSAL_METHODS","methods"))
   fit <- readRDS(file.path(gls, "scored.rds"))
   gls_scores <- read.csv(file.path(gls, "scores.csv"))
   panel_md5 <- unname(tools::md5sum(panel_path))

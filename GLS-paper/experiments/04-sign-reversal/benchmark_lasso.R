@@ -1,6 +1,8 @@
 #!/usr/bin/env Rscript
 # Usage: Rscript benchmark_lasso.R results/pilot/rep-001/rho-015 [...]
 # Forecast matrices have test/validation times in rows and series in columns.
+script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value=TRUE))
+source(file.path(dirname(normalizePath(gsub("~+~", " ", script, fixed=TRUE))), "driver-options.R"))
 suppressPackageStartupMessages(library(glmnet))
 
 deviance <- function(y, mu) {
@@ -16,7 +18,7 @@ write_matrix <- function(x, path) {
 }
 
 fit_panel <- function(path) {
-  panel_path <- file.path(path, "panel.rds")
+  panel_path <- file.path(path,s4_data_name())
   p <- readRDS(panel_path)
   y <- unname(p$Y)
   stopifnot(identical(dim(y), c(450L, 30L)), all(p$split$train == seq_len(300L)),
@@ -24,11 +26,11 @@ fit_panel <- function(path) {
             identical(as.integer(p$split$test), 376:450))
   A <- unname(p$graph$A)
   stopifnot(identical(dim(A), c(30L, 30L)), all(A == 1 - diag(30L)))
-  nn_input <- file.path(path, "methods", "graph-wavenet", "input")
+  nn_input <- file.path(s4_methods(path), "graph-wavenet", "input")
   dir.create(nn_input, recursive = TRUE, showWarnings = FALSE)
   write_matrix(y, file.path(nn_input, "Y.csv"))
   write_matrix(A, file.path(nn_input, "A.csv"))
-  out <- file.path(path, "methods", "poisson-lasso")
+  out <- file.path(s4_methods(path), "poisson-lasso")
   dir.create(out, recursive = TRUE, showWarnings = FALSE)
 
   train <- p$split$train

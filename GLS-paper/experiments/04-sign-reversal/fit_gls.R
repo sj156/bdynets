@@ -12,7 +12,7 @@ data_path <- normalizePath(args[1L], winslash="/", mustWork=TRUE)
 type <- match.arg(args[2L], "dynamic")
 formal <- match.arg(if(length(args)==3L) args[3L] else "formal",c("formal","smoke"))=="formal"
 sampling <- s4_chain_schedule(if(formal) "full" else "smoke")
-folder <- file.path(dirname(data_path), if(formal) "methods" else "smoke-methods", paste0("gls-",type))
+folder <- s4_gls_dir(dirname(data_path),if(formal) "methods" else "smoke-methods")
 dir.create(folder,recursive=TRUE,showWarnings=FALSE)
 lock <- filelock::lock(file.path(folder,"fit.lock"),timeout=0L)
 if(is.null(lock)) stop("GLS fit directory in use")
@@ -22,7 +22,7 @@ stopifnot(identical(dim(input$Y), c(450L,30L)), identical(dim(input$covariates),
           identical(dim(input$pre_history),c(1L,30L)))
 pairs <- bdynets::gls_all_pairs(input$graph)
 stopifnot(nrow(pairs)==900L, all(input$graph$A == (1-diag(30))))
-rep_label <- basename(dirname(dirname(data_path)))
+rep_label <- basename(s4_rep_parent(dirname(data_path)))
 rep_id <- if (grepl("^rep-[0-9]{3}$", rep_label)) as.integer(sub("^rep-", "", rep_label)) else NA_integer_
 if (formal && (is.na(rep_id) || rep_id < 1L)) stop("Formal panels require a rep-NNN parent directory")
 if (is.na(rep_id)) rep_id <- 1L

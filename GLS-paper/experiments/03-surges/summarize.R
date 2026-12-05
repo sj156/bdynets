@@ -3,7 +3,7 @@
 # Rscript summarize.R RESULTS [SHARED_DATA]
 case_directory <- function(path) {
   path <- normalizePath(path, mustWork = TRUE)
-  if (basename(path) == "03-surges") path else file.path(path, "03-surges")
+  if (basename(path) %in% c("03-surges","study3-upstream-surges")) path else file.path(path, "03-surges")
 }
 
 event_windows <- c("first", "early", "late", "quiet", "local", "local_only",
@@ -63,7 +63,7 @@ paired_improvement <- function(timing, manifest) {
 diagnostic_flags <- function(root, jobs) {
   do.call(rbind, lapply(seq_len(nrow(jobs)), function(i) {
     job <- jobs[i, c("scenario", "replicate", "method", "status")]
-    path <- file.path(root, job$scenario, sprintf("rep-%05d", job$replicate),
+    path <- file.path(root, job$scenario, sprintf(if (basename(root) == "study3-upstream-surges") "rep-%03d" else "rep-%05d", job$replicate),
                       job$method, "diagnostics.csv")
     values <- data.frame(available = FALSE, parameters = NA_integer_, flagged = NA_integer_,
                          unavailable = NA_integer_, max_rhat = NA_real_, min_ess = NA_real_,
@@ -122,8 +122,9 @@ directional_selection <- function(scores) {
 summarize_surges <- function(results, data = results) {
   root <- case_directory(results)
   data_root <- case_directory(data)
-  scores <- read.csv(file.path(root, "comparison.csv"), stringsAsFactors = FALSE)
-  jobs <- read.csv(file.path(root, "jobs.csv"), stringsAsFactors = FALSE)
+  tables <- if (basename(root) == "study3-upstream-surges") file.path(root,"reports") else root
+  scores <- read.csv(file.path(tables, "comparison.csv"), stringsAsFactors = FALSE)
+  jobs <- read.csv(file.path(tables, "jobs.csv"), stringsAsFactors = FALSE)
   manifest <- read.csv(file.path(data_root, "panels.csv"), stringsAsFactors = FALSE)
   if (!nrow(manifest) || anyDuplicated(manifest[c("scenario", "replicate")]))
     stop("Expected one row per generated condition and replicate")
@@ -144,7 +145,7 @@ summarize_surges <- function(results, data = results) {
   simulated_jobs <- merge(manifest[c("scenario", "replicate")], jobs,
                           by = c("scenario", "replicate"))
   diag <- diagnostic_flags(root, subset(simulated_jobs, method %in% c("gls", "gls-own")))
-  out <- file.path(root, "primary")
+  out <- file.path(tables, "primary")
   dir.create(out, recursive = TRUE, showWarnings = FALSE)
   tables <- list("timing-mae" = timing, "paired-improvement" = primary,
                  "directional-selection" = support, "diagnostics" = diag)

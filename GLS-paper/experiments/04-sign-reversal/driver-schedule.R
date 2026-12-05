@@ -10,7 +10,7 @@ s4_plan <- function(config,tasks,cap) {
   sampling <- s4_chain_schedule(config$profile)
   states <- c(new=0L,incomplete=0L,complete=0L)
   if(config$action!="data") for(i in seq_len(nrow(tasks))) for(method in config$methods) {
-    file <- file.path(s4_rep(config$output,tasks$replicate[i]),tasks$case[i],"run-records",method,"job.rds")
+    file <- file.path(s4_records(s4_case(s4_rep(config$output,tasks$replicate[i]),tasks$case[i])),method,"job.rds")
     status <- if(!file.exists(file)) "new" else if(readRDS(file)$status=="complete") "complete" else "incomplete"
     states[status] <- states[status]+1L
   }
@@ -65,8 +65,8 @@ s4_schedule <- function(config,tasks,cap) {
       if(!is.null(code)&&code!=0L) stop("Panel failed; see the corresponding worker log in ",config$output)
     }
     while(length(active)<cap$slots&&next_task<=nrow(tasks)) {
-      task<-tasks[next_task,];case<-file.path(s4_rep(config$output,task$replicate),task$case)
-      log<-file.path(case,"run-records",paste0(config$group,"-worker.log"))
+      task<-tasks[next_task,];case<-s4_case(s4_rep(config$output,task$replicate),task$case)
+      log<-file.path(s4_records(case),paste0(config$group,"-worker.log"))
       dir.create(dirname(log),recursive=TRUE,showWarnings=FALSE)
       file<-file.path(queue,paste0(next_task,".rds"))
       saveRDS(list(config=config,replicate=task$replicate,case=task$case),file)

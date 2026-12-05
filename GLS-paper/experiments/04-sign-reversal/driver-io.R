@@ -24,18 +24,22 @@ s4_runtime <- function(config) {
   scripts <- c(list.files(config$here,"[.](R|cpp)$",full.names=TRUE),
     list.files(file.path(dirname(config$here),"directed-grid","paired-panel","scripts"),"[.](R|c)$",full.names=TRUE),
     list.files(file.path(dirname(config$here),"01-graph-error"),"^neural-.*[.]R$",full.names=TRUE))
+  experiments <- dirname(config$here)
+  source(file.path(experiments,"results-layout.R"), local=TRUE)
+  if (flat_results()) scripts <- c(scripts,file.path(experiments,"results-layout.R"))
+  code <- layout_legacy_ids(s4_hash(sort(scripts)),experiments)
   list(R=R.version.string,platform=R.version$platform,
     package=as.character(utils::packageVersion("bdynets")),package_hashes=unname(s4_hash(pkg)),
-    scripts=unname(s4_hash(sort(scripts))))
+    scripts=unname(code))
 }
 s4_stage <- function(config,case,method,work) {
-  folder <- file.path(case,"run-records",method); dir.create(folder,recursive=TRUE,showWarnings=FALSE)
+  folder <- file.path(s4_records(case),method); dir.create(folder,recursive=TRUE,showWarnings=FALSE)
   lock <- s4_lock(file.path(folder,"job.lock"));on.exit(filelock::unlock(lock))
-  rep <- as.integer(sub("^rep-","",basename(dirname(case))))
+  rep <- as.integer(sub("^rep-","",basename(s4_rep_parent(case))))
   identity <- list(runtime=config$runtime,profile=config$profile,method=method,replicate=rep,
     seed=switch(method,gls=927114L+(rep-1L)*1009L,"sa-pgss"=20260912L+(rep-1L)*1009L,
       "graph-wavenet"=247000L+rep,NULL),compiler=if(method=="pdp") config$cxx,
-    inputs=s4_hash(setNames(file.path(case,c("panel.rds","truth.rds")),c("panel.rds","truth.rds"))),
+    inputs=s4_hash(setNames(s4_inputs(case),c(s4_data_name(),"truth.rds"))),
     torch=if(method=="graph-wavenet") s4_neural_code(config)$study1_torch_runtime(),
     glmnet=if(method %in% c("poisson-lasso","pdp")) as.character(utils::packageVersion("glmnet")))
   if(method=="gls") identity$sampling <- s4_chain_schedule(config$profile)

@@ -2,6 +2,7 @@
 # Target-specific log-linear PNAR benchmarks used in the directed-grid paper study.
 source_file_arg <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
 source(file.path(dirname(normalizePath(gsub("~+~", " ", source_file_arg, fixed=TRUE))), "study_io.R"))
+source(file.path(dirname(normalizePath(gsub("~+~", " ", source_file_arg, fixed=TRUE))), "driver-options.R"))
 args <- commandArgs(TRUE)
 stopifnot(length(args) %in% 1:3)
 orders <- if(length(args)==3L) as.integer(args[3L]) else 1:2
@@ -17,8 +18,8 @@ write_means <- function(x, dest) {
 }
 
 run_panel <- function(case) {
-  folder <- file.path(root, case)
-  input <- file.path(folder, "panel.rds")
+  folder <- s4_case(root,case)
+  input <- file.path(folder,s4_data_name())
   sha <- study_sha256(input)
   stopifnot(identical(sha, manifest$panel_sha256[manifest$case == case]))
   panel <- readRDS(input)
@@ -54,7 +55,7 @@ run_panel <- function(case) {
     positive <- obs > 0
     dev[positive] <- dev[positive] + obs[positive] * log(obs[positive] / test_mu[positive])
     method <- paste0("pnar-", p)
-    dest <- file.path(folder, "methods", method)
+    dest <- file.path(s4_methods(folder), method)
     dir.create(dest, recursive = TRUE, showWarnings = FALSE)
     metrics <- data.frame(method, mae = mean(abs(obs - test_mu)), deviance = 2 * mean(dev),
                           test_cells = length(test_mu), panel_sha256 = sha)

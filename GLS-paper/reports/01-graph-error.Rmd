@@ -13,6 +13,7 @@ output:
 
 ```{r setup, include=FALSE}
 source("report.R", local = TRUE)
+source("../experiments/results-layout.R", local = TRUE)
 source("study1-graph-error.R", local = TRUE)
 panel_root <- Sys.getenv("BDYNETS_STUDY1_REPORT_PANELS", params$results)
 if (!file.exists(file.path(panel_root, "panels.csv")))
@@ -24,10 +25,13 @@ stopifnot(nrow(rows) > 0)
 example <- rows[1, ]
 panel_path <- file.path(panel_root, example$path)
 stopifnot(unname(tools::md5sum(panel_path)) == example$panel_md5)
-p <- readRDS(panel_path)
+map_folder <- file.path(panel_root, study_rep_path("01-graph-error", example$scenario, example$replicate))
+map <- study_map_file(map_folder, "01-graph-error", example$scenario)
+if (length(map)) stopifnot(unname(tools::md5sum(map)) == example$map_md5)
+p <- study_read_input(panel_path, map)
 Y <- p$Y
 has_results <- Sys.getenv("BDYNETS_STUDY1_EDA_ONLY") != "1" &&
-  file.exists(file.path(params$results, "comparison.csv"))
+  file.exists(file.path(if (flat_results()) file.path(params$results,"reports") else params$results,"comparison.csv"))
 knitr::opts_chunk$set(echo = FALSE)
 ```
 
@@ -82,7 +86,7 @@ GLS and its validation-selected sparse projection (GLSS) share one posterior fit
 ```{r mixing}
 done <- subset(x$jobs, status=="complete" & method=="gls")
 diagnostics <- lapply(seq_len(nrow(done)), function(i) {
-  f <- file.path(params$results, done$scenario[i], sprintf("rep-%05d",done$replicate[i]), "gls","diagnostics.csv")
+  f <- file.path(params$results, study_rep_path("01-graph-error",done$scenario[i],done$replicate[i]), "gls","diagnostics.csv")
   if (!file.exists(f)) return(NULL)
   d <- read.csv(f)
   data.frame(condition=done$scenario[i], replicate=done$replicate[i], parameter=d$ParameterType,
@@ -218,12 +222,12 @@ if (nrow(problems)) print(knitr::kable(problems[c("scenario", "replicate", "meth
 Generate all conditions once, then point both fitting arms to the same SSD directory. The full profile defaults to replicate IDs 1–50. The comparison collects both arms into this single study report.
 
 ```sh
-RESULTS="$PWD/GLS-paper/results/study1"
+RESULTS="$PWD/results"
 TOOLS=GLS-paper/tools
-Rscript "$TOOLS/study1-gls.R" --action=data --profile=full --seed=200426 --output="$RESULTS"
-Rscript "$TOOLS/study1-gls.R" --action=run --profile=full --seed=200426 --output="$RESULTS"
-Rscript "$TOOLS/study1-competitors.R" --action=run --profile=full --seed=200426 --output="$RESULTS"
-Rscript "$TOOLS/study1-gls.R" --action=report --profile=full --seed=200426 --output="$RESULTS"
+Rscript "$TOOLS/study1-gls.R" --action=data --profile=full --seed=200426 --results-dir="$RESULTS"
+Rscript "$TOOLS/study1-gls.R" --action=run --profile=full --seed=200426 --results-dir="$RESULTS"
+Rscript "$TOOLS/study1-competitors.R" --action=run --profile=full --seed=200426 --results-dir="$RESULTS"
+Rscript "$TOOLS/study1-gls.R" --action=report --profile=full --seed=200426 --results-dir="$RESULTS"
 ```
 
 To check a single panel, use a separate output root, select `--profile=smoke` throughout and pass `--scenario=T50-error25` to generation and both fitting arms. Each method records the input checksum in `jobs.csv`. The collector writes per-panel metrics in `comparison.csv` and matched differences in `paired-replicates.csv`.

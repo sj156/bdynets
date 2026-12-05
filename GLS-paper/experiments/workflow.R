@@ -1,6 +1,7 @@
 # Keep the source IDs of saved fits stable when moving scheduling outside
 # the fitting code. The stored names refer to the same scientific sources.
 workflow_file <- tail(Filter(Negate(is.null), lapply(sys.frames(), function(f) f$ofile)), 1L)[[1L]]
+source(file.path(dirname(workflow_file), "results-layout.R"), local = TRUE)
 source(file.path(dirname(workflow_file), "fit-workflow.R"), local = TRUE)
 file_digests <- experiment_source_digest
 experiment_source_digest <- function(source_dir, files) {
@@ -8,6 +9,7 @@ experiment_source_digest <- function(source_dir, files) {
   paths[files == "workflow.R"] <- "fit-workflow.R"
   paths[files == "study.R"] <- "study-worker.R"
   hashes <- setNames(file_digests(source_dir, paths), files)
+  hashes <- layout_legacy_ids(hashes, dirname(workflow_file))
   # Only Study 1 GLS changed in these revisions. Keep the shared source ID for the
   # unaffected methods. Changed GLS fits also include the real source hash.
   updated <- files == "methods.R" &
