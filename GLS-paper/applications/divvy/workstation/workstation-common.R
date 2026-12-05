@@ -7,14 +7,16 @@ divvy_main <- function(group, root, args) {
   get <- function(key, default) if (key %in% keys) opts[[key]] else default
   action <- match.arg(get("action","plan"), c("plan","data","run","report"))
   mode <- match.arg(get("profile","full"), c("full","smoke"))
-  cores <- get("cores",if (group=="glss") "20" else "11")
+  cores <- get("cores",if (group=="glss") "20" else "36")
   if (!grepl("^[1-9][0-9]*$", cores) || is.na(as.integer(cores))) stop("Invalid --cores.")
   cores <- as.integer(cores)
   seeds <- if (mode=="smoke") 20260911L else 20260911:20260915
   gls_budget <- min(20L,cores)
   # With one available core the fits run in sequence.
   fit_cores <- pmax(1L,c(ceiling(gls_budget/2),floor(gls_budget/2)))
-  competitor_workers <- min(cores,1L+2L*length(seeds))
+  count_methods <- c("PNAR1","PNAR2","Ridge-PNAR2","Threshold-NAR")
+  n_edges <- 24L
+  competitor_workers <- min(cores,length(count_methods)+n_edges+2L*length(seeds))
   parent <- path.expand(get("results-dir","~/bdynets-results"))
   if (!grepl("^(/|[A-Za-z]:/)", parent)) stop("--results-dir must be absolute.")
   out <- file.path(parent,"divvy-summer")
@@ -60,7 +62,10 @@ divvy_main <- function(group, root, args) {
     if (file.exists(previous)) {
       old <- readRDS(previous)
       compatible <- spec
-      compatible$hash["workstation-common.R"] <- "e12148791a4d342794513ba033ca2e4f"
+      compatible$hash["counts.R"] <- "105359a783f09282ed2b3e5cc254b92d"
+      known <- c("e12148791a4d342794513ba033ca2e4f","b2add060754ce9918796f2ba50c7f639")
+      if (old$hash[["workstation-common.R"]] %in% known)
+        compatible$hash["workstation-common.R"] <- old$hash["workstation-common.R"]
       if (identical(old,compatible)) spec <- old
     }
   }
@@ -102,12 +107,17 @@ divvy_main <- function(group, root, args) {
       list(file.path(out,"gls"),"glss","glss.R",c(root,"reference",mode,fit_cores[2])))
     workers <- min(cores,2L)
   } else {
-    jobs <- list(list(folder,"count-benchmarks","counts.R",root))
-    for (model in c("Graph-WaveNet","STGCN"))
-      for (seed in seeds) {
+    jobs <- lapply(count_methods,function(method) list(folder,method,"counts.R",c(root,method)))
+    # Route the first seed of both neural methods before queuing extra seeds.
+    for (seed in seeds)
+      for (model in c("Graph-WaveNet","STGCN")) {
         jobs[[length(jobs)+1L]] <- list(folder,paste(model,seed,sep="-"),"neural.R",
                                        c(root,model,seed,"reference",mode))
       }
+    for (j in seq_len(n_edges)) {
+      jobs[[length(jobs)+1L]] <- list(folder,sprintf("sa-PGSS-edge-%02d",j),"counts.R",
+                                     c(root,"sa-PGSS",j))
+    }
     workers <- competitor_workers
   }
   dispatch <- function(job) do.call(stage,job)
@@ -115,8 +125,25 @@ divvy_main <- function(group, root, args) {
     lapply(jobs,dispatch)
   } else {
     pool <- parallel::makePSOCKcluster(workers)
-    tryCatch(parallel::parLapplyLB(pool,jobs,dispatch),
+    tryCatch(parallel::parLapplyLB(pool,jobs,dispatch,chunk.size=1L),
              finally=parallel::stopCluster(pool))
+  }
+  if (group=="competitors") {
+    edge <- lapply(seq_len(n_edges),function(j)
+      readRDS(file.path(folder,sprintf("sa-PGSS-edge-%02d.rds",j))))
+    times <- edge[[1]]$timestamp
+    ids <- vapply(edge,`[[`,"","id")
+    stopifnot(!anyDuplicated(ids),all(vapply(edge,function(x) identical(x$timestamp,times),logical(1))))
+    field <- function(name) do.call(cbind,lapply(edge,function(x) x$dist[[name]]))
+    prediction <- field("Prediction")
+    colnames(prediction) <- ids
+    write.csv(data.frame(timestamp=times,prediction),file.path(folder,"sa-PGSS.csv"),row.names=FALSE)
+    saveRDS(list(timestamp=times,ids=unname(ids),lower=field("Lower95"),upper=field("Upper95"),
+                 logprob=field("LogPredictive")),file.path(folder,"sa-PGSS-distribution.rds"))
+    write.csv(do.call(rbind,lapply(edge,`[[`,"tuning")),file.path(folder,"sa-PGSS-tuning.csv"),row.names=FALSE)
+    tuning <- lapply(count_methods,function(method)
+      read.csv(file.path(folder,paste0(method,"-tuning.csv"))))
+    write.csv(do.call(rbind,tuning),file.path(folder,"PNAR-tuning.csv"),row.names=FALSE)
   }
   run("score.R",c(root,out,group))
 }
