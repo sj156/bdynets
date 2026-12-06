@@ -1,5 +1,26 @@
 # Divvy weekday workstation benchmark
 
+## Run the whole case study
+
+The default case study includes the annual retrospective GLSS analysis, **both** summer forecast comparisons (one step and 24 hours ahead), and the paired GLSS–Graph WaveNet one-step error report. Use a full bdynets checkout and run from its root. Both aggregate data archives, pre-period lag counts and the pinned sampler source are tracked. Use R, a C++17 toolchain and native R torch with LibTorch. For first-time setup, install R torch and its backend once before concurrent runs (`Rscript -e 'install.packages("torch",repos="https://cloud.r-project.org"); torch::install_torch()'` if missing).
+
+```sh
+Rscript GLS-paper/tools/divvy-case-study.R --action=plan --cores=106 --results-dir="$PWD/results"
+Rscript GLS-paper/tools/divvy-case-study.R --action=run --cores=106 --results-dir="$PWD/results"
+```
+
+The single core budget covers all four launchers together. A fresh production run has up to 106 independent compute workers (20 + 38 for one-step including the annual fit, 10 + 38 for 24 hours). Set a smaller budget on a smaller machine. The orchestrator allocates fixed shares per wave; actual usage falls as jobs finish. The full profile is the default. Use the same absolute results parent to resume or a fresh parent to recompute. Before resuming, let any launcher already writing to that parent finish. Use `--action=report` to regenerate comparisons from completed fits or `--action=data` to check the bundled inputs. For a smoke test, add `--profile=smoke` and use a separate results parent.
+
+| Output under the results parent | Contents |
+|---|---|
+| `divvy-summer/annual-gls/` | Annual demand heatmap, smoothed coefficients, directed neighbor map, projection path and chain diagnostics |
+| `divvy-summer/reports/august-comparison.csv` | One-step scores for GLSS and seven competitors |
+| `divvy-summer-24h/reports/august-comparison.csv` | 24-hour scores for the same targets and methods |
+| `divvy-summer/reports/both-horizons-comparison.csv` | Both horizons in one table, with whole-August and three block scores |
+| `divvy-summer/reports/paired-mae*` | One-step GLSS–Graph WaveNet paired errors by workday, route and workday–route, plus a PDF |
+
+## Individual launcher commands
+
 From the repository root, preview each workload. Both plan and run require an explicit positive `--cores=N` per launcher. The default action is plan. Run prints the same allocation before starting. Completed jobs are skipped when planning the worker pool.
 
 ```sh
@@ -40,7 +61,7 @@ The two August comparison tables use the five Study 2 metrics on the same counts
 
 Once both groups finish with the same configuration, reports/august-comparison.csv collects all eight methods for August and its three scoring blocks.
 
-## Secondary 24-hour comparison
+## 24-hour forecast specification
 
 Use the same two R entry points with `--horizon=24h`. Omitting the option selects the primary one-step analysis and its annual retrospective fit. The secondary GLSS launcher runs one summer fit. Both horizons use the bundled data, the same 168 August workday targets on 24 routes, and the same five metrics. Reports, checkpoints, configurations and completion markers for the secondary analysis live in the sibling directory `divvy-summer-24h/`. The joint table is `reports/august-comparison.csv` within that directory.
 

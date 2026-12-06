@@ -105,6 +105,10 @@ Use `--action=plan` to inspect settings before fitting. To restart an interrupte
 
 <a id="directed-grid-simulation"></a>
 <a id="prepared-data-application"></a>
+## Divvy annual and summer case study
+
+The [workstation guide](applications/divvy/workstation/README.md) runs annual GLSS smoothing and both summer forecast horizons on 24 OD routes using a single explicit CPU budget.
+
 <a id="divvy-experiment-archive"></a>
 
 - [Directed-grid manuscript runs](experiments/directed-grid/README.md)
