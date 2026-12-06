@@ -100,7 +100,8 @@ with 50 independent panels at each strength.
 | [Study 4 · Sign reversal](GLS-paper/experiments/04-sign-reversal/README.md) | Can GLS recover effects that change sign, and how does selecting edges affect forecasts? |
 
 - **Directed-grid results.** The two manuscript subsections share a road network. The first compares forecasts across signal strengths; the second pairs static and dynamic effects at two propagation distances. [Manuscript results and commands](GLS-paper/experiments/directed-grid/README.md) · [Multi-panel protocol](GLS-paper/study2-README.md)
-- **Paper application (Divvy).** The Chicago Divvy study uses three-hour counts on projected bike routes. Reproducing its results requires the archived inputs, fitted draws, and selection scripts. [Divvy replication guide](GLS-paper/REPLICATION.md#divvy-experiment-archive)
+- **Divvy annual and summer case study.** Smooth a year of weekday counts on 24 Chicago origin–destination routes, then compare GLSS with seven competitors at one-step and 24-hour horizons. The data are bundled. [Run the case study on a workstation](GLS-paper/applications/divvy/workstation/README.md)
+- **Archived projected-route application (Divvy).** The Chicago Divvy study uses three-hour counts on projected bike routes. Reproducing its results requires the archived inputs, fitted draws, and selection scripts. [Divvy replication guide](GLS-paper/REPLICATION.md#divvy-experiment-archive)
 - **Traffic application walkthroughs.** Forecast Chicago bike departures or California freeway counts from one day of source records and compare models on a held-out window. [Divvy report](GLS-paper/reports/divvy.Rmd) · [PeMS report](GLS-paper/reports/pems.Rmd) · [Preparation scripts and rendered reports](GLS-paper/README.md#cases-for-collaborator-review)
 - **Use your own data.** Fit GLS to a count matrix, graph, and covariates. [Prepared-data example](GLS-paper/REPLICATION.md#prepared-data-application)
 

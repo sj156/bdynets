@@ -1,15 +1,59 @@
 # Divvy weekday workstation benchmark
 
-## Run GLS and competitors separately
+## 1. Prepare the workstation
 
-Both scripts default to the one-step and 24-hour horizons, in that order. The GLS script also owns the annual retrospective fit. Plan against the **original absolute results parent** to verify the configuration manifest, completion markers and saved fit outputs before running. A pending GLS fit with a checkpoint prints its checkpoint path. With completed annual and one-step fits, the one-step plans show 0/2 GLS and 0/38 competitor jobs pending. A fresh 24-hour horizon shows 1/1 and 38/38 pending respectively.
+Use a full checkout of this repository. Run the commands below from its root in the same Bash terminal. On a first installation, install R, a C++17 toolchain and the R torch backend using the [paper environment instructions](../../../README.md#install-from-github). Both count archives and the October lag history are bundled.
 
-```sh
-Rscript GLS-paper/tools/divvy-gls.R --action=plan --cores=10 --results-dir="$PWD/results"
-Rscript GLS-paper/tools/divvy-competitors.R --action=plan --cores=38 --results-dir="$PWD/results"
+```bash
+# First checkout:
+git clone https://github.com/sj156/bdynets.git
+cd bdynets
+# For an existing checkout, use cd ~/bdynets and git pull --ff-only instead.
+Rscript GLS-paper/tools/divvy-case-study.R --action=data
 ```
 
-Replace plan with run to execute. The two commands can run concurrently; their budgets add. Completed horizons with saved score tables are skipped. To rebuild joint tables and the paired-error report after both groups finish, run `Rscript GLS-paper/tools/divvy-case-study.R --action=report --results-dir="$PWD/results"`. The combined launcher also remains available for a fresh run under one total core budget. A full checkout supplies the two data ZIPs, pre-period history and pinned sampler source. First-time installation requires R, a C++17 toolchain and native R torch with LibTorch.
+## 2. Choose the results directory and plan both jobs
+
+For a **fresh full run**, create a directory and save the path printed below. To **resume** a previous run, set `divvy_results` to its existing absolute results parent instead (for example, `divvy_results="$PWD/results"`). It should be the directory containing `divvy-summer/` and `divvy-summer-24h/`.
+
+```bash
+divvy_results=$(mktemp -d "$PWD/results-divvy-full-XXXXXX")
+echo "$divvy_results"
+gls_cores=20
+competitor_cores=38
+
+Rscript GLS-paper/tools/divvy-gls.R --action=plan --cores="$gls_cores" --results-dir="$divvy_results"
+Rscript GLS-paper/tools/divvy-competitors.R --action=plan --cores="$competitor_cores" --results-dir="$divvy_results"
+```
+
+Both horizons run by default. On a fresh production run the GLS plan shows **2 pending fits** for the annual case study and one-step forecast, then **1** for the 24-hour forecast. The competitor plan shows **38 pending jobs per horizon**. If the annual and one-step analyses already finished, expect **0 of 2** and **0 of 38** pending under `divvy-summer/`. Plan checks the saved configuration, stage markers and key outputs. The budgets above allow 58 concurrent compute workers; reduce the two values so their sum fits your machine.
+
+## 3. Run GLS and competitors, then build the report
+
+```bash
+Rscript GLS-paper/tools/divvy-gls.R --action=run --cores="$gls_cores" \
+  --results-dir="$divvy_results" > "$divvy_results/gls.log" 2>&1 &
+gls_pid=$!
+Rscript GLS-paper/tools/divvy-competitors.R --action=run --cores="$competitor_cores" \
+  --results-dir="$divvy_results" > "$divvy_results/competitors.log" 2>&1 &
+competitors_pid=$!
+
+gls_status=0
+competitors_status=0
+wait "$gls_pid" || gls_status=$?
+wait "$competitors_pid" || competitors_status=$?
+if [ "$gls_status" -eq 0 ] && [ "$competitors_status" -eq 0 ]; then
+  Rscript GLS-paper/tools/divvy-case-study.R --action=report --results-dir="$divvy_results"
+else
+  echo "Check gls.log and competitors.log in $divvy_results, then resume using the same directory."
+fi
+```
+
+To resume after interruption, wait for the earlier launchers to exit and repeat step 3 with the saved results path. GLSS checkpoints every 100 iterations. Completed competitor jobs are reused; an interrupted neural seed restarts. To regenerate tables later, run just the report command.
+
+## 4. Read the results
+
+Start with `divvy-summer/reports/both-horizons-comparison.csv`. Filter to `block = 0` for the whole-August comparison across all 4,032 observations. Blocks 1–3 show the three evaluation periods.
 
 | Output under the results parent | Contents |
 |---|---|
@@ -18,19 +62,6 @@ Replace plan with run to execute. The two commands can run concurrently; their b
 | `divvy-summer-24h/reports/august-comparison.csv` | 24-hour scores for the same targets and methods |
 | `divvy-summer/reports/both-horizons-comparison.csv` | Both horizons in one table, with whole-August and three block scores |
 | `divvy-summer/reports/paired-mae*` | One-step GLSS–Graph WaveNet paired errors by workday, route and workday–route, plus a PDF |
-
-## Individual launcher commands
-
-From the repository root, preview each workload. Both plan and run require an explicit positive `--cores=N` per launcher. The default action is plan. Run prints the same allocation before starting. Completed jobs are skipped when planning the worker pool.
-
-```sh
-Rscript GLS-paper/tools/divvy-gls.R --action=plan --cores=20 --results-dir="$PWD/results"
-Rscript GLS-paper/tools/divvy-competitors.R --action=plan --cores=38 --results-dir="$PWD/results"
-```
-
-The GLS command divides its core budget between the annual and summer fits, up to ten chains per fit. With one core it fits them sequentially. The competitor queue has four regression jobs, ten neural model/seed jobs, and 24 independent sa-PGSS route filters. Workers take the next available job as soon as they finish. Each job uses one computational thread. Running the two full commands concurrently with the budgets shown uses at most 20 + 38 = 58 compute workers on the workstation with 56 physical cores and 112 logical CPUs. This schedules every independent production job. To limit both commands together to 20, pass 12 and 8 respectively. Core limits are per command. A running launcher keeps the schedule with which it started.
-
-Use `--action=run` to fit, `--action=data` to check the bundled data, and `--action=report` to regenerate a group's score tables. For a pilot use `--profile=smoke` and a separate results parent. The full profile is the default. Outputs go under `divvy-summer/` and score tables under `divvy-summer/reports/`. The annual fit and its checkpoint are under `annual-gls/`, and the summer fit is under `gls/`, alongside `competitors/` and `reports/`. Repeat the same run command to resume. GLSS checkpoints every 100 iterations. An interrupted neural seed restarts. Each group builds its pinned R package in its output-local library. First-time installation needs a C++17 toolchain and may need internet access.
 
 **Data and periods.** The two included ZIPs are aggregate Divvy data. They contain the same 24 frozen OD pairs; the calendar data includes weekend observations, and the summer long table provides exact 3-hour clock lags. Pairs and geographic representatives were fixed in April 2020. Original data: https://divvy-tripdata.s3.amazonaws.com/index.html . Weekday holidays count as workdays. July 16–31 tunes neural epochs and benchmark settings on one-step count MAE after fitting through July 15. Batch competitor refits use 360, 416 and 472 weekday time bins before Aug 3, 12 and 21. Each block contains 56 origins and 24 OD targets. Rolling August scores cover 4,032 cells. Future target observations are excluded from parameter estimation and lag inputs at each forecast origin.
 

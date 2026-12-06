@@ -107,7 +107,7 @@ Use `--action=plan` to inspect settings before fitting. To restart an interrupte
 <a id="prepared-data-application"></a>
 ## Divvy annual and summer case study
 
-The [workstation guide](applications/divvy/workstation/README.md) runs annual GLSS smoothing and both summer forecast horizons on 24 OD routes using a single explicit CPU budget.
+The [workstation guide](applications/divvy/workstation/README.md) runs annual GLSS smoothing and both summer forecast horizons on 24 OD routes with separate R launchers and explicit CPU budgets for GLS and the seven competitors.
 
 <a id="divvy-experiment-archive"></a>
 
