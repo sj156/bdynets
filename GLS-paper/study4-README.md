@@ -45,8 +45,9 @@ Rscript GLS-paper/setup_environment.R --sign-reversal --neural
 Print tasks, completion counts and the division of cores:
 
 ~~~sh
-Rscript GLS-paper/tools/study4-gls.R --action=plan --cores=12
-Rscript GLS-paper/tools/study4-competitors.R --action=plan --cores=12
+RESULTS="$PWD/results"
+Rscript GLS-paper/tools/study4-gls.R --action=plan --cores=12 --results-dir="$RESULTS"
+Rscript GLS-paper/tools/study4-competitors.R --action=plan --cores=12 --results-dir="$RESULTS"
 ~~~
 
 Replace `plan` with `run` to execute each group. There is no arm selector or
@@ -54,7 +55,6 @@ Python environment. Both groups generate or verify identical fixed-seed inputs.
 Use the same results root for data generation, both fitting commands and the joint report.
 
 ~~~sh
-RESULTS="$PWD/results"
 Rscript GLS-paper/tools/study4-gls.R --action=data --cores=12 --results-dir="$RESULTS"
 Rscript GLS-paper/tools/study4-gls.R --action=run --cores=12 --results-dir="$RESULTS"
 Rscript GLS-paper/tools/study4-competitors.R --action=run --cores=12 --results-dir="$RESULTS"

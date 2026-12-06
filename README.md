@@ -95,9 +95,9 @@ with 50 independent panels at each strength.
 | Replicated study | Question |
 | --- | --- |
 | [Study 1 · Graph error](GLS-paper/study1-README.md) | How do forecasts and link recovery change when the supplied graph is inaccurate? |
-| [Study 2 · Directed grid](GLS-paper/experiments/directed-grid/README.md) | How does predictive accuracy change with signal strength, and when can GLS recover distant or time-varying effects? |
+| [Study 2 · Directed grid](GLS-paper/study2-README.md) | How does predictive accuracy change with signal strength, and when can GLS recover distant or time-varying effects? |
 | [Study 3 · Upstream surges](GLS-paper/study3-README.md) | When does an upstream count improve the next downstream forecast? |
-| [Study 4 · Sign reversal](GLS-paper/experiments/04-sign-reversal/README.md) | Can GLS recover effects that change sign, and how does selecting edges affect forecasts? |
+| [Study 4 · Sign reversal](GLS-paper/study4-README.md) | Can GLS recover effects that change sign, and how does selecting edges affect forecasts? |
 
 - **Directed-grid results.** The two manuscript subsections share a road network. The first compares forecasts across signal strengths; the second pairs static and dynamic effects at two propagation distances. [Manuscript results and commands](GLS-paper/experiments/directed-grid/README.md) · [Multi-panel protocol](GLS-paper/study2-README.md)
 - **Divvy annual and summer case study.** Smooth a year of weekday counts on 24 Chicago origin–destination routes, then compare GLSS with seven competitors at one-step and 24-hour horizons. The data are bundled. [Run the case study on a workstation](GLS-paper/applications/divvy/workstation/README.md)
