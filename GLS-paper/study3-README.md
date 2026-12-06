@@ -31,22 +31,22 @@ Rscript GLS-paper/setup_environment.R --neural
 Preview the tasks, saved fits and CPU allocation:
 
 ~~~sh
-Rscript GLS-paper/tools/study3-gls.R --action=plan --cores=12
-Rscript GLS-paper/tools/study3-competitors.R --action=plan --cores=12
+RESULTS="$PWD/results"
+Rscript GLS-paper/tools/study3-gls.R --action=plan --cores=12 --results-dir="$RESULTS"
+Rscript GLS-paper/tools/study3-competitors.R --action=plan --cores=12 --results-dir="$RESULTS"
 ~~~
 
 Plan only prints. Run fits the selected group on frozen inputs. Like Study 1,
 generate shared inputs once, then run the two short entry scripts in either order:
 
 ~~~sh
-RESULTS="$PWD/results"
 Rscript GLS-paper/tools/study3-gls.R --action=data --cores=12 --results-dir="$RESULTS"
 Rscript GLS-paper/tools/study3-gls.R --action=run --cores=12 --results-dir="$RESULTS"
 Rscript GLS-paper/tools/study3-competitors.R --action=run --cores=12 --results-dir="$RESULTS"
 Rscript GLS-paper/tools/study3-report.R --results-dir="$RESULTS"
 ~~~
 
-Use those same results root with plan to inspect an existing run.
+To inspect an existing run, set RESULTS to its original absolute results parent and repeat the plan commands.
 Both groups use fixed-seed inputs and may run on machines sharing the result
 store. A fresh output directory is needed when replacing historical Python
 Graph WaveNet fits with R torch fits; their software identities are distinct.

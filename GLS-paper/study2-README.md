@@ -28,15 +28,22 @@ repository root. Install lasso and native R neural dependencies once:
 Rscript GLS-paper/setup_environment.R --directed-grid --neural
 ~~~
 
-Preview the workload and CPU allocation:
+Set the results parent once and preview the workload for both groups from the same terminal.
 
 ~~~sh
-Rscript GLS-paper/tools/study2-gls.R --action=plan --cores=12 --results-dir="$PWD/results"
-Rscript GLS-paper/tools/study2-competitors.R --action=plan --cores=12 --results-dir="$PWD/results"
+RESULTS="$PWD/results"
+Rscript GLS-paper/tools/study2-gls.R --action=plan --cores=12 --results-dir="$RESULTS"
+Rscript GLS-paper/tools/study2-competitors.R --action=plan --cores=12 --results-dir="$RESULTS"
 ~~~
 
-Replace `plan` with `run` to fit each group. **Plan only prints; run executes.**
-There is no arm selector and no Python environment. Both commands create or
+Run both groups with the same results parent.
+
+~~~sh
+Rscript GLS-paper/tools/study2-gls.R --action=run --cores=12 --results-dir="$RESULTS"
+Rscript GLS-paper/tools/study2-competitors.R --action=run --cores=12 --results-dir="$RESULTS"
+~~~
+
+Both commands create or
 reuse the same fixed-seed inputs and can run on separate machines with the same
 R/package environment. New runs write under `study2-directed-grid/` in the selected results root.
 
@@ -87,7 +94,7 @@ directories with the new native R records.
 The optional data-only action needs no neural installation:
 
 ~~~sh
-Rscript GLS-paper/tools/study2-gls.R --action=data --cores=12 --results-dir="$PWD/results"
+Rscript GLS-paper/tools/study2-gls.R --action=data --cores=12 --results-dir="$RESULTS"
 ~~~
 
 Unstable panels follow a deterministic reserved redraw sequence. Attempts and
@@ -100,7 +107,7 @@ replicates without replacement. Installation, fitting and I/O failures stop.
 After both groups finish, collect matching replicates:
 
 ~~~sh
-Rscript GLS-paper/tools/study2-report.R --results-dir="$PWD/results"
+Rscript GLS-paper/tools/study2-report.R --results-dir="$RESULTS"
 ~~~
 
 Open `study2-directed-grid/reports/` under the same results root. Use the same study, profile and replicate selection as the fit.

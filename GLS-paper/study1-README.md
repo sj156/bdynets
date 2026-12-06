@@ -1,4 +1,4 @@
-# Study 1
+# Study 1 — Forecasting and neighbor recovery under graph error
 
 - **Design.** Each of 50 replicates generates 50 periods at 20 sites. Ten downstream sites each draw two distinct upstream parents with coefficients +0.75 and −0.75. Every site has own-lag coefficient 0.20 on log-counts centered at log(81), with reference rate 80. The correct map and the map with 25% target edge displacement share the same counts. Periods 1–24 fit the models, 25–30 select tuning settings, and 31–50 evaluate rolling one-step forecasts.
 - **Models.** One GLS fit produces continuous GLS and sparse GLSS. The seven competitors are pooled PNAR(1), target-specific PNAR(1) and PNAR(2), Poisson lasso, sa-PGSS, STGCN, and Graph WaveNet. The full schedule has 100 GLS jobs and 700 competitor jobs.
@@ -13,22 +13,24 @@ Repeat the original fit command to resume. Existing split-root runs accept their
 
 ## Run Study 1
 
-From the repository root, run the commands below in order. The [experiment setup](setup-experiment.r) supplies the full profile and confirmatory seed (200426). Each command specifies the task, results root, and core budget.
+Follow the [paper environment setup](README.md#install-from-github), then run the commands below from the repository root in the same terminal. The [experiment setup](setup-experiment.r) supplies the full profile and confirmatory seed (200426). Each command specifies the task, results root, and core budget.
 
 ```sh
-# 1. Generate shared panels
-Rscript GLS-paper/tools/study1-gls.R --action=data --results-dir="$PWD/results" --cores=1
+RESULTS="$PWD/results"
+
+# 1. Generate shared data
+Rscript GLS-paper/tools/study1-gls.R --action=data --results-dir="$RESULTS" --cores=1
 
 # 2. Print the plans for both arms
-Rscript GLS-paper/tools/study1-gls.R --action=plan --results-dir="$PWD/results" --cores=12
-Rscript GLS-paper/tools/study1-competitors.R --action=plan --results-dir="$PWD/results" --cores=40
+Rscript GLS-paper/tools/study1-gls.R --action=plan --results-dir="$RESULTS" --cores=12
+Rscript GLS-paper/tools/study1-competitors.R --action=plan --results-dir="$RESULTS" --cores=40
 
 # 3. Fit both arms
-Rscript GLS-paper/tools/study1-gls.R --action=run --results-dir="$PWD/results" --cores=12
-Rscript GLS-paper/tools/study1-competitors.R --action=run --results-dir="$PWD/results" --cores=40
+Rscript GLS-paper/tools/study1-gls.R --action=run --results-dir="$RESULTS" --cores=12
+Rscript GLS-paper/tools/study1-competitors.R --action=run --results-dir="$RESULTS" --cores=40
 
 # 4. Render the joint HTML report
-Rscript GLS-paper/tools/study1-gls.R --action=report --results-dir="$PWD/results" --cores=1
+Rscript GLS-paper/tools/study1-gls.R --action=report --results-dir="$RESULTS" --cores=1
 ```
 
 - Planning generates missing panels. Running prints the current plan before fitting.
