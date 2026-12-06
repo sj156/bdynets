@@ -9,7 +9,13 @@ divvy_main <- function(group, root, args) {
   mode <- match.arg(get("profile","full"), c("full","smoke"))
   if (action %in% c("plan","run") && !"cores" %in% keys)
     stop("Specify the CPU budget for this launcher with --cores=N (a positive integer).")
-  horizon <- match.arg(get("horizon","one-step"),c("one-step","24h"))
+  horizon <- match.arg(get("horizon","both"),c("both","one-step","24h"))
+  if (horizon=="both") {
+    options <- args[keys!="horizon"]
+    for (h in c("one-step","24h"))
+      divvy_main(group,root,c(options,paste0("--horizon=",h)))
+    return(invisible(NULL))
+  }
   secondary <- horizon=="24h"
   cores <- get("cores","1")
   if (!grepl("^[1-9][0-9]*$", cores) || is.na(as.integer(cores))) stop("Invalid --cores.")
@@ -45,6 +51,14 @@ divvy_main <- function(group, root, args) {
   }
   total <- length(jobs)
   complete <- vapply(jobs,function(job) file.exists(file.path(job[[1]],paste0(job[[2]],".done"))),logical(1))
+  for (job in jobs[complete]) {
+    name <- job[[2]]
+    expected <- if (name=="retrospective") c("smoothed-theta.csv","neighbor-effects.csv","GLSS-diagnostics.csv") else
+      if (name=="glss") c("august-forecasts.csv","GLSS-distribution.rds","GLSS-diagnostics.csv") else
+      if (startsWith(name,"sa-PGSS-edge-")) paste0(name,".rds") else paste0(name,".csv")
+    paths <- file.path(job[[1]],expected)
+    if (any(!file.exists(paths) | file.size(paths)==0)) stop("Missing or empty output for completed stage: ",name)
+  }
   jobs <- jobs[!complete]
   workers <- min(cores,length(jobs))
   peak <- workers
@@ -54,15 +68,6 @@ divvy_main <- function(group, root, args) {
       share <- peak %/% workers + as.integer(i <= peak %% workers)
       jobs[[i]][[4]] <- c(jobs[[i]][[4]],share)
     }
-  }
-  if (action %in% c("plan","run")) {
-    cat(sprintf("Divvy %s (%s): %d cores requested, %d peak compute workers.\n",group,mode,cores,peak))
-    cat(sprintf("%d of %d jobs pending in %s.\n",length(jobs),total,out))
-    if (group=="glss") {
-      for (job in jobs) cat(sprintf("  %s: %s concurrent chains out of 10.\n",job[[4]][2],job[[4]][4]))
-      if (length(jobs)>workers) cat("Fits run sequentially.\n")
-    } else cat(sprintf("%d single-core jobs run concurrently; remaining jobs queue.\n",workers))
-    if (action=="plan") return(invisible(NULL))
   }
   if (action == "data") {
     archive <- file.path(root,"divvy-summer-common-inputs.zip")
@@ -99,13 +104,29 @@ divvy_main <- function(group, root, args) {
       prior <- old$hash[["workstation-common.R"]]
       known <- c("e12148791a4d342794513ba033ca2e4f","b2add060754ce9918796f2ba50c7f639")
       if (prior %in% known) compatible$hash["counts.R"] <- "105359a783f09282ed2b3e5cc254b92d"
-      if (prior %in% c(known,"b6c9553b0e7294fbcf149d6d8ce2f064","d7f1afdacdebc4de5d3d73545bd081bb","71c2a6cdc76783e935cc3e17bf63816b"))
+      if (prior %in% c(known,"b6c9553b0e7294fbcf149d6d8ce2f064","d7f1afdacdebc4de5d3d73545bd081bb","71c2a6cdc76783e935cc3e17bf63816b","48ec3ee65b3e934c8abacfa2f97a3503"))
         compatible$hash["workstation-common.R"] <- prior
       if (identical(old,compatible)) spec <- old
     }
   }
   if (file.exists(file.path(out,"configuration.json")) ||
       (file.exists(manifest) && !identical(readRDS(manifest),spec))) stop("Choose a fresh output directory.")
+  if (any(complete) && !file.exists(manifest)) stop("Completed stages have no configuration manifest in ",out)
+  if (action %in% c("plan","run")) {
+    cat(sprintf("Divvy %s (%s): %d cores requested, %d peak compute workers.\n",group,mode,cores,peak))
+    cat(sprintf("%d of %d jobs pending in %s.\n",length(jobs),total,out))
+    if (group=="glss") {
+      for (job in jobs) cat(sprintf("  %s: %s concurrent chains out of 10.\n",job[[4]][2],job[[4]][4]))
+      if (length(jobs)>workers) cat("Fits run sequentially.\n")
+    } else cat(sprintf("%d single-core jobs run concurrently; remaining jobs queue.\n",workers))
+    if (!length(jobs)) cat("All expected stage markers and saved outputs verified; no fitting required.\n")
+    else if (group=="glss") for (job in jobs) {
+      cp <- file.path(job[[1]],"checkpoint","run.rds")
+      if (file.exists(cp)) cat("  Existing sampler checkpoint:",cp,"\n")
+    }
+    if (action=="plan" || !length(jobs) && file.exists(file.path(out,"reports",paste0(group,"-august-comparison.csv"))))
+      return(invisible(NULL))
+  }
   if (action == "report") {
     if (!file.exists(manifest)) stop("Run the selected group before requesting its report.")
     score <- file.path(root, "score.R")
