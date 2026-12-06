@@ -4,9 +4,9 @@
 propagate between links, graphMODE groups series observed on a graph, and LPR
 estimates latent node positions from counts observed on pairs of nodes.
 
-<a id="install-from-github"></a>
+<a id="install"></a>
 
-## Install
+## Install from GitHub
 
 Source installation requires R 4.1 or later and compilers for C and C++17.
 Run the following in R to install from GitHub. If you already have a checkout,
@@ -18,92 +18,28 @@ pak::pak("sj156/bdynets/bdynets")
 library(bdynets)
 ```
 
-For a smaller download that includes the package and the GLS paper scripts, see
-the [sparse checkout instructions](GLS-paper/README.md#install-from-github).
-Each demo below uses only the installed package and runs short chains to
-illustrate the workflow.
+## Select lagged relationships with GLSS
 
-## GLS
-
-GLS estimates which links' past counts help predict the next count on a given
-link. This demo simulates eight directed links around a square, fits GLS, and
-uses a validation window to select a sparse set of lagged relationships (GLSS).
-Compare the two models on held-out counts using mean absolute error and
-95% predictive interval coverage.
+GLSS is part of `bdynets`. This short example fits GLS to eight simulated road links, selects lagged relationships on a validation window, and forecasts held-out counts.
 
 ```r
 demo <- gls_run_multihop_example("smoke", side = 2L)
+sum(demo$dss$d > 0)  # Number of retained lagged relationships
 demo$scores[, c("Model", "MAECount", "Coverage95")]
 ```
 
-<details>
-<summary>Worked example: forecast downstream traffic on three links</summary>
+## Reproduce the GLS experiments and applications
 
-Suppose vehicles travel along three consecutive road links, A → B → C → D. In each time bin, the mean count on AB is randomly set to 5 or 25 vehicles. We simulate BC using the previous count on AB, and CD using the previous count on BC. Those two known relationships let us check which ones the model selects.
+The [GLSS reproduction guide](GLS-paper/README.md) walks through the paper environment, separate R launchers for GLS and its competitors, and the commands to generate reports.
 
-```r
-edges <- data.frame(
-  name = c("AB", "BC", "CD"),
-  from = c("A", "B", "C"), to = c("B", "C", "D")
-)
-graph <- gls_graph(edges)
-
-set.seed(42)
-n <- 72L
-Y <- matrix(0L, nrow = n, ncol = 3L, dimnames = list(NULL, edges$name))
-Y[1, ] <- c(10L, 8L, 6L)
-for (t in 2:n) {
-  rates <- c(sample(c(5, 25), 1),
-             2 + 0.8 * Y[t - 1, "AB"],
-             2 + 0.8 * Y[t - 1, "BC"])
-  Y[t, ] <- rpois(3, rates)
-}
-```
-
-**Fit and select the network.** Each row of `Y` is a time bin, and its columns follow the order of `edges`. Fit GLS on the first 48 bins and use the next 12 to select a sparse set of lagged predictors by decoupled shrinkage and selection (DSS). The model considers all nine ordered pairs, including each link’s own previous count.
-
-```r
-split <- gls_split_rows(n, train_end = 48L, validation_end = 60L)
-Q <- matrix(numeric(), nrow = n, ncol = 0L)  # No calendar predictors here
-fit <- gls_fit_general(Y, graph, covariates = Q, train_rows = split$train,
-                       control = gls_control("smoke"))
-dss <- gls_dss(fit, validation_rows = split$validation)
-fit$pairs$pair[dss$selected]
-```
-
-In this seeded run, DSS retains both simulated relationships, `AB -> BC` and `BC -> CD`. It also retains `AB -> AB`, an extra self-lag.
-
-**Forecast the next count.** Condition on the validation history, then forecast the final 12 bins one step at a time. Each observed test count becomes available only for later forecasts. The table shows the first test bin, with a predictive interval for each link’s vehicle count.
-
-```r
-pred <- predict(fit, rows = split$test, conditioning_rows = split$validation,
-                d = dss$d, label = "DSS")
-forecast <- gls_forecast_summary(pred, Y)
-forecast$link <- edges$name[forecast$series]
-forecast[forecast$row == split$test[1],
-         c("link", "observed", "mean_intensity", "count_lower", "count_upper")]
-```
-
-For BC, the forecast mean is 25.1 vehicles and the 95% count interval is 20–34. The observed count is 26. The example uses short chains. For an analysis, check `gls_diagnostics(fit)` for mixing and effective sample size. For longer runs, `gls_fit_general()` supports periodic checkpoints, disk-backed draws and a limit on parallel chain workers. [GLS fitting guide](bdynets/GLS.md)
-
-</details>
-
-Each study compares forecasts on the same saved panel across methods. All four
-studies have a 50-replicate design. Study 4 uses four sign-reversal strengths,
-with 50 independent panels at each strength.
-
-| Replicated study | Question |
+| Analysis | Data or design |
 | --- | --- |
-| [Study 1 · Graph error](GLS-paper/study1-README.md) | How do forecasts and link recovery change when the supplied graph is inaccurate? |
-| [Study 2 · Directed grid](GLS-paper/study2-README.md) | How does predictive accuracy change with signal strength, and when can GLS recover distant or time-varying effects? |
-| [Study 3 · Upstream surges](GLS-paper/study3-README.md) | When does an upstream count improve the next downstream forecast? |
-| [Study 4 · Sign reversal](GLS-paper/study4-README.md) | Can GLS recover effects that change sign, and how does selecting edges affect forecasts? |
-
-- **Directed-grid results.** The two manuscript subsections share a road network. The first compares forecasts across signal strengths; the second pairs static and dynamic effects at two propagation distances. [Manuscript results and commands](GLS-paper/experiments/directed-grid/README.md) · [Multi-panel protocol](GLS-paper/study2-README.md)
-- **Divvy annual and summer case study.** Smooth a year of weekday counts on 24 Chicago origin–destination routes, then compare GLSS with seven competitors at one-step and 24-hour horizons. The data are bundled. [Run the case study on a workstation](GLS-paper/applications/divvy/workstation/README.md)
-- **Archived projected-route application (Divvy).** The Chicago Divvy study uses three-hour counts on projected bike routes. Reproducing its results requires the archived inputs, fitted draws, and selection scripts. [Divvy replication guide](GLS-paper/REPLICATION.md#divvy-experiment-archive)
-- **Traffic application walkthroughs.** Forecast Chicago bike departures or California freeway counts from one day of source records and compare models on a held-out window. [Divvy report](GLS-paper/reports/divvy.Rmd) · [PeMS report](GLS-paper/reports/pems.Rmd) · [Preparation scripts and rendered reports](GLS-paper/README.md#cases-for-collaborator-review)
-- **Use your own data.** Fit GLS to a count matrix, graph, and covariates. [Prepared-data example](GLS-paper/REPLICATION.md#prepared-data-application)
+| [Study 1 · Graph error](GLS-paper/study1-README.md) | Correct and displaced links on the same simulated counts |
+| [Study 2 · Directed grid](GLS-paper/study2-README.md) | Signal strength, propagation distance and time-varying coefficients |
+| [Study 3 · Upstream surges](GLS-paper/study3-README.md) | Paired upstream and downstream surge conditions |
+| [Study 4 · Sign reversal](GLS-paper/study4-README.md) | Recovery after a lag coefficient changes sign |
+| [Chicago Divvy](GLS-paper/applications/divvy/workstation/README.md) | Annual smoothing on 24 OD routes and summer forecasts at one-step and 24-hour horizons |
+| [One-day traffic walkthroughs](GLS-paper/README.md#cases-for-collaborator-review) | Bundled Chicago bike departures and California freeway counts |
 
 ## graphMODE
 

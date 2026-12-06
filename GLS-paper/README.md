@@ -1,83 +1,77 @@
-# GLS for dynamic count networks
+# GLSS for dynamic count networks
 
-The GLS functions in `bdynets` model how earlier counts on one directed link
-help predict later counts on another. The continuous GLS fit estimates these
-relationships. Its sparse summary (GLSS) uses decoupled shrinkage and selection
-(DSS) on a validation window to select relationships for forecasting.
+GLSS is the sparse summary of the GLS model in the R package `bdynets`. GLS estimates how counts on one link help predict later counts on another and how those relationships vary over time. Decoupled shrinkage and selection (DSS) projects the fitted model onto a smaller set of lagged predictors.
 
 ## Install from GitHub
 
 <a id="linux-installation"></a>
 
-Use R 4.1 or later and the [C and C++17 build tools](REPLICATION.md#environment).
-These terminal commands download the package and paper scripts, skip the large
-datasets for other studies, and install `bdynets` in your R user library.
-
-```sh
-git clone --depth 1 --filter=blob:none --sparse https://github.com/sj156/bdynets.git
-cd bdynets
-git sparse-checkout set bdynets GLS-paper
-Rscript --vanilla GLS-paper/setup_environment.R
-```
-
-If you downloaded the [full repository ZIP](https://github.com/sj156/bdynets/archive/refs/heads/main.zip),
-unpack it, open a terminal in the directory containing `GLS-paper/`, and run
-just the last command. Then load the package in R.
+Use R 4.1 or later and build tools for C and C++17. Install `bdynets` once, then load it in R to use GLS and GLSS.
 
 ```r
+if (!requireNamespace("pak", quietly = TRUE)) install.packages("pak")
+pak::pak("sj156/bdynets/bdynets")
 library(bdynets)
 ```
 
-## Try GLS in R
+## Select lagged relationships and forecast counts
 
-Fit a short chain example on eight directed links, inspect the relationships selected on validation, and compare continuous GLS and sparse GLSS on held-out counts.
+This example simulates eight directed links around a square. It fits GLS, uses a validation window to select relationships for GLSS, and scores rolling forecasts on held-out counts.
 
 ```r
 demo <- gls_run_multihop_example("smoke", side = 2L)
-print(demo$fit)
-demo$fit$pairs[demo$dss$selected, c("source", "target", "pair"), drop = FALSE]
+sum(demo$dss$d > 0)  # Number of retained lagged relationships
 demo$scores[, c("Model", "MAECount", "Coverage95")]
 ```
 
-The smoke run checks execution. Use longer chains and inspect convergence for inference.
+The first line after fitting counts the retained lagged relationships. The table shows mean absolute error in counts and empirical coverage of the 95% predictive interval. This example uses short chains. For posterior inference, check mixing and effective sample size. [GLS fitting guide](../bdynets/GLS.md)
 
-## Check the paper environment
+## Reproduce the experiments
 
-From the [downloaded checkout](#install-from-github), check that R can load
-the installed package, its compiled numerical code and the interfaces the
-paper scripts use.
+Clone the repository for the data and launchers. From an existing checkout, start with the setup command. The paper setup installs the local package build and checks the interfaces used by the studies. The neural competitors use native R torch.
 
 ```sh
-Rscript --vanilla GLS-paper/setup_environment.R --check
+git clone https://github.com/sj156/bdynets.git
+cd bdynets
+Rscript GLS-paper/setup_environment.R --neural
+Rscript GLS-paper/setup_environment.R --check
+RESULTS="$PWD/results"
+Rscript GLS-paper/tools/study1-gls.R --action=plan --cores=12 --results-dir="$RESULTS"
 ```
 
-Rendering the case reports requires the R packages `rmarkdown` and `knitr` and
-an installation of Pandoc. All four studies use native R torch for their neural comparators. Install with
-`Rscript GLS-paper/setup_environment.R --neural`; add `--directed-grid` for Study 2
-or `--sign-reversal` for Study 4.
-For legacy application drivers using the historical Python adapter, point
-`BDYNETS_PYTHON` to a Python environment with NumPy and PyTorch. For offline
-use, set `BDYNETS_GWNET_MODEL` to the checksum-verified
-[upstream model.py](https://github.com/nnzhan/Graph-WaveNet/blob/6b162e80c59a1d494809252eca055cff93dc66b1/model.py).
+Study 1 planning can generate missing simulated data. Each guide gives the separate GLS and competitor commands, how to resume, and how to produce its report. Use the same results parent for both groups. Study 2 adds `--directed-grid` to setup and Study 4 adds `--sign-reversal`. Rendering HTML reports requires Pandoc, rmarkdown and knitr.
 
-## Studies and applications
+| Experiment | Design and question |
+| --- | --- |
+| [Study 1 · Graph error](study1-README.md) | The same signed-parent counts are analyzed under correct and displaced links. How does graph error affect prediction and neighbor recovery? |
+| [Study 2 · Directed grid](study2-README.md) | Vary signal strength, propagation distance and time variation on a road network. When can GLSS recover the active relationships? |
+| [Study 3 · Upstream surges](study3-README.md) | Compare matched surge conditions. When does an upstream count improve the next downstream forecast? |
+| [Study 4 · Sign reversal](study4-README.md) | Reverse a lag coefficient during the series. Can the model recover the change and retain forecast accuracy after selection? |
 
-The four study drivers accept a common results parent, for example `--results-dir="$PWD/results"`. Fresh runs default to `~/bdynets-results/`. With no path options, Studies 2 and 4 continue to use existing default split roots when present. Each study has a named directory containing the generated datasets (`data.rds`), method fits and `reports/`. Study 1 groups its two maps within each replicate. Studies 2–4 group replicates by condition. The study guides give complete commands and paths. To resume a historical run, use its original command and roots.
+## Reproduce the application case studies
 
-The study guides give full-run commands. The linked reports include smoke runs and single-panel pilots.
+**Chicago Divvy.** The retrospective fit uses all 260 workdays of a year to smooth lag effects on 24 origin–destination routes. Separate summer fits compare GLSS and seven competitors at one-step and 24-hour horizons. Both horizons run by default. The full checkout includes the aggregate data and lag history.
 
-| Case | Scientific question | Walkthrough | Rendered example |
-| --- | --- | --- | --- |
-| [1. Error in the supplied graph](study1-README.md) | How does forecast or recovery loss change when a known fraction of true PNAR edges is rewired? | [Rmd](reports/01-graph-error.Rmd) | Generated by the Study 1 report command |
-| [2. Directed grid, two manuscript subsections](experiments/directed-grid/README.md) | How does signal strength affect forecasting, and how do distance and time variation affect recovery? | [10-replicate GLS and benchmark arms](study2-README.md) · [Archived protocol Rmd](reports/02-sparse-grid.Rmd) | [Archived protocol smoke report](reports/02-sparse-grid.html) |
-| [3. Upstream surges](study3-README.md) | Does the first observation of an upstream event improve the next downstream forecast when propagation is present? | [Rmd](reports/03-surges.Rmd) | [Full-size paired pilot](experiments/03-surges/reference/pilot-001/report.html) · [Smoke report](reports/03-surges.html) |
-| [4. Sign reversal](study4-README.md) | Can GLS recover a reversal and retain predictive accuracy after edge selection? | [Separate R drivers](study4-README.md#run-the-study) | [Forecasts](experiments/04-sign-reversal/reference/pilot-001/figures/GLS-sign-reversal-forecasts.pdf) · [Edge recovery](experiments/04-sign-reversal/reference/pilot-001/figures/GLS-sign-reversal-pilot.pdf) |
-| Divvy | Forecast departures on six training-selected origin–destination links during the bundled Chicago day | [Rmd](reports/divvy.Rmd) | [HTML](reports/divvy.html) |
-| PeMS | Forecast five-minute flow at four adjacent US-101 northbound stations during the bundled California day | [Rmd](reports/pems.Rmd) | [HTML](reports/pems.html) |
+From the repository root, run the following in the same terminal. Choose core budgets for your machine. The commands below fit the two groups sequentially; each launcher parallelizes its own jobs.
 
-For Study 2, the [unified run guide](study2-README.md) runs manuscript Sections 5.1 and 5.2 with independent GLS and benchmark arms, shared frozen panels and parallel replicate workers. All four studies have separate GLS and competitor R entry points. Plan prints tasks and CPU allocation; run executes. Studies 1 and 3 generate shared panels before fitting. Study 4 also has an optional data-only step and its own report entry point. See the [driver options and output files](experiments/README.md).
+```sh
+RESULTS="$PWD/results"
+Rscript GLS-paper/tools/divvy-case-study.R --action=data
+Rscript GLS-paper/tools/divvy-gls.R --action=plan --cores=20 --results-dir="$RESULTS"
+Rscript GLS-paper/tools/divvy-competitors.R --action=plan --cores=38 --results-dir="$RESULTS"
+Rscript GLS-paper/tools/divvy-gls.R --action=run --cores=20 --results-dir="$RESULTS"
+Rscript GLS-paper/tools/divvy-competitors.R --action=run --cores=38 --results-dir="$RESULTS"
+Rscript GLS-paper/tools/divvy-case-study.R --action=report --results-dir="$RESULTS"
+```
 
-## Run the applications
+Open `$RESULTS/divvy-summer/reports/both-horizons-comparison.csv` for the five forecast metrics and `$RESULTS/divvy-summer/annual-gls/` for the smoothed coefficients and neighbor map. The workstation guide includes concurrent launch commands, checkpoint reuse, and the paired comparison by route and workday. [Divvy workstation guide](applications/divvy/workstation/README.md)
+
+<a id="cases-for-collaborator-review"></a>
+
+**One-day traffic walkthroughs.** The bundled Divvy example forecasts departures on six OD links. The PeMS example forecasts five-minute flow at four adjacent US-101 northbound stations. [Divvy report](reports/divvy.Rmd) · [PeMS report](reports/pems.Rmd)
+
+<details>
+<summary>Run either one-day walkthrough from the raw data</summary>
 
 For a sparse checkout, add the input directories for the cases you want to run. The full repository archive already contains them.
 
@@ -101,17 +95,12 @@ Rscript GLS-paper/reports/render.R "$case_id" "$RESULTS/$case_id" "$RESULTS/repo
 
 Use `--action=plan` to inspect settings before fitting. To restart an interrupted application, repeat its fit command with `--action=resume` and the same inputs and settings. The application fits the training window, selects the DSS projection on validation, and compares sequential one-step forecasts on the test window. Compact outputs include cell-wise predictive summaries, diagnostics, selection and provenance. `--retention=draws` additionally saves predictive draws. The historical [application launcher](run_application.R) retains its original output convention.
 
-## Replication details
+The legacy neural adapter requires Python with NumPy and PyTorch. Set `BDYNETS_PYTHON` to the appropriate executable.
+
+</details>
 
 <a id="directed-grid-simulation"></a>
 <a id="prepared-data-application"></a>
-## Divvy annual and summer case study
-
-The [workstation guide](applications/divvy/workstation/README.md) runs annual GLSS smoothing and both summer forecast horizons on 24 OD routes with separate R launchers and explicit CPU budgets for GLS and the seven competitors.
-
 <a id="divvy-experiment-archive"></a>
 
-- [Directed-grid manuscript runs](experiments/directed-grid/README.md)
-- [Fit GLS to your own count panel](REPLICATION.md#prepared-data-application)
-- [Reproduce the archived Divvy result](REPLICATION.md#divvy-experiment-archive)
-- [Configure workers, checkpoints and saved draws](REPLICATION.md#workers-and-saved-draws)
+**Replication resources.** [Directed-grid manuscript runs](experiments/directed-grid/README.md) · [Archived projected-route Divvy analysis](REPLICATION.md#divvy-experiment-archive) · [Use your own count data](REPLICATION.md#prepared-data-application) · [Workers, checkpoints and draws](REPLICATION.md#workers-and-saved-draws)
