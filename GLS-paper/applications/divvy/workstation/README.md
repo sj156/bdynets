@@ -1,15 +1,15 @@
 # Divvy weekday workstation benchmark
 
-## Run the whole case study
+## Run GLS and competitors separately
 
-The default case study includes the annual retrospective GLSS analysis, **both** summer forecast comparisons (one step and 24 hours ahead), and the paired GLSS–Graph WaveNet one-step error report. Use a full bdynets checkout and run from its root. Both aggregate data archives, pre-period lag counts and the pinned sampler source are tracked. Use R, a C++17 toolchain and native R torch with LibTorch. For first-time setup, install R torch and its backend once before concurrent runs (`Rscript -e 'install.packages("torch",repos="https://cloud.r-project.org"); torch::install_torch()'` if missing).
+Both scripts default to the one-step and 24-hour horizons, in that order. The GLS script also owns the annual retrospective fit. Plan against the **original absolute results parent** to verify the configuration manifest, completion markers and saved fit outputs before running. A pending GLS fit with a checkpoint prints its checkpoint path. With completed annual and one-step fits, the one-step plans show 0/2 GLS and 0/38 competitor jobs pending. A fresh 24-hour horizon shows 1/1 and 38/38 pending respectively.
 
 ```sh
-Rscript GLS-paper/tools/divvy-case-study.R --action=plan --cores=106 --results-dir="$PWD/results"
-Rscript GLS-paper/tools/divvy-case-study.R --action=run --cores=106 --results-dir="$PWD/results"
+Rscript GLS-paper/tools/divvy-gls.R --action=plan --cores=10 --results-dir="$PWD/results"
+Rscript GLS-paper/tools/divvy-competitors.R --action=plan --cores=38 --results-dir="$PWD/results"
 ```
 
-The single core budget covers all four launchers together. A fresh production run has up to 106 independent compute workers (20 + 38 for one-step including the annual fit, 10 + 38 for 24 hours). Set a smaller budget on a smaller machine. The orchestrator allocates fixed shares per wave; actual usage falls as jobs finish. The full profile is the default. Use the same absolute results parent to resume or a fresh parent to recompute. Before resuming, let any launcher already writing to that parent finish. Use `--action=report` to regenerate comparisons from completed fits or `--action=data` to check the bundled inputs. For a smoke test, add `--profile=smoke` and use a separate results parent.
+Replace plan with run to execute. The two commands can run concurrently; their budgets add. Completed horizons with saved score tables are skipped. To rebuild joint tables and the paired-error report after both groups finish, run `Rscript GLS-paper/tools/divvy-case-study.R --action=report --results-dir="$PWD/results"`. The combined launcher also remains available for a fresh run under one total core budget. A full checkout supplies the two data ZIPs, pre-period history and pinned sampler source. First-time installation requires R, a C++17 toolchain and native R torch with LibTorch.
 
 | Output under the results parent | Contents |
 |---|---|
@@ -63,7 +63,7 @@ Once both groups finish with the same configuration, reports/august-comparison.c
 
 ## 24-hour forecast specification
 
-Use the same two R entry points with `--horizon=24h`. Omitting the option selects the primary one-step analysis and its annual retrospective fit. The secondary GLSS launcher runs one summer fit. Both horizons use the bundled data, the same 168 August workday targets on 24 routes, and the same five metrics. Reports, checkpoints, configurations and completion markers for the secondary analysis live in the sibling directory `divvy-summer-24h/`. The joint table is `reports/august-comparison.csv` within that directory.
+Use the same two R entry points with `--horizon=24h`. Use `--horizon=one-step` for the primary analysis alone. The secondary GLSS launcher runs one summer fit. Both horizons use the bundled data, the same 168 August workday targets on 24 routes, and the same five metrics. Reports, checkpoints, configurations and completion markers for the secondary analysis live in the sibling directory `divvy-summer-24h/`. The joint table is `reports/august-comparison.csv` within that directory.
 
 From the repository root, preview both full budgets:
 
