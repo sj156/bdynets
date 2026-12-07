@@ -1,0 +1,193 @@
+---
+title: "Chicago Divvy weekday departures — Figures 6 and 7"
+output: html_document
+---
+
+## Data cleaning and loading
+
+The shared archive contains observed departures on 24 historical origin–destination pairs. The geographic groups and OD selection were fixed using April 2020 trips. Each row contains one Chicago wall-clock slot. Weekdays include holidays. Weekend observations supply elapsed-time lag history.
+
+```{r cleaning-and-loading, message=FALSE}
+library(ggplot2)
+archive <- "../workstation/divvy-24-od-202511-202610-workdays.zip"
+member <- function(name) read.csv(unz(archive, name), check.names = FALSE)
+calendar <- member("calendar-history.csv")
+weekdays <- member("counts.csv")
+edges <- member("edges.csv")
+ids <- edges$Edge
+counts <- as.matrix(weekdays[ids])
+date <- as.Date(substr(weekdays$timestamp, 1, 10))
+slot <- substr(weekdays$timestamp, 12, 16)
+selected <- calendar[calendar$is_workday == 1, ]
+rownames(selected) <- NULL
+stopifnot(identical(weekdays, selected),
+          ncol(counts) == 24, nrow(counts) == 2080, all(counts >= 0),
+          all(counts == floor(counts)), !anyDuplicated(weekdays$timestamp),
+          all(table(date) == 8), all(as.integer(format(date, "%u")) <= 5))
+```
+
+```{r map-inputs, include=FALSE}
+nodes <- member("groups.csv")
+active <- nodes[nodes$node_id %in% c(edges$origin_node_idx, edges$destination_node_idx), ]
+street <- jsonlite::read_json("../../../../examples/DivvyBike/data/basemap-cache/chicago.geojson.gz")
+dir.create("figures", showWarnings=FALSE)
+divvy_area_name <- function(name) {
+  brief <- sub(" .*", "", name)
+  brief[name == "Clark St & Elm St"] <- "Clark/Elm"
+  brief[name == "Clark St & Armitage Ave"] <- "Clark/Armitage"
+  brief
+}
+
+divvy_route_map <- function(edges, nodes, route_totals, street, colours, width_key = FALSE, family = "",
+                            breaks = c(15000,30000,45000), period = "Nov 2025–Oct 2026") {
+  fmt <- function(x) format(x, big.mark=",", scientific=FALSE, trim=TRUE)
+  key_labels <- c(paste0("≤",fmt(breaks[1])),paste0(fmt(head(breaks,-1)+1),"–",fmt(tail(breaks,-1))),paste0(">",fmt(tail(breaks,1))))
+  from <- nodes[match(edges$origin_node_idx, nodes$node_id), ]
+  to <- nodes[match(edges$destination_node_idx, nodes$node_id), ]
+  map_edges <- data.frame(id = edges$Edge, x = from$longitude, y = from$latitude,
+    xend = to$longitude, yend = to$latitude, trips = unname(route_totals[edges$Edge]))
+  map_edges$width <- c(.28,.53,.82,1.15)[1L + findInterval(map_edges$trips,
+    breaks, left.open = TRUE)]
+  map_edges$colour <- unname(colours[map_edges$id])
+  map_edges$colour[is.na(map_edges$colour)] <- "#89969c"
+  map_edges <- map_edges[order(map_edges$id %in% names(colours)), ]
+  bbox <- bdynets::traffic_map_extent(nodes, padding = .13)
+  # Keep street geometry in geographic coordinates for the ggplot map.
+  streets <- lapply(street$features, function(feature) {
+    geom <- feature$geometry
+    if (!identical(geom$type, "LineString")) return(NULL)
+    xy <- do.call(rbind, lapply(geom$coordinates, unlist))
+    inside <- xy[,1] >= bbox[1] & xy[,1] <= bbox[2] &
+              xy[,2] >= bbox[3] & xy[,2] <= bbox[4]
+    if (any(inside)) data.frame(x = xy[,1], y = xy[,2])
+  })
+  roads <- Filter(Negate(is.null), streets)
+  roads <- do.call(rbind, Map(function(d, id) transform(d, path = id),
+                             roads, seq_along(roads)))
+  map <- ggplot() +
+    geom_path(data = roads, aes(x, y, group = path), colour = "#e0e1dd", linewidth = .18) +
+    geom_curve(data = map_edges, aes(x, y, xend = xend, yend = yend,
+      linewidth = width, colour = colour), curvature = .17,
+      key_glyph = function(data, params, size) {
+        params$arrow <- NULL
+        ggplot2::draw_key_path(data, params, size)
+      },
+      arrow = grid::arrow(length = grid::unit(1.4, "mm"), type = "closed")) +
+    scale_linewidth_identity(name = paste("Weekday trips",period,sep="\n"), limits = c(.28, 1.15),
+      breaks = c(.28,.53,.82,1.15),
+      labels = key_labels,
+      guide = if (width_key) guide_legend(override.aes = list(colour = "#56666c")) else "none") + scale_colour_identity() +
+    geom_point(data = nodes, aes(longitude, latitude), size = .85, colour = "#354147")
+  shown <- edges[edges$Edge %in% names(colours), ]
+  focal <- nodes[nodes$node_id %in% c(shown$origin_node_idx, shown$destination_node_idx), ]
+  focal$name <- divvy_area_name(focal$display_name)
+  left_label <- focal$node_id %in% c(56,320,94,114)
+  focal$lx <- focal$longitude + ifelse(left_label, -.002, .002)
+  focal$left_label <- left_label
+  focal$ly <- focal$latitude + ifelse(focal$node_id == 59, -.002, .002)
+  if (width_key) {
+    focal$left_label <- focal$name %in% c("Desplaines", "Wabash")
+    focal$lx <- focal$longitude + ifelse(focal$left_label, -.002, .002)
+  }
+  map + geom_text(data = focal, aes(lx, ly, label = name,
+    hjust = ifelse(left_label, 1, 0)), size = if (width_key) 9 / ggplot2::.pt else 2.45,
+    fontface = "bold", family = family) +
+    coord_fixed(ratio = 1 / cos(mean(nodes$latitude) * pi / 180),
+                xlim = bbox[1:2] + c(-.025,.025), ylim = bbox[3:4], expand = FALSE) +
+    theme_void(base_family = family) + theme(plot.margin = margin(0,0,0,0),
+      legend.position = "inside", legend.position.inside = c(.93, .98),
+      legend.justification.inside = c(1,1), legend.title = element_text(size=7.5),
+      legend.text = element_text(size=7), legend.key.height = grid::unit(2.6,"mm"),
+      legend.key.width = grid::unit(4,"mm"), legend.margin = margin(0,0,0,0))
+}
+```
+
+```{r figure-panel-inputs, include=FALSE}
+divvy_fit_panel_data <- function(observations, edges, nodes, route_totals,
+                                 street, ids = c("e09", "e01", "e14")) {
+  stopifnot(length(ids) > 0, !anyDuplicated(ids), all(ids %in% edges$Edge))
+  route <- edges[match(ids, edges$Edge), ]
+  labels <- paste(divvy_area_name(route$origin_display_name),
+                  divvy_area_name(route$destination_display_name), sep = " → ")
+  palette <- c(e09 = "#0072b2", e01 = "#a64523", e14 = "#35316f")
+  colours <- setNames(grDevices::hcl.colors(length(ids), "Dark 3"), ids)
+  known <- intersect(ids, names(palette))
+  colours[known] <- palette[known]
+  read_panel <- function(file, suffix, start) {
+    fit <- readRDS(file)
+    rows <- which(as.Date(fit$timestamp) >= start & as.Date(fit$timestamp) <= start + 4)
+    target <- observations[match(fit$timestamp[rows], observations$timestamp), , drop = FALSE]
+    stopifnot(length(rows) == 40L, identical(target$timestamp, fit$timestamp[rows]),
+              fit$draws == 4500L, all(ids %in% fit$ids))
+    do.call(rbind, lapply(ids, function(id) {
+      j <- match(id, fit$ids)
+      data.frame(id = paste0(id, suffix), time = seq_len(nrow(target)),
+                 value = fit$mean[rows,j], lower = fit$lower[rows,j], upper = fit$upper[rows,j],
+                 outer_lower = fit$pred_lower[rows,j], outer_upper = fit$pred_upper[rows,j],
+                 observed = target[[id]])
+    }))
+  }
+  lhs <- paste0(ids, "_smooth")
+  rhs <- paste0(ids, "_forecast")
+  series <- rbind(read_panel("inputs/divvy-smoothing-4500.rds", "_smooth", as.Date("2026-06-29")),
+                  read_panel("inputs/divvy-forecast-3h-4500.rds", "_forecast", as.Date("2026-08-03")))
+  family <- "DejaVu Sans"
+  map <- divvy_route_map(edges, nodes, route_totals, street, colours, width_key = TRUE, family = family,
+                         breaks=c(2500,5000,7500), period="August 2026")
+  list(map = map, left = transform(series[series$id %in% lhs, ], id=sub("_smooth$", "", id)),
+       right = transform(series[series$id %in% rhs, ], id=sub("_forecast$", "", id)),
+       labels = setNames(labels,ids), colours = colours)
+
+}
+
+family <- "DejaVu Sans"
+credit <- "Street context © OpenStreetMap contributors, OpenFreeMap"
+day_axis <- scale_x_continuous(breaks=seq(4.5,36.5,8), labels=c("M","Tu","W","Th","F"))
+flow_ids <- c("e13","e07","e17","e03","e01","e12")
+flow_routes <- edges[match(flow_ids,edges$Edge), ]
+back <- match(paste(flow_routes$b,flow_routes$a),paste(edges$a,edges$b))
+stopifnot(!anyNA(back))
+reverse_ids <- edges$Edge[back]
+flow_colours <- setNames(c("#0072b2","#993f92","#bc7200","#bd321f","#007a50","#35316f"),flow_ids)
+flow_labels <- setNames(paste(divvy_area_name(flow_routes$origin_display_name),
+                              divvy_area_name(flow_routes$destination_display_name),sep=" → "),flow_ids)
+week <- weekdays[date >= as.Date("2026-06-01") & date <= as.Date("2026-06-05"), ]
+stopifnot(nrow(week)==40L)
+flow_series <- do.call(rbind,lapply(seq_along(flow_ids),function(j)
+  data.frame(id=flow_ids[j], time=seq_len(nrow(week)), value=week[[flow_ids[j]]],
+             reference=week[[reverse_ids[j]]])))
+flow_map <- divvy_route_map(edges,active,colSums(counts),street,
+  c(flow_colours,setNames(unname(flow_colours),reverse_ids)),width_key=TRUE,family=family)
+flow_left <- subset(flow_series,id %in% flow_ids[1:3])
+flow_right <- subset(flow_series,id %in% flow_ids[4:6])
+eval_times <- readRDS("inputs/divvy-forecast-3h-4500.rds")$timestamp
+aug <- substr(weekdays$timestamp,1,7) == "2026-08"
+stopifnot(identical(weekdays$timestamp[aug],eval_times),sum(aug)*ncol(counts)==4032L)
+fit_panels <- divvy_fit_panel_data(weekdays, edges, active, colSums(counts[aug,,drop=FALSE]), street)
+```
+
+## Figure 6. Observed route flows
+
+```{r flow-network, dev="png", dev.args=list(type="cairo"), echo=FALSE, fig.width=7.1, fig.height=4.9, fig.cap="Observed three-hour counts in reciprocal directions, June 1–5, 2026. Map widths summarize the annual weekday observation period."}
+flow_figure <- bdynets::traffic_observed_panels(flow_map, flow_left, flow_right, flow_labels,
+  flow_colours, time_scale=day_axis, family=family, attribution=credit)
+grid::grid.newpage()
+grid::grid.draw(flow_figure)
+ggsave("figures/divvy-route-flows.pdf", flow_figure, width=7.1, height=4.9, device=grDevices::cairo_pdf)
+```
+
+## Figure 7. In-sample fit and one-step forecasts
+
+The left panels show June 29–July 3, the middle week of the June–July training period. The right panels show August 3–7, the first complete week of the one-step GLS evaluation in manuscript Table 5. Rows follow the same three routes from north to south, with the busiest training route, Desplaines to Fairbanks, in the middle.
+
+
+
+```{r forecast-network, dev="png", dev.args=list(type="cairo"), echo=FALSE, fig.width=7.1, fig.height=4.9, fig.cap="Lines show posterior means. Green observations fall within the light 95% count band, including its endpoints; red observations fall outside. Dark bands cover the central 95% of intensity draws. Light bands cover the central 95% of replicated counts (left) or forecast counts (right). Map widths give observed trips per directed route over all 21 August evaluation weekdays. Street context © OpenStreetMap contributors, OpenFreeMap."}
+forecast_figure <- with(fit_panels, bdynets::traffic_predictive_panels(map, left, right, labels, colours,
+  side_titles=c("In-sample fit · Jun 29–Jul 3","One step ahead · Aug 3–7"),
+  time_scale=day_axis, family=family, attribution=credit))
+grid::grid.newpage()
+grid::grid.draw(forecast_figure)
+ggsave("figures/divvy-route-forecasts.pdf", plot = forecast_figure,
+       width = 7.1, height = 4.9, device = grDevices::cairo_pdf)
+```
