@@ -318,9 +318,6 @@ plot.traffic_trend <- function(x,metric=NULL,index=NULL,...) {
 traffic_trend <- function(x,region=NULL,mode='flow',reference=NULL,threshold=NULL,comparison=NULL,metric=NULL,duration_rule=NULL,method='mean') {
  x<-.tm_view(x,mode,reference,threshold,comparison,metric,duration_rule)
   selected <- .tm_select(x,region);v <- x$values[,selected$roads,drop=FALSE]
-  mean <- vapply(seq_along(x$times),function(i) {
-    finite <- v[i,][is.finite(v[i,])];if(length(finite))base::mean(finite) else NA_real_
-  },numeric(1))
   method<-match.arg(method,c('mean','provided'));definition<-'Arithmetic mean of available supplied road values; no length or lane weighting.';series_label<-NULL
   if(method=='provided') {
    .tm_assert(is.null(x$measurement)||x$measurement$origin=='provided','Provided trends cannot describe newly computed views')
@@ -329,6 +326,12 @@ traffic_trend <- function(x,region=NULL,mode='flow',reference=NULL,threshold=NUL
    provided<-provided[provided$metric==x$selected_metric&provided$region==scope,,drop=FALSE]
    .tm_assert(nrow(provided)>0L&&length(unique(provided$definition))==1L&&length(unique(provided$label))==1L,'No unambiguous provided trend exists for the requested metric and scope')
    mean<-provided$value[match(x$times,provided$time)];definition<-provided$definition[1];series_label<-provided$label[1]
+  }
+  if(method=='mean') {
+    finite_values <- v
+    finite_values[!is.finite(v)] <- NA_real_
+    mean <- rowMeans(finite_values, na.rm=TRUE)
+    mean[is.nan(mean)] <- NA_real_
   }
   count <- tabulate(as.integer(x$events$frame[selected$events]),nbins=length(x$times))
   out<-data.frame(time=x$times,available=rowSums(!is.na(v)),mean=mean,events=count)
