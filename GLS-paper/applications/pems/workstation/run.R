@@ -16,6 +16,12 @@ results <- normalizePath(flag("results-dir", file.path(home_dir,"results")), mus
 dir.create(results, recursive = TRUE, showWarnings = FALSE)
 results <- normalizePath(results)
 setwd(home_dir)
+local_lib <- file.path(home_dir, "library")
+if (dir.exists(local_lib)) {
+  # PSOCK workers must resolve the same multilag engine at process startup.
+  Sys.setenv(R_LIBS = paste(unique(c(local_lib, .libPaths())),
+                            collapse = .Platform$path.sep))
+}
 Sys.setenv(PEMS_RESULTS_DIR = results, PEMS_CORES = cores, OPENBLAS_NUM_THREADS = "1",
            MKL_NUM_THREADS = "1", OMP_NUM_THREADS = "1")
 r <- file.path(R.home("bin"), "Rscript")
