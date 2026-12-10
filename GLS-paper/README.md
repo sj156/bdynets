@@ -66,6 +66,8 @@ Rscript GLS-paper/tools/divvy-case-study.R --action=report --results-dir="$RESUL
 
 Open `$RESULTS/divvy-summer/reports/both-horizons-comparison.csv` for the five forecast metrics and `$RESULTS/divvy-summer/annual-gls/` for the smoothed coefficients and neighbor map. The workstation guide includes concurrent launch commands, checkpoint reuse, and the paired comparison by route and workday. [Divvy workstation guide](applications/divvy/workstation/README.md)
 
+For the Orange County PeMS workday panel, terminal commands and seven-method forecast comparison, see the [PeMS workstation guide](applications/pems/workstation/README.md).
+
 <a id="cases-for-collaborator-review"></a>
 
 **One-day traffic walkthroughs.** The bundled Divvy example forecasts departures on six OD links. The PeMS example forecasts five-minute flow at four adjacent US-101 northbound stations. [Divvy report](reports/divvy.Rmd) · [PeMS report](reports/pems.Rmd)
