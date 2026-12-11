@@ -71,7 +71,7 @@ Open `$RESULTS/divvy-summer/reports/both-horizons-comparison.csv` for the five f
 ```sh
 RESULTS="$PWD/results"
 Rscript GLS-paper/tools/chicago-gls.R --action=run --results-dir="$RESULTS" --cores=10
-Rscript GLS-paper/tools/chicago-competitors.R --action=run --results-dir="$RESULTS" --cores=1
+Rscript GLS-paper/tools/chicago-competitors.R --action=run --results-dir="$RESULTS" --cores=6
 Rscript GLS-paper/tools/chicago-gls.R --action=report --results-dir="$RESULTS" --cores=1
 ```
 

@@ -1,7 +1,7 @@
 # Shared entry point for the Chicago GLS and competitor drivers in GLS-paper/tools.
 chicago_arm_cli <- function(arm, entry, args) {
   arm <- match.arg(arm, c("gls", "competitors"))
-  options <- list(action = "plan", cores = if (arm == "gls") "10" else "1",
+  options <- list(action = "plan", cores = if (arm == "gls") "10" else "6",
                   `results-dir` = "~/bdynets-results")
   if (any(!grepl("^--[^=]+=.+$", args))) stop("Use --name=value options.", call. = FALSE)
   keys <- sub("^--([^=]+)=.*$", "\\1", args)
@@ -21,7 +21,7 @@ chicago_arm_cli <- function(arm, entry, args) {
   paper <- dirname(dirname(entry))
   application <- file.path(paper, "applications", "chicago-crime")
   formal <- file.path(application, "formal")
-  workers <- as.integer(min(cores, 10L))
+  workers <- as.integer(min(cores, if (arm == "gls") 10L else 6L))
 
   message("Chicago results: ", out)
   if (action == "plan") {
@@ -35,7 +35,8 @@ chicago_arm_cli <- function(arm, entry, args) {
     } else {
       cat("PNAR(1) and PNAR(2) with pooled or block-specific coefficients.\n",
           "Two further pooled fits include the trailing 12-month local-history predictor.\n",
-          "All six fits use one core in sequence. Reference selection uses 2014 RMSE.\n", sep = "")
+          "Up to ", workers, " of the six fits run at once, one model per worker.\n",
+          "Reference selection uses 2014 RMSE.\n", sep = "")
     }
     cat("Either driver builds the joint report from saved outputs with --action=report.\n")
     return(invisible(out))
@@ -43,7 +44,7 @@ chicago_arm_cli <- function(arm, entry, args) {
 
   # These limits take effect when the fresh fitting process starts.
   Sys.setenv(OMP_NUM_THREADS = "1", OPENBLAS_NUM_THREADS = "1",
-             VECLIB_MAXIMUM_THREADS = "1", MKL_NUM_THREADS = "1",
+             VECLIB_MAXIMUM_THREADS = "1", MKL_NUM_THREADS = "1", BLIS_NUM_THREADS = "1",
              R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))
   rscript <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
   step <- function(file, ...) {
@@ -63,7 +64,8 @@ chicago_arm_cli <- function(arm, entry, args) {
            paste0("--out=", out), paste0("--workers=", workers))
     }
   } else {
-    step("competitors.R", paste0("--data=", application), paste0("--out=", file.path(out, "pnar")))
+    step("competitors.R", paste0("--data=", application), paste0("--out=", file.path(out, "pnar")),
+         paste0("--cores=", as.integer(cores)))
   }
   invisible(out)
 }
