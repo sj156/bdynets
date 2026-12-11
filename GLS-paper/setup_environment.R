@@ -11,7 +11,7 @@ setup_gls_environment <- function(repo_root = ".", check = FALSE,
   fields <- intersect(c("Depends", "Imports", "LinkingTo"), colnames(description))
   entries <- strsplit(paste(description[1L, fields], collapse = ","), ",", fixed = TRUE)[[1L]]
   deps <- setdiff(trimws(sub("[(].*$", "", entries)), c("R", ""))
-  deps <- union(deps, c("processx", "parallelly"))
+  deps <- union(deps, c("processx", "parallelly", "posterior", "knitr", "rmarkdown"))
   if (directed_grid) deps <- union(deps, "glmnet")
   if (neural) deps <- union(deps, "torch")
   has_glmnet_52 <- function() {

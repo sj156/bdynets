@@ -1,38 +1,39 @@
-# Chicago burglary forecasts on 552 blocks
+# Chicago burglary forecasts
 
-The workstation launcher fits **vanilla GLS and adaptive GLS**, with ten MCMC chains per specification. It then fits six PNAR competitors and produces the forecast table for the manuscript.
+Vanilla GLS and adaptive GLS forecast monthly burglaries on 552 blocks. Each specification uses ten MCMC chains. Six PNAR specifications provide the comparison forecasts.
 
-## Run both specifications
+## Run Chicago
 
-Use Bash on Linux or macOS with R 4.1 or later, the R build tools for C++17, and Pandoc available to R. Start in the root of the `bdynets` checkout containing this launcher. For a first checkout, run `git clone https://github.com/sj156/bdynets.git` followed by `cd bdynets`.
+From the repository root, install the checkout and its R dependencies once. Rendering the HTML report also requires Pandoc.
 
-Paste the whole block into the same terminal.
-
-```bash
-launcher=GLS-paper/applications/chicago-crime/formal/run.sh
-results="$HOME/bdynets-results/chicago/manuscript-10chains"
-
-bash "$launcher" --action=setup &&
-  bash "$launcher" --action=plan --out="$results" &&
-  bash "$launcher" --out="$results"
+```sh
+Rscript GLS-paper/setup_environment.R
 ```
 
-Setup installs the bundled R source package into the Chicago launcher's `.Rlibrary/` and checks the report dependencies. A first installation may download missing R packages from CRAN. The source archive pins the two-lag hybrid sampler used in the pilot. The plan prints the model names, chain count and output directory. The last command runs the analysis in the foreground.
+Run the two arms and build their report in the same terminal.
 
-The launcher fits vanilla GLS first and adaptive GLS second. Each fit uses up to ten workers for ten independently seeded chains. Each chain runs 12,000 iterations with 6,000 warmup iterations and saves every fifth posterior draw. Each specification therefore retains 12,000 draws across chains and uses 2,000 for prediction. The seed is 20261212.
+```sh
+RESULTS="$PWD/results"
 
-## Resume or rebuild the report
+# Fit vanilla GLS and adaptive GLS
+Rscript GLS-paper/tools/chicago-gls.R --action=run --results-dir="$RESULTS" --cores=10
 
-To resume after an interruption, run this command from the repository root with the same package installation and output directory.
+# Fit the PNAR competitors
+Rscript GLS-paper/tools/chicago-competitors.R --action=run --results-dir="$RESULTS" --cores=1
 
-```bash
-bash GLS-paper/applications/chicago-crime/formal/run.sh \
-  --out="$HOME/bdynets-results/chicago/manuscript-10chains"
+# Render the joint report and manuscript table
+Rscript GLS-paper/tools/chicago-gls.R --action=report --results-dir="$RESULTS" --cores=1
 ```
 
-The launcher resumes saved chains and reuses completed forecasts after verifying their inputs. For a new sampler configuration, choose a new output directory. To regenerate the tables and HTML from completed forecasts, add `--action=report` to the command above. The `models` and `competitors` actions also run individually.
+Use `--action=plan` with either driver to print its plan. The checked-in panel already supplies the counts and graph. The GLS driver fits one specification at a time and uses up to ten cores for its ten chains. The PNAR driver runs on one core.
 
-The finished report is `$HOME/bdynets-results/chicago/manuscript-10chains/Chicago.html`. The manuscript table is `tables/forecast-table.tex` in the same results directory. The `tables/` folder also contains scores, paired monthly comparisons, coverage and MCMC diagnostics. Chain checkpoints are under `fits/` and PNAR predictions and validation selections are under `pnar/`.
+## Outputs and resume
+
+`--results-dir` is the parent directory, as in Study 1. Open `$RESULTS/chicago-crime/Chicago.html` for the report and `$RESULTS/chicago-crime/tables/forecast-table.tex` for the manuscript table. The `fits/` directory holds GLS checkpoints and `pnar/` holds competitor forecasts and validation scores.
+
+Repeat the original run command with the same results parent, package installation and sampler settings to resume. Runs started through `formal/run.sh` can resume with their original shell command and output directory.
+
+Each chain runs 12,000 iterations, discards the first 6,000 and retains every fifth posterior draw. Each specification retains 12,000 draws across chains and uses 2,000 for prediction. The seed is 20261212.
 
 ## Models and evaluation
 
