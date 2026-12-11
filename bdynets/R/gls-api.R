@@ -21,7 +21,15 @@
 #' out of the augmented Gaussian likelihood when sampling the discount, then
 #' draws the path by FFBS. The default `"conditional"` samples the discount
 #' given the current path. Both updates use the configured grid and prior.
-#' With this update, `local_prior_refresh = TRUE` also proposes new edge
+#' In [gls_fit()] and [gls_fit_general()], `hybrid_sampler = TRUE` adds
+#' partial transport of the free global scale and, when learned, graph
+#' coefficient, followed by a joint refresh of selected local scales and
+#' coefficients. The prior and affinity model are unchanged. Set
+#' `hybrid_sampler = FALSE` to recover the previous sweep. The separate
+#' study and static engines retain their own samplers. Chain metadata give
+#' hybrid acceptance rates and counts of local refreshes.
+#' With collapsed discount sampling and the hybrid sampler off,
+#' `local_prior_refresh = TRUE` separately proposes new edge
 #' coefficients and local scales from their joint prior. It uses the count
 #' likelihood for each target and corrects for the shared factor covariance.
 #' In general fits with an estimated global scale, `global_scale_interweave = TRUE`
@@ -202,6 +210,7 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...,
   list(
     reference_backend = "native",
     discount_update = "conditional",
+    hybrid_sampler = TRUE,
     local_prior_refresh = FALSE,
     global_scale_interweave = FALSE,
     global_scale_transport = FALSE,
@@ -256,6 +265,9 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...,
     stop("discount_update must be 'conditional' or 'collapsed'.", call. = FALSE)
   if (cfg$discount_update == "collapsed" && cfg$factor_evolution != "discount")
     stop("Collapsed discount sampling requires discount factor evolution.", call. = FALSE)
+  if (!is.logical(cfg$hybrid_sampler) || length(cfg$hybrid_sampler) != 1L ||
+      is.na(cfg$hybrid_sampler))
+    stop("hybrid_sampler must be TRUE or FALSE.", call. = FALSE)
   if (!is.logical(cfg$local_prior_refresh) || length(cfg$local_prior_refresh) != 1L ||
       is.na(cfg$local_prior_refresh))
     stop("local_prior_refresh must be TRUE or FALSE.", call. = FALSE)
@@ -565,6 +577,8 @@ gls_fit <- function(
     }
   }
   if (is.null(pairs)) pairs <- make_full_pairs(graph, control)
+  if (is.data.frame(pairs) && !is.null(pairs[["lag"]]) && !isTRUE(all(pairs[["lag"]] == 1L)))
+    stop("Use gls_fit_general() for multiple or delayed lags.", call. = FALSE)
   needed_pair_fields <- c("target", "source", "affinity")
   if (!is.data.frame(pairs) || !all(needed_pair_fields %in% names(pairs)) ||
       !nrow(pairs)) {

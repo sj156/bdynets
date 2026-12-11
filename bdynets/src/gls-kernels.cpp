@@ -60,14 +60,14 @@ Rcpp::NumericMatrix gls_pair_product_cpp(const Rcpp::NumericMatrix& X,
     const Rcpp::NumericVector& value, int k) {
     const int nt = X.nrow();
     const R_xlen_t count = source.size();
-    if (k < 1 || X.ncol() != k || target.size() != count || value.size() != count)
+    if (k < 1 || X.ncol() < 1 || target.size() != count || value.size() != count)
         Rcpp::stop("Pair coefficients must match the sources, targets, and columns of X.");
 
     std::vector<R_xlen_t> order(count);
     std::iota(order.begin(), order.end(), R_xlen_t{0});
     for (R_xlen_t i = 0; i < count; ++i) {
-        if (source[i] < 1 || source[i] > k || target[i] < 1 || target[i] > k)
-            Rcpp::stop("Pair source and target indices must be within the columns of X.");
+        if (source[i] < 1 || source[i] > X.ncol() || target[i] < 1 || target[i] > k)
+            Rcpp::stop("Pair source and target indices must be within the predictor and response dimensions.");
     }
     // Match the dense coefficient matrix's source order and combine repeated
     // entries before multiplication. Stable sorting preserves their sum order.

@@ -55,7 +55,15 @@ In general fits, \code{discount_update = "collapsed"} integrates the factor path
 out of the augmented Gaussian likelihood when sampling the discount, then
 draws the path by FFBS. The default \code{"conditional"} samples the discount
 given the current path. Both updates use the configured grid and prior.
-With this update, \code{local_prior_refresh = TRUE} also proposes new edge
+In \code{\link[=gls_fit]{gls_fit()}} and \code{\link[=gls_fit_general]{gls_fit_general()}}, \code{hybrid_sampler = TRUE} adds
+partial transport of the free global scale and, when learned, graph
+coefficient, followed by a joint refresh of selected local scales and
+coefficients. The prior and affinity model are unchanged. Set
+\code{hybrid_sampler = FALSE} to recover the previous sweep. The separate
+study and static engines retain their own samplers. Chain metadata give
+hybrid acceptance rates and counts of local refreshes.
+With collapsed discount sampling and the hybrid sampler off,
+\code{local_prior_refresh = TRUE} separately proposes new edge
 coefficients and local scales from their joint prior. It uses the count
 likelihood for each target and corrects for the shared factor covariance.
 In general fits with an estimated global scale, \code{global_scale_interweave = TRUE}

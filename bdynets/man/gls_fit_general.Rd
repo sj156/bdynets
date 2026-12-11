@@ -20,7 +20,9 @@ gls_fit_general(
   checkpoint_dir = NULL,
   checkpoint_every = 100L,
   resume = FALSE,
-  max_workers = NULL
+  max_workers = NULL,
+  lags = NULL,
+  lag_counts = NULL
 )
 }
 \arguments{
@@ -34,7 +36,10 @@ gls_fit_general(
 
 \item{pre_history}{Optional count history preceding \code{Y}.}
 
-\item{pairs}{Optional all-pairs dictionary from \code{\link[=gls_all_pairs]{gls_all_pairs()}}.}
+\item{pairs}{Optional dictionary from \code{\link[=gls_all_pairs]{gls_all_pairs()}}. An integer \code{lag}
+column assigns a temporal lag to each physical source-target pair. Without
+this column all terms use lag one. Each dictionary entry has a local scale
+and a DSS multiplier. Graph affinity depends on the physical pair.}
 
 \item{means}{Optional positive prior-centering means, one per series. By
 default, training sample means with a \code{0.5 / length(train_rows)} floor
@@ -65,22 +70,36 @@ The most recent committed iteration is restored separately for each chain.}
 With parallel chains enabled, workers are capped by this value, the chain
 count and the detected physical core count. NULL uses the available cores.
 Setting the cap to one runs all chains sequentially.}
+
+\item{lags}{Optional strictly increasing positive integer lags. With
+\code{pairs = NULL}, build all ordered pairs for each lag (default 1).
+For a custom dictionary, omit this argument and supply \code{pairs$lag}.
+Lags above one require enough \code{pre_history} or aligned \code{lag_counts}.}
+
+\item{lag_counts}{Optional named list of raw lag matrices, one per lag
+named by its number, each aligned with the rows and series of \code{Y}.
+Use this for calendar lags across omitted rows. Supply only counts
+available at the forecast origin. The fit takes log1p and estimates
+centers and scales from training rows. Supply either this list or
+\code{pre_history}. Prediction still conditions on the preceding rows of
+the fitted series, so this argument alone does not set a forecast horizon.}
 }
 \value{
-A \code{gls_general_fit} object with frozen inputs and posterior draws or
+A \code{gls_general_fit} object with the fitted \code{lags}, the standardized
+predictor matrix \code{X}, its \code{scaler}, and posterior draws or
 a disk draw index. Use \code{\link[=gls_load_draws]{gls_load_draws()}} to access the full arrays.
 }
 \description{
-Each target has its own coefficients for the columns of \code{covariates}. All
-ordered lagged
-source-target pairs enter the graph-informed shrinkage model; there are no
-separate unpenalized self or physical-network lag terms.
+Each target has its own coefficients for the columns of \code{covariates}.
+The selected lagged pairs, including self lags, enter the graph-informed
+shrinkage model. Each lag has its own coefficients and local scale.
+The latent factor path and graph coefficient are shared across lags.
 }
 \details{
 Set \code{n_chains = 3L} and \code{parallel_chains = TRUE} in
-\code{\link[=gls_control]{gls_control()}} to fit three chains concurrently when
-at least three physical cores are detected. Windows uses independent socket
-workers. Unix uses forked workers. Each chain records its worker process ID.
+\code{\link[=gls_control]{gls_control()}} to fit three chains concurrently when at least three
+physical cores are detected. Windows uses independent socket workers.
+Unix uses forked workers. Each chain records its worker process ID.
 With \code{affinity_model = "graph_laplace"}, the fit also retains the
 candidate-aligned \code{affinity_features} and posterior \code{chi} draws.
 Checkpointing uses an exclusive operating-system lock per run and per

@@ -4,15 +4,17 @@
 \alias{gls_all_pairs}
 \title{Build the all-pairs GLS candidate dictionary}
 \usage{
-gls_all_pairs(graph, control = gls_control())
+gls_all_pairs(graph, control = gls_control(), lags = 1L)
 }
 \arguments{
 \item{graph}{A GLS graph containing \code{edges}, \code{A}, and \code{W}.}
 
 \item{control}{A \code{\link[=gls_control]{gls_control()}} object.}
+
+\item{lags}{Strictly increasing positive integer temporal lags.}
 }
 \value{
-A data frame with one row per ordered source-target pair.
+A data frame with one row per ordered source-target pair and lag.
 }
 \description{
 Unlike \code{\link[=gls_pairs]{gls_pairs()}}, this dictionary includes self, one-hop, two-hop, and

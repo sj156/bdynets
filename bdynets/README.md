@@ -80,6 +80,56 @@ shrinkage scale, and `affinity_model = "graph_laplace"` learns the strength of
 the graph-based shrinkage weights. `gls_dss()` selects a sparse summary on
 validation data. The directed-grid study has its own `gls_study_control()`.
 
+### Multiple temporal lags
+
+Use `gls_fit_general(..., lags = 1:2, pre_history = history)` to fit both
+lags for all ordered pairs. The default remains lag one. Each source, target
+and lag has its own static coefficient, loading, local scale and DSS multiplier.
+All lags use the same latent state process. The graph weight is shared across
+lags of the same physical pair. The model imposes no decay by temporal lag.
+
+For a restricted model, keep only the desired rows of the dictionary.
+This example includes the two most recent observations of each series
+and of its incoming neighbors. The rows of `history` immediately precede
+`Y`, in chronological order, with at least two rows here.
+
+```r
+pairs <- gls_all_pairs(graph, lags = 1:2)
+pairs <- pairs[pairs$source == pairs$target |
+               graph$A[cbind(pairs$target, pairs$source)] > 0, ]
+fit <- gls_fit_general(Y, graph, Q, train_rows = train, pre_history = history,
+                       pairs = pairs,
+                       control = gls_control(affinity_model = "graph_laplace"))
+```
+
+The fit scales each log-count predictor on training rows. In `fit$pairs`,
+`source` and `target` remain series indices and `predictor` identifies the
+column of `fit$X`. Lags may be nonconsecutive and can differ by pair.
+When rows omit weekends, use a named list of raw matrices such as
+`lag_counts = list("1" = previous_slot, "56" = previous_week)` with
+`lags = c(1, 56)` in place of `pre_history`. Each matrix must follow the
+series order and row order of `Y`. The caller must align it to information
+available at the forecast origin. `predict()` performs sequential one-step
+forecasts. For a longer horizon, also restrict state updates to the origin.
+The specialized `gls_fit()` model retains its one-lag baseline.
+
+### Sampling and diagnostics
+
+Both `gls_fit()` and `gls_fit_general()` use the hybrid sampler by default.
+After the conditional updates it moves each free scale parameter (global
+scale and, if learned, graph strength) together with local scales and
+network coefficients. It then refreshes a random subset of pairs.
+The prior and graph specification are unchanged. The additional
+coefficient-marginalized transport remains off. To reproduce the earlier
+sweep, set `gls_control(hybrid_sampler = FALSE)` and retain the original
+settings. Use the same sampler when resuming a checkpoint.
+
+Inspect `fit$chains[[1]]` for `hybrid_tau_acceptance` and
+`hybrid_chi_acceptance` when those parameters are free, and for
+`local_refresh_blocks` and `local_refresh_edges`. These are transition
+diagnostics. Check between-chain agreement and effective sample sizes
+for the scales and propagation effects separately.
+
 By default, `gls_control()` assigns equal prior probability to the ten discount
 values 0.90, 0.91, …, 0.99. Set `discount_range` to choose the endpoints of a
 ten-point grid, or `discount_grid` to specify the support exactly. The

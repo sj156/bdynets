@@ -3,7 +3,7 @@ gls_poisson_lasso_fit <- function(Y, X, covariates, train_rows, penalties = NULL
                                   n_penalties = 30L, min_ratio = .005,
                                   gradient_tolerance = 3e-4, max_iter = 8000L) {
   Y <- .validate_count_matrix(Y)
-  stopifnot(is.numeric(X), identical(dim(X),dim(Y)), all(is.finite(X)),
+  stopifnot(is.matrix(X), is.numeric(X), nrow(X) == nrow(Y), ncol(X) > 0L, all(is.finite(X)),
     is.matrix(covariates),nrow(covariates)==nrow(Y),all(is.finite(covariates)),
     length(train_rows)>=2L,all(is.finite(train_rows)),all(train_rows==as.integer(train_rows)),
     all(diff(train_rows)==1L),min(train_rows)>=1L,max(train_rows)<=nrow(Y),
@@ -12,7 +12,7 @@ gls_poisson_lasso_fit <- function(Y, X, covariates, train_rows, penalties = NULL
   Z <- cbind(1,covariates[train_rows,,drop=FALSE], X[train_rows,,drop=FALSE])
   Y <- Y[train_rows,,drop=FALSE]
   k <- ncol(Y)
-  penalized <- tail(seq_len(ncol(Z)),k)
+  penalized <- tail(seq_len(ncol(Z)), ncol(X))
   B <- matrix(0,ncol(Z),k)
   B[1,] <- log(pmax(colMeans(Y),.5/nrow(Y)))
   loss <- function(eta) sum(exp(eta)-Y*eta)/nrow(Z)
@@ -52,7 +52,7 @@ gls_poisson_lasso_fit <- function(Y, X, covariates, train_rows, penalties = NULL
 }
 
 predict.gls_poisson_lasso <- function(object, X, covariates, index, ...) {
-  stopifnot(is.matrix(X),all(is.finite(X)),ncol(X)==object$n_series,
+  stopifnot(is.matrix(X),all(is.finite(X)),ncol(X)==length(object$lag_rows),
     is.matrix(covariates),all(is.finite(covariates)),ncol(covariates)==object$n_covariates,
     nrow(X)==nrow(covariates),length(index)==1L,index %in% seq_along(object$penalties))
   exp(cbind(1,covariates,X) %*% object$coefficients[[index]])

@@ -1,0 +1,13 @@
+test_that("the lasso penalizes and predicts from all source-lag columns", {
+  set.seed(91)
+  X <- matrix(rnorm(80 * 4), 80, 4)
+  Y <- cbind(rpois(80, exp(.5 * X[, 3])), rpois(80, exp(.6 * X[, 4])))
+  Q <- matrix(numeric(), 80, 0L)
+  fit <- gls_poisson_lasso_fit(Y, X, Q, 1:60, penalties = c(10, .001))
+  expect_equal(fit$lag_rows, 2:5)
+  expect_equal(unname(fit$coefficients[[1]][2:5, ]), matrix(0, 4, 2))
+  expect_gt(fit$coefficients[[2]][4, 1], .1)
+  expect_gt(fit$coefficients[[2]][5, 2], .1)
+  expected <- exp(cbind(1, X[61:80, ]) %*% fit$coefficients[[2]])
+  expect_equal(predict(fit, X[61:80, ], Q[61:80, , drop = FALSE], index = 2), expected)
+})

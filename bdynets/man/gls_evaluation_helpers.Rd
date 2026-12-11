@@ -7,7 +7,7 @@
 \title{Common predictors and evaluation measures for count networks}
 \description{Construct lag predictors from training counts, summarize posterior draws, and compare forecasts or coefficient trajectories on matched observations.}
 \usage{
-gls_lag_predictors(Y, train_rows, pre_history = NULL)
+gls_lag_predictors(Y, train_rows, pre_history = NULL, lags = 1L)
 gls_forecast_metrics(observed, forecast, intensity = NULL, windows = list())
 gls_trajectory_metrics(truth, estimate, selected,
   groups = list(all = rep(TRUE, ncol(truth))))
@@ -16,8 +16,9 @@ poisson_deviance(y, mu)
 }
 \arguments{
 \item{Y, observed}{Matrices with times in rows and series in columns.}
-\item{train_rows}{Distinct row indices used for centering and scaling the one-bin log-count lags.}
-\item{pre_history}{Optional preceding count matrix. If absent, the first observation provides the initial lag.}
+\item{train_rows}{Distinct row indices used for centering and scaling each lagged log-count predictor.}
+\item{pre_history}{Optional preceding count matrix. For lag one alone, the first observation provides the initial lag if no preceding counts are supplied. Multiple-bin lags require observed prehistory through the largest requested lag.}
+\item{lags}{Strictly increasing positive integer temporal lags. Columns are grouped by lag, then by the original series order.}
 \item{forecast}{A list with a forecast mean matrix named \code{mean}, optional log predictive probabilities \code{logprob} and optional 95 percent count limits \code{lower} and \code{upper}.}
 \item{intensity}{Optional matrix of true generating means.}
 \item{windows}{Named list of logical masks matching the observations. The entire panel is always scored.}

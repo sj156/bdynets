@@ -34,7 +34,7 @@
 .gls_transport_global_scale <- function(Y, X, pairs, ids, baseline, ystar, omega,
                                         B, L, H, offset, beta, discount, ref,
                                         v, u, affinity_sq, prior_scale, cfg) {
-    k <- ncol(X)
+    k <- ncol(Y)
     r <- ncol(beta)
     design <- .gls_target_design_cache(X, matrix(numeric(), nrow(X), 0L), beta,
         pairs, ids, static = cfg$static_network)
@@ -69,7 +69,7 @@
         new_L[ii, ] <- matrix(coef, ncol = r, byrow = TRUE)
     }
     new_H <- build_network_array(X, pairs, new_L, r, k)
-    new_offset <- baseline + static_network(X, pairs, new_B)
+    new_offset <- baseline + static_network(X, pairs, new_B, k = k)
     correction <- accept_reference(Y, new_H, new_offset, beta, discount, ref, cfg)
     if (correction$accepted)
         return(list(v = proposal$v, B = new_B, L = new_L, H = new_H, offset = new_offset,

@@ -31,6 +31,8 @@
          call. = FALSE)
   # Optional general-sampler controls were absent from earlier checkpoints.
   # Exclude their legacy settings from the signature for both fitting engines.
+  if (!is.null(inputs$engine) || identical(inputs$control$hybrid_sampler, FALSE))
+    inputs$control$hybrid_sampler <- NULL
   if (identical(inputs$control$local_prior_refresh, FALSE)) inputs$control$local_prior_refresh <- NULL
   if (identical(inputs$control$global_scale_interweave, FALSE)) inputs$control$global_scale_interweave <- NULL
   if (identical(inputs$control$global_scale_transport, FALSE)) inputs$control$global_scale_transport <- NULL
