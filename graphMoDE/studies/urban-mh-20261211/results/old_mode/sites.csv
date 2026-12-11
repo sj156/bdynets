@@ -1,0 +1,101 @@
+"site_id","group","group_name","initial","pooled_Dahl","Dahl_chain_1","Dahl_chain_2","Dahl_chain_3","Dahl_chain_4"
+1,1,"Residential",9,10,10,10,10,9
+2,1,"Residential",9,10,10,10,10,10
+3,1,"Residential",9,10,10,10,10,9
+4,1,"Residential",9,10,10,10,10,10
+5,3,"Commuting",3,4,4,5,4,4
+6,3,"Commuting",3,4,4,5,4,4
+7,3,"Commuting",6,4,4,5,4,4
+8,2,"Office",1,1,1,1,1,1
+9,2,"Office",1,1,1,1,1,1
+10,2,"Office",2,1,1,1,1,1
+11,1,"Residential",10,10,10,10,10,10
+12,1,"Residential",8,10,10,10,10,10
+13,1,"Residential",9,9,9,10,9,9
+14,3,"Commuting",5,4,4,5,4,5
+15,3,"Commuting",2,4,4,5,4,4
+16,3,"Commuting",5,4,4,5,4,5
+17,3,"Commuting",6,4,4,5,4,4
+18,2,"Office",1,1,1,1,1,1
+19,2,"Office",1,1,1,1,1,1
+20,2,"Office",2,1,1,2,1,2
+21,1,"Residential",10,10,10,10,10,10
+22,1,"Residential",7,10,10,10,10,10
+23,1,"Residential",9,10,10,9,10,9
+24,3,"Commuting",5,4,4,5,4,5
+25,3,"Commuting",6,4,4,5,4,4
+26,3,"Commuting",4,4,4,5,4,4
+27,2,"Office",1,1,1,2,1,2
+28,2,"Office",1,1,1,1,1,1
+29,2,"Office",2,1,1,2,2,1
+30,2,"Office",2,1,1,2,2,1
+31,4,"Steady",7,8,8,6,7,8
+32,4,"Steady",4,8,8,6,7,8
+33,4,"Steady",9,8,8,6,7,8
+34,5,"Retail / leisure",5,7,7,7,8,7
+35,5,"Retail / leisure",7,7,7,7,8,7
+36,5,"Retail / leisure",3,7,7,7,8,7
+37,5,"Retail / leisure",2,7,7,9,8,7
+38,1,"Residential",9,10,10,9,10,9
+39,1,"Residential",9,9,9,10,9,9
+40,1,"Residential",10,10,10,10,10,10
+41,4,"Steady",5,8,8,8,7,8
+42,4,"Steady",6,8,8,8,7,8
+43,4,"Steady",6,8,8,8,7,8
+44,5,"Retail / leisure",7,7,7,7,8,7
+45,5,"Retail / leisure",8,7,7,7,8,7
+46,5,"Retail / leisure",3,7,7,7,8,7
+47,4,"Steady",7,8,8,8,7,8
+48,1,"Residential",10,10,10,10,10,10
+49,1,"Residential",10,10,10,10,10,10
+50,1,"Residential",10,10,10,10,10,10
+51,4,"Steady",9,8,8,9,9,8
+52,4,"Steady",6,8,8,6,7,8
+53,4,"Steady",8,8,8,8,7,8
+54,5,"Retail / leisure",4,7,7,7,8,7
+55,5,"Retail / leisure",5,7,7,7,8,7
+56,5,"Retail / leisure",7,7,7,7,8,7
+57,3,"Commuting",5,5,5,5,4,5
+58,1,"Residential",10,10,10,10,10,10
+59,1,"Residential",10,10,10,10,10,10
+60,1,"Residential",10,10,10,10,10,10
+61,2,"Office",1,1,1,1,1,1
+62,2,"Office",1,1,1,1,1,1
+63,2,"Office",2,1,1,2,2,2
+64,2,"Office",1,1,1,2,1,1
+65,4,"Steady",8,8,8,8,7,8
+66,4,"Steady",7,8,8,8,7,8
+67,4,"Steady",8,8,8,8,9,8
+68,4,"Steady",6,8,8,6,7,6
+69,1,"Residential",10,10,10,10,10,10
+70,5,"Retail / leisure",8,7,7,7,8,7
+71,2,"Office",3,1,1,2,1,1
+72,2,"Office",2,1,1,1,1,2
+73,2,"Office",1,1,1,1,1,1
+74,3,"Commuting",3,4,4,5,4,4
+75,4,"Steady",6,6,6,8,7,6
+76,4,"Steady",4,8,8,8,7,8
+77,4,"Steady",6,6,6,6,7,6
+78,4,"Steady",8,8,8,8,7,8
+79,5,"Retail / leisure",5,7,7,7,5,7
+80,5,"Retail / leisure",4,7,7,7,8,7
+81,2,"Office",2,2,2,2,2,2
+82,2,"Office",3,1,1,2,1,2
+83,3,"Commuting",4,4,4,5,4,4
+84,3,"Commuting",3,3,3,5,4,3
+85,3,"Commuting",4,4,4,5,4,4
+86,4,"Steady",7,8,8,6,7,8
+87,4,"Steady",3,8,8,3,3,3
+88,5,"Retail / leisure",5,7,7,7,5,7
+89,5,"Retail / leisure",8,7,7,7,8,7
+90,5,"Retail / leisure",4,7,7,4,8,7
+91,2,"Office",2,2,2,2,2,2
+92,3,"Commuting",3,3,3,3,3,3
+93,3,"Commuting",5,5,5,5,5,4
+94,3,"Commuting",4,4,4,4,4,4
+95,3,"Commuting",6,4,4,5,6,4
+96,3,"Commuting",4,4,4,4,4,4
+97,5,"Retail / leisure",8,7,7,7,8,7
+98,5,"Retail / leisure",7,7,7,7,8,7
+99,5,"Retail / leisure",8,7,7,7,8,7
+100,5,"Retail / leisure",7,7,7,7,8,7

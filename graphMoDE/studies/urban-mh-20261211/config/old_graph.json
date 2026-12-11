@@ -1,0 +1,52 @@
+{
+  "chains": 4,
+  "sweeps": 4000,
+  "config": {
+    "K": 10,
+    "nu": 3,
+    "tau": 1,
+    "rho": 1,
+    "adjustment": 0.6931471805599453,
+    "discount_prior": [
+      19,
+      1
+    ],
+    "discount_bounds": [
+      0.9,
+      0.999
+    ],
+    "discount_step": 0.15,
+    "block_size": 168,
+    "ess_limit": 10000,
+    "warmup": 2000
+  },
+  "start_seeds": [
+    261209901,
+    261209902,
+    261209903,
+    261209904
+  ],
+  "sweep_seeds": [
+    261209911,
+    261209912,
+    261209913,
+    261209914
+  ],
+  "initial_h": [
+    0.5,
+    1,
+    1.5,
+    2
+  ],
+  "initial_log_range_offsets": [
+    -0.25,
+    0,
+    0.25,
+    0.5
+  ],
+  "source_commit": "163fd95b5ac5f2aad6bbec8e26f1e5e9b1b18e94",
+  "method": "old_graph",
+  "model": "graph",
+  "proposal": "original",
+  "source_run": "urban-population-mcmc-20261209-v1"
+}

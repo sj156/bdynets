@@ -1,0 +1,38 @@
+{
+  "chains": 4,
+  "sweeps": 4000,
+  "config": {
+    "K": 10,
+    "rho": 1,
+    "adjustment": 0.6931471805599453,
+    "discount_prior": [
+      19,
+      1
+    ],
+    "discount_bounds": [
+      0.9,
+      0.999
+    ],
+    "discount_step": 0.15,
+    "block_size": 168,
+    "warmup": 2000,
+    "dirichlet_alpha": 0.1
+  },
+  "start_seeds": [
+    261211801,
+    261211802,
+    261211803,
+    261211804
+  ],
+  "sweep_seeds": [
+    261211811,
+    261211812,
+    261211813,
+    261211814
+  ],
+  "source_commit": "60cbb42ad674209566c4801d7f070800e9af20e2",
+  "method": "old_mode",
+  "model": "mode",
+  "proposal": "original",
+  "source_run": "urban-population-mode-20261211-v1"
+}

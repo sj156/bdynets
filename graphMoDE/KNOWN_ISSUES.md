@@ -1,6 +1,10 @@
-# Current limitations
+# Current urban-study limitations
 
-> **Historical record.** The numerical and resource notes below describe the earlier shared-innovation pilot. The scripts are available in the [archived revision](https://github.com/sj156/bdynets/tree/079e42ec58efe6c62cfab5a8b2d90cf5cb2bf58e/graphMoDE). See the [current study and convergence diagnostics](README.md#what-the-chains-explored) for the November results.
+The [December 11 study](studies/urban-mh-20261211/README.md#results-and-limitations) improves partition recovery but has no retained allocation moves in the improved fits, no five-class retained draws, failed convergence checks, and an unresolved posterior interpretation for the inter-sweep design refresh. The figure summaries must not be treated as converged posterior inference.
+
+# Historical pilot limitations
+
+> **Historical record.** The numerical and resource notes below describe the earlier shared-innovation pilot. The scripts are available in the [archived revision](https://github.com/sj156/bdynets/tree/079e42ec58efe6c62cfab5a8b2d90cf5cb2bf58e/graphMoDE). See the [historical November study](README-20261114.md#what-the-chains-explored) for its results.
 
 The initial 2026-10-15 core pilot stopped before 4000 iterations at an SE-W bandwidth proposal whose two normalized positive weights were about 2.24e-344 and 1.51e-379. The old guard and its original trajectories remain retained. This release implements an explicitly approved controlled binary64 approximation: retain logical support and all finite log weights, and allow only genuinely unrepresentable matrix entries to round to zero. There is no larger numerical cutoff, changed bandwidth prior, or NN edge deletion.
 

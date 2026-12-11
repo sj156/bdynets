@@ -1,0 +1,52 @@
+{
+  "chains": 4,
+  "sweeps": 4000,
+  "config": {
+    "K": 10,
+    "nu": 3,
+    "tau": 1,
+    "rho": 1,
+    "adjustment": 0.6931471805599453,
+    "discount_prior": [
+      19,
+      1
+    ],
+    "discount_bounds": [
+      0.9,
+      0.999
+    ],
+    "discount_step": 0.15,
+    "block_size": 168,
+    "ess_limit": 10000,
+    "warmup": 2000
+  },
+  "start_seeds": [
+    261209901,
+    261209902,
+    261209903,
+    261209904
+  ],
+  "sweep_seeds": [
+    261211901,
+    261211902,
+    261211903,
+    261211904
+  ],
+  "initial_h": [
+    0.5,
+    1,
+    1.5,
+    2
+  ],
+  "initial_log_range_offsets": [
+    -0.25,
+    0,
+    0.25,
+    0.5
+  ],
+  "source_commit": "78419473976130dc380a647313c321fb167ea478",
+  "method": "new_graph",
+  "model": "graph",
+  "proposal": "fullscore",
+  "source_run": "urban-fullscore-mh-20261211-v1/graph"
+}
