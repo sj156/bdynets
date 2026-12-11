@@ -27,7 +27,8 @@ R dependencies there, and checks Pandoc. Later launcher calls use that library a
 --data points to the Chicago application directory containing data/full.
 --out holds the vanilla and adaptive GLS fits, PNAR fits and combined report.
 The default run fits vanilla GLS, then adaptive GLS, scores PNAR and builds the report.
---jobs=1 fits the models sequentially. --workers=10 allows ten chains to run in parallel.
+--jobs=1 fits the GLS models sequentially. --workers limits concurrent chains per GLS fit
+and concurrent PNAR models (up to six).
 Repeat the same command to resume. For a different configuration, choose a new output directory.
 HELP
 }
@@ -70,7 +71,7 @@ if [[ "$action" == plan ]]; then
   cat <<PLAN
 Full-panel Chicago one-month-ahead forecasts
 2010 lag history, 2011–2013 training, 2014 validation, 2015 evaluation
-Models: vanilla GLS and adaptive GLS, plus PNAR competitors
+Models: vanilla GLS and adaptive GLS, plus six PNAR competitors (up to $((workers < 6 ? workers : 6)) concurrent)
 GLS settings: $chains chains, $iterations iterations, $burn warmup, thinning $thin
 Prediction: $predictive_draws draws, seed $seed, up to $workers chain workers per fit, maximum concurrent fits $jobs
 Data: $data_dir
@@ -82,7 +83,7 @@ if [[ "$action" != report && ! -f "$data_dir/data/full/counts_monthly.csv" ]]; t
   echo "Missing $data_dir/data/full/counts_monthly.csv. Use --data=<Chicago application directory>." >&2
   exit 2
 fi
-export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 MKL_NUM_THREADS=1
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 MKL_NUM_THREADS=1 BLIS_NUM_THREADS=1
 
 if [[ "$action" == run || "$action" == models ]]; then
   pids=()
@@ -108,7 +109,7 @@ if [[ "$action" == run || "$action" == models ]]; then
   done
 fi
 if [[ "$action" == run || "$action" == competitors ]]; then
-  Rscript --vanilla "$script_dir/competitors.R" "--data=$data_dir" "--out=$output_dir/pnar"
+  Rscript --vanilla "$script_dir/competitors.R" "--data=$data_dir" "--out=$output_dir/pnar" "--cores=$workers"
 fi
 if [[ "$action" == run || "$action" == report ]]; then
   Rscript --vanilla "$script_dir/report.R" "$output_dir"

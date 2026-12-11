@@ -19,13 +19,13 @@ RESULTS="$PWD/results"
 Rscript GLS-paper/tools/chicago-gls.R --action=run --results-dir="$RESULTS" --cores=10
 
 # Fit the PNAR competitors
-Rscript GLS-paper/tools/chicago-competitors.R --action=run --results-dir="$RESULTS" --cores=1
+Rscript GLS-paper/tools/chicago-competitors.R --action=run --results-dir="$RESULTS" --cores=6
 
 # Render the joint report and manuscript table
 Rscript GLS-paper/tools/chicago-gls.R --action=report --results-dir="$RESULTS" --cores=1
 ```
 
-Use `--action=plan` with either driver to print its plan. The checked-in panel already supplies the counts and graph. The GLS driver fits one specification at a time and uses up to ten cores for its ten chains. The PNAR driver runs on one core.
+Use `--action=plan` with either driver to print its plan. The checked-in panel already supplies the counts and graph. The GLS driver fits one specification at a time and uses up to ten cores for its ten chains. The PNAR driver assigns one model to each worker. With six cores all six models can fit at once. With fewer cores, each worker takes the next model as it finishes. `--cores=1` runs the models sequentially. Completed PNAR results can be reused with any core budget.
 
 ## Outputs and resume
 
