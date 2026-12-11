@@ -66,7 +66,15 @@ Rscript GLS-paper/tools/divvy-case-study.R --action=report --results-dir="$RESUL
 
 Open `$RESULTS/divvy-summer/reports/both-horizons-comparison.csv` for the five forecast metrics and `$RESULTS/divvy-summer/annual-gls/` for the smoothed coefficients and neighbor map. The workstation guide includes concurrent launch commands, checkpoint reuse, and the paired comparison by route and workday. [Divvy workstation guide](applications/divvy/workstation/README.md)
 
-**Chicago burglary.** The [crime data and EDA archive](applications/chicago-crime/README.md) bundles the full PNAR 72-month, 552-block panel, fixed 12- and 144-block subsets, exploratory pilot results, and an offline EDA report. The archive documents the current lag {1, 3, 12} and discount grid, distinguishes earlier benchmark settings, and includes scripts to regenerate the data exports and EDA without fitting models.
+**Chicago burglary.** The [full-panel forecast launcher](applications/chicago-crime/formal/README.md) fits GLS and adaptive GLS on 552 blocks and benchmarks their rolling one-month forecasts against PNAR. The [data and EDA archive](applications/chicago-crime/README.md) contains the original monthly counts and graph for 2010–2015, the historical pilot subsets and their results.
+
+From the repository root, run both Chicago specifications with ten chains each and generate the manuscript table.
+
+```bash
+launcher=GLS-paper/applications/chicago-crime/formal/run.sh
+bash "$launcher" --action=setup &&
+  bash "$launcher" --out="$HOME/bdynets-results/chicago/manuscript-10chains"
+```
 
 For the Orange County PeMS workday panel, terminal commands and seven-method forecast comparison, see the [PeMS workstation guide](applications/pems/workstation/README.md).
 
