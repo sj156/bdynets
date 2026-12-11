@@ -1,0 +1,111 @@
+[
+  {
+    "destination": "bdynets/R/gmde-urban-sweep.R",
+    "source_file": "gmde-urban-sweep.R",
+    "source_sha256": "9203658e5bc3e084fbf5f3a5b02ab977e7f0c87b0be608ff780e50b157c0242c",
+    "published_sha256": "9203658e5bc3e084fbf5f3a5b02ab977e7f0c87b0be608ff780e50b157c0242c"
+  },
+  {
+    "destination": "bdynets/R/gmde-urban-mode.R",
+    "source_file": "gmde-urban-mode.R",
+    "source_sha256": "179727840906309ddbcc8c7481d51ba518421240c6620780b9d0792a354a8d1a",
+    "published_sha256": "179727840906309ddbcc8c7481d51ba518421240c6620780b9d0792a354a8d1a"
+  },
+  {
+    "destination": "bdynets/R/gmde-urban-fullscore.R",
+    "source_file": "gmde-urban-fullscore.R",
+    "source_sha256": "53076c0cffabc46336d7a8c24cb283f3522de9567013e4ccba26a2ef95137094",
+    "published_sha256": "53076c0cffabc46336d7a8c24cb283f3522de9567013e4ccba26a2ef95137094"
+  },
+  {
+    "destination": "bdynets/R/gmde_expw_conditional_hmc.R",
+    "source_file": "gmde_expw_conditional_hmc.R",
+    "source_sha256": "2972a2bce1a4223e2730ded01171485f9e2998789fe2723940e6fda83f2a008e",
+    "published_sha256": "2972a2bce1a4223e2730ded01171485f9e2998789fe2723940e6fda83f2a008e"
+  },
+  {
+    "destination": "bdynets/R/gmde_expw_graph_hmc.R",
+    "source_file": "gmde_expw_graph_hmc.R",
+    "source_sha256": "2dd4462d75bce526226976f3281a696ce1e2bf485b9d4fd4560b6fa64c65759d",
+    "published_sha256": "2dd4462d75bce526226976f3281a696ce1e2bf485b9d4fd4560b6fa64c65759d"
+  },
+  {
+    "destination": "bdynets/R/gmde-urban-population.R",
+    "source_file": "gmde-urban-population.R",
+    "source_sha256": "7542aa59def8bbcf8b4285577da4793f2ad2fab45b5635fc0b9847e1ee89324a",
+    "published_sha256": "7542aa59def8bbcf8b4285577da4793f2ad2fab45b5635fc0b9847e1ee89324a"
+  },
+  {
+    "destination": "bdynets/R/paper-hmc.R",
+    "source_file": "paper-hmc.R",
+    "source_sha256": "b6ad9c22acd8d972b5225132a657dd8bd7e65a4eb12fad11def769111fb0433b",
+    "published_sha256": "cb88dbbcc0f458300801315bd98a1c227562a6a34eab8572602c855cb5076cfc",
+    "publication_change": "Trailing blank line removed; function bodies unchanged"
+  },
+  {
+    "destination": "bdynets/R/gmde-selector-design.R",
+    "source_file": "gmde-selector-design.R",
+    "source_sha256": "6a4dff8bbd8343a8e20e0f7f6e4cd71e60eb03ab90abd37d5d246a22e42e65be",
+    "published_sha256": "6a4dff8bbd8343a8e20e0f7f6e4cd71e60eb03ab90abd37d5d246a22e42e65be"
+  },
+  {
+    "destination": "bdynets/R/gmde-first-count-start.R",
+    "source_file": "gmde-first-count-start.R",
+    "source_sha256": "1e278d71d1818b945d087c01c90456ddd5b98d870a0a0bd2a162d0f337bae276",
+    "published_sha256": "1e278d71d1818b945d087c01c90456ddd5b98d870a0a0bd2a162d0f337bae276"
+  },
+  {
+    "destination": "bdynets/src/gmde-urban-fullscore.cpp",
+    "source_file": "gmde_urban_fullscore.cpp",
+    "source_sha256": "0e2ddc19dbcf342be5d10a4c99967b7dabeb84029bc0ea00906f42b652f001a0",
+    "published_sha256": "0e2ddc19dbcf342be5d10a4c99967b7dabeb84029bc0ea00906f42b652f001a0"
+  },
+  {
+    "destination": "graphMoDE/studies/urban-mh-20261211/data/Y.csv",
+    "source_file": "Y.csv",
+    "source_sha256": "f668c8d5dee8e89a8e62f7095ed2682f2e311bcc7636693b2d2a19e787d80f1f",
+    "published_sha256": "f668c8d5dee8e89a8e62f7095ed2682f2e311bcc7636693b2d2a19e787d80f1f"
+  },
+  {
+    "destination": "graphMoDE/studies/urban-mh-20261211/data/prehistory.csv",
+    "source_file": "prehistory.csv",
+    "source_sha256": "6b6536357e16d873c65884964686e2fdae0bdda8047d84cbf088988bdf194a05",
+    "published_sha256": "6b6536357e16d873c65884964686e2fdae0bdda8047d84cbf088988bdf194a05"
+  },
+  {
+    "destination": "graphMoDE/studies/urban-mh-20261211/data/sites.csv",
+    "source_file": "sites.csv",
+    "source_sha256": "662feebcabb3dde467c154e88f0c19c2d2ca66671e5cf57d87b195cd9929799b",
+    "published_sha256": "662feebcabb3dde467c154e88f0c19c2d2ca66671e5cf57d87b195cd9929799b"
+  },
+  {
+    "destination": "graphMoDE/studies/urban-mh-20261211/data/roads.csv",
+    "source_file": "roads.csv",
+    "source_sha256": "f052dd72346f1c88a1c6737f4eb7f8eacccdb5a2ebc8ed78a5f8b12ebdb9adb6",
+    "published_sha256": "f052dd72346f1c88a1c6737f4eb7f8eacccdb5a2ebc8ed78a5f8b12ebdb9adb6"
+  },
+  {
+    "destination": "graphMoDE/studies/urban-mh-20261211/data/time.csv",
+    "source_file": "time.csv",
+    "source_sha256": "9a92d074022a74c92c817f4c459132b66d64f539d519e02be5f15633377de1f1",
+    "published_sha256": "9a92d074022a74c92c817f4c459132b66d64f539d519e02be5f15633377de1f1"
+  },
+  {
+    "destination": "graphMoDE/studies/urban-mh-20261211/truth/groups.csv",
+    "source_file": "groups.csv",
+    "source_sha256": "74cbe5ce4c06ffabefbea9575ad82e25ed67ff07d3ff8da9d8509c0b1258c4e0",
+    "published_sha256": "b03b297009c0b96de33081d198071caec4a0b446c9dd9a4b9ed9d7162f0219b5"
+  },
+  {
+    "destination": "graphMoDE/studies/urban-mh-20261211/truth/means.csv",
+    "source_file": "means.csv",
+    "source_sha256": "ea6835c67d377bbddd5853ec0a6786c1ae2fdd69186dad157b7e83bf325f1a6b",
+    "published_sha256": "ea6835c67d377bbddd5853ec0a6786c1ae2fdd69186dad157b7e83bf325f1a6b"
+  },
+  {
+    "destination": "graphMoDE/studies/urban-mh-20261211/truth/plotted_series.csv",
+    "source_file": "plotted_series.csv",
+    "source_sha256": "f9d254bc3a3a2cb3fed481abd4e5dcf299f3cf6bf5858869a32d7ce6a114f7cc",
+    "published_sha256": "a5f19f916b3e334abea130ca57086dc0f23300b64eb37325b1302d546b240efc"
+  }
+]

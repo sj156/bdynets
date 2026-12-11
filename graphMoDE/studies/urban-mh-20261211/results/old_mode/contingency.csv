@@ -1,0 +1,6 @@
+"true_group","name","matched_slot","matched_sites","fit_1","fit_2","fit_3","fit_4","fit_5","fit_6","fit_7","fit_8","fit_9","fit_10"
+1,"Residential",10,18,0,0,0,0,0,0,0,0,2,18
+2,"Office",1,18,18,2,0,0,0,0,0,0,0,0
+3,"Commuting",4,16,0,0,2,16,2,0,0,0,0,0
+4,"Steady",8,18,0,0,0,0,0,2,0,18,0,0
+5,"Retail / leisure",7,20,0,0,0,0,0,0,20,0,0,0

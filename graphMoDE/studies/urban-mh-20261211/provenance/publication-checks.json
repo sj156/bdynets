@@ -1,0 +1,14 @@
+{
+  "paper_compiled": true,
+  "paper_pages": 53,
+  "undefined_references": 0,
+  "overfull_boxes": 0,
+  "native_build": true,
+  "R_files_parsed": 18,
+  "new_mcmc_runs": 0,
+  "new_data_realizations": 0,
+  "scope": "Section 3.5 added; Section 4 extended; other scientific sections unchanged",
+  "repository_verifier": "Blocked by pre-existing absolute path in R/graphmode_c9_pilot.R in development repository; imported publication files checked separately",
+  "english_text": true,
+  "original_input_bytes_preserved": true
+}

@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "density_cases": 40,
+  "max_density_error": 2.965e-10,
+  "balance_pairs": 270,
+  "max_balance_error": 0,
+  "sequential_sites": 100,
+  "random_draws": 0
+}

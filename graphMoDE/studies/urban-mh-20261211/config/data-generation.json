@@ -1,0 +1,35 @@
+{
+  "source_commit": "c71c84b8993564108737548c7efd9723409399f2",
+  "synthetic_start": "2026-11-30",
+  "sites": 100,
+  "fine_cells": 10000,
+  "cell_width_km": 1,
+  "fine_width_km": 0.1,
+  "bridge_rows": [
+    3,
+    8
+  ],
+  "true_groups": 5,
+  "sites_per_group": 20,
+  "mean_count": 42,
+  "persistence": 0.65,
+  "innovation_sd": 0.085,
+  "fine_log_sd": 0.9,
+  "warmup_hours": 48,
+  "history_hours": 24,
+  "observed_hours": 168,
+  "seeds": {
+    "roads": 261209731,
+    "fine_weights": 261209732,
+    "innovations": 261209733,
+    "counts": 261209734
+  },
+  "software": {
+    "R": "4.4.0",
+    "data.table": "1.16.4",
+    "ragg": "1.5.0",
+    "jsonlite": "2.0.0"
+  },
+  "rng": "Mersenne-Twister / Inversion / Rejection",
+  "replications": 1
+}

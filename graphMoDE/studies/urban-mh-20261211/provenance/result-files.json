@@ -1,0 +1,226 @@
+[
+  {
+    "destination": "results/old_graph/contingency.csv",
+    "source_run": "urban-population-mcmc-20261209-v1",
+    "source_file": "recovery/contingency.csv",
+    "source_sha256": "8ed4f1ec2e9db9540c20e6893cebb131857ff90aab5d3104a1fe8be487e6aeb4",
+    "published_sha256": "1bebdf3dcfaaf5e12370060ea6e0d2c2381abeb9c4e9373d9b6d5166245e18d4",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/old_graph/chain-agreement.csv",
+    "source_run": "urban-population-mcmc-20261209-v1",
+    "source_file": "recovery/chain-agreement.csv",
+    "source_sha256": "4f24c1dda066edc924007ee35b48c21f7112b46eb610393cca824d26dfe93f83",
+    "published_sha256": "4f24c1dda066edc924007ee35b48c21f7112b46eb610393cca824d26dfe93f83",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/old_graph/chains.csv",
+    "source_run": "urban-population-mcmc-20261209-v1",
+    "source_file": "recovery/chains.csv",
+    "source_sha256": "2ff0d71b144724f46976c2d8613c17eae39031f4159af44ae11b8529d33c7e07",
+    "published_sha256": "2ff0d71b144724f46976c2d8613c17eae39031f4159af44ae11b8529d33c7e07",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/old_graph/diagnostics.csv",
+    "source_run": "urban-population-mcmc-20261209-v1",
+    "source_file": "recovery/diagnostics.csv",
+    "source_sha256": "6ea334c48e02ef7ac3397e733cf6a551e35551ce6d64fd4c6849b508060fd9a0",
+    "published_sha256": "6ea334c48e02ef7ac3397e733cf6a551e35551ce6d64fd4c6849b508060fd9a0",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/old_graph/representatives.csv",
+    "source_run": "urban-population-mcmc-20261209-v1",
+    "source_file": "recovery/representatives.csv",
+    "source_sha256": "c30d7726a6768c6ee23526184b976d4974c6696c44665d277689de62459736f1",
+    "published_sha256": "c30d7726a6768c6ee23526184b976d4974c6696c44665d277689de62459736f1",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/old_graph/traces.csv.gz",
+    "source_run": "urban-population-mcmc-20261209-v1",
+    "source_file": "recovery/traces.csv",
+    "source_sha256": "f52c1e25bb4ba4584f439148e9d2f31e617c4908b6751568dfebce3c44afdb44",
+    "published_sha256": "c6977ed2e5b0cf50e17ad32ce8f1988e7bd69acceb666eb493026cb30b298ee4",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/old_graph/sites.csv",
+    "source_run": "urban-population-mcmc-20261209-v1",
+    "source_file": "recovery/sites.csv",
+    "source_sha256": "1618125012b0176b9039220c32867dd4bd609af83205b3fe56376d8eaa875856",
+    "published_sha256": "a01ee5dc29160214f788e7fda267d8677f540c56b27e8ee410231c6473366534",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/new_graph/contingency.csv",
+    "source_run": "urban-fullscore-mh-20261211-v1/graph",
+    "source_file": "recovery/contingency.csv",
+    "source_sha256": "e4aa07f6d9dbd6594b48ecbed41553d7e1d77b81100462ee33926d1bf8cb2876",
+    "published_sha256": "d860825ec3efe13990ab64fff978d54fa0bd4133a20ee964aa3642513e99c996",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/new_graph/chain-agreement.csv",
+    "source_run": "urban-fullscore-mh-20261211-v1/graph",
+    "source_file": "recovery/chain-agreement.csv",
+    "source_sha256": "f13f0fe96c92cb042d3c6a1b8d09012adebdc8c1e93a9b02d859b7b4a9811238",
+    "published_sha256": "f13f0fe96c92cb042d3c6a1b8d09012adebdc8c1e93a9b02d859b7b4a9811238",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/new_graph/chains.csv",
+    "source_run": "urban-fullscore-mh-20261211-v1/graph",
+    "source_file": "recovery/chains.csv",
+    "source_sha256": "7354198c59073fc2e689da6894847dbe505cfedc6e80ebfde99831f522950c1d",
+    "published_sha256": "7354198c59073fc2e689da6894847dbe505cfedc6e80ebfde99831f522950c1d",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/new_graph/diagnostics.csv",
+    "source_run": "urban-fullscore-mh-20261211-v1/graph",
+    "source_file": "recovery/diagnostics.csv",
+    "source_sha256": "895fab36b45750ac14b7449afa00486dc713b7259565cbd0bcbef31fb8c158f4",
+    "published_sha256": "895fab36b45750ac14b7449afa00486dc713b7259565cbd0bcbef31fb8c158f4",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/new_graph/representatives.csv",
+    "source_run": "urban-fullscore-mh-20261211-v1/graph",
+    "source_file": "recovery/representatives.csv",
+    "source_sha256": "70cd5b5e9251427d8b4276f54f3a64ace528326ad8773c92e09df46893d5a9f1",
+    "published_sha256": "70cd5b5e9251427d8b4276f54f3a64ace528326ad8773c92e09df46893d5a9f1",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/new_graph/traces.csv.gz",
+    "source_run": "urban-fullscore-mh-20261211-v1/graph",
+    "source_file": "recovery/traces.csv",
+    "source_sha256": "26a56c63157a961233471079cdc88b61ba8b79fb943cd4ace9064b1514c3acd3",
+    "published_sha256": "3d7cdd67b70414a09f9edfe169c85566c0b8ca66378fcbfcff3aff08defa660c",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/new_graph/sites.csv",
+    "source_run": "urban-fullscore-mh-20261211-v1/graph",
+    "source_file": "recovery/sites.csv",
+    "source_sha256": "08ace6c9ccd2281add1897ce8772faf5783cc55da06d50d00acb74235e6f2c05",
+    "published_sha256": "584f1501f495f70da27ed7540c5e9c9bbe42d1ca0d419192e87e7f55d5d54ca4",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/old_mode/contingency.csv",
+    "source_run": "urban-population-mode-20261211-v1",
+    "source_file": "recovery/contingency.csv",
+    "source_sha256": "064c5c672b9819c464ec0a7e23b08fafb3021870315f2915b59650c3115bceff",
+    "published_sha256": "1c4480340784929471abf0431466ba00ca49ce9657f8f0ffd780cd5336fc6406",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/old_mode/chain-agreement.csv",
+    "source_run": "urban-population-mode-20261211-v1",
+    "source_file": "recovery/chain-agreement.csv",
+    "source_sha256": "1556c8ed0620edfcfabab7f7aee6ecf26205ffe8e25e90e8b1fd2a0d7f8e3a28",
+    "published_sha256": "1556c8ed0620edfcfabab7f7aee6ecf26205ffe8e25e90e8b1fd2a0d7f8e3a28",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/old_mode/chains.csv",
+    "source_run": "urban-population-mode-20261211-v1",
+    "source_file": "recovery/chains.csv",
+    "source_sha256": "8e34328c29d393745434d0a4deac4fa9d5aff6b7a4218e11e2d906de98a54565",
+    "published_sha256": "8e34328c29d393745434d0a4deac4fa9d5aff6b7a4218e11e2d906de98a54565",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/old_mode/diagnostics.csv",
+    "source_run": "urban-population-mode-20261211-v1",
+    "source_file": "recovery/diagnostics.csv",
+    "source_sha256": "ca5a38eeb18bf134f98a164d76e90e1a2bfc162d8c9e7d451a795dd3bf183a23",
+    "published_sha256": "ca5a38eeb18bf134f98a164d76e90e1a2bfc162d8c9e7d451a795dd3bf183a23",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/old_mode/representatives.csv",
+    "source_run": "urban-population-mode-20261211-v1",
+    "source_file": "recovery/representatives.csv",
+    "source_sha256": "99096f7b06351039656be89ce421d1b5cdee756e02b288c27c1ce2d0731949d8",
+    "published_sha256": "99096f7b06351039656be89ce421d1b5cdee756e02b288c27c1ce2d0731949d8",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/old_mode/traces.csv.gz",
+    "source_run": "urban-population-mode-20261211-v1",
+    "source_file": "recovery/traces.csv",
+    "source_sha256": "8d01d93e2bbcb4a6e6e52426a9b8d982ef9b54d2bd6252ad0bc2f5aba8e5924d",
+    "published_sha256": "61444389c84a339d6dfa1e32f3cf24abf489e4c408cdc09b81adade26723f3e6",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/old_mode/sites.csv",
+    "source_run": "urban-population-mode-20261211-v1",
+    "source_file": "recovery/sites.csv",
+    "source_sha256": "bfd4a01442e719627d56be1b62d0b77ffadba426862b8f079668317c07bcd3ed",
+    "published_sha256": "844ffa0ad9d7ff689f50b891e362a87a845e18d84a65ea176ee7aa1b4b018b71",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/new_mode/contingency.csv",
+    "source_run": "urban-fullscore-mh-20261211-v1/mode",
+    "source_file": "recovery/contingency.csv",
+    "source_sha256": "df6a80d1b6355ba66cc6c5cf446e4c30dea633b1b13aa19ffd7e35c721faae66",
+    "published_sha256": "507d3b01ed8223415a4057e484b34f1ec96c7288a8fe3a5ecd74d27a16ed7357",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/new_mode/chain-agreement.csv",
+    "source_run": "urban-fullscore-mh-20261211-v1/mode",
+    "source_file": "recovery/chain-agreement.csv",
+    "source_sha256": "78946638865b22d7381f7cc2e65da01ad1903dd381f04b0515ae0b9dd65f0303",
+    "published_sha256": "78946638865b22d7381f7cc2e65da01ad1903dd381f04b0515ae0b9dd65f0303",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/new_mode/chains.csv",
+    "source_run": "urban-fullscore-mh-20261211-v1/mode",
+    "source_file": "recovery/chains.csv",
+    "source_sha256": "54664046784a1b9e0a910e9911d64ce5231cca357f536d2c58c2953ca0261480",
+    "published_sha256": "54664046784a1b9e0a910e9911d64ce5231cca357f536d2c58c2953ca0261480",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/new_mode/diagnostics.csv",
+    "source_run": "urban-fullscore-mh-20261211-v1/mode",
+    "source_file": "recovery/diagnostics.csv",
+    "source_sha256": "050de951123b67ee244ea5e108984c8087ca2b50bb2439f300b9d61f4339282c",
+    "published_sha256": "050de951123b67ee244ea5e108984c8087ca2b50bb2439f300b9d61f4339282c",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/new_mode/representatives.csv",
+    "source_run": "urban-fullscore-mh-20261211-v1/mode",
+    "source_file": "recovery/representatives.csv",
+    "source_sha256": "aae8a556df96a82dd17bf08b62d6fa76384c4ed06fe384ebaee4be9aec1095db",
+    "published_sha256": "aae8a556df96a82dd17bf08b62d6fa76384c4ed06fe384ebaee4be9aec1095db",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/new_mode/traces.csv.gz",
+    "source_run": "urban-fullscore-mh-20261211-v1/mode",
+    "source_file": "recovery/traces.csv",
+    "source_sha256": "774ad7fdac5181b16359c8df7e3fcc817c15733cc42313bd88a31134ae69fef9",
+    "published_sha256": "125cbe973ea85c5033bdb76b56fa3189fbaf7249cb2f52f3dde986fc199d1320",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  },
+  {
+    "destination": "results/new_mode/sites.csv",
+    "source_run": "urban-fullscore-mh-20261211-v1/mode",
+    "source_file": "recovery/sites.csv",
+    "source_sha256": "5b8f2b8449a91a9655ac0a21cd788c8732fe8bdeef9893b8a0e4ed0479c6a561",
+    "published_sha256": "4a87d900a525262137b9bb5dfff7f5c751b7654277ed14c4f58b9b42779d2b3b",
+    "transformation": "English type labels; lossless gzip for scalar trace CSVs"
+  }
+]

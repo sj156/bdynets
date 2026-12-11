@@ -1,0 +1,17 @@
+"method","chain","office_groups_min","office_groups_max","office_whole_draws","office_label_changes"
+"old_graph",1,2,2,0,0
+"old_graph",2,2,2,0,1
+"old_graph",3,2,2,0,0
+"old_graph",4,2,2,0,0
+"new_graph",1,2,2,0,0
+"new_graph",2,1,1,2000,0
+"new_graph",3,2,2,0,0
+"new_graph",4,3,3,0,0
+"old_mode",1,2,2,0,0
+"old_mode",2,2,2,0,0
+"old_mode",3,2,2,0,0
+"old_mode",4,2,2,0,0
+"new_mode",1,2,2,0,0
+"new_mode",2,2,2,0,0
+"new_mode",3,2,2,0,0
+"new_mode",4,2,2,0,0

@@ -1,0 +1,30 @@
+{
+  "parent": "urban-fullscore-mh-20261211-v1",
+  "parent_completion_sha256": "8510b7f96becdd4b647f5342031f342ad99ab8ce20eb9835271eb86383120c43",
+  "role": "Read-only parameter trace plots; no refitting or diagnostics rerun",
+  "theta_times": [1, 84, 168],
+  "spatial_sites": [1, 10, 45, 91, 100],
+  "selection_rule": "Times 1,84,168; four corners and closest site to (5,5), smallest site_id breaks ties; user approved.",
+  "original_slot_labels": true,
+  "thinning": 1,
+  "smoothing": false,
+  "iterations_scalar": [1, 4000],
+  "iterations_theta_field": [2001, 4000],
+  "scalar_parameters": 32,
+  "theta_selected_components_per_model": 195,
+  "spatial_selected_components": 50,
+  "pdf_pages": {
+    "scalar_parameters": 4,
+    "graph_theta": 30,
+    "mode_theta": 30,
+    "graph_spatial": 10
+  },
+  "fixed_settings": {
+    "rho": 1,
+    "c": 0.69314718055994529,
+    "graph_nu": 3,
+    "graph_tau": 1,
+    "mode_dirichlet_alpha": 0.10000000000000001
+  },
+  "parameter_change_does_not_imply_label_change": true
+}

@@ -1,0 +1,95 @@
+# Explicit run entry point; sourcing the core modules never starts a fit.
+args <- commandArgs(TRUE)
+stopifnot(length(args)==4L)
+root <- normalizePath(args[1]); ch <- as.integer(args[2])
+study <- normalizePath(args[3]); dll <- normalizePath(args[4])
+reg <- jsonlite::read_json(file.path(root,"registration.json"),simplifyVector=TRUE)
+stopifnot(ch %in% seq_len(reg$chains),reg$sweeps==4000,reg$config$warmup==2000)
+source(file.path(study,"scripts/load-core.R"))
+load_urban_core(study,dll)
+for(f in names(reg$runtime_sha256))
+    stopifnot(identical(digest::digest(file=file.path(study,"../../..",f),algo="sha256"),reg$runtime_sha256[[f]]))
+folder <- file.path(root,paste0("chain-",ch))
+stopifnot(dir.create(folder))
+write_rds <- function(obj,name) {
+    path <- file.path(folder,name)
+    saveRDS(obj,paste0(path,".part"),compress=FALSE)
+    stopifnot(file.rename(paste0(path,".part"),path))
+}
+load_table <- function(name) read.csv(file.path(study,"data",name))
+counts <- load_table("Y.csv")
+pre <- load_table("prehistory.csv")
+ids <- counts$site_id
+Y <- as.matrix(counts[-1])
+hist_y <- matrix(NA_integer_,length(ids),24)
+hist_y[cbind(match(pre$site_id,ids),pre$t+24L)] <- pre$count
+stopifnot(identical(ids,1:100),identical(names(counts)[-1],sprintf("t%03d",1:168)),
+          !anyNA(hist_y))
+input <- list(ids=ids,Y=Y,history=hist_y)
+cfg <- reg$config
+Z0 <- .gmde_first_count_start(Y[,1],ids,cfg$K)
+stopifnot(all(tabulate(Z0,cfg$K)==10L))
+RNGkind("Mersenne-Twister","Inversion","Rejection")
+set.seed(reg$start_seeds[ch])
+initial_design <- .gmde_urban_contexts(input,Z0,cfg)
+state <- .gmde_urban_mode_initialize(input,cfg,Z0,initial_design)
+write_rds(list(state=state,Z0=Z0,cfg=cfg),"initial.rds")
+set.seed(reg$sweep_seeds[ch])
+finished <- 0L
+started <- Sys.time()
+all_y <- cbind(hist_y,Y)
+tryCatch({
+    for (first in seq.int(1L,reg$sweeps,by=50L)) {
+        block <- seq.int(first,first+49L)
+        labels <- matrix(NA_integer_,length(block),length(ids))
+        traces <- vector("list",length(block))
+        allocation <- vector("list",length(block))
+        draws <- if (first>cfg$warmup) vector("list",length(block)) else NULL
+        for (j in seq_along(block)) {
+            it <- block[j]
+            contexts <- .gmde_urban_contexts(input,state$Z,cfg)
+            # Check all lag indices directly from the incoming membership.
+            # Empty classes use zero for all non-intercept components.
+            for (k in seq_len(cfg$K)) {
+                rows <- which(state$Z==k)
+                mean_curve <- if (length(rows)) log1p(colMeans(all_y[rows,,drop=FALSE])) else numeric(ncol(all_y))
+                for (lag in seq_len(k)-1L)
+                    stopifnot(identical(as.numeric(contexts[[k]]$F[,lag+2L]),
+                                        as.numeric(mean_curve[24L+seq_len(ncol(Y))-lag])))
+            }
+            result <- if(reg$proposal=="fullscore") .gmde_urban_fullscore_sweep(input,state,contexts,"mode") else .gmde_urban_mode_sweep(input,state,contexts)
+            state <- result$state
+            allocation[[j]] <- result$moves
+            if(reg$proposal=="fullscore") stopifnot(all(result$moves$proposal!=result$moves$before),
+                max(abs(result$moves$log_target_delta+result$moves$log_q_reverse-result$moves$log_q_forward-result$moves$log_ratio))<1e-7,
+                !any(result$moves$log_target_delta>1e-8 & !result$moves$moved))
+            suff <- .gmde_sufficient(Y,state$Z,cfg$K)
+            stopifnot(all(suff$N==state$N), all(suff$S==state$S), all(state$d>.9 & state$d<.999))
+            eta <- .gmde_urban_eta(state$theta,contexts)
+            em <- .gmde_poisson_emission_cpp(Y,eta)
+            labels[j,] <- state$Z
+            traces[[j]] <- c(iteration=it,occupied=sum(state$N>0),loglik=sum(em[cbind(seq_along(ids),state$Z)]),
+                allocation_loglik=sum(log(state$pi[state$Z])),
+                label_moves=sum(result$moves$moved),label_proposals=sum(result$moves$proposal!=result$moves$before),
+                paths_accepted=sum(result$path_accepted,na.rm=TRUE),discounts_accepted=sum(result$discount_accepted,na.rm=TRUE),
+                setNames(state$pi,paste0("pi",seq_len(cfg$K))),
+                setNames(state$d,paste0("d",seq_len(cfg$K))),setNames(state$N,paste0("N",seq_len(cfg$K))))
+            if (first>cfg$warmup) draws[[j]] <- list(theta=state$theta,pi=state$pi)
+            finished <- it
+            if (it<=3L || it%%25L==0L) {
+                cat(it,"sweeps;",round(as.numeric(difftime(Sys.time(),started,units="secs")),1),
+                    "seconds;",sum(state$N>0),"occupied\n")
+                flush.console()
+            }
+        }
+        write_rds(list(iterations=block,labels=labels,trace=do.call(rbind,traces),draws=draws,allocation=allocation),
+                  sprintf("block-%04d.rds",finished))
+        write_rds(list(finished=finished,state=state,rng=.Random.seed),
+                  "checkpoint.rds")
+    }
+    write_rds(list(completed=finished,chain=ch,seconds=as.numeric(difftime(Sys.time(),started,units="secs"))),"done.rds")
+},error=function(e) {
+    write_rds(list(completed=finished,message=conditionMessage(e),state=state,rng=.Random.seed,
+                   block=block,labels=labels,traces=traces,draws=draws,allocation=allocation),"failure.rds")
+    stop(e)
+})

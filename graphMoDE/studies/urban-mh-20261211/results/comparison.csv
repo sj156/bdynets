@@ -1,0 +1,5 @@
+"method","ARI","occupied","office_split","matched_sites","split_pairs","merged_pairs"
+"old_graph",0.856307333709898,10,"13+7",87,201,2
+"new_graph",0.951018997336442,8,"20",96,73,0
+"old_mode",0.876656472986748,10,"18+2",90,176,0
+"new_mode",0.917887752280896,10,"19+1",93,120,0
