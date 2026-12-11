@@ -20,6 +20,13 @@ make_all_pairs <- function(graph, cfg = CFG) {
     tab
 }
 
+# The public dictionary retains physical site IDs for affinity and reporting.
+# Numerical kernels index columns of the (possibly rectangular) lag design.
+.gls_general_design_pairs <- function(pairs) {
+    if (!is.null(pairs$predictor)) pairs$source <- pairs$predictor
+    pairs
+}
+
 baseline_general <- function(alpha, gamma, Q) {
     out <- outer(rep(1, nrow(Q)), alpha)
     if (ncol(Q))
@@ -28,8 +35,8 @@ baseline_general <- function(alpha, gamma, Q) {
 }
 
 update_general_block <- function(ystar, X, Q, beta, omega, pairs, prior_var, means, cfg = CFG,
-    targets = seq_len(ncol(X)), current = NULL, pcn_step = 1, ids = NULL, design = NULL) {
-    k <- ncol(X)
+    targets = seq_len(ncol(ystar)), current = NULL, pcn_step = 1, ids = NULL, design = NULL) {
+    k <- ncol(ystar)
     r <- ncol(beta)
     pQ <- ncol(Q)
     if (is.null(current)) current <- list(alpha = numeric(k), gamma = matrix(0, k, pQ),
@@ -78,13 +85,13 @@ update_general_block <- function(ystar, X, Q, beta, omega, pairs, prior_var, mea
 update_general_targets_with_reference <- function(ystar, X, Q, Y, beta, omega,
     pairs, prior_var, means, current, discount, ref, pcn_step, cfg, ids = NULL,
     H = NULL, offset = NULL) {
-    k <- ncol(X); r <- ncol(beta)
+    k <- ncol(Y); r <- ncol(beta)
     if (is.null(ids)) ids <- split(seq_len(nrow(pairs)), pairs$target)
     design <- .gls_target_design_cache(X, Q, beta, pairs, ids,
         static = cfg$static_network)
     if (is.null(H)) H <- build_network_array(X, pairs, current$L, r, k)
     if (is.null(offset)) offset <- baseline_general(current$alpha, current$gamma, Q) +
-        static_network(X, pairs, current$B)
+        static_network(X, pairs, current$B, k = k)
     accepted <- proposed <- 0L
     for (targets in .gls_study_make_target_blocks(k, cfg$static_target_block_size)) {
         candidate <- update_general_block(ystar, X, Q, beta, omega, pairs,
@@ -114,6 +121,7 @@ update_general_targets_with_reference <- function(ystar, X, Q, Y, beta, omega,
 
 fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG,
     draw_store = NULL, affinity_features = NULL) {
+    pairs <- .gls_general_design_pairs(pairs)
     checkpointing <- !is.null(draw_store$checkpoint_dir)
     previous <- NULL
     if (checkpointing) {
@@ -184,7 +192,7 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
     discount <- if (cfg$factor_evolution == "discount") cfg$discount_grid[
         which.min(abs(cfg$discount_grid - weighted.mean(cfg$discount_grid, cfg$discount_prior)))] else NA_real_
     H <- build_network_array(X, pairs, L, r, k)
-    offset <- baseline_general(alpha, gamma, Q) + static_network(X, pairs, B)
+    offset <- baseline_general(alpha, gamma, Q) + static_network(X, pairs, B, k = k)
     initial_ref <- reference_path(Y, H, offset, discount, cfg, keep_mean = TRUE)
     beta[,] <- initial_ref$mean_path
     attr(beta, "initial") <- rep(0, r)
@@ -240,10 +248,13 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
     interweave_log_jump <- 0
     last_iteration <- 0L
     elapsed_before <- 0
+    hybrid <- isTRUE(cfg$hybrid_sampler)
+    hybrid_accepted <- c(tau = 0L, chi = 0L)
     local_refresh_edges <- local_refresh_blocks <- 0L
     if (checkpointing) {
         state_names <- .gls_general_state_names(estimate_tau, learn_affinity)
-        if (cfg$local_prior_refresh) state_names <- c(state_names, "local_refresh_edges", "local_refresh_blocks")
+        if (hybrid) state_names <- c(state_names, "hybrid_accepted")
+        if (hybrid || cfg$local_prior_refresh) state_names <- c(state_names, "local_refresh_edges", "local_refresh_blocks")
         if (interweave_tau) state_names <- c(state_names, "global_scale_accepted", "global_scale_log_jump")
         if (transport_tau) state_names <- c(state_names, "transport_accepted", "transport_log_jump")
     }
@@ -333,10 +344,10 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
             u <- move$u
             accepted <- accepted + move$accepted
             proposed <- proposed + cfg$scale_move_steps
-            if (!cfg$local_prior_refresh) nu <- rinvgamma(P, 1, 1 + 1/u)
+            if (hybrid || !cfg$local_prior_refresh) nu <- rinvgamma(P, 1, 1 + 1/u)
             if (!interweave_tau) xi <- rinvgamma(1, 1, 1/tau_prior_scale^2 + 1/v)
         }
-        if (cfg$local_prior_refresh) {
+        if (!hybrid && cfg$local_prior_refresh) {
             local <- .gls_refresh_local(Y, RNB, X, pairs, ids, B, L, H, offset,
                 beta, discount, ref, v, u, affinity_sq, cfg)
             B <- local$B; L <- local$L; H <- local$H; offset <- local$offset
@@ -368,6 +379,19 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
                 affinity_sq <- .gls_study_affinity_from_chi(affinity_features, chi)^2
             }
             chi_accepted <- chi_accepted + chi_move$accepted
+        }
+        if (hybrid) {
+            step <- .gls_hybrid(Y, RNB, X, pairs, ids, B, L, H, offset, beta,
+                discount, ref, v, u, affinity_sq, tau_prior_scale, cfg,
+                affinity_features, if (learn_affinity) chi else NULL)
+            B <- step$B; L <- step$L; H <- step$H; offset <- step$offset
+            ref <- step$ref; v <- step$v; u <- step$u; affinity_sq <- step$affinity_sq
+            if (learn_affinity) chi <- step$chi
+            hybrid_accepted <- hybrid_accepted + step$accepted
+            local_refresh_edges <- local_refresh_edges + step$accepted_edges
+            local_refresh_blocks <- local_refresh_blocks + step$accepted_block
+            nu <- rinvgamma(P, 1, 1 + 1/u)
+            if (estimate_tau) xi <- rinvgamma(1, 1, 1/tau_prior_scale^2 + 1/v)
         }
         if (iter <= cfg$burn_mcmc) {
             if (learn_affinity) {
@@ -465,7 +489,11 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
         interweave_mean_abs_log_jump = if (interweave_steps > 0L)
             interweave_log_jump/(as.double(interweave_steps) * cfg$n_iter) else NA_real_,
         elapsed = elapsed_before + as.numeric(difftime(Sys.time(), start, units = "secs")))
-    if (cfg$local_prior_refresh) {
+    if (hybrid) {
+        if (estimate_tau) metadata$hybrid_tau_acceptance <- hybrid_accepted[["tau"]] / cfg$n_iter
+        if (learn_affinity) metadata$hybrid_chi_acceptance <- hybrid_accepted[["chi"]] / cfg$n_iter
+    }
+    if (hybrid || cfg$local_prior_refresh) {
         metadata$local_refresh_edges <- local_refresh_edges
         metadata$local_refresh_blocks <- local_refresh_blocks
     }
@@ -583,7 +611,7 @@ predict_general_gls <- function(fit, X, Q, Y, rows, conditioning_rows = integer(
         ids <- seq_along(ids)
     }
     Hn <- length(rows)
-    k <- ncol(X)
+    k <- ncol(Y)
     r <- ncol(fit$final_beta)
     lam <- array(NA_real_, c(Hn, k, length(ids)))
     sequential <- c(conditioning_rows, rows)
@@ -625,7 +653,7 @@ predict_general_gls <- function(fit, X, Q, Y, rows, conditioning_rows = integer(
 }
 
 validation_general_loss <- function(fit, X, Q, Y, rows, d, draw_ids, seed, cfg = CFG, criterion = "mean_neg_log_prob") {
-    k <- ncol(X)
+    k <- ncol(Y)
     r <- ncol(fit$final_beta)
     lambda <- array(NA_real_, c(length(rows), k, length(draw_ids)))
     Xseq <- X[rows, , drop = FALSE]; Qseq <- Q[rows, , drop = FALSE]
@@ -664,8 +692,9 @@ validation_general_loss <- function(fit, X, Q, Y, rows, d, draw_ids, seed, cfg =
 
 .gls_general_prediction_design <- function(X, Q, pairs, alpha, gamma, B, L, d = NULL) {
     loadings <- if (is.null(d)) L else L * d
-    list(H = build_network_array(X, pairs, loadings, ncol(L), ncol(X)),
-        base = baseline_general(alpha, gamma, Q) + static_network(X, pairs, B, d))
+    pairs <- .gls_general_design_pairs(pairs)
+    list(H = build_network_array(X, pairs, loadings, ncol(L), length(alpha)),
+        base = baseline_general(alpha, gamma, Q) + static_network(X, pairs, B, d, length(alpha)))
 }
 
 run_general_dss <- function(fit, Xtrain, Qtrain, Xall, Qall, Y, validation, signal, cfg = CFG,
@@ -678,13 +707,14 @@ run_general_dss <- function(fit, Xtrain, Qtrain, Xall, Qall, Y, validation, sign
         fit <- .gls_general_draw_view(disk_fit, draws, c("alpha", "gamma", "B", "L", "beta_path", "final_beta"))
         draws <- seq_along(draws)
     }
-    k <- ncol(Xtrain)
+    k <- ncol(Y)
+    sources <- .gls_general_design_pairs(fit$pairs)$source
     P <- nrow(fit$pairs)
     fixed <- keep_own & fit$pairs$source == fit$pairs$target
     objective <- vector("list", k)
     for (a in seq_len(k)) {
         ii <- which(fit$pairs$target == a)
-        src <- fit$pairs$source[ii]
+        src <- sources[ii]
         m <- length(ii)
         G <- matrix(0, m, m)
         cv <- numeric(m)

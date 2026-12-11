@@ -2,10 +2,10 @@
 # The public package currently supports rank one.
 dynamic_scale <- function(cfg) if (isTRUE(cfg$static_network)) cfg$dynamic_loading_scale else 1
 
-static_network <- function(X, pairs, B, d = NULL) {
-    if (is.null(B)) return(matrix(0, nrow(X), ncol(X)))
+static_network <- function(X, pairs, B, d = NULL, k = ncol(X)) {
+    if (is.null(B)) return(matrix(0, nrow(X), k))
     if (!is.null(d)) B <- B * d
-    unname(.gls_pair_product(X, pairs, B))
+    unname(.gls_pair_product(X, pairs, B, k))
 }
 
 .gls_reference_step_R <- function(y, h, offset, m, C, discount) {

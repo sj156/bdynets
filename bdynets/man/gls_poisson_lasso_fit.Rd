@@ -10,7 +10,7 @@ gls_poisson_lasso_fit(Y, X, covariates, train_rows, penalties = NULL,
 }
 \arguments{
 \item{Y}{Time-by-target matrix of nonnegative integer observations.}
-\item{X}{Time-by-source lagged predictor matrix, preprocessed on training rows. For prediction supply the desired rows in their original predictor units.}
+\item{X}{Lagged predictor matrix with one row per time and one column per candidate source and lag, preprocessed using training rows. For prediction supply the desired rows in their original predictor units.}
 \item{covariates}{Numeric covariate matrix aligned with the rows of X.}
 \item{train_rows}{Consecutive training indices.}
 \item{penalties}{Optional decreasing nonnegative penalty vector for the objective of mean negative log likelihood per target plus the total absolute lag coefficient penalty.}

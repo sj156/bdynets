@@ -413,9 +413,9 @@ choose_r_nb_time <- function(Y, cfg = CFG) {
     clamp(ceiling(r/step) * step, cfg$r_nb_min, cfg$r_nb_max)
 }
 
-pair_coefficient_matrix <- function(value, pairs, k) {
-    out <- matrix(0, k, k)
-    index <- pairs$source + (pairs$target - 1L) * k
+pair_coefficient_matrix <- function(value, pairs, k, n_sources = k) {
+    out <- matrix(0, n_sources, k)
+    index <- pairs$source + (pairs$target - 1L) * n_sources
     if (anyDuplicated(index)) {
         total <- rowsum(matrix(value, ncol = 1L), index, reorder = FALSE)
         out[as.integer(rownames(total))] <- total[, 1L]
@@ -427,11 +427,11 @@ pair_coefficient_matrix <- function(value, pairs, k) {
     indices <- c(pairs$source, pairs$target)
     integer_indices <- is.numeric(pairs$source) && is.numeric(pairs$target) &&
         !is.complex(indices) && all(is.finite(indices) & indices == floor(indices) &
-            indices >= 1 & indices <= k)
+            indices >= 1) && all(pairs$source <= ncol(X)) && all(pairs$target <= k)
     sparse <- integer_indices && length(value) == nrow(pairs) &&
-        nrow(pairs) <= 0.1 * as.double(k)^2
+        nrow(pairs) <= 0.1 * ncol(X) * as.double(k)
     if (!sparse || !all(is.finite(X)) || !all(is.finite(value)))
-        return(X %*% pair_coefficient_matrix(value, pairs, k))
+        return(X %*% pair_coefficient_matrix(value, pairs, k, ncol(X)))
     product <- .gls_pair_product_cpp(X, as.integer(pairs$source),
         as.integer(pairs$target), as.numeric(value), as.integer(k))
     if (!is.null(rownames(X))) dimnames(product) <- list(rownames(X), NULL)
@@ -623,6 +623,11 @@ fit_chain <- function(Y, X, time_covariate, season_covariate, W, pairs, means, c
     scale_move_log_sd <- log(cfg$scale_move_initial_sd)
     scale_move_accepted <- scale_move_proposed <- 0L
     scale_move_post_accepted <- scale_move_post_proposed <- 0L
+    hybrid <- isTRUE(cfg$hybrid_sampler)
+    if (hybrid) {
+        ids <- split(seq_len(P), pairs$target)
+        hybrid_accepted <- local_refresh_blocks <- local_refresh_edges <- 0L
+    }
     for (iter in seq_len(cfg$n_iter)) {
         H <- build_network_array(X, pairs, L, r, k)
         net <- static_network(X, pairs, B) + network_contribution(H, beta)
@@ -681,6 +686,18 @@ fit_chain <- function(Y, X, time_covariate, season_covariate, W, pairs, means, c
             scale_move_post_accepted <- scale_move_post_accepted + move$accepted
             scale_move_post_proposed <- scale_move_post_proposed + cfg$scale_move_steps
         }
+        if (hybrid) {
+            baseline <- baseline_matrix(alpha, common_coef, self_coef, w_coef, X, WX,
+                                        time_covariate, season_covariate)
+            step <- .gls_hybrid(Y, RNB, X, pairs, ids, B, L, H,
+                baseline + static_network(X, pairs, B), beta, discount, ref, v, u,
+                pairs$affinity^2, tau_prior_scale, cfg)
+            B <- step$B; L <- step$L; H <- step$H; ref <- step$ref
+            v <- step$v; u <- step$u
+            hybrid_accepted <- hybrid_accepted + step$accepted[["tau"]]
+            local_refresh_blocks <- local_refresh_blocks + step$accepted_block
+            local_refresh_edges <- local_refresh_edges + step$accepted_edges
+        }
         nu <- rinvgamma(P, 1, 1 + 1/u)
         xi <- rinvgamma(1, 1, 1/tau_prior_scale^2 + 1/v)
         if (iter <= cfg$burn_mcmc) {
@@ -727,6 +744,11 @@ fit_chain <- function(Y, X, time_covariate, season_covariate, W, pairs, means, c
         r_nb_t = r_nb_t, tau_initial = tau_initial, tau_prior_scale = tau_prior_scale, scale_move_acceptance = scale_move_accepted/scale_move_proposed, 
         scale_move_post_acceptance = scale_move_post_accepted/scale_move_post_proposed, scale_move_final_sd = exp(scale_move_log_sd), 
         elapsed = as.numeric(difftime(Sys.time(), start, units = "secs")))
+    if (hybrid) {
+        metadata$hybrid_tau_acceptance <- hybrid_accepted / cfg$n_iter
+        metadata$local_refresh_blocks <- local_refresh_blocks
+        metadata$local_refresh_edges <- local_refresh_edges
+    }
     if (write_draws) return(c(metadata, list(draw_chunks = .gls_draw_chunks(buffer))))
     .gls_merge_chain_draws(draw_arrays(), metadata)
 }

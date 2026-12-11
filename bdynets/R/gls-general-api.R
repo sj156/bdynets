@@ -6,27 +6,51 @@
 #'
 #' @param graph A GLS graph containing `edges`, `A`, and `W`.
 #' @param control A [gls_control()] object.
-#' @return A data frame with one row per ordered source-target pair.
+#' @param lags Strictly increasing positive integer temporal lags.
+#' @return A data frame with one row per ordered source-target pair and lag.
 #' @export
-gls_all_pairs <- function(graph, control = gls_control()) {
+gls_all_pairs <- function(graph, control = gls_control(), lags = 1L) {
   graph <- .validate_gls_graph(graph)
   control <- .validate_gls_control(control)
-  make_all_pairs(graph, control)
+  lags <- .gls_validate_lags(lags)
+  pairs <- make_all_pairs(graph, control)
+  if (identical(lags, 1L)) return(pairs)
+  out <- do.call(rbind, lapply(lags, function(lag) {
+    data.frame(pairs, lag = lag)
+  }))
+  out$pair <- paste0(out$pair, " [lag ", out$lag, "]")
+  out$pair_id <- seq_len(nrow(out))
+  rownames(out) <- NULL
+  out
 }
 
 #' Fit all-pairs GLS with an arbitrary known covariate matrix
 #'
-#' Each target has its own coefficients for the columns of `covariates`. All
-#' ordered lagged
-#' source-target pairs enter the graph-informed shrinkage model; there are no
-#' separate unpenalized self or physical-network lag terms.
+#' Each target has its own coefficients for the columns of `covariates`.
+#' The selected lagged pairs, including self lags, enter the graph-informed
+#' shrinkage model. Each lag has its own coefficients and local scale.
+#' The latent factor path and graph coefficient are shared across lags.
 #'
 #' @param Y Time-by-series nonnegative integer count matrix.
 #' @param graph A GLS graph containing `edges`, `A`, and `W`.
 #' @param covariates Known time-by-covariate design matrix for every row of `Y`.
 #' @param train_rows Consecutive rows used for posterior fitting.
 #' @param pre_history Optional count history preceding `Y`.
-#' @param pairs Optional all-pairs dictionary from [gls_all_pairs()].
+#' @param pairs Optional dictionary from [gls_all_pairs()]. An integer `lag`
+#'   column assigns a temporal lag to each physical source-target pair. Without
+#'   this column all terms use lag one. Each dictionary entry has a local scale
+#'   and a DSS multiplier. Graph affinity depends on the physical pair.
+#' @param lags Optional strictly increasing positive integer lags. With
+#'   `pairs = NULL`, build all ordered pairs for each lag (default 1).
+#'   For a custom dictionary, omit this argument and supply `pairs$lag`.
+#'   Lags above one require enough `pre_history` or aligned `lag_counts`.
+#' @param lag_counts Optional named list of raw lag matrices, one per lag
+#'   named by its number, each aligned with the rows and series of `Y`.
+#'   Use this for calendar lags across omitted rows. Supply only counts
+#'   available at the forecast origin. The fit takes log1p and estimates
+#'   centers and scales from training rows. Supply either this list or
+#'   `pre_history`. Prediction still conditions on the preceding rows of
+#'   the fitted series, so this argument alone does not set a forecast horizon.
 #' @param means Optional positive prior-centering means, one per series. By
 #'   default, training sample means with a `0.5 / length(train_rows)` floor
 #'   for all-zero training series; observations are not changed.
@@ -47,7 +71,8 @@ gls_all_pairs <- function(graph, control = gls_control()) {
 #' @param draw_dir Optional parent directory for per-chain draw chunks. Draws
 #'   stay in memory when both this argument and `checkpoint_dir` are NULL.
 #' @inheritParams gls_fit
-#' @return A `gls_general_fit` object with frozen inputs and posterior draws or
+#' @return A `gls_general_fit` object with the fitted `lags`, the standardized
+#'   predictor matrix `X`, its `scaler`, and posterior draws or
 #'   a disk draw index. Use [gls_load_draws()] to access the full arrays.
 #' @details Set `n_chains = 3L` and `parallel_chains = TRUE` in
 #'   [gls_control()] to fit three chains concurrently when at least three
@@ -65,7 +90,8 @@ gls_fit_general <- function(
     pairs = NULL, means = NULL, signal = 0,
     label = "GLS, all ordered pairs", control = gls_control(),
     draw_dir = NULL, chunk_size = 100L, checkpoint_dir = NULL,
-    checkpoint_every = 100L, resume = FALSE, max_workers = NULL) {
+    checkpoint_every = 100L, resume = FALSE, max_workers = NULL,
+    lags = NULL, lag_counts = NULL) {
   Y <- .validate_count_matrix(Y)
   graph <- .validate_gls_graph(graph)
   control <- .validate_gls_control(control)
@@ -90,9 +116,12 @@ gls_fit_general <- function(
     stop("train_rows must select at least three consecutive valid rows of Y.",
          call. = FALSE)
   }
-  if (is.null(pre_history)) {
+  supplied_history <- !is.null(pre_history)
+  if (supplied_history && !is.null(lag_counts))
+    stop("Supply only one of pre_history and lag_counts.", call. = FALSE)
+  if (is.null(pre_history) && is.null(lag_counts)) {
     pre_history <- matrix(rep(Y[1L, ], times = 2L), nrow = 2L, byrow = TRUE)
-  } else {
+  } else if (supplied_history) {
     pre_history <- as.matrix(pre_history)
     if (ncol(pre_history) != ncol(Y) || nrow(pre_history) < 1L ||
         any(!is.finite(pre_history)) || any(pre_history < 0)) {
@@ -100,11 +129,38 @@ gls_fit_general <- function(
            call. = FALSE)
     }
   }
+  if (!is.null(lags)) {
+    lags <- .gls_validate_lags(lags)
+    if (!is.null(pairs)) stop("Specify lags or a custom pairs dictionary with a lag column, not both.",
+                             call. = FALSE)
+    pairs <- gls_all_pairs(graph, control, lags)
+  }
   if (is.null(pairs)) pairs <- make_all_pairs(graph, control)
   if (!is.data.frame(pairs) ||
       !all(c("target", "source", "affinity") %in% names(pairs)) ||
       !nrow(pairs)) {
     stop("pairs must be a nonempty all-pairs GLS dictionary.", call. = FALSE)
+  }
+  lags <- 1L
+  if (!is.null(pairs[["lag"]])) {
+    if (!is.numeric(pairs$lag) || !is.null(dim(pairs$lag)))
+      stop("pairs$lag must be a vector of positive integers.", call. = FALSE)
+    lags <- .gls_validate_lags(sort(unique(pairs$lag), na.last = TRUE))
+    if (max(lags) > 1L && !supplied_history && is.null(lag_counts))
+      stop("Lags above one require observed pre_history or lag_counts.", call. = FALSE)
+    for (index in pairs[c("target", "source")]) {
+      if (!is.numeric(index) || any(!is.finite(index) | index != floor(index) |
+                                     index < 1L | index > ncol(Y)))
+        stop("Lagged pairs require valid physical target and source indices.")
+    }
+    if (anyDuplicated(pairs[c("target", "source", "lag")]))
+      stop("Each target, source and lag combination must be unique.")
+    pairs$predictor <- as.integer(pairs$source + (match(pairs$lag, lags) - 1L) * ncol(Y))
+    pairs$pair <- paste0(graph$edges$name[pairs$source], " -> ", graph$edges$name[pairs$target],
+                         " [lag ", pairs$lag, "]")
+    if (is.null(pairs$pair_id) || anyNA(pairs$pair_id) || anyDuplicated(pairs$pair_id)) pairs$pair_id <- seq_len(nrow(pairs))
+  } else if (!is.null(pairs$predictor)) {
+    stop("A predictor index is derived from the physical source and lag. Supply a lag column.")
   }
   affinity_features <- NULL
   if (control$affinity_model == "graph_laplace") {
@@ -117,7 +173,26 @@ gls_fit_general <- function(
       graph, pairs, control$graph_laplace_rho0)
     attr(affinity_features, "edge_adjacency") <- NULL
   }
-  standardized <- gls_lag_predictors(unname(Y), train_rows, unname(pre_history))
+  if (is.null(lag_counts)) {
+    if (max(lags) > 1L && !is.null(colnames(Y)) && !is.null(colnames(pre_history)) &&
+        !identical(colnames(Y), colnames(pre_history)))
+      stop("pre_history columns must match Y series order.", call. = FALSE)
+    standardized <- gls_lag_predictors(unname(Y), train_rows, unname(pre_history), lags)
+  } else {
+    if (!is.list(lag_counts) || is.data.frame(lag_counts) ||
+        anyDuplicated(names(lag_counts)) || !setequal(names(lag_counts), as.character(lags)))
+      stop("Name each lag_counts matrix with its lag, exactly once.", call. = FALSE)
+    lag_counts <- lag_counts[as.character(lags)]
+    blocks <- lapply(lag_counts, function(z) {
+      if (!is.matrix(z) || !is.numeric(z) || !identical(dim(z), dim(Y)) ||
+          any(!is.finite(z) | z < 0) ||
+          (!is.null(colnames(z)) && !is.null(colnames(Y)) && !identical(colnames(z), colnames(Y))))
+        stop("lag_counts must contain finite nonnegative matrices in Y series order.", call. = FALSE)
+      log1p(unname(z))
+    })
+    standardized <- .gls_scale_lags(do.call(cbind, unname(blocks)), train_rows)
+    pre_history <- NULL
+  }
   X <- standardized$X
   if (is.null(means)) means <- pmax(colMeans(Y[train_rows, , drop = FALSE]),
                                    0.5 / length(train_rows))
@@ -133,10 +208,12 @@ gls_fit_general <- function(
     checkpoint_dir <- .gls_checkpoint_directory(checkpoint_dir, checkpoint_every)
     lock <- .gls_checkpoint_lock(file.path(checkpoint_dir, "run.lock"))
     on.exit(filelock::unlock(lock), add = TRUE)
+    inputs <- list(Y = Y, graph = graph, covariates = covariates,
+      train_rows = train_rows, pre_history = pre_history, pairs = pairs,
+      means = means, signal = signal, control = control)
+    if (!is.null(lag_counts)) inputs$lag_counts <- lag_counts
     draw_store <- .gls_checkpoint_store(checkpoint_dir, draw_dir, chunk_size,
-      checkpoint_every, resume, list(Y = Y, graph = graph, covariates = covariates,
-        train_rows = train_rows, pre_history = pre_history, pairs = pairs,
-        means = means, signal = signal, control = control))
+      checkpoint_every, resume, inputs)
   }
   fit <- fit_general_gls(
     Y[train_rows, , drop = FALSE], X[train_rows, , drop = FALSE],
@@ -151,6 +228,8 @@ gls_fit_general <- function(
   fit$train_rows <- train_rows
   fit$means <- as.numeric(means)
   fit$pre_history <- pre_history
+  fit$lags <- lags
+  fit$lag_source <- if (is.null(lag_counts)) "rows" else "supplied"
   fit$scaler <- list(center = standardized$center, scale = standardized$scale)
   fit$graph <- graph
   fit$control <- control

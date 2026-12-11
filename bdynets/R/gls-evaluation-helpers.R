@@ -1,10 +1,14 @@
-#' Build one-bin log-count lags using training-only scaling
+#' Build log-count lags using training-only scaling
 #' @param Y A time-by-series count matrix.
 #' @param train_rows Indices used to estimate the lag means and scales.
 #' @param pre_history Optional count matrix immediately preceding Y.
+#' @param lags Strictly increasing positive integer temporal lags. Columns are
+#'   grouped by lag, then by the original series order. Multiple-bin lags
+#'   require observed prehistory through the largest requested lag.
 #' @return A list with the standardized lag matrix X, center and scale.
 #' @export
-gls_lag_predictors <- function(Y, train_rows, pre_history = NULL) {
+gls_lag_predictors <- function(Y, train_rows, pre_history = NULL, lags = 1L) {
+  lags <- .gls_validate_lags(lags)
   Y <- as.matrix(Y)
   if (!is.numeric(Y) || !nrow(Y) || !ncol(Y) || any(!is.finite(Y) | Y < 0))
     stop("Y must contain finite nonnegative counts.")
@@ -12,17 +16,39 @@ gls_lag_predictors <- function(Y, train_rows, pre_history = NULL) {
       any(!is.finite(train_rows) | train_rows != floor(train_rows) |
           train_rows < 1 | train_rows > nrow(Y)))
     stop("train_rows must contain distinct valid row indices.")
+  if (is.null(pre_history) && max(lags) > 1L) stop("Multiple-bin lags require observed pre_history.")
   if (is.null(pre_history)) pre_history <- Y[1L, , drop = FALSE]
   pre_history <- as.matrix(pre_history)
   if (!is.numeric(pre_history) || ncol(pre_history) != ncol(Y) || !nrow(pre_history) ||
       any(!is.finite(pre_history) | pre_history < 0))
     stop("pre_history must contain nonnegative counts for the same series as Y.")
-  previous <- rbind(tail(pre_history, 1L), head(Y, -1L))
-  dimnames(previous) <- dimnames(Y)
-  x <- log1p(previous)
+  if (nrow(pre_history) < max(lags)) stop("pre_history must cover the largest requested lag.")
+  if (max(lags) > 1L && !is.null(colnames(Y)) && !is.null(colnames(pre_history)) &&
+      !identical(colnames(Y), colnames(pre_history)))
+    stop("pre_history columns must match Y series order.", call. = FALSE)
+  history <- rbind(pre_history, Y)
+  blocks <- lapply(lags, function(lag) {
+    x <- log1p(history[nrow(pre_history) + seq_len(nrow(Y)) - lag, , drop = FALSE])
+    dimnames(x) <- dimnames(Y)
+    if (length(lags) > 1L && !is.null(colnames(Y)))
+      colnames(x) <- paste0(colnames(Y), ".lag", lag)
+    x
+  })
+  x <- if (length(blocks) == 1L) blocks[[1L]] else do.call(cbind, blocks)
+  .gls_scale_lags(x, train_rows)
+}
+
+.gls_scale_lags <- function(x, train_rows) {
   scaler <- .gls_lag_scaler(x, train_rows)
   list(X = sweep(sweep(x, 2L, scaler$center), 2L, scaler$scale, "/"),
        center = scaler$center, scale = scaler$scale)
+}
+
+.gls_validate_lags <- function(lags) {
+  if (!is.numeric(lags) || !is.null(dim(lags)) || !length(lags) || any(!is.finite(lags) | lags != floor(lags) |
+        lags < 1 | lags > .Machine$integer.max) || is.unsorted(lags, strictly = TRUE))
+    stop("lags must be strictly increasing positive integers.")
+  as.integer(lags)
 }
 
 .gls_lag_scaler <- function(x, rows) {
