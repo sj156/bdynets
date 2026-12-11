@@ -1,0 +1,114 @@
+---
+title: "Forecasting monthly burglaries in 552 Chicago blocks"
+output:
+  html_document:
+    self_contained: true
+    toc: true
+    toc_depth: 2
+    mathjax: null
+---
+
+```{r setup,include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE)
+show <- function(x, digits = 4) knitr::kable(x, row.names=FALSE, digits=digits,
+  format="html", table.attr='class="table table-condensed"')
+fmt <- function(x) ifelse(is.na(x), "—",
+  ifelse(is.infinite(x), "Inf", ifelse(abs(x) >= 1e5, formatC(x, format="e",digits=2), sprintf("%.4f", x))))
+pick <- function(model, year, metric) annual[annual$model==model & annual$year==year, metric]
+year_score <- function(y) {
+  h <- annual[annual$year == y, ]
+  show(data.frame(Method=method_label(h$model), RMSE=fmt(h$RMSE), MAE=fmt(h$MAE),
+    NLPD=fmt(h$NLPD), 'Block coverage'=sprintf("%.1f%%", 100*h$coverage95),
+    'Forecast total'=ifelse(h$predicted>1e6, formatC(h$predicted, format="e",digits=2), sprintf("%.0f",h$predicted)),
+    'Total error'=ifelse(abs(h$total_bias_pct)>1e5, paste0(formatC(h$total_bias_pct, format="e",digits=2),"%"), sprintf("%+.1f%%",h$total_bias_pct)),
+    check.names=FALSE))
+}
+difference <- pick("adaptive_gls",2015,"RMSE") - pick(reference,2015,"RMSE")
+pw <- paired[paired$model=="adaptive_gls" & paired$year=="2015" & paired$metric=="RMSE" & paired$reference==reference, ]
+```
+
+We trained the models on January 2011 through December 2013, using 2010 for lagged observations. Every forecast is one month ahead. January 2014 through December 2014 forms the validation year, and January 2015 through December 2015 forms the evaluation year. Each year contributes 6,624 block-months. The 2015 outcomes were examined in the earlier pilot, so this run measures performance on an already explored period.
+
+**Adaptive GLS had 2015 RMSE `r fmt(pick("adaptive_gls",2015,"RMSE"))`, compared with `r fmt(pick(reference,2015,"RMSE"))` for `r reference`.** The difference was `r sprintf("%+.4f", difference)`. A paired three-month block resampling gave a range of `r sprintf("%+.4f to %+.4f",pw$low95,pw$high95)`. Adaptive GLS had the smaller monthly RMSE in `r pw$months_won` of 12 months. Against the PNAR model selected among the two history-matched alternatives, the 2015 adaptive GLS RMSE difference was `r sprintf("%+.4f", pick("adaptive_gls",2015,"RMSE") - pick(history_reference,2015,"RMSE"))`.
+
+## Forecast accuracy
+
+Among the standard PNAR competitors, the model selected by minimum 2014 RMSE was **`r reference`** with a validation RMSE of `r fmt(champions$value[champions$family=="standard"])`. The history-matched PNAR sensitivity selected **`r history_reference`** by the same criterion. Both history-matched pooled PNAR models receive the additional trailing local-average regressor used in adaptive GLS. RMSE measures squared-error performance on the count scale. MAE gives equal weight to each absolute count error. NLPD averages the negative log probability assigned to each observed count. Smaller values favor the forecast.
+
+### Evaluation year 2015
+
+```{r test}
+year_score("2015")
+```
+
+The observed total was 5,359. Coverage gives the fraction of block-month counts within the nominal 95% predictive intervals. The total error is the relative difference between the sum of forecast means and the observed total. An individual PNAR fit estimates separate regressions in each block using 36 training months. Some sparse blocks exhibit Poisson separation. For example, block 005 has one positive training month and lacks a finite order-one maximum likelihood estimate. The resulting unpooled forecast magnitudes depend on the numerical stopping rule. The tables retain the forecasts returned by the solver.
+
+### Validation year 2014
+
+```{r valid}
+year_score("2014")
+```
+
+The observed total was 5,385. Vanilla GLS uses independent block-specific intercepts, trends and annual seasonal coefficients. Adaptive GLS partially pools the block intercepts, shares the trend and annual seasonal coefficients across blocks, and adds a common coefficient on each block’s previous 12-month average, transformed as log(1 + average). Both models use the same two-lag graph design and hybrid sampler.
+
+### Paired comparisons
+
+```{r diff}
+h <- paired[paired$year == 2015, ]
+show(data.frame(Model=method_label(h$model), Reference=method_label(h$reference),
+    Loss=h$metric, Difference=fmt(h$difference), '2.5%'=fmt(h$low95), '97.5%'=fmt(h$high95),
+    'Months won'=h$months_won, check.names=FALSE))
+```
+
+The difference is the first method’s loss minus the reference method’s loss. Each resample keeps all 552 blocks in a month together and draws four three-month stretches with circular wrapping. We recomputed RMSE for each of the 10,000 resamples. These ranges describe sensitivity across the twelve available months. The direct comparison between adaptive and vanilla GLS measures the combined effect of intercept pooling, shared calendar coefficients and the additional history regressor.
+
+## Block levels and total forecasts
+
+The annual bias in a block is its mean forecast error over the twelve months. The total MSE is the sum of the mean squared block bias and the mean squared within-block residual. The table gives the square root of each component in units of burglaries per block-month. Squaring the two entries for a method and adding them recovers its total MSE.
+
+```{r levels}
+h <- test[test$model %in% c(draw_models, reference, history_reference), ]
+show(data.frame(Method=method_label(h$model), 'Block-mean error'=fmt(h$block_mean_RMSE),
+  'Within-block error'=fmt(h$within_block_RMSE),
+  'Mean width of block intervals'=fmt(h$interval_width95),
+  'Monthly totals covered'=ifelse(is.na(h$total_covered_months),"\u2014", paste0(h$total_covered_months,"/12")),
+  check.names=FALSE))
+```
+
+For GLS, total intervals use the predictive distribution of the sum across the 552 blocks for each month. The archived PNAR forecasts provide marginal intervals. A dash indicates a total interval was unavailable.
+
+```{r totals,fig.width=8,fig.height=3.8,fig.alt="Monthly totals across all 552 blocks during 2015 and forecasts from adaptive GLS and the validation-selected PNAR model."}
+hist <- monthly[monthly$model=="adaptive_gls" & monthly$year==2015, ]
+comp <- monthly[monthly$model==reference & monthly$year==2015, ]
+matplot(1:12,cbind(hist$observed,hist$predicted,comp$predicted),type="o",
+  xaxt="n", lty=c(1,1,2), pch=c(19,1,2), lwd=2,
+  col=c("#252F39","#007B70","#B4532A"),xlab="",ylab="Burglaries across 552 blocks")
+axis(1,at=1:12,labels=month.abb)
+legend("topleft",bty="n", lwd=2, lty=c(1,1,2), pch=c(19,1,2),cex=.85,
+  col=c("#252F39","#007B70","#B4532A"), legend=c("Observed","Adaptive GLS",reference))
+```
+
+## Monte Carlo diagnostics
+
+```{r mc}
+diag_by_model <- do.call(rbind,lapply(draw_models,function(key) {
+  d <- diagnostics[diagnostics$model==key, ]
+  c <- chain_scores[chain_scores$model==key & chain_scores$year=="2015", ]
+  finite <- is.finite(d$rhat) & is.finite(d$ess) & is.finite(d$ess_tail)
+  if (any(finite)) {
+    r <- d[which.max(ifelse(finite,d$rhat,-Inf)), ]
+    maximum <- sprintf("%.3f (%s)", r$rhat[1], r$what[1])
+    ess <- round(min(d$ess[finite])); tail_ess <- round(min(d$ess_tail[finite]))
+  } else { maximum <- "\u2014"; ess <- NA_real_; tail_ess <- NA_real_ }
+  data.frame(Model=method_label(key), 'Largest R-hat'=maximum, 'Min bulk ESS'=ess,
+    'Min tail ESS'=tail_ess, 'Undefined diagnostics'=sum(!finite),
+    'Chain RMSE range'=sprintf("%.4f\u2013%.4f",min(c$RMSE),max(c$RMSE)),check.names=FALSE)
+}))
+show(diag_by_model)
+```
+
+Each GLS fit used `r computing$chains[1]` chains of `r format(computing$iterations[1], big.mark=",")` iterations, with `r format(computing$warmup[1], big.mark=",")` warmup iterations per chain and thinning every `r computing$thin[1]` iterations. Predictions use `r format(computing$predictive_draws[1],big.mark=",")` draws balanced across chains. The 2015 predictive intensity floor and ceiling were reached `r format(sum(computing$intensity_floor_2015),big.mark=",")` and `r format(sum(computing$intensity_ceiling_2015),big.mark=",")` times across the two fits, respectively. Counts by method and fitting times are in `computation.csv`.
+
+The table summarizes rank-normalized split R-hat, bulk effective sample size and tail effective sample size for the monitored quantities. The RMSE range comes from scoring each chain’s posterior mean predictions separately. Elevated R-hat or low effective sample size limits interpretation of posterior coefficients and scales even when chain-level predictive scores are close.
+
+Full-precision annual and monthly scores, paired contrasts, monitored diagnostics, chain scores and the LaTeX forecast table are in the `tables` directory beside this report.
