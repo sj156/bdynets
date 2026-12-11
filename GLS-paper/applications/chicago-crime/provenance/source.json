@@ -1,0 +1,30 @@
+{
+  "upstream_repository": "https://github.com/cran/PNAR",
+  "upstream_commit": "435ec226a7e45e5c9dd35650e47726ca78e1ae84",
+  "attribution_checked_date": "2026-12-11",
+  "original_source": "https://github.com/nick3703/Chicago-Data",
+  "description": "Monthly burglaries, 552 blocks on the south side of Chicago, 2010-2015; labels identify original columns, not verified geographic names.",
+  "upstream_package_license": "GPL (>= 2)",
+  "files": {
+    "DESCRIPTION": {
+      "url": "https://raw.githubusercontent.com/cran/PNAR/435ec226a7e45e5c9dd35650e47726ca78e1ae84/DESCRIPTION",
+      "sha256": "333f33542e2c538e66d3266aba5c4dd47ec05f3d02163e237f7fb3bb60d4c0d6"
+    },
+    "man/crime.Rd": {
+      "url": "https://raw.githubusercontent.com/cran/PNAR/435ec226a7e45e5c9dd35650e47726ca78e1ae84/man/crime.Rd",
+      "sha256": "fd2cdae4da64fbd4b2512a3b9a283bf2f969dbc11f19feb6b5c46be6e9470eb9"
+    },
+    "man/crime_W.Rd": {
+      "url": "https://raw.githubusercontent.com/cran/PNAR/435ec226a7e45e5c9dd35650e47726ca78e1ae84/man/crime_W.Rd",
+      "sha256": "4987c340447276c6f526f48d659181d3bde1c10b038fd7ddb51640d33db7c1cb"
+    },
+    "data/crime.rda": {
+      "url": "https://raw.githubusercontent.com/cran/PNAR/435ec226a7e45e5c9dd35650e47726ca78e1ae84/data/crime.rda",
+      "sha256": "48a7d4915b14de78d3b58b296b612a428ea00c61e5668fe64f5c2f44b2e784df"
+    },
+    "data/crime_W.rda": {
+      "url": "https://raw.githubusercontent.com/cran/PNAR/435ec226a7e45e5c9dd35650e47726ca78e1ae84/data/crime_W.rda",
+      "sha256": "eb7bfe48a63f0d8f451392e7b5e10cf828b46b88af2df61ea79f832150b36d7a"
+    }
+  }
+}

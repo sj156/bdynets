@@ -39,6 +39,7 @@ The [GLSS reproduction guide](GLS-paper/README.md) walks through the paper envir
 | [Study 3 · Upstream surges](GLS-paper/study3-README.md) | Paired upstream and downstream surge conditions |
 | [Study 4 · Sign reversal](GLS-paper/study4-README.md) | Recovery after a lag coefficient changes sign |
 | [Chicago Divvy](GLS-paper/applications/divvy/workstation/README.md) | Annual smoothing on 24 OD routes and summer forecasts at one-step and 24-hour horizons |
+| [Chicago burglary](GLS-paper/applications/chicago-crime/README.md) | Full 552-block monthly counts, fixed pilot subsets, exploratory comparisons and EDA |
 | [One-day traffic walkthroughs](GLS-paper/README.md#cases-for-collaborator-review) | Bundled Chicago bike departures and California freeway counts |
 
 ## graphMODE
