@@ -1,0 +1,21 @@
+{
+  "regions": 12,
+  "test_months": 12,
+  "test_cells": 144,
+  "training_months": 36,
+  "validation_months": 12,
+  "test_year": 2015,
+  "exploratory": true,
+  "neural_seeds": 5,
+  "neural_metrics": "Mean and SD of per-seed scores; no seed selected using test outcomes",
+  "point_metrics": "Common cells and rolling one-step. GLS, PNAR and sa-PGSS use predictive means; neural methods output count point forecasts trained with MAE",
+  "probabilistic_metrics": "Native GLS/GLSS Poisson mixtures, log-linear PNAR Poisson, sa-PGSS NB mixtures; neural point forecasts have no native NLPD or intervals",
+  "test_zero_fraction": 0.7292,
+  "test_mean_count": 0.3472,
+  "diagnostic_zero_forecast_MAE": 0.3472,
+  "diagnostic_zero_forecast_RMSE": 0.7071,
+  "GLS_chi_rhat": 1.0422,
+  "GLS_chi_bulk_ESS": 99.6205,
+  "GLS_chi_tail_ESS": 68.263,
+  "GLS_diagnostic_status": "Not all parameters converged; predictive ranking is exploratory"
+}

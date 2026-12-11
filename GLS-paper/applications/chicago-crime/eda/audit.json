@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "count_cells": 864,
+  "training_total": 317,
+  "test_total": 50,
+  "lag_terms_checked": 126,
+  "spatial_pairs_checked": 66,
+  "Moran_months_checked": 36,
+  "max_lag_correlation_error": 6.661338147750939e-16,
+  "max_spatial_correlation_error": 5.551115123125783e-16,
+  "max_Moran_error": 6.661338147750939e-16,
+  "source_md5_verified": {
+    "D:/research/work/BDCN/divvy simulation/github-sign-reversal/GLS-paper/applications/chicago-crime/data/full/crime.rda": "5a9d4314362f69693c98e6ff62c1a533",
+    "D:/research/work/BDCN/divvy simulation/github-sign-reversal/GLS-paper/applications/chicago-crime/data/full/crime_W.rda": "90a16c5368e6c282082c6464e2cc3879"
+  },
+  "report_embedded_figures": 5,
+  "missing_negative_noninteger_counts": 0
+}

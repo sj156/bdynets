@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "common_test_cells": 144,
+  "score_rows": 8,
+  "neural_runs": 10,
+  "neural_training_future_invariant": true,
+  "PNAR_selected_on_validation_only": true,
+  "all_point_metrics_independently_recomputed": true
+}

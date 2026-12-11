@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "grid_points": 10,
+  "posterior_draws": 32000,
+  "all_grid_points_visited": true,
+  "predictive_tail_issue_recorded": true
+}
