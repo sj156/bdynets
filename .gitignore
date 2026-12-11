@@ -11,3 +11,5 @@ graphMoDE_*.tar.gz
 /_book/
 /_main_files/
 /_bookdown_files/
+/results/chicago-crime/
+/bdynets/tests/testthat/Rplots.pdf
