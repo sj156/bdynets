@@ -138,7 +138,7 @@ test_that("a static checkpoint retains the legacy control hash", {
                      parallel_chains=FALSE)
   fit <- gls_static_forecast(Y,X,Q,pairs,1:4,5:6,cfg,checkpoint_dir=root)
   cfg$hybrid_sampler <- cfg$discount_update <- cfg$local_prior_refresh <- cfg$global_scale_interweave <-
-    cfg$global_scale_transport <- NULL
+    cfg$global_scale_transport <- cfg$factor_shift <- cfg$local_scale_transport <- NULL
   prior_inputs <- list(engine="static-finite-shape-elliptical-slice-v1",Y=Y,X=X,
                        Q=Q,pairs=pairs,train=1:4,test=5:6,control=cfg)
   expect_identical(readRDS(file.path(root,"run.rds"))$settings$data_control,

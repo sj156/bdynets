@@ -119,6 +119,10 @@ update_general_targets_with_reference <- function(ystar, X, Q, Y, beta, omega,
                     H = H, offset = offset))
 }
 
+# Private baseline adapters may supply a training-only start and additional
+# chain state. Keep checkpoint handling in the engine for all adapters.
+.gls_general_start <- function(Y, X, pairs, L, cfg) NULL
+
 fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG,
     draw_store = NULL, affinity_features = NULL) {
     pairs <- .gls_general_design_pairs(pairs)
@@ -191,6 +195,13 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
     tau_initial <- if (estimate_tau) max(tau_initial, cfg$initial_tau) else fixed_tau
     discount <- if (cfg$factor_evolution == "discount") cfg$discount_grid[
         which.min(abs(cfg$discount_grid - weighted.mean(cfg$discount_grid, cfg$discount_prior)))] else NA_real_
+    extension <- NULL
+    init <- .gls_general_start(Y, X, pairs, L, cfg)
+    if (!is.null(init)) {
+        alpha <- init$alpha; gamma <- init$gamma
+        B <- init$B; L <- init$L; extension <- init$state
+        rm(init)
+    }
     H <- build_network_array(X, pairs, L, r, k)
     offset <- baseline_general(alpha, gamma, Q) + static_network(X, pairs, B, k = k)
     initial_ref <- reference_path(Y, H, offset, discount, cfg, keep_mean = TRUE)
@@ -245,6 +256,7 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
     interweave_steps <- cfg$interweave_steps
     interweave_log_sd <- log(cfg$interweave_initial_sd)
     interweave_accepted <- 0L
+    shift_accepted <- 0L
     interweave_log_jump <- 0
     last_iteration <- 0L
     elapsed_before <- 0
@@ -253,6 +265,8 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
     local_refresh_edges <- local_refresh_blocks <- 0L
     if (checkpointing) {
         state_names <- .gls_general_state_names(estimate_tau, learn_affinity)
+        if (!is.null(extension)) state_names <- c(state_names, "extension")
+        if (cfg$factor_shift) state_names <- c(state_names, "shift_accepted")
         if (hybrid) state_names <- c(state_names, "hybrid_accepted")
         if (hybrid || cfg$local_prior_refresh) state_names <- c(state_names, "local_refresh_edges", "local_refresh_blocks")
         if (interweave_tau) state_names <- c(state_names, "global_scale_accepted", "global_scale_log_jump")
@@ -315,6 +329,13 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
                 interweave_log_jump <- interweave_log_jump + iw$jump
             }
             interweave_accepted <- interweave_accepted + iter_interweave_accepted
+        }
+        if (cfg$factor_shift) {
+            shift <- .gls_shift_factor(Y, H, offset, B, L, beta, prior_var, discount, ref, cfg)
+            if (!is.null(shift)) {
+                B <- shift$B; beta <- shift$beta; offset <- shift$offset; ref <- shift$ref
+                shift_accepted <- shift_accepted + 1L
+            }
         }
         if (transport_tau && (iter - 1L) %% transport_stride == 0L) {
             # PG weights still condition this block; the local prior refresh
@@ -384,6 +405,9 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
             step <- .gls_hybrid(Y, RNB, X, pairs, ids, B, L, H, offset, beta,
                 discount, ref, v, u, affinity_sq, tau_prior_scale, cfg,
                 affinity_features, if (learn_affinity) chi else NULL)
+            if (cfg$local_scale_transport)
+                step <- .gls_local_transport(step, Y, RNB, X, pairs, ids, beta, discount,
+                    tau_prior_scale, cfg, affinity_features)
             B <- step$B; L <- step$L; H <- step$H; offset <- step$offset
             ref <- step$ref; v <- step$v; u <- step$u; affinity_sq <- step$affinity_sq
             if (learn_affinity) chi <- step$chi
@@ -489,6 +513,7 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
         interweave_mean_abs_log_jump = if (interweave_steps > 0L)
             interweave_log_jump/(as.double(interweave_steps) * cfg$n_iter) else NA_real_,
         elapsed = elapsed_before + as.numeric(difftime(Sys.time(), start, units = "secs")))
+    if (cfg$factor_shift) metadata$factor_shift_acceptance <- shift_accepted / cfg$n_iter
     if (hybrid) {
         if (estimate_tau) metadata$hybrid_tau_acceptance <- hybrid_accepted[["tau"]] / cfg$n_iter
         if (learn_affinity) metadata$hybrid_chi_acceptance <- hybrid_accepted[["chi"]] / cfg$n_iter
