@@ -1,0 +1,177 @@
+---
+title: "EIA-930 electricity interchange"
+output:
+  html_document:
+    self_contained: true
+    md_extensions: "-tex_math_dollars"
+    toc: true
+    toc_depth: 3
+    number_sections: true
+    mathjax: null
+params:
+  export: false
+---
+
+<style>
+body{font-size:16px;line-height:1.72;color:#25364a}.main-container{max-width:1040px}
+h1,h2,h3{color:#17324d}pre{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+table{font-size:14px;display:block;overflow-x:auto}th,td{padding:7px 10px!important}
+img{max-width:100%;height:auto;display:block;margin:0 auto}
+</style>
+
+```{r presentation, include=FALSE}
+figure_dir <- tempfile("network-report-")
+dir.create(figure_dir)
+knitr::opts_chunk$set(fig.path = file.path(figure_dir, "figure-"), dev = "png",
+                     fig.width = 10, fig.height = 6.9, fig.retina = 1, dpi = 170,
+                     out.width = "100%", message = FALSE, cache = FALSE)
+```
+
+## Set up
+
+From the repository root, install `bdynets` with `R CMD INSTALL bdynets`.
+Restore the local inputs from the [example-data bundle](../DATA-SOURCES.md#restore-the-example-data) before running the report.
+Run the R blocks from `examples/electricity`. The [source manifest](data/source-manifest.csv)
+identifies the local inputs and their sources. `figures.R` contains the
+drawing functions used below.
+
+```{r setup}
+library(bdynets)
+source("figures.R", local = TRUE)
+manifest <- read.csv("data/source-manifest.csv")
+export_figures <- exists("params", inherits = FALSE) && isTRUE(params$export)
+```
+
+With R Markdown, knitr and Pandoc installed, `Rscript run.R` rebuilds this
+HTML report. Use `Rscript run.R --export` to also write the PNGs to `maps/`.
+
+## Read the balancing areas and hourly reports
+
+The [EIA interchange files](https://www.eia.gov/electricity/930-content/about.html)
+report hourly net electricity transfers between adjoining balancing areas.
+The included observations have nine pairs and 24 UTC hour-ending timestamps
+labelled 15 July 2025. The node file gives the seven area codes and their
+supplied schematic `x` and `y` positions.
+
+A pair's reference direction follows its edge ID, such as IESO to NYIS in
+`IESO>NYIS`. `origin_report_mw` and `destination_report_mw` retain the two
+reports in their own directions. Their sum is `report_residual_mw` when both
+reports exist. The supplied `interchange_mw` uses the origin report when
+present and the negated destination report otherwise. Positive values follow
+the reference direction and negative values reverse it.
+
+```{r electricity-input}
+power_nodes <- read.csv("data/electricity/nodes.csv", colClasses = c(node_id = "character"))
+power_data <- read.csv("data/electricity/observations.csv",
+  colClasses = c(time = "character", origin = "character", destination = "character"))
+knitr::kable(power_nodes, caption = "Balancing-area nodes as supplied")
+knitr::kable(head(power_data[c("time", "edge_id", "origin_report_mw",
+                              "destination_report_mw", "interchange_mw", "reporting_side")], 5),
+             caption = "Hourly source fields and the selected signed measurement")
+```
+
+## Identify the network links
+
+Give each balancing area its own `node_id` and keep one edge per reported
+pair. `from` and `to` define each pair's reference direction.
+
+```{r electricity-edges}
+power_edges <- unique(power_data[c("edge_id", "origin", "destination")])
+names(power_edges) <- c("edge_id", "from", "to")
+supplied_layout <- all(c("x", "y") %in% names(power_nodes))
+```
+
+## Make the hourly panel
+
+Parse the timestamps in UTC and place `interchange_mw` in the corresponding
+time and edge cell. The panel describes one physical connection per pair.
+Select the 06:00 and 18:00 hour endings by matching their source timestamps.
+
+```{r electricity-panel-code}
+sample_panel <- function(case, nodes, edges, observations, periods, times, field,
+                         measure, unit, aggregation, directed = TRUE, crs = "EPSG:4326") {
+  at <- cbind(match(observations$time, periods), match(observations$edge_id, edges$edge_id))
+  values <- matrix(NA_real_, nrow = length(periods), ncol = nrow(edges),
+                   dimnames = list(periods, edges$edge_id))
+  values[at] <- observations[[field]]
+
+  sources <- list(sources = manifest[startsWith(manifest$file, paste0(case, "/")), ])
+  network <- network_data(nodes, edges, directed = directed, crs = crs, provenance = sources)
+  network_panel(values, times, edges$edge_id, network, unit_type = "edge",
+                measure = measure, unit = unit, aggregation = aggregation, provenance = sources)
+}
+```
+
+```{r electricity-convert}
+power_periods <- sort(unique(power_data$time))
+power_times <- as.POSIXct(power_periods, format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
+power_panel <- sample_panel("electricity", power_nodes, power_edges, power_data, power_periods, power_times,
+  "interchange_mw", measure = "Net interchange", unit = "MW",
+  aggregation = "Hourly source-oriented net interchange", directed = FALSE, crs = NULL)
+power_hours <- c("06:00", "18:00")
+power_indices <- match(paste0("2025-07-15T", power_hours, ":00Z"), power_periods)
+power_values <- t(power_panel$values[power_indices, , drop = FALSE])
+colnames(power_values) <- paste0(power_hours, " UTC (MW)")
+knitr::kable(power_values, caption = "Panel values at the plotted hours")
+```
+
+## Prepare positions for all hours
+
+The package's `network_layout()` uses the supplied `x` and `y` when
+present. It can also start from a node table that contains only `node_id`.
+In that case it calculates schematic positions from the links, using
+Kamada–Kawai with igraph when available for this network and a circular
+layout otherwise. The positions below are shared by all hours.
+
+```{r electricity-layout}
+power_panel <- bdynets::network_layout(power_panel)
+knitr::kable(power_panel$network$nodes[c("node_id", "x", "y")],
+             caption = "Positions shared by all 24 hours")
+```
+
+## Compare two UTC hours
+
+`draw_interchange_frame()` passes the panel and the chosen row number to
+the package plot method with `color_center = 0`. Both diagrams use a symmetric
+scale set by the largest absolute measurement across all 24 rows. Negative
+values are blue, zero is neutral, and positive values are red. Read the
+pair's reference direction in the table above. The `x` and `y` values
+position the nodes on a schematic. They have no geographic CRS in
+`network_data()`, so the diagram uses the panel plot method and has no
+geographic background.
+
+```{r electricity-figures}
+power_args <- function(i) {
+  list(panel = power_panel, index = power_indices[i],
+       heading = paste("Electricity interchange at", power_hours[i], "UTC"),
+       subtitle = "15 July 2025  |  Nine pairs  |  Schematic layout  |  Shared scale centred on zero",
+       source = "Source: U.S. EIA Form 930  |  Schematic positions.",
+       label_positions = if (supplied_layout)
+         c(IESO = 3L, NYIS = 3L, ISNE = 4L, DUK = 1L, TVA = 1L))
+}
+for (i in seq_along(power_hours)) do.call(draw_interchange_frame, power_args(i))
+```
+
+## Follow one connection across the day
+
+Take the `IESO>NYIS` column for all hour endings in the panel. The markers
+highlight the same hours selected for the schematic figures. This chart
+uses the selected UTC hours and signed MW values returned by the package's `network_trend()`.
+
+```{r electricity-series}
+series_args <- list(panel = power_panel, edge_id = "IESO>NYIS",
+  comparison_hours = as.integer(format(power_panel$time[power_indices], "%H", tz = "UTC")))
+do.call(draw_interchange_series, series_args)
+```
+
+```{r electricity-export}
+if (export_figures) {
+  dir.create("maps", showWarnings = FALSE)
+  for (i in seq_along(power_hours)) {
+    filename <- sprintf("maps/eia930-%s-utc.png", gsub(":", "", power_hours[i]))
+    do.call(write_figure, c(list(filename, draw_interchange_frame), power_args(i)))
+  }
+  invisible(do.call(write_figure, c(list("maps/eia930-ontario-new-york.png", draw_interchange_series),
+                                   series_args)))
+}
+```

@@ -1,34 +1,42 @@
-# Traffic map examples
+# Network data examples
 
-Each case includes its source sample in `data/raw/` and any reference files in
-its own `data/` directory. After [installing `bdynets`](../bdynets/README.md#installation),
-run each example from its case directory. The HTML reports explain preparation
-and include the selected map figures, statistics and trends. Run the visible R
-blocks from the directory they specify, or edit the `.Rmd` report source.
+The HTML reports show how each example prepares its source data and draws
+maps or network figures. To reproduce one, [install `bdynets`](../bdynets/README.md#installation),
+follow the case’s README and run the commands from its directory. Restore
+the inputs for Beijing, Seoul, Hong Kong, NYC Yellow Taxi, aviation, electricity
+and jobs from the [example-data bundle](DATA-SOURCES.md#restore-the-example-data).
 
-| Case | Report | Source and commands | Static maps | Prepared period |
+## Road traffic and trips
+
+| Case | Report | Source and commands | Figures | Prepared period |
 |---|---|---|---|---|
-| Beijing Flow | [HTML](beijing/beijing-traffic-report.html) · [R Markdown](beijing/beijing-traffic-report.Rmd) | [README](beijing/README.md) · [Data](beijing/data/) · [Prepare](beijing/prepare.R) · [Render](beijing/run.R) | [Beijing](beijing/maps/beijing-flow.png) | 288 five-minute road entry-rate frames |
+| Beijing Flow | [HTML](beijing/beijing-traffic-report.html) · [R Markdown](beijing/beijing-traffic-report.Rmd) | [README](beijing/README.md) · [Data guide](beijing/data/README.md) · [Prepare](beijing/prepare.R) · [Render](beijing/run.R) | [08:00 map](beijing/maps/beijing-flow.png) | 36 five-minute road entry-rate frames across three windows |
+| Seoul Flow | [HTML](seoul-flow/seoul-flow-report.html) · [R Markdown](seoul-flow/seoul-flow-report.Rmd) | [README](seoul-flow/README.md) · [Data guide](seoul-flow/data/README.md) · [Prepare](seoul-flow/prepare.R) · [Render](seoul-flow/run.R) | [08:00](seoul-flow/maps/seoul-flow-0800.png) · [14:00](seoul-flow/maps/seoul-flow-1400.png) · [18:00](seoul-flow/maps/seoul-flow-1800.png) · [Hangang Bridge](seoul-flow/maps/seoul-hangang-flow.png) | 24 hourly counts per directional link on 16 September 2026 |
+| Hong Kong Speed | [HTML](hong-kong-speed/hong-kong-speed-report.html) · [R Markdown](hong-kong-speed/hong-kong-speed-report.Rmd) | [README](hong-kong-speed/README.md) · [Data guide](hong-kong-speed/data/README.md) · [Prepare](hong-kong-speed/prepare.R) · [Render](hong-kong-speed/run.R) | [Monday](hong-kong-speed/maps/hong-kong-speed-monday.png) · [Sunday](hong-kong-speed/maps/hong-kong-speed-sunday.png) · [Corridor curves](hong-kong-speed/maps/hong-kong-corridor-speed.png) | 48 hourly speed frames for 16 and 22 November 2026 |
+| NYC Yellow Taxi OD | [HTML](nyc-taxi-od/nyc-taxi-od-report.html) · [R Markdown](nyc-taxi-od/nyc-taxi-od-report.Rmd) | [README](nyc-taxi-od/README.md) · [Data guide](nyc-taxi-od/data/README.md) · [Prepare](nyc-taxi-od/prepare.R) · [Render](nyc-taxi-od/run.R) | [Morning](nyc-taxi-od/maps/nyc-od-morning.png) · [Evening](nyc-taxi-od/maps/nyc-od-evening.png) · [Direction chart](nyc-taxi-od/maps/nyc-od-directions.png) | 07:00–10:00 and 16:00–19:00 on 14 January 2026 |
 | PeMS Flow | [HTML](pems-flow/pems-flow-report.html) · [R Markdown](pems-flow/pems-flow-report.Rmd) | [README](pems-flow/README.md) · [Data](pems-flow/data/README.md) · [Prepare](pems-flow/prepare.R) · [Render](pems-flow/run.R) | [Los Angeles](pems-flow/maps/pems-flow-los-angeles.png) · [Bay Area](pems-flow/maps/pems-flow-bay-area.png) | 24 hourly flow frames with CHP incident starts |
 | PeMS Speed | [HTML](pems-speed/pems-speed-report.html) · [R Markdown](pems-speed/pems-speed-report.Rmd) | [README](pems-speed/README.md) · [Data](pems-speed/data/README.md) · [Prepare](pems-speed/prepare.R) · [Render](pems-speed/run.R) | [Los Angeles](pems-speed/maps/pems-speed-los-angeles.png) · [Bay Area](pems-speed/maps/pems-speed-bay-area.png) | 24 hourly speed frames in mph with CHP incident starts |
 | City-traffic-M Flow | [HTML](metropolis/metropolis-traffic-report.html) · [R Markdown](metropolis/metropolis-traffic-report.Rmd) | [README](metropolis/README.md) · [Data](metropolis/data/) · [Prepare](metropolis/prepare.R) · [Render](metropolis/run.R) | [Yekaterinburg](metropolis/maps/metropolis-flow.png) | 96 quarter-hour road volume frames |
 | DivvyBike OD | [HTML](DivvyBike/divvy-od-report.html) · [R Markdown](DivvyBike/divvy-od-report.Rmd) | [README](DivvyBike/README.md) · [Data](DivvyBike/data/) · [Prepare](DivvyBike/prepare.R) · [Render](DivvyBike/run.R) | [Chicago, 00:00–03:00](DivvyBike/maps/divvy-od.png) | 8 three-hour windows of directed departures between station groups |
 
-The `plot_time` parameter in each `.Rmd` sets the default map time. Pass an
-exact frame start as the clock argument to draw another time. Each report
-draws one map per displayed area with padding suited to the study extent.
-With `Rscript run.R --export`, the report saves the complete series in
-`output/prepared-data/` and copies its map PNGs to `output/maps/`. The
-package’s drawing functions can use the exported series directly.
+The `plot_time` parameter and the clock argument to `run.R` choose the worked
+frame. See each README for its effect on the figures. With `Rscript run.R --export`,
+these reports save the prepared series in `output/prepared-data/` and copy
+their figure PNGs to `output/maps/`.
 
-## Source files and caches
+## Aviation, electricity and jobs
 
-- Beijing reads the supplied [one-day gzip](beijing/data/raw/output_LinkTDMOE.csv.gz) and [road geometry HTML](beijing/data/raw/saturation_dynamic_leaflet_osm_osmgeom.html). The [supplied-file manifest](beijing/data/raw/source-manifest.csv) describes those inputs. The [street cache](beijing/data/basemap-cache/) supplies optional map context.
-- PeMS Flow and PeMS Speed each include the station records, incident records, road references and offline caches used by that case. The [Flow file guide](pems-flow/data/README.md) and [Speed file guide](pems-speed/data/README.md) list the files and their purpose.
-- City-traffic-M Flow uses the [static](metropolis/data/raw/city-traffic-M-raw-static-features.parquet) and [volume](metropolis/data/raw/city-traffic-M-raw-volume.parquet) Parquets and the fixed [road IDs](metropolis/data/selected-roads.csv), the [supplied-file manifest](metropolis/data/raw/source-manifest.csv) and the [street cache](metropolis/data/basemap-cache/). The [Parquet reader](metropolis/read_parquet.py) feeds the Flow preparation.
-- DivvyBike includes the [supplied one-day trip CSV](DivvyBike/data/raw/202601-divvy-tripdata.csv), [source manifest](DivvyBike/data/raw/source-manifest.csv) and Chicago [street cache](DivvyBike/data/basemap-cache/).
+| Case | Report | Source and commands | Figures | Period |
+|---|---|---|---|---|
+| BTS T-100 domestic flights | [HTML](aviation/network-research-report-aviation.html) · [R Markdown](aviation/network-research-report-aviation.Rmd) | [README](aviation/README.md) · [Data guide](aviation/data/README.md) · [Render](aviation/run.R) | [JFK departures](aviation/maps/bts-t100-jfk.png) | July 2025 |
+| EIA-930 electricity interchange | [HTML](electricity/network-research-report-electricity.html) · [R Markdown](electricity/network-research-report-electricity.Rmd) | [README](electricity/README.md) · [Data guide](electricity/data/README.md) · [Render](electricity/run.R) | [06:00 UTC](electricity/maps/eia930-0600-utc.png) · [18:00 UTC](electricity/maps/eia930-1800-utc.png) · [24-hour series](electricity/maps/eia930-ontario-new-york.png) | 24 hour endings on 15 July 2025 (UTC) |
+| Census job-to-job flows | [HTML](jobs/network-research-report-jobs.html) · [R Markdown](jobs/network-research-report-jobs.Rmd) | [README](jobs/README.md) · [Data guide](jobs/data/README.md) · [Render](jobs/run.R) | [California outbound moves](jobs/maps/j2jod-california.png) | 2024 Q3 |
 
-The examples generate a `*-frames.rds` file ready to pass to the package’s map function. For your own data, choose the source conversion and supply the corresponding prepared object. See the [prepared drawing formats](../bdynets/inst/INPUT-FORMAT.md) for the three drawing inputs.
+These reports build edge panels from node and observation tables. Run
+`Rscript run.R --export` to refresh their PNGs in `maps/`.
+The [input guide](INPUT-FORMAT.md) links the plotting examples to their package
+interfaces. The [source index](DATA-SOURCES.md) lists source manifests and
+case coverage.
 
 The repository also keeps its earlier figures and scripts in
 [traffic-reference](traffic-reference/). Reproducing those archived scripts

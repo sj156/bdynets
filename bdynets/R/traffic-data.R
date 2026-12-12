@@ -141,19 +141,53 @@ flow_scale <- function(values) {
   paste("Traffic", .tm_road_kind(x), "map")
 }
 
-.tm_road_display <- function(x) {
-  if (identical(x$input_type, "speed")) {
-    .tm_observation_values(x$values, "Speed")
-    .tm_assert(x$unit %in% c("mph", "km/h"), "Speed unit must be mph or km/h.")
-    breaks <- c(35, 40, 45, 50, 55, 60)
-    if (x$unit == "km/h") breaks <- breaks * 1.609344
+.tm_speed_scale <- function(values, breaks = NULL) {
+  .tm_observation_values(values, "Speed")
+  observed <- values[!is.na(values)]
+  palette <- rev(.tm_palette)
+  automatic <- is.null(breaks)
+
+  if (automatic) {
+    if (!length(observed)) {
+      return(list(kind = "missing", method = "automatic", breaks = numeric(),
+        labels = character(), palette = character(), maximum = NA_real_))
+    }
+    distinct <- sort(unique(observed))
+    if (length(distinct) <= length(palette)) {
+      breaks <- distinct[-1L]
+    } else {
+      probabilities <- seq_len(length(palette) - 1L) / length(palette)
+      quantiles <- stats::quantile(observed, probabilities, names = FALSE, type = 1L)
+      # Keep the lowest observed speed in the first class, even with tied quantiles.
+      breaks <- unique(pmax(quantiles, distinct[2L]))
+    }
+  } else {
+    .tm_assert(is.numeric(breaks) && is.null(dim(breaks)) &&
+      length(breaks) >= 1L && length(breaks) < length(palette) &&
+      all(is.finite(breaks) & breaks > 0) && all(diff(breaks) > 0),
+      "speed_breaks must contain one to six finite, positive, strictly increasing values.")
+    breaks <- unname(breaks)
+  }
+
+  if (length(breaks)) {
     limits <- format(breaks, trim = TRUE, scientific = FALSE)
     labels <- c(paste("<", limits[1L]),
       paste(utils::head(limits, -1L), "to <", limits[-1L]),
       paste(">=", utils::tail(limits, 1L)))
-    x$scale <- list(kind = "classes", breaks = breaks, labels = labels,
-      right = FALSE, palette = rev(.tm_palette),
-      maximum = if (all(is.na(x$values))) NA_real_ else max(x$values, na.rm = TRUE))
+    palette <- palette[round(seq(1L, length(palette), length.out = length(breaks) + 1L))]
+  } else {
+    labels <- format(observed[1L], trim = TRUE, scientific = FALSE)
+    palette <- palette[ceiling(length(palette) / 2)]
+  }
+  list(kind = "classes", method = if (automatic) "automatic" else "fixed",
+    breaks = breaks, labels = labels, right = FALSE, palette = palette,
+    maximum = if (length(observed)) max(observed) else NA_real_)
+}
+
+.tm_road_display <- function(x, speed_breaks = NULL) {
+  if (identical(x$input_type, "speed")) {
+    .tm_assert(x$unit %in% c("mph", "km/h"), "Speed unit must be mph or km/h.")
+    x$scale <- .tm_speed_scale(x$values, speed_breaks)
   } else if (is.null(x$measurement)) {
     x$scale <- flow_scale(x$values)
   }

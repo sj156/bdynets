@@ -1,5 +1,8 @@
+.bm_openfreemap_provider <- "OpenStreetMap via OpenFreeMap/OpenMapTiles"
+
 .bm_bounds <- function(x, region=NULL) {
   if (inherits(x, "trafficmap_data")) return(traffic_road_extents(x, region))
+  if (inherits(x, "bdynets_od_pairs") && !is.null(x$all_nodes)) x <- x$all_nodes
   if (inherits(x,"od_aggregation")) x <- x$nodes
   if (is.list(x) && !is.data.frame(x) && !is.null(x$nodes)) x <- x$nodes
   if (is.data.frame(x)) {
@@ -11,6 +14,89 @@
   .tm_assert(is.matrix(x) && is.numeric(x) && ncol(x)==2L,
     "Supply coordinates, a traffic object, an OD object or explicit bounds")
   list(.tm_extent_coordinates(x))
+}
+
+# Match the preparation tool's tile zoom and compare equivalent wrapped extents.
+.bm_openfreemap_zoom <- function(bounds) {
+  mercator <- function(lat) asinh(tan(lat * pi / 180)) / (2 * pi)
+  span <- max(diff(bounds[1:2]) / 360, diff(mercator(bounds[3:4])))
+  max(0L, min(14L, floor(log2(6 / span))))
+}
+
+.bm_openfreemap_covers <- function(outer, inner) {
+  shifts <- 360 * (round((outer[1L] - inner[1L]) / 360) + (-1:1))
+  slack <- 1e-10
+  outer[3L] <= inner[3L] + slack && outer[4L] >= inner[4L] - slack &&
+    any(outer[1L] <= inner[1L] + shifts + slack & outer[2L] >= inner[2L] + shifts - slack)
+}
+
+.bm_openfreemap_record <- function(path) {
+  tryCatch({
+    base <- suppressWarnings(jsonlite::read_json(path, simplifyVector = FALSE))
+    bounds <- unlist(base$provenance$bounds, use.names = FALSE)
+    zoom <- base$provenance$zoom
+    if (!identical(base$provenance$provider, .bm_openfreemap_provider) ||
+        !is.numeric(zoom) || length(zoom) != 1L || !is.finite(zoom) ||
+        zoom != floor(zoom) || zoom < 0 || zoom > 14) return(NULL)
+    .tm_validate_extent(bounds)
+    list(base = base, bounds = bounds, zoom = zoom,
+      area = diff(bounds[1:2]) * diff(bounds[3:4]))
+  }, error = function(e) NULL)
+}
+
+.bm_read_openfreemap <- function(boxes, cache_dir) {
+  files <- list.files(cache_dir, pattern = "[.]geojson([.]gz)?$", ignore.case = TRUE, full.names = TRUE)
+  records <- Filter(Negate(is.null), lapply(files, .bm_openfreemap_record))
+  priority <- order(vapply(records, function(record) record$zoom, numeric(1)),
+    vapply(records, function(record) record$area, numeric(1)))
+  lapply(boxes, function(bounds) {
+    zoom <- .bm_openfreemap_zoom(bounds)
+    for (record in records[priority]) {
+      if (record$zoom >= zoom && .bm_openfreemap_covers(record$bounds, bounds)) {
+        base <- tryCatch(.tm_basemap(record$base), error = function(e) NULL)
+        if (!is.null(base)) return(base)
+      }
+    }
+    NULL
+  })
+}
+
+.bm_merge_openfreemap <- function(parts) {
+  parts <- unique(parts)
+  if (length(parts) == 1L) return(parts[[1L]])
+  features <- unique(unlist(lapply(parts, function(base) base$features), recursive = FALSE))
+  layer <- function(feature) {
+    context <- feature$properties$context
+    if (!is.character(context) || length(context) != 1L) context <- "transportation"
+    match(context, c("water", "waterway", "transportation", "place"), nomatch = 3L)
+  }
+  rank <- function(feature) {
+    rank <- feature$properties$label_rank
+    if (is.numeric(rank) && length(rank) == 1L && is.finite(rank)) rank else 0
+  }
+  order_at <- order(vapply(features, layer, integer(1)), vapply(features, rank, numeric(1)))
+  provenance <- lapply(parts, function(base) base$provenance)
+  providers <- unique(vapply(provenance, function(source) source$provider, ""))
+  attribution <- unique(vapply(parts, function(base) base$attribution, ""))
+  list(type = "FeatureCollection", features = as.list(features[order_at]),
+    attribution = paste(attribution, collapse = " | "),
+    provenance = list(provider = paste(providers, collapse = " | "), requests = provenance))
+}
+
+.bm_prepare_openfreemap <- function(boxes, cache_dir, refresh, timeout, python) {
+  .tm_assert(is.character(python) && length(python) == 1L && !is.na(python) && nzchar(python),
+    "OpenFreeMap preparation needs Python 3 and mapbox-vector-tile. See the input guide.")
+  script <- system.file("scripts", "acquire-osm.py", package = "bdynets", mustWork = TRUE)
+  extents <- tempfile("basemap-extents-", fileext = ".json")
+  pointer <- tempfile("basemap-path-")
+  on.exit(unlink(c(extents, pointer)), add = TRUE)
+  jsonlite::write_json(boxes, extents, digits = NA)
+  args <- c(shQuote(c(script, extents, cache_dir)), "--path-file", shQuote(pointer),
+    if (refresh) "--refresh")
+  output <- suppressWarnings(system2(python, args, stdout = TRUE, stderr = TRUE, timeout = timeout))
+  .tm_assert(is.null(attr(output, "status")) && file.exists(pointer),
+    paste(c("OpenFreeMap background preparation failed.", output), collapse = "\n"))
+  .tm_basemap(readLines(pointer, n = 1L, warn = FALSE))
 }
 
 # Translate a continuous display extent to ordinary Overpass query boxes.
@@ -213,7 +299,7 @@
     if(!is.null(cached))return(cached$basemap)
   }
   if(offline)stop(errorCondition(
-    "No matching basemap cache; initial acquisition needs a network connection",
+    "No matching basemap cache. Prepare the OpenStreetMap background first with traffic_basemap().",
     class="bdynets_basemap_cache_miss"))
   failures<-character();answer<-NULL
   for(endpoint in endpoints) {
@@ -264,76 +350,100 @@
     provenance=list(provider="OpenStreetMap via Overpass",requests=lapply(parts,function(p)p$provenance))))
 }
 
-#' Acquire an OpenStreetMap background from input coordinates
+.bm_overpass <- function(x, boxes, region, cache_dir, offline, refresh, endpoints, timeout,
+    detail, road_classes, view_size) {
+  .tm_assert(is.character(endpoints) && length(endpoints) > 0L && !anyNA(endpoints) &&
+    all(grepl("^https?://", endpoints)), "Supply HTTP(S) Overpass endpoints")
+  if (is.null(road_classes)) {
+    road_classes <- character()
+    if (inherits(x, "trafficmap_data")) {
+      roads <- x$roads[.tm_select(x, region)$roads, , drop = FALSE]
+      if (nrow(roads)) road_classes <- if ("road_class" %in% names(roads)) as.character(roads$road_class) else NA_character_
+    }
+  }
+  levels <- lapply(boxes, .bm_detail, road_classes = road_classes, detail = detail, view_size = view_size)
+  scopes <- .bm_scopes(boxes, levels)
+  parts <- unlist(lapply(scopes, function(i) {
+    lapply(.bm_query_boxes(boxes[[i]]), .bm_one, level = levels[[i]],
+      cache_dir = cache_dir, offline = offline, refresh = refresh,
+      endpoints = endpoints, timeout = timeout, detail = detail)
+  }), recursive = FALSE)
+  .bm_merge(parts)
+}
+
+#' Prepare or open an OpenStreetMap background
+#'
+#' Uses OpenFreeMap vector tiles for roads, water and place names. Tile downloads
+#' happen during explicit preparation. Drawing uses local background files.
+#'
 #' @param x A trafficmap_data or od_aggregation object, coordinate matrix, or table
-#'   with longitude/latitude or lon/lat. An existing basemap cache RDS path
-#'   loads that verified acquisition directly and always works offline.
-#' @param bounds Optional west,east,south,north bounds, overriding x. Longitude
-#'   may be continuous across the antimeridian (for example, 179 to 181).
-#'   Automatic bounds cover all road vertices and event coordinates.
-#' @param region Optional exact traffic region; otherwise labelled regions are
-#'   requested separately and combined, without querying the space between them.
+#'   with longitude/latitude or lon/lat, a prepared OD frame, or an existing
+#'   local GeoJSON or basemap RDS file. Local files always work offline.
+#' @param bounds Optional west, east, south, north extent or list of extents,
+#'   overriding x. Longitude may be continuous across the antimeridian (for
+#'   example, 179 to 181).
+#' @param region Optional exact traffic region. By default, named regions and
+#'   any unassigned roads and events are prepared as separate scopes.
 #' @param cache_dir Visible cache directory, relative to the caller by default.
-#' @param offline Read a compatible cache without network access. An uncovered
-#'   request raises a `bdynets_basemap_cache_miss` error.
-#' @param refresh Obtain a new response instead of reusing a cache.
-#' @param endpoints Overpass endpoints, attempted in order for a complete response.
-#' @param timeout Maximum request time in seconds. Server queries are capped at 90 seconds.
-#' @param detail `auto` follows a scale hierarchy; `all` requests every highway type.
-#' @param road_classes Optional OSM highway values required by the input. Otherwise
-#'   traffic objects use roads$road_class. Every declared class is included at any
-#'   zoom; unknown, unmapped or absent types on observed roads request all highway types.
-#'   OD endpoints do not imply a travelled path or a highway class.
-#' @param view_size Reference viewport width and height in CSS pixels for the
-#'   Web Mercator zoom estimate. The default is 1024 by 768; it is independent
-#'   of dataset name, flow values and units.
-#' @details The scale hierarchy follows the road levels used in OpenStreetMap
-#'   Carto: motorway/trunk, primary from zoom 8, secondary from 9, tertiary from
-#'   10, residential/unclassified from 12, additional local/path types from 13,
-#'   and all highway values from 14. Link types follow their parent class.
-#'   Declared input types extend the hierarchy; unknown observed-road types
-#'   disable background filtering. This selection never filters input roads.
-#'   Nested scopes already covered by an equally detailed scope are requested once.
+#' @param offline Read a compatible cache without internet access or Python.
+#'   An uncovered request raises a `bdynets_basemap_cache_miss` error.
+#' @param refresh Fetch tiles again during online preparation.
+#' @param timeout Time limit in seconds for the acquisition process.
+#' @param python Python 3 executable for online preparation. Install the
+#'   `mapbox-vector-tile` Python package before preparing OpenFreeMap caches.
+#' @param endpoints,detail,road_classes,view_size Compatibility arguments for
+#'   legacy Overpass acquisition. Explicitly supplying any of these selects the
+#'   legacy provider. `endpoints` are tried in order. `detail` can be `auto`
+#'   for scale-dependent road classes or `all` for all highways. `road_classes`
+#'   adds OSM highway classes to the automatic selection, and `view_size` sets
+#'   the reference viewport size in CSS pixels.
 #'
-#'   Prepare a regional cache by calling `traffic_basemap()` with explicit bounds.
-#'   A subsequent request prefers an exact cache, then the smallest cached
-#'   bounding box that contains the full request and has the same highway
-#'   selection. The returned geometry and source bounds retain the acquisition
-#'   extent. Provenance records the current `requested_bounds` when reusing a
-#'   larger cache. Cache reuse leaves existing files intact.
-#'
-#'   Reference: https://github.com/gravitystorm/openstreetmap-carto/blob/master/style/roads.mss
-#' @return Offline GeoJSON context with request bounds, source time and identity.
+#' @details OpenFreeMap requests reuse a covering GeoJSON cache at sufficient
+#'   tile zoom. Offline lookup can also reuse a verified legacy RDS cache. Use
+#'   [traffic_road_extents()] for the viewport of a Flow or Speed map, or
+#'   [traffic_map_extent()] with output dimensions for a static OD map.
+#' @return A local GeoJSON FeatureCollection suitable for the drawing functions.
 #' @export
 traffic_basemap <- function(x=NULL,bounds=NULL,region=NULL,
   cache_dir=file.path("data","basemap-cache"),offline=FALSE,refresh=FALSE,
   endpoints=c("https://maps.mail.ru/osm/tools/overpass/api/interpreter","https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter"),timeout=900,
-  detail="auto",road_classes=NULL,view_size=c(1024,768)) {
+  detail="auto",road_classes=NULL,view_size=c(1024,768),python=Sys.which("python3")) {
+  .tm_assert(is.logical(offline) && length(offline) == 1L && !is.na(offline) &&
+    is.logical(refresh) && length(refresh) == 1L && !is.na(refresh),
+    "offline and refresh must be logical flags")
+  .tm_assert(!offline || !refresh, "A cache refresh requires online preparation")
   if (is.character(x) && is.null(bounds)) {
-    .tm_assert(length(x)==1L && file.exists(x) && !dir.exists(x) && is.null(region) && identical(refresh, FALSE),
+    .tm_assert(length(x) == 1L && !is.na(x) && file.exists(x) && !dir.exists(x) && is.null(region) && !refresh,
       "Supply one existing basemap cache file without a region or refresh")
+    if (.tm_geojson_path(x)) return(.tm_basemap(x))
     return(.bm_merge(list(.bm_cache_read(x)$basemap)))
   }
-  .tm_assert(is.character(cache_dir)&&length(cache_dir)==1L&&!is.na(cache_dir)&&nzchar(cache_dir),"cache_dir must be one visible directory path")
-  .tm_assert(is.logical(offline)&&length(offline)==1L&&!is.na(offline)&&is.logical(refresh)&&length(refresh)==1L&&!is.na(refresh),"offline and refresh must be logical flags")
-  .tm_assert(is.character(endpoints)&&length(endpoints)>0L&&!anyNA(endpoints)&&all(grepl('^https?://',endpoints)),"Supply HTTP(S) Overpass endpoints")
-  .tm_assert(is.numeric(timeout)&&length(timeout)==1L&&is.finite(timeout)&&timeout>=1,"timeout must be positive seconds")
-  if(is.null(road_classes)) {
-    road_classes<-character()
-    if(inherits(x,"trafficmap_data")) {
-      roads<-x$roads[.tm_select(x,region)$roads,,drop=FALSE]
-      if(nrow(roads))road_classes<-if("road_class"%in%names(roads))as.character(roads$road_class) else NA_character_
-    }
+  .tm_assert(is.character(cache_dir) && length(cache_dir) == 1L && !is.na(cache_dir) && nzchar(cache_dir),
+    "cache_dir must be one visible directory path")
+  .tm_assert(is.numeric(timeout) && length(timeout) == 1L && is.finite(timeout) && timeout >= 1,
+    "timeout must be positive seconds")
+  cache_dir <- path.expand(cache_dir)
+  boxes <- if (is.null(bounds)) .bm_bounds(x, region) else if (is.list(bounds)) bounds else list(bounds)
+  .tm_assert(length(boxes) > 0L, "Supply at least one map extent")
+  boxes <- lapply(boxes, function(box) {
+    .tm_validate_extent(box)
+    as.numeric(box)
+  })
+
+  legacy <- !missing(endpoints) || !missing(detail) || !missing(road_classes) || !missing(view_size)
+  if (!legacy && !offline) return(.bm_prepare_openfreemap(boxes, cache_dir, refresh, timeout, python))
+
+  read_overpass <- function(scopes) .bm_overpass(x, scopes, region, cache_dir, offline,
+    refresh, endpoints, timeout, detail, road_classes, view_size)
+  if (legacy) return(read_overpass(boxes))
+
+  parts <- .bm_read_openfreemap(boxes, cache_dir)
+  missing_scopes <- vapply(parts, is.null, logical(1))
+  if (all(missing_scopes)) return(read_overpass(boxes))
+  if (any(missing_scopes)) {
+    parts <- c(parts[!missing_scopes], list(read_overpass(boxes[missing_scopes])))
   }
-  boxes<-if(is.null(bounds)).bm_bounds(x,region) else list(bounds)
-  levels<-lapply(boxes,.bm_detail,road_classes=road_classes,detail=detail,view_size=view_size)
-  scopes <- .bm_scopes(boxes, levels)
-  parts <- unlist(lapply(scopes, function(i) {
-    lapply(.bm_query_boxes(boxes[[i]]), .bm_one, level=levels[[i]],
-      cache_dir=cache_dir, offline=offline, refresh=refresh,
-      endpoints=endpoints, timeout=timeout, detail=detail)
-  }), recursive=FALSE)
-  .bm_merge(parts)
+  .bm_merge_openfreemap(parts)
 }
 
 .tm_road_basemap <- function(x, region, viewport, basemap = "auto") {

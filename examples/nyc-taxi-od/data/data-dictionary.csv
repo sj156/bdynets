@@ -1,0 +1,11 @@
+"table","field","type","meaning","unit","required"
+"nodes","node_id","character","Stable node identifier used by origin and destination.","",TRUE
+"nodes","zone","character","Official NYC TLC Taxi Zone name.","",FALSE
+"nodes","short_name","character","Short display name for the zone.","",FALSE
+"nodes","longitude","double","WGS84 longitude, degrees east.","degrees",TRUE
+"nodes","latitude","double","WGS84 latitude, degrees north.","degrees",TRUE
+"flows","source_row","integer","One-based data-row position in the supplied Parquet.","",FALSE
+"flows","time","timestamp_seconds","Observation time. POSIXct values are Unix seconds in CSV; numeric values retain the supplied source clock.","seconds",FALSE
+"flows","origin_id","character","Departure node ID joining nodes.node_id.","",TRUE
+"flows","destination_id","character","Arrival node ID joining nodes.node_id.","",TRUE
+"flows","flow","integer","Primary value in the declared unit. An observed zero and a missing value have separate meanings.","trips",TRUE

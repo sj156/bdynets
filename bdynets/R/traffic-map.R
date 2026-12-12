@@ -392,16 +392,19 @@ plot.trafficmap_data <- function(x,index=NULL,region=NULL,mode='flow',reference=
   .tm_event_layer(events[events$frame==index,,drop=FALSE], keep_edges = keep_edges)
  }
  speed <- .tm_road_kind(x) == "speed"
+ fixed_flow <- !speed && is.null(x$measurement) && identical(x$scale$kind, "classes")
  label <- .tm_road_label(x)
  title<-paste(c(x$title,region,x$time_labels[index]),collapse=' | ')
  graphics::title(main=title,cex.main=.9)
  if(length(selected$roads))graphics::legend('topleft',legend=c(.tm_labels(x$scale),'Missing'),
    col=c(if(x$scale$kind=='zero')x$scale$palette[1] else if(x$scale$kind=='missing')character() else x$scale$palette,'#94a3b8'),
-   lwd=3,title=if(!speed && is.null(x$measurement))'Flow limits (rounded)' else paste(label,'limits'),bg=grDevices::adjustcolor('white',.97),box.col='#dbe2e7',bty='o',cex=.55,ncol=2)
+   lwd=3,title=if(!speed && is.null(x$measurement) && !fixed_flow)'Flow limits (rounded)' else paste(label,'limits'),bg=grDevices::adjustcolor('white',.97),box.col='#dbe2e7',bty='o',cex=.55,ncol=2)
  description <- if (!length(selected$roads)) "Reported event starts" else if (speed) {
-  paste(label, "[", x$unit, "] - fixed classes")
+  classes <- if (identical(x$scale$method, "automatic")) "input-wide classes" else "fixed classes"
+  paste(label, "[", x$unit, "] -", classes)
  } else if (is.null(x$measurement)) {
-  paste("Flow [", x$unit, "] - logarithmic classes")
+  classes <- if (fixed_flow) "fixed classes" else "logarithmic classes"
+  paste("Flow [", x$unit, "] -", classes)
  } else {
   detail <- switch(x$measurement$mode, change = "- signed classes",
     duration = paste("-", x$measurement$time_alignment), "- supplied scale")
@@ -941,7 +944,7 @@ traffic_od_map <- function(
   '<p>Road geometry contains longitude and latitude vertices in travel order. ',
   if(identical(x$input_type,'speed'))'Speed records use road_id, time and speed. ' else 'Flow records use road_id, time and flow. ',
   'Event records use time, lon and lat. Values and unit labels retain their supplied meanings.</p>',
-  if(identical(x$measurement$mode,'change'))'<p>Red denotes increases, blue denotes decreases, and neutral denotes zero change. Missing observations are gray.</p>' else if(kind=='speed')'<p>Speed uses fixed class boundaries in the supplied unit. Missing observations are gray.</p>' else if(is.null(x$measurement))'<p>Flow uses the common seven-color green-to-red log1p scale. Missing observations are gray. Display separation does not change source geometry.</p>' else '<p>Metric values and their definitions are supplied by the source or explicit computation rule. The display scale is supplied separately; no percentile threshold is inferred.</p>',
+  if(identical(x$measurement$mode,'change'))'<p>Red denotes increases, blue denotes decreases, and neutral denotes zero change. Missing observations are gray.</p>' else if(kind=='speed')'<p>Speed classes use the supplied unit and are computed across the complete input. Missing observations are gray.</p>' else if(is.null(x$measurement))'<p>Flow uses the common seven-color green-to-red log1p scale. Missing observations are gray. Display separation does not change source geometry.</p>' else '<p>Metric values and their definitions are supplied by the source or explicit computation rule. The display scale is supplied separately; no percentile threshold is inferred.</p>',
   if(!is.null(base))paragraph(paste('Map context:',base$attribution)) else '',
   if(length(provenance))paste0('<h3>Source identities</h3><pre>',.tm_escape(jsonlite::toJSON(.tm_provenance_for_json(provenance),pretty=TRUE,auto_unbox=TRUE,null='null')),'</pre>') else '',
   '</section>')
@@ -1161,16 +1164,18 @@ traffic_flow_map <- function(input,index=NULL,time_label=NULL,region=NULL,mode='
 #' @noRd
 traffic_speed_map <- function(input,index=NULL,time_label=NULL,region=NULL,basemap=NULL,
  title=NULL,subtitle=NULL,caption=NULL,north_arrow=TRUE,scale_bar=TRUE,
- output_file=NULL,width=11,height=9,dpi=220,draw=TRUE,full_extent=TRUE,padding=.08) {
+ output_file=NULL,width=11,height=9,dpi=220,draw=TRUE,full_extent=TRUE,padding=.08,
+ speed_breaks=NULL) {
   .tm_draw_static_road(input, "speed", index, time_label, region, "flow", NULL,
     NULL, NULL, NULL, NULL, basemap, title, subtitle, caption,
     list(), north_arrow, scale_bar, output_file, width, height, dpi, draw,
-    full_extent, missing(basemap), padding)
+    full_extent, missing(basemap), padding, speed_breaks)
 }
 
 .tm_draw_static_road <- function(input,input_type,index,time_label,region,mode,reference,
  threshold,comparison,metric,duration_rule,basemap,title,subtitle,caption,
- flow_style,north_arrow,scale_bar,output_file,width,height,dpi,draw,full_extent,use_attached,padding) {
+ flow_style,north_arrow,scale_bar,output_file,width,height,dpi,draw,full_extent,use_attached,padding,
+ speed_breaks=NULL) {
  .tm_check_full_extent(full_extent)
  .tm_check_padding(padding)
  if(!is.null(output_file)) .tm_check_map_destination(output_file,input,basemap)
@@ -1179,7 +1184,8 @@ traffic_speed_map <- function(input,index=NULL,time_label=NULL,region=NULL,basem
  if(!is.null(title))road$title<-title
  if(!is.null(subtitle)&&nzchar(subtitle))road$title<-paste(.tm_road_title(road),subtitle,sep=' | ')
  if(use_attached)basemap<-road$basemap
- road<-.tm_road_display(.tm_view(road,mode,reference,threshold,comparison,metric,duration_rule))
+ road<-.tm_road_display(.tm_view(road,mode,reference,threshold,comparison,metric,duration_rule),
+   speed_breaks)
  index<-.tm_map_time_index(road,index,time_label)
  summary<-traffic_summary(road,index,region)
  road<-.tm_flow_style(road,flow_style)
