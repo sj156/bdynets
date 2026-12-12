@@ -154,16 +154,17 @@ Each prepared frame carries `nodes` for the nodes shown in that frame and
 The `routes` table uses `origin_id`, `destination_id`, `origin_longitude`,
 `origin_latitude`, `destination_longitude`, `destination_latitude` and
 `flow`. Include one row per displayed pair of distinct node IDs with a
-positive integer trip count. Keep these columns even when a frame has no
-routes. Zero counts and trips within one node do not represent arrows.
+positive integer count. Keep these columns even when a frame has no routes.
+Zero counts and movements within one node do not represent arrows.
 
-Each frame also supplies `selected_flow` (total trips), `within_node_flow`
-(trips within one node), `start_time`, `end_time` and the display
-`timezone`. Keep every window you want in the map, in display order.
+Each frame also supplies `selected_flow` (total count), `within_node_flow`
+(count within one node), `start_time`, `end_time` and the display
+`timezone`. The optional `unit` names the count unit. Keep every window
+you want in the map, in display order.
 
 - If records are present but their total is zero, leave `routes` empty, set
   `selected_flow = 0` and `within_node_flow = 0`, and set `selected_records`
-  to the positive number of records. The map displays “0 trips in this window.”
+  to the positive number of records. The map displays “Total count: 0.”
 - If no records are present, keep an empty `routes` table and set
   `selected_records = 0`, `selected_flow = 0`, `within_node_flow = 0` and
   `status = "no_records"`. Keep the study locations in `all_nodes` so an
@@ -175,6 +176,8 @@ the complete supplied series. They use up to seven `log1p` classes. Drawing a
 second window from the same input uses the same scale. To set common thresholds
 across separate inputs, pass your own breaks in `flow_style`, for example
 `flow_style = list(breaks = c(10, 50, 100))`.
+The legend defaults to “Count per directed OD pair”. Use `legend_title`
+to name the measure, for example `legend_title = "Estimated job changes"`.
 
 By default, the OD map uses the study locations in `all_nodes` for one prepared
 window or their union across all supplied windows. Pass `extent = "frame"` to

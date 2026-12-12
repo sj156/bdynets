@@ -578,7 +578,8 @@ plot.trafficmap_data <- function(x,index=NULL,region=NULL,mode='flow',reference=
 
 .tm_draw_od_layer <- function(routes, nodes, style,
     legend_position = "topleft", legend = TRUE, legend_horizontal = FALSE,
-    center = mean(graphics::par('usr')[1:2]) * 180 / pi, keep_edges = FALSE) {
+    center = mean(graphics::par('usr')[1:2]) * 180 / pi, keep_edges = FALSE,
+    legend_title = NULL) {
   saved_clip <- graphics::par(xpd = keep_edges)
   on.exit(graphics::par(saved_clip),add=TRUE)
   curves <- vector("list", nrow(routes))
@@ -629,7 +630,19 @@ plot.trafficmap_data <- function(x,index=NULL,region=NULL,mode='flow',reference=
         alpha.f = max(0.86, style$route_opacity[i])), border = NA)
   }
   graphics::par(saved_clip)
-  if (nrow(routes) && isTRUE(legend)) graphics::legend(legend_position,
+  if (!nrow(routes) || !isTRUE(legend)) return(invisible(curves))
+  title_codes <- if (is.null(legend_title)) integer() else utf8ToInt(enc2utf8(legend_title))
+  if (any(title_codes >= 0x3400 & title_codes <= 0x9FFF, na.rm = TRUE) &&
+      startsWith(names(grDevices::dev.cur()), "quartz") &&
+      graphics::par("family") %in% c("", "sans") &&
+      file.exists("/System/Library/Fonts/Hiragino Sans GB.ttc")) {
+    if (!"bdynetsCJK" %in% names(grDevices::quartzFonts())) {
+      grDevices::quartzFonts(bdynetsCJK = grDevices::quartzFont(rep("HiraginoSansGB-W3", 4L)))
+    }
+    saved_family <- graphics::par(family = "bdynetsCJK")
+    on.exit(graphics::par(saved_family), add = TRUE)
+  }
+  graphics::legend(legend_position,
     legend = style$flow_labels, col = style$flow_palette,
     lwd = if (legend_horizontal) 5.5 else 3,
     horiz = legend_horizontal, cex = if (legend_horizontal) 0.65 else 0.55,
@@ -638,7 +651,8 @@ plot.trafficmap_data <- function(x,index=NULL,region=NULL,mode='flow',reference=
     ncol = if (legend_horizontal) 1 else 2,
     bty = if (legend_horizontal) "n" else "o",
     bg = if (legend_horizontal) "white" else grDevices::adjustcolor("white", 0.97),
-    box.col = "#dbe2e7", title = "Trips per directed OD pair")
+    box.col = "#dbe2e7",
+    title = if (is.null(legend_title)) "Count per directed OD pair" else legend_title)
   invisible(curves)
 }
 
@@ -656,7 +670,7 @@ plot.trafficmap_data <- function(x,index=NULL,region=NULL,mode='flow',reference=
     scale_node_size = FALSE,
     north_arrow = TRUE, scale_bar = TRUE,
     output_file = NULL, width = 11, height = 9, dpi = 220, draw = TRUE,
-    events = NULL, extent_mode = "series") {
+    events = NULL, extent_mode = "series", legend_title = NULL) {
   .tm_assert(inherits(pairs, "bdynets_od_pairs"), "Supply a prepared OD frame")
   counts <- c(pairs$totals$flow, pairs$routes$flow, pairs$selected_flow, pairs$within_node_flow)
   .tm_assert(all(is.finite(counts) & counts >= 0 &
@@ -703,14 +717,14 @@ plot.trafficmap_data <- function(x,index=NULL,region=NULL,mode='flow',reference=
     }
     draw_center <- if (focused) center else mean(usr[1:2]) * 180 / pi
     .tm_draw_od_layer(routes, plot_nodes, layer_style, "topleft", legend = TRUE,
-      center = draw_center, keep_edges = focused)
+      center = draw_center, keep_edges = focused, legend_title = legend_title)
     if (isTRUE(north_arrow)) traffic_map_north_arrow()
     if (isTRUE(scale_bar)) traffic_map_scale_bar()
     traffic_map_caption(title, subtitle, caption, window_label)
     if (!is.null(current_base)) graphics::mtext(current_base$attribution, side = 1,
       line = 3.15, cex = 0.55, col = "#657278")
     if (no_records || selected_flow == 0) graphics::mtext(
-      if (no_records) "No records in this window" else "0 trips in this window",
+      if (no_records) "No records in this window" else "Total count: 0",
       side = 3, line = 0.15, cex = 0.66, col = "#56636a")
     if (!is.null(events)) {
       event_overlay <<- list(events = events, projected = .tm_event_layer(events, draw_center, focused),
@@ -778,6 +792,8 @@ plot.trafficmap_data <- function(x,index=NULL,region=NULL,mode='flow',reference=
 #' @param node_fill,node_colour,node_size Node-symbol styling.
 #' @param scale_node_size Whether the mapped node-size column controls symbol size.
 #' @param north_arrow,scale_bar Whether to draw the shared map annotations.
+#' @param legend_title Optional title for the route count legend. The default
+#'   is "Count per directed OD pair".
 #' @param output_file Optional PNG or PDF output path.
 #' @param width,height Output dimensions in inches.
 #' @param dpi PNG resolution.
@@ -809,9 +825,12 @@ traffic_od_map <- function(
     north_arrow = TRUE, scale_bar = TRUE,
     output_file = NULL, width = 11, height = 9, dpi = 220, draw = TRUE,
     events = NULL, event_columns = NULL, index = NULL, time_label = NULL,
-    extent = c("series", "frame")) {
+    extent = c("series", "frame"), legend_title = NULL) {
   extent <- match.arg(extent)
   .tm_check_padding(padding)
+  .tm_assert(is.null(legend_title) || (is.character(legend_title) &&
+    length(legend_title) == 1L && !is.na(legend_title) && nzchar(trimws(legend_title))),
+    "legend_title must be NULL or one nonblank string")
   args <- as.list(environment())
   if (!is.null(output_file)) .tm_check_map_destination(output_file, nodes, basemap)
   if (is.character(nodes) && length(nodes) == 1L) nodes <- readRDS(nodes)
@@ -823,8 +842,9 @@ traffic_od_map <- function(
   selected <- .tm_od_frame_index(frames, index, time_label)
   nodes <- frames[[selected]]
   .tm_assert(all(vapply(frames, function(frame) is.null(frame$unit) ||
-    identical(frame$unit, "trips"), logical(1L))),
-    "Prepared OD requires integer trip counts in trips")
+    (is.character(frame$unit) && length(frame$unit) == 1L && !is.na(frame$unit) &&
+      nzchar(trimws(frame$unit))), logical(1L))),
+    "Prepared OD unit must be a nonblank count-unit name when supplied")
   conflicts <- c(flows = !is.null(flows), start_time = !is.null(start_time),
     end_time = !is.null(end_time), hour_window = !is.null(hour_window),
     timezone = !missing(timezone) && !identical(timezone, nodes$timezone),
