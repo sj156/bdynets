@@ -4,7 +4,8 @@
 \alias{plot.bdynets_panel}
 \title{Plot a frame through the shared visualization interface}
 \usage{
-\method{plot}{bdynets_panel}(x, time_index = 1L, main = NULL, ...)
+\method{plot}{bdynets_panel}(x, time_index = 1L, main = NULL, ..., color_center = NULL,
+  layout = c("auto", "kk", "circle"), node_labels = NULL)
 }
 \arguments{
 \item{x}{A bdynets_panel.}
@@ -14,11 +15,20 @@
 \item{main}{Optional title.}
 
 \item{...}{Additional arguments passed to the base plot canvas.}
+
+\item{color_center}{Optional numeric midpoint for a symmetric color scale.
+The distance from the midpoint to the farthest observation across the
+complete panel sets both ends of the scale.}
+
+\item{layout}{Layout method passed to \code{\link{network_layout}}.}
+
+\item{node_labels}{Show node labels. The default labels schematic diagrams
+with up to 30 nodes.}
 }
 \value{
 Invisibly the visualization payload. Missing observations are gray;
-all frames use the same color limits. Coordinates are plotted as supplied,
-without a map projection or basemap. Edge geometry is endpoint-to-endpoint.
+all frames share node positions and color limits. Diagrams use supplied
+or schematic coordinates without a map projection or basemap.
 }
 \description{
 Plot a frame through the shared visualization interface

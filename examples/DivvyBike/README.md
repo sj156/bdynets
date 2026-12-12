@@ -75,6 +75,7 @@ and labels.
 bdynets::traffic_od_map(
   "prepared-day/spatial-1500m/od-frames.rds", time_label = "00:00",
   basemap = "data/basemap-cache/chicago.geojson.gz",
+  legend_title = "骑行次数",
   output_file = "divvy-od.png", draw = FALSE
 )
 ```

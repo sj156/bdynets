@@ -324,6 +324,7 @@ plot_time <- params$plot_time
 traffic_od_map(
   map_input_file, time_label = plot_time, basemap = basemap,
   extent = "frame", padding = 0.10,
+  legend_title = "骑行次数",
   title = paste("Divvy departures aggregated within", aggregation_radius_m / 1000, "km"),
   caption = "Curves show direction between representative stations."
 )

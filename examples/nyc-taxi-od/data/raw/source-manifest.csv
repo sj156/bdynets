@@ -1,0 +1,5 @@
+role,file,upstream_url,bytes,sha256,scope
+supplied source,data/raw/yellow_tripdata_2026-01.parquet,https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2026-01.parquet,2224248,8566af5e762da2ae22cff85d18e452e6fe7d3f566b1cba57b0ac82fcf66998f8,"NYC TLC Yellow Taxi Trip Records, January 14, 2026. 130,024 pickups and 20 columns."
+supplied source,data/raw/taxi_zones.zip,https://d37ci6vzurychx.cloudfront.net/misc/taxi_zones.zip,1022574,f6d711917bb4340f8f644d5366c51665489eb2d426dd1a4a55677721ae5adf17,Official NYC TLC Taxi Zone Shapefile.
+supplied source,data/raw/taxi_zone_lookup.csv,https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_lookup.csv,12331,1a99e105092230f8620f301edcca7f80d3080642ff404d28ed957d3fa222c8ed,Official NYC TLC Taxi Zone lookup.
+offline background,data/basemap-cache/nyc-tlc-zones.geojson.gz,https://tiles.openfreemap.org/planet,925926,0e443164d0c1146b89c2a26f577724f1c8a050e21204e5c9e5e22b36c6bcfcde,"OpenStreetMap via OpenFreeMap, with NYC TLC boundaries and map labels."

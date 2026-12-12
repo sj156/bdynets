@@ -2,23 +2,27 @@
 
 Open the [08:00 map](maps/beijing-flow.png).
 
-Install the accompanying `bdynets` R package once. Run the commands and report blocks from this example directory. All case scripts and source samples are included here. `prepare.R` converts this case’s source data. `scripts/prepare-input.R` aligns the road and time tables and writes the prepared RDS files. `run.R` builds the report and handles exports.
+From the repository root, install `bdynets` with `R CMD INSTALL bdynets`.
+Restore the case’s `data/` files from the [example-data bundle](../DATA-SOURCES.md#restore-the-example-data) before running the commands.
+Run the commands and report blocks from this example directory. `prepare.R` converts this case’s source data. `scripts/prepare-input.R` aligns the road and time tables and writes the prepared RDS files. `run.R` builds the report and handles exports.
 
-The [report](beijing-traffic-report.html) follows the project simulator's original CSV and network HTML through to a Flow map. The supplied day keeps 12,287 directed pairs × 1,440 minutes and all 22 original fields. The simulator records the all-lane entry rate for each directed road in vehicles/hour, once per minute. Its time column is elapsed time since simulation midnight.
+The [report](beijing-traffic-report.html) follows the supplied simulator CSV and network HTML through to a Flow map. The CSV has 378,000 observations for 2,100 directed road pairs on simulation day 10. It includes the original 22 fields and covers 08:00–08:59, 14:00–14:59 and 18:00–18:59. The simulator records the all-lane entry rate for each directed road in vehicles/hour, once per minute. The time column counts minutes since simulation midnight.
 
-## Start from the supplied day
+## Start from the supplied data
 
 Run the [report's R blocks](beijing-traffic-report.Rmd) in order from a fresh session in this example directory. They use the installed `bdynets` package and the source conversion in `prepare.R`.
 
-1. Read the 17,693,280 observations for simulation day 10 (00:00–23:59) from `data/raw/output_LinkTDMOE.csv.gz` and the directed road geometries from `data/raw/saturation_dynamic_leaflet_osm_osmgeom.html`.
-2. Join by directed node pair. Save the native minute matrix and geometries as `source.rds`. Average the rates over five-minute intervals and write the 11,742 mapped roads and 288 ordered starts to the preparation tables in `input.rds`.
-3. Align the observations by time and road ID in `flow-frames.rds`, the standard drawing input. Pass the full series to `traffic_flow_map()` and select the frame to draw. The report uses 08:00 by default.
+1. Read the minute observations from `data/raw/output_LinkTDMOE.csv` and the directed road geometries from `data/raw/saturation_dynamic_leaflet_osm_osmgeom.html`.
+2. Join by directed node pair. Save the native minute matrix and matched geometries as `source.rds`. Average the rates within each five-minute interval and write the 2,100 mapped roads and 36 clock starts to the preparation tables in `input.rds`.
+3. Align the observations by time and road ID in `flow-frames.rds`, the standard drawing input. Pass it to `traffic_flow_map()` and select a frame. The report uses 08:00 by default.
 
-The [supplied-file manifest](data/raw/source-manifest.csv) records the source files, their sizes and checksums.
+The [data guide](data/README.md) lists the inputs and fields. The
+[supplied-file manifest](data/raw/source-manifest.csv) records source file sizes
+and checksums.
 
 ## Prepare the drawing input
 
-From this example directory, run the conversion on the supplied day. Allow at least 3 GB of free temporary space.
+From this example directory, run the conversion on the supplied files.
 
 ```sh
 Rscript prepare.R prepared
@@ -26,7 +30,7 @@ Rscript prepare.R prepared
 
 The drawing input is `prepared/flow-frames.rds`.
 
-The [source register](data/original-sources.csv) traces the supplied files to their original sources. The installed package’s `INPUT-FORMAT.md` documents the Flow drawing input.
+The [source register](data/original-sources.csv) identifies the supplied inputs and their providers. The installed package’s `INPUT-FORMAT.md` documents the Flow drawing input.
 
 ## Render or export
 
@@ -37,14 +41,14 @@ Rscript run.R 08:05 --export --no-basemap --output-dir output-0805
 ```
 
 Edit `plot_time` in `beijing-traffic-report.Rmd` to change the default from
-08:00. A clock argument overrides it for that run. Use an exact five-minute
-start on the simulation clock, such as 08:05. Rendering uses the installed
-package, rmarkdown, knitr and Pandoc. It reads the bundled OpenStreetMap
-background locally by default. Use `--no-basemap` to omit it.
+08:00. A clock argument overrides it for that run. Choose a five-minute
+start in 08:00–08:55, 14:00–14:55 or 18:00–18:55. Rendering uses the installed
+package, rmarkdown, knitr and Pandoc. It reads the OpenStreetMap
+background from the local data bundle by default. Use `--no-basemap` to omit it.
 
 `run.R` rebuilds `beijing-traffic-report.html`. The report draws the selected
-time once using the full prepared road extent and a narrow margin. With
-`--export`, it saves the complete series under `output/prepared-data/` and
+time once using the network’s original geographic extent and a narrow margin. With
+`--export`, it saves the 36 prepared frames under `output/prepared-data/` and
 copies that figure to `output/maps/beijing-flow.png`. Use `--output-dir` to
 select a new export directory.
 
@@ -56,13 +60,14 @@ generated files.
 
 ## Use the prepared drawing input
 
-Draw the 08:00 frame from the full series produced by `prepare.R`.
+Draw the 08:00 frame using the drawing input from `prepare.R`.
 
 ```r
 bdynets::traffic_flow_map(
   "prepared/flow-frames.rds", time_label = "08:00",
-  basemap = "data/basemap-cache/beijing.geojson.gz",
-  output_file = "beijing-flow.png", draw = FALSE, full_extent = TRUE
+  basemap = "data/basemap-cache/beijing.geojson",
+  output_file = "beijing-flow.png", width = 10, height = 8.6, dpi = 180,
+  draw = FALSE, full_extent = TRUE, padding = 0.04
 )
 ```
 
@@ -73,4 +78,4 @@ In an interactive R session, run the visible report blocks in order to draw on t
 
 ## Prepare a background for another extent
 
-The [prepared input guide](../../bdynets/inst/INPUT-FORMAT.md#prepare-an-openstreetmap-background) shows how this example’s `scripts/acquire-osm.py` prepares and reuses OpenStreetMap context from your drawing data.
+See the [prepared input guide](../../bdynets/inst/INPUT-FORMAT.md#prepare-an-openstreetmap-background) for preparing map context for another extent.

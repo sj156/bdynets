@@ -2,7 +2,7 @@
 % Please edit documentation in R/traffic-basemap.R
 \name{traffic_basemap}
 \alias{traffic_basemap}
-\title{Acquire an OpenStreetMap background from input coordinates}
+\title{Prepare or open an OpenStreetMap background}
 \usage{
 traffic_basemap(
   x = NULL,
@@ -17,67 +17,51 @@ traffic_basemap(
   timeout = 900,
   detail = "auto",
   road_classes = NULL,
-  view_size = c(1024, 768)
+  view_size = c(1024, 768),
+  python = Sys.which("python3")
 )
 }
 \arguments{
 \item{x}{A trafficmap_data or od_aggregation object, coordinate matrix, or table
-with longitude/latitude or lon/lat. An existing basemap cache RDS path
-loads that verified acquisition directly and always works offline.}
+with longitude/latitude or lon/lat, a prepared OD frame, or an existing
+local GeoJSON or basemap RDS file. Local files always work offline.}
 
-\item{bounds}{Optional west,east,south,north bounds, overriding x. Longitude
-may be continuous across the antimeridian (for example, 179 to 181).
-Automatic bounds cover all road vertices and event coordinates.}
+\item{bounds}{Optional west, east, south, north extent or list of extents,
+overriding x. Longitude may be continuous across the antimeridian (for
+example, 179 to 181).}
 
-\item{region}{Optional exact traffic region; otherwise labelled regions are
-requested separately and combined, without querying the space between them.}
+\item{region}{Optional exact traffic region. By default, named regions and
+any unassigned roads and events are prepared as separate scopes.}
 
 \item{cache_dir}{Visible cache directory, relative to the caller by default.}
 
-\item{offline}{Read a compatible cache without network access. An uncovered
-request raises a \code{bdynets_basemap_cache_miss} error.}
+\item{offline}{Read a compatible cache without internet access or Python.
+An uncovered request raises a \code{bdynets_basemap_cache_miss} error.}
 
-\item{refresh}{Obtain a new response instead of reusing a cache.}
+\item{refresh}{Fetch tiles again during online preparation.}
 
-\item{endpoints}{Overpass endpoints, attempted in order for a complete response.}
+\item{endpoints, detail, road_classes, view_size}{Compatibility arguments for
+legacy Overpass acquisition. Explicitly supplying any of these selects the
+legacy provider. \code{endpoints} are tried in order. \code{detail} can be \code{auto}
+for scale-dependent road classes or \code{all} for all highways. \code{road_classes}
+adds OSM highway classes to the automatic selection, and \code{view_size} sets
+the reference viewport size in CSS pixels.}
 
-\item{timeout}{Maximum request time in seconds. Server queries are capped at 90 seconds.}
+\item{timeout}{Time limit in seconds for the acquisition process.}
 
-\item{detail}{\code{auto} follows a scale hierarchy; \code{all} requests every highway type.}
-
-\item{road_classes}{Optional OSM highway values required by the input. Otherwise
-traffic objects use roads$road_class. Every declared class is included at any
-zoom; unknown, unmapped or absent types on observed roads request all highway types.
-OD endpoints do not imply a travelled path or a highway class.}
-
-\item{view_size}{Reference viewport width and height in CSS pixels for the
-Web Mercator zoom estimate. The default is 1024 by 768; it is independent
-of dataset name, flow values and units.}
+\item{python}{Python 3 executable for online preparation. Install the
+\code{mapbox-vector-tile} Python package before preparing OpenFreeMap caches.}
 }
 \value{
-Offline GeoJSON context with request bounds, source time and identity.
+A local GeoJSON FeatureCollection suitable for the drawing functions.
 }
 \description{
-This interface prepares Overpass road-only context. For the full OpenStreetMap
-background used by the examples, see \file{INPUT-FORMAT.md}.
-
-Acquire an OpenStreetMap background from input coordinates
+Uses OpenFreeMap vector tiles for roads, water and place names. Tile downloads
+happen during explicit preparation. Drawing uses local background files.
 }
 \details{
-The scale hierarchy follows the road levels used in OpenStreetMap
-Carto: motorway/trunk, primary from zoom 8, secondary from 9, tertiary from
-10, residential/unclassified from 12, additional local/path types from 13,
-and all highway values from 14. Link types follow their parent class.
-Declared input types extend the hierarchy; unknown observed-road types
-disable background filtering. This selection never filters input roads.
-Nested scopes already covered by an equally detailed scope are requested once.
-
-Prepare a regional cache by calling \code{traffic_basemap()} with explicit bounds.
-A subsequent request prefers an exact cache, then the smallest cached
-bounding box that contains the full request and has the same highway
-selection. The returned geometry and source bounds retain the acquisition
-extent. Provenance records the current \code{requested_bounds} when reusing a
-larger cache. Cache reuse leaves existing files intact.
-
-Reference: https://github.com/gravitystorm/openstreetmap-carto/blob/master/style/roads.mss
+OpenFreeMap requests reuse a covering GeoJSON cache at sufficient
+tile zoom. Offline lookup can also reuse a verified legacy RDS cache. Use
+\code{\link[=traffic_road_extents]{traffic_road_extents()}} for the viewport of a Flow or Speed map, or
+\code{\link[=traffic_map_extent]{traffic_map_extent()}} with output dimensions for a static OD map.
 }

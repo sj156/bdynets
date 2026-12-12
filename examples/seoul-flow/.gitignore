@@ -1,0 +1,11 @@
+# Data copied from the example-data bundle
+/data/basemap-cache/
+/data/raw/*
+!/data/raw/source-manifest.csv
+
+# Local preparation and report exports
+/prepared/
+/prepared-data/
+/output/
+/seoul-flow-prepared/
+/seoul-flow-export/
