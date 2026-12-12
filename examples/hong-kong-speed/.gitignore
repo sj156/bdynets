@@ -1,0 +1,11 @@
+# Data copied from the example-data bundle
+/data/basemap-cache/
+/data/raw/*
+!/data/raw/source-manifest.csv
+
+# Local preparation and report exports
+/prepared/
+/prepared-data/
+/output/
+/hong-kong-speed-prepared/
+/hong-kong-speed-export/

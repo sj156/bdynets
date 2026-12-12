@@ -1,0 +1,21 @@
+"table","field","type","meaning","unit","required"
+"roads","road_id","character","Stable road identifier joining roads, flow and measurements.","",TRUE
+"roads","region","character","Declared geographic selection.","",FALSE
+"roads","link_id","character","Official Seoul directional service link identifier.","",FALSE
+"roads","site","character","TOPIS count station identifier.","",FALSE
+"roads","traffic_direction","character","TOPIS inbound or outbound direction code.","",FALSE
+"roads","street","character","Official service-link road name.","",FALSE
+"roads","district","character","District label in the road register, where present.","",FALSE
+"roads","from_node","character","Official link start node name.","",FALSE
+"roads","to_node","character","Official link end node name.","",FALSE
+"roads","measured_direction","character","TOPIS landmark-to-landmark direction label.","",FALSE
+"roads","match_method","character","Evidence used to assign the observed direction to the link.","",FALSE
+"roads","distance_m","double","Distance from detector to line in metres.","",FALSE
+"roads","also_within_15m","integer","The same link ID is also eligible at a 15 metre distance limit.","",FALSE
+"flow","road_id","character","Stable road identifier joining roads, flow and measurements.","",TRUE
+"flow","time","timestamp_seconds","Observation time. POSIXct values are Unix seconds in CSV; numeric values retain the supplied source clock.","seconds",TRUE
+"flow","flow","integer","Primary value in the declared unit. An observed zero and a missing value have separate meanings.","vehicles/hour",TRUE
+"road-vertices","road_id","character","Stable road identifier joining roads, flow and measurements.","",TRUE
+"road-vertices","vertex","integer","One-based vertex order within the road, preserving its direction.","",TRUE
+"road-vertices","longitude","double","WGS84 longitude, degrees east.","degrees",TRUE
+"road-vertices","latitude","double","WGS84 latitude, degrees north.","degrees",TRUE

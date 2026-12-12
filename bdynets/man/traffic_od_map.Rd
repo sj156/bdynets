@@ -48,7 +48,8 @@ traffic_od_map(
   event_columns = NULL,
   index = NULL,
   time_label = NULL,
-  extent = c("series", "frame")
+  extent = c("series", "frame"),
+  legend_title = NULL
 )
 }
 \arguments{
@@ -76,6 +77,8 @@ events, including the curve bends. In this mode the margin is a fraction of the
 largest projected span. If there is nothing to draw, use the available study
 locations. Explicit \code{bounds} take precedence.}
 \item{title, subtitle, caption}{Map text.}
+\item{legend_title}{Optional route count legend title. The default is
+\dQuote{Count per directed OD pair}.}
 \item{flow_style}{Named appearance overrides: \code{breaks}, \code{labels},
 \code{palette}, \code{right} and \code{single_flow_dashed}.}
 \item{flow_breaks, flow_labels, flow_palette, flow_right, single_flow_dashed}{Route appearance arguments. Defaults are calculated from the input.}

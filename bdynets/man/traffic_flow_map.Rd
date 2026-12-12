@@ -17,7 +17,8 @@ traffic_flow_map(input, index = NULL, time_label = NULL, region = NULL, mode = "
 traffic_speed_map(input, index = NULL, time_label = NULL, region = NULL,
   basemap = NULL, title = NULL, subtitle = NULL, caption = NULL,
   north_arrow = TRUE, scale_bar = TRUE, output_file = NULL,
-  width = 11, height = 9, dpi = 220, draw = TRUE, full_extent = TRUE, padding = 0.08)
+  width = 11, height = 9, dpi = 220, draw = TRUE, full_extent = TRUE, padding = 0.08,
+  speed_breaks = NULL)
 }
 \arguments{
 \item{input}{The complete prepared \code{trafficmap_data} object or its RDS
@@ -43,6 +44,10 @@ for a map combining several regions, use \code{split_regions = FALSE} in
 \item{title,subtitle,caption}{Optional map text.}
 \item{flow_style}{Uniquely named scale overrides for \code{palette}, \code{breaks},
 \code{labels}, and \code{right}.}
+\item{speed_breaks}{Optional one to six finite, positive, strictly increasing
+class boundaries in the input's speed unit. Each boundary belongs to the
+class starting at that value. The default \code{NULL} uses the complete
+prepared input to determine the classes.}
 \item{north_arrow,scale_bar}{Whether to draw the shared map annotations.}
 \item{output_file}{Optional PNG or PDF path.}
 \item{width,height}{Output dimensions in inches.}
@@ -57,9 +62,14 @@ minimal positive span when \code{padding = 0}.}
 }
 \details{
 Flow uses a seven-level log1p green--yellow--red scale computed across
-the complete input. Speed uses fixed class boundaries at 35, 40, 45, 50, 55
-and 60 mph, or their equivalents in km/h. Other supplied metrics use their
-prepared scale. Missing values are grey and
+the complete input. Speed defaults to up to seven classes. For more than
+seven distinct speeds, their boundaries come from equally spaced empirical
+quantiles across all input frames and roads. Repeated boundaries collapse.
+With up to seven distinct speeds, each observed value has its own class.
+One distinct value has one colour. An all-missing input shows only the
+missing class. The selected time and region share the input-wide scale.
+Use the same explicit boundaries and units when comparing separate inputs.
+Other supplied metrics use their prepared scale. Missing values are grey and
 observed zeros remain zero. The road renderer uses source polylines, separates
 opposing lines when needed, and draws a white halo under the coloured line.
 The display label is derived from the frame time. Supply

@@ -1,3 +1,21 @@
+write_openfreemap_test_cache <- function(path, bounds, id, zoom = 14L) {
+  feature <- list(type = "Feature", geometry = list(type = "LineString",
+    coordinates = rbind(c(0, 0), c(.01, .01))),
+    properties = list(context = "transportation", osm_id = id))
+  base <- list(type = "FeatureCollection", features = list(feature),
+    provenance = list(provider = "OpenStreetMap via OpenFreeMap/OpenMapTiles",
+      bounds = unname(bounds), zoom = zoom))
+  dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+  if (endsWith(path, ".gz")) {
+    connection <- gzfile(path, "wt")
+    on.exit(close(connection), add = TRUE)
+    writeLines(jsonlite::toJSON(base, auto_unbox = TRUE, digits = NA), connection)
+  } else {
+    jsonlite::write_json(base, path, auto_unbox = TRUE, digits = NA)
+  }
+  invisible(path)
+}
+
 test_that("one named region and distant unassigned records reuse both caches", {
   cache_dir <- tempfile("traffic-basemap-")
   on.exit(unlink(cache_dir, recursive = TRUE), add = TRUE)
@@ -42,6 +60,12 @@ test_that("one named region and distant unassigned records reuse both caches", {
     map <- traffic_flow_map(input, basemap = cache, draw = FALSE)
     expect_setequal(feature_ids(map), c("West", "East"))
   })
+
+  west <- locations["West", ]
+  bounds <- c(west[1L] + c(-.05, .05), west[2L] + c(-.05, .05))
+  write_openfreemap_test_cache(file.path(cache_dir, "west.geojson"), bounds, "OpenFreeMap West")
+  map <- traffic_flow_map(input, basemap = cache, draw = FALSE)
+  expect_setequal(feature_ids(map), c("OpenFreeMap West", "East"))
 })
 
 test_that("a damaged RDS cache does not block a verified covering cache", {
@@ -81,6 +105,53 @@ test_that("a damaged RDS cache does not block a verified covering cache", {
   })
   expect_error(traffic_basemap(exact), "Invalid basemap cache")
   expect_true(file.exists(wide))
+})
+
+test_that("offline OpenFreeMap lookup skips damaged and under-detailed backgrounds", {
+  directory <- tempfile("openfreemap-cache-")
+  on.exit(unlink(directory, recursive = TRUE), add = TRUE)
+  bounds <- c(179.97, 180.02, -.02, .02)
+  compressed <- write_openfreemap_test_cache(file.path(directory, "valid.geojson.gz"),
+    bounds + c(-.1, .1, -.1, .1), "covering")
+  low_zoom <- write_openfreemap_test_cache(file.path(directory, "low.geojson"), bounds, "low", zoom = 1L)
+  damaged <- write_openfreemap_test_cache(file.path(directory, "damaged.geojson"), bounds, "invalid")
+  base <- jsonlite::read_json(damaged)
+  base$features[[1L]]$geometry$coordinates[[1L]][[2L]] <- 91
+  jsonlite::write_json(base, damaged, auto_unbox = TRUE)
+
+  wrapped <- bounds - c(360, 360, 0, 0)
+  result <- traffic_basemap(bounds = wrapped, cache_dir = directory, offline = TRUE, python = "")
+  expect_identical(result, traffic_basemap(compressed))
+  expect_error(traffic_basemap(damaged), "Invalid context coordinates")
+  unlink(compressed)
+  expect_error(traffic_basemap(bounds = wrapped, cache_dir = directory, offline = TRUE, python = ""),
+    class = "bdynets_basemap_cache_miss")
+  expect_true(file.exists(low_zoom))
+})
+
+test_that("OpenFreeMap covers named and unassigned scopes from road and coordinate inputs", {
+  directory <- tempfile("openfreemap-scopes-")
+  on.exit(unlink(directory, recursive = TRUE), add = TRUE)
+  roads <- data.frame(road_id = "A", region = "West")
+  roads$geometry <- list(rbind(c(-123.12, 49.28), c(-123.11, 49.29)))
+  events <- data.frame(id = "incident", time = 0, frame = 1L, lon = -122.12, lat = 49)
+  input <- structure(list(input_type = "flow", unit = "vehicles/hour",
+    roads = roads, events = events, values = matrix(5, nrow = 1L),
+    times = 0, interval_seconds = 300, clock = "source_clock"), class = "trafficmap_data")
+  extents <- traffic_road_extents(input)
+  for (i in seq_along(extents)) {
+    write_openfreemap_test_cache(file.path(directory, paste0(i, ".geojson")), extents[[i]], as.character(i))
+  }
+  ids <- function(base) vapply(base$features, function(feature) feature$properties$osm_id, "")
+  expect_setequal(ids(traffic_basemap(input, cache_dir = directory, offline = TRUE)), c("1", "2"))
+  expect_identical(ids(traffic_basemap(input, region = "West", cache_dir = directory, offline = TRUE)), "1")
+  expect_setequal(ids(traffic_basemap(bounds = extents, cache_dir = directory, offline = TRUE)), c("1", "2"))
+  drawn <- traffic_flow_map(input, basemap = list(mode = "cache", cache_dir = directory), draw = FALSE)
+  expect_setequal(ids(drawn$basemap), c("1", "2"))
+  nodes <- data.frame(longitude = -122.12, latitude = 49)
+  expect_identical(ids(traffic_basemap(nodes, cache_dir = directory, offline = TRUE)), "2")
+  frame <- structure(list(all_nodes = nodes), class = "bdynets_od_pairs")
+  expect_identical(ids(traffic_basemap(frame, cache_dir = directory, offline = TRUE)), "2")
 })
 
 test_that("map extent and local background accept the Web Mercator latitude limit", {

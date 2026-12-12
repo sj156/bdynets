@@ -1,0 +1,187 @@
+---
+title: "BTS T-100 domestic flights"
+output:
+  html_document:
+    self_contained: true
+    md_extensions: "-tex_math_dollars"
+    toc: true
+    toc_depth: 3
+    number_sections: true
+    mathjax: null
+params:
+  export: false
+---
+
+<style>
+body{font-size:16px;line-height:1.72;color:#25364a}.main-container{max-width:1040px}
+h1,h2,h3{color:#17324d}pre{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+table{font-size:14px;display:block;overflow-x:auto}th,td{padding:7px 10px!important}
+img{max-width:100%;height:auto;display:block;margin:0 auto}
+</style>
+
+```{r presentation, include=FALSE}
+figure_dir <- tempfile("network-report-")
+dir.create(figure_dir)
+knitr::opts_chunk$set(fig.path = file.path(figure_dir, "figure-"), dev = "png",
+                     fig.width = 10, fig.height = 6.9, fig.retina = 1, dpi = 170,
+                     out.width = "100%", message = FALSE, cache = FALSE)
+```
+
+## Set up
+
+From the repository root, install `bdynets` with `R CMD INSTALL bdynets`.
+Restore the local inputs from the [example-data bundle](../DATA-SOURCES.md#restore-the-example-data) before running the report.
+Run the R blocks from `examples/aviation`. The [source manifest](data/source-manifest.csv)
+identifies the local inputs and their sources. `figures.R` contains the
+drawing functions used below.
+
+```{r setup}
+library(bdynets)
+source("figures.R", local = TRUE)
+manifest <- read.csv("data/source-manifest.csv")
+export_figures <- exists("params", inherits = FALSE) && isTRUE(params$export)
+```
+
+With R Markdown, knitr and Pandoc installed, `Rscript run.R` rebuilds this
+HTML report. Use `Rscript run.R --export` to also write the PNG to `maps/`.
+
+## Read the airport and departure tables
+
+[Domestic Segment data](https://transtats.bts.gov/Fields.asp?gnoyr_VQ=GEE) give
+actual departures by airport pair. The supplied observations cover eight
+JFK outbound routes in the contiguous United States in July 2025.
+`observations.csv` contains the month, directed airport IDs and route totals.
+`departures_performed` is the count used here, alongside supplied scheduled
+departures, passengers, seats, freight and mail. The node file links the T-100
+IDs to airport codes and
+[FAA/BTS coordinates](https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_Aviation_Facilities/FeatureServer/0).
+
+```{r aviation-input}
+air_nodes <- read.csv("data/aviation/nodes.csv", colClasses = c(node_id = "character"))
+air_data <- read.csv("data/aviation/observations.csv",
+  colClasses = c(time = "character", origin = "character", destination = "character"))
+knitr::kable(head(air_nodes[c("node_id", "airport_code", "x", "y")], 3),
+             caption = "Airport IDs and coordinates")
+knitr::kable(head(air_data[c("time", "edge_id", "departures_performed")], 3),
+             caption = "Monthly departure counts as supplied")
+```
+
+## Make the panel and prepare the routes
+
+`2025-07-01` identifies the July aggregate. The panel has one row for the month
+and one column for each directed airport pair. The route table joins the two
+airport IDs to coordinates and carries the same count into the arrow layer.
+
+One matrix row represents one period and one column represents one edge.
+The two `match()` calls place each measurement at its period and edge IDs.
+Unobserved cells stay `NA`, while reported zeroes stay numeric.
+`network_data()` links each edge's endpoint IDs to the node table.
+`network_panel()` attaches the measurements and period timestamps to that network.
+
+```{r aviation-panel-code}
+sample_panel <- function(case, nodes, observations, periods, times, field,
+                         measure, unit, aggregation, directed = TRUE, crs = "EPSG:4326") {
+  edges <- unique(observations[c("edge_id", "origin", "destination")])
+  names(edges) <- c("edge_id", "from", "to")
+  at <- cbind(match(observations$time, periods), match(observations$edge_id, edges$edge_id))
+  values <- matrix(NA_real_, nrow = length(periods), ncol = nrow(edges),
+                   dimnames = list(periods, edges$edge_id))
+  values[at] <- observations[[field]]
+
+  sources <- list(sources = manifest[startsWith(manifest$file, paste0(case, "/")), ])
+  network <- network_data(nodes, edges, directed = directed, crs = crs, provenance = sources)
+  network_panel(values, times, edges$edge_id, network, unit_type = "edge",
+                measure = measure, unit = unit, aggregation = aggregation, provenance = sources)
+}
+```
+
+The arrow layer needs the two endpoint IDs, their longitude and latitude,
+and the count. This function matches each endpoint to the node table and
+keeps the positive counts on distinct pairs.
+
+```{r aviation-routes-code}
+geographic_pairs <- function(panel, edge_ids, index = 1L) {
+  edges <- panel$network$edges
+  edges <- edges[match(edge_ids, edges$edge_id), ]
+  flow <- panel$values[index, edges$edge_id]
+  keep <- !is.na(flow) & flow > 0 & edges$from != edges$to
+  edges <- edges[keep, ]
+  flow <- flow[keep]
+  nodes <- panel$network$nodes
+  nodes <- nodes[nodes$node_id %in% c(edges$from, edges$to), ]
+  locations <- data.frame(node_id = nodes$node_id, longitude = nodes$x, latitude = nodes$y)
+  origin <- match(edges$from, locations$node_id)
+  destination <- match(edges$to, locations$node_id)
+  routes <- data.frame(
+    origin_id = edges$from, destination_id = edges$to,
+    origin_longitude = locations$longitude[origin], origin_latitude = locations$latitude[origin],
+    destination_longitude = locations$longitude[destination],
+    destination_latitude = locations$latitude[destination],
+    flow = unname(flow)
+  )
+  order_at <- order(-routes$flow, routes$origin_id, routes$destination_id)
+  structure(list(nodes = locations, routes = routes[order_at, ]),
+            class = "bdynets_od_pairs")
+}
+```
+
+```{r aviation-convert}
+air_months <- sort(unique(air_data$time))
+air_panel <- sample_panel("aviation", air_nodes, air_data, air_months,
+  as.POSIXct(air_months, format = "%Y-%m-%d", tz = "UTC"), "departures_performed",
+  measure = "Actual departures", unit = "departures",
+  aggregation = "Monthly sum of reported departures for each airport pair")
+air_pairs <- geographic_pairs(air_panel, air_panel$unit_ids)
+knitr::kable(head(air_pairs$routes, 3), row.names = FALSE, caption = "Joined airport routes")
+```
+
+## Load the map background
+
+Use the endpoints' WGS84 longitude and latitude to get the extent. The
+OpenStreetMap background in the [data bundle](data/README.md#input-files) was prepared for that extent
+from OpenFreeMap vector tiles. It contains roads, water and place names.
+`us-states.geojson.gz` adds the Census state outlines. The R blocks read local
+files and draw offline.
+
+```{r aviation-basemap}
+extent <- traffic_map_extent(air_pairs$nodes, padding = 0.10)
+basemap_file <- "data/basemap-cache/openfreemap-5-aef4facfc7e0c390.geojson.gz"
+background <- traffic_map_base(basemap_file, extent)
+state_features <- traffic_map_base("data/us-states.geojson.gz", extent)$features
+boundary_lines <- Filter(function(feature) feature$geometry$type == "LineString", state_features)
+```
+
+For your own endpoints, see [prepare a background from your
+coordinates](README.md#prepare-a-background-for-your-own-endpoints). The same
+extent calculation feeds the tile preparation tool and the drawing step.
+
+## Draw the departure map
+
+Each arrow connects two reported nonstop airport endpoints. `draw_geographic_map()` uses the package's `traffic_map_canvas()`
+for the background and `traffic_od_layer()` for the arrow styles below.
+
+```{r aviation-figure}
+air_args <- list(panel = air_panel, pairs = air_pairs, extent = extent,
+                 basemap = background, boundary_lines = boundary_lines,
+                 heading = "Actual departures from JFK",
+                 subtitle = "July 2025  |  Eight leading nonstop routes to the contiguous U.S.",
+                 source = "Sources: BTS T-100, FAA/BTS airport coordinates and U.S. Census state boundaries.",
+                 breaks = c(350, 450, 600),
+                 labels = c("Up to 350", "351–450", "451–600", "Over 600"),
+                 legend_title = "Actual departures")
+do.call(draw_geographic_map, air_args)
+```
+
+```{r aviation-counts}
+flights <- air_pairs$routes
+knitr::kable(data.frame(airport = air_nodes$label[match(flights$destination_id, air_nodes$node_id)],
+                       departures = flights$flow),
+             col.names = c("Destination airport", "Actual departures"))
+```
+
+```{r aviation-export}
+if (export_figures) {
+  dir.create("maps", showWarnings = FALSE)
+  invisible(do.call(write_figure, c(list("maps/bts-t100-jfk.png", draw_geographic_map), air_args)))
+}
+```

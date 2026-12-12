@@ -57,6 +57,7 @@ choose the 08:00 frame and the Los Angeles region from the complete input.
 bdynets::traffic_speed_map(
   "pems-speed-prepared/speed-frames.rds", time_label = "08:00",
   region = "Los Angeles Area", basemap = "data/basemap-cache/los-angeles.geojson.gz",
+  speed_breaks = c(35, 40, 45, 50, 55, 60),
   output_file = "pems-speed-los-angeles.png", draw = FALSE, full_extent = TRUE
 )
 ```

@@ -1,0 +1,4 @@
+file,publisher,url,note,bytes,sha256
+seoul-topis-2026-09.xlsx,Seoul Metropolitan Government / TOPIS,https://topis.seoul.go.kr/refRoom/openRefRoom_2.do?tab=trafficvolDaily,"September 16, 2026 counts for 278 station directions, with a legend and a detector coordinate sheet.",72809,8b8d1aa80e053ef09a7062becbaf57d2f26ee5ba85b2c7eab9e11489e58adcc5
+seoul-service-links.csv.gz,Seoul Metropolitan Government / TOPIS,https://t-data.seoul.go.kr/dataprovide/download.do?id=10194,"Official Seoul service links and direction endpoints, November 2026 snapshot.",148602,26bdcf73c66fd90504174ca078c70d0d48e6598e94b869e7768af97467ba426f
+seoul-link-vertices.csv.gz,Seoul Metropolitan Government / TOPIS,https://t-data.seoul.go.kr/dataprovide/download.do?id=10195,"Official Seoul service-link vertices, November 2026 snapshot.",3126387,6224c5d1fd904b8837fc77bb0d3e379dd5fd579b1c772404a701eb17587e8764

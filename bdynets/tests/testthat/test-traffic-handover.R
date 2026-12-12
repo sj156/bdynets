@@ -71,13 +71,79 @@ test_that("Flow and Speed select prepared starts and use separate static interfa
   file <- tempfile(fileext = ".pdf")
   on.exit(unlink(file), add = TRUE)
   expect_identical(traffic_flow_map(flow, time_label = "08:05", draw = FALSE)$index, 2L)
-  result <- traffic_speed_map(speed, time_label = "08:05", draw = FALSE, output_file = file)
+  result <- traffic_speed_map(speed, time_label = "08:05", draw = FALSE,
+    output_file = file, speed_breaks = c(35, 40, 45, 50, 55, 60))
   expect_identical(result$index, 2L)
   expect_identical(result$type, "speed")
   expect_identical(result$data$scale$breaks, c(35, 40, 45, 50, 55, 60))
   expect_true(file.info(file)$size > 0)
   expect_error(traffic_flow_map(speed, draw = FALSE), "prepared Flow")
   expect_error(traffic_speed_map(flow, draw = FALSE), "prepared Speed")
+})
+
+test_that("explicit static Flow breaks are labelled as fixed classes", {
+  roads <- data.frame(road_id = "A")
+  roads$geometry <- list(rbind(c(-87.65, 41.88), c(-87.63, 41.89)))
+  flow <- structure(list(roads = roads, input_type = "flow", unit = "vehicles/hour",
+    values = matrix(c(6, 12)), times = c(28800, 29100), interval_seconds = c(300, 300),
+    clock = "source_clock"), class = "trafficmap_data")
+  path <- tempfile(fileext = ".pdf")
+  on.exit(unlink(path), add = TRUE)
+  draw_text <- function(style) {
+    grDevices::pdf(path, compress = FALSE, useKerning = FALSE)
+    tryCatch(
+      traffic_flow_map(flow, basemap = NULL, north_arrow = FALSE, scale_bar = FALSE,
+        flow_style = style),
+      finally = grDevices::dev.off()
+    )
+    readLines(path, warn = FALSE, skipNul = TRUE)
+  }
+  fixed <- draw_text(list(breaks = seq(5, 30, by = 5)))
+  expect_true(any(grepl("(Flow limits) Tj", fixed, fixed = TRUE, useBytes = TRUE)))
+  expect_true(any(grepl("fixed classes", fixed, fixed = TRUE, useBytes = TRUE)))
+  automatic <- draw_text(list())
+  expect_true(any(grepl("logarithmic classes", automatic, fixed = TRUE, useBytes = TRUE)))
+  expect_true(any(grepl("rounded", automatic, fixed = TRUE, useBytes = TRUE)))
+})
+
+test_that("automatic speed classes use every frame and region in the input", {
+  roads <- data.frame(road_id = c("A", "B"), region = c("West", "East"))
+  roads$geometry <- list(rbind(c(-87.65, 41.88), c(-87.63, 41.89)),
+    rbind(c(-87.62, 41.89), c(-87.61, 41.90)))
+  speed <- structure(list(input_type = "speed", unit = "km/h", roads = roads,
+    values = cbind(c(0, 10, 20, 30, NA), c(50, 60, 70, 80, NA)),
+    times = seq(0, 1200, 300), interval_seconds = rep(300, 5),
+    clock = "source_clock"), class = "trafficmap_data")
+
+  west <- traffic_speed_map(speed, time_label = "00:00", region = "West", draw = FALSE)
+  east <- traffic_speed_map(speed, time_label = "00:15", region = "East", draw = FALSE)
+  missing_frame <- traffic_speed_map(speed, index = 5L, draw = FALSE)
+  expect_identical(west$data$scale$breaks, c(10, 20, 30, 50, 60, 70))
+  expect_identical(east$data$scale, west$data$scale)
+  expect_identical(missing_frame$data$scale, west$data$scale)
+
+  fixed <- traffic_speed_map(speed, index = 1L, draw = FALSE, speed_breaks = c(20, 40))
+  expect_identical(fixed$data$scale$breaks, c(20, 40))
+  expect_identical(.tm_colors(c(0, 20, 40, NA), fixed$data$scale),
+    c(fixed$data$scale$palette, "#94a3b8"))
+  for (bad in list(numeric(), c(40, 20), c(20, 20), c(10, NA_real_), Inf, 0, 1:7, "35")) {
+    expect_error(traffic_speed_map(speed, draw = FALSE, speed_breaks = bad), "speed_breaks")
+  }
+
+  speed$values[] <- rep(c(0, .3), each = 5)
+  sparse <- traffic_speed_map(speed, draw = FALSE)
+  expect_identical(sparse$data$scale$breaks, .3)
+  expect_length(sparse$data$scale$palette, 2L)
+
+  speed$values[] <- 0
+  constant <- traffic_speed_map(speed, draw = FALSE)
+  expect_identical(constant$data$scale$labels, "0")
+  expect_length(constant$data$scale$palette, 1L)
+
+  speed$values[] <- NA_real_
+  missing <- traffic_speed_map(speed, draw = FALSE)
+  expect_identical(missing$data$scale$kind, "missing")
+  expect_length(missing$data$scale$palette, 0L)
 })
 
 test_that("static full extent includes a distant road without changing the default", {
@@ -305,4 +371,30 @@ test_that("a Unicode-capable PDF device accepts a Chinese title and place label"
   expect_no_warning(traffic_flow_map(flow, basemap = basemap, title = "北京流量",
     output_file = path, draw = FALSE))
   expect_gt(file.info(path)$size, 0)
+})
+
+test_that("OD legend titles describe the supplied count measure", {
+  nodes <- data.frame(node_id = c("A", "B"), longitude = c(-87.65, -87.63),
+    latitude = c(41.88, 41.89))
+  routes <- data.frame(origin_id = "A", destination_id = "B",
+    origin_longitude = -87.65, origin_latitude = 41.88,
+    destination_longitude = -87.63, destination_latitude = 41.89, flow = 1200L)
+  frame <- structure(list(nodes = nodes, all_nodes = nodes, routes = routes,
+    selected_flow = 1200L, within_node_flow = 0L, selected_records = 1L,
+    active_pairs = 1L, start_time = 0, end_time = 300, timezone = "UTC",
+    unit = "moves"), class = "bdynets_od_pairs")
+  pdf <- tempfile(fileext = ".pdf")
+  on.exit(unlink(pdf), add = TRUE)
+  draw_text <- function(...) {
+    grDevices::pdf(pdf, compress = FALSE, useKerning = FALSE)
+    tryCatch(traffic_od_map(frame, ...), finally = grDevices::dev.off())
+    readLines(pdf, warn = FALSE, skipNul = TRUE)
+  }
+
+  expect_true(any(grepl("Count per directed OD pair", draw_text(), fixed = TRUE, useBytes = TRUE)))
+  expect_true(any(grepl("Estimated job changes", draw_text(legend_title = "Estimated job changes"),
+    fixed = TRUE, useBytes = TRUE)))
+  expect_error(traffic_od_map(frame, legend_title = NA_character_, draw = FALSE), "legend_title")
+  frame$routes$flow <- 1200.5
+  expect_error(traffic_od_map(frame, draw = FALSE), "nonnegative integers")
 })

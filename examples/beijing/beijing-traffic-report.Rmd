@@ -39,10 +39,11 @@ report_source <- function(file, names) {
 }
 ```
 
-The Beijing simulator reports the entry rate across all lanes of each directed road, in vehicles/hour, once per minute. This example converts one complete day of those records into 288 five-minute Flow frames.
+The Beijing simulator reports the entry rate across all lanes of each directed road, in vehicles/hour, once per minute. This example turns 180 observed minutes at three times of day into 36 five-minute Flow frames.
 
 ## Set up the example
 
+Restore the local inputs from the [example-data bundle](../DATA-SOURCES.md#restore-the-example-data) before running the report.
 Run the visible R blocks in order in a fresh interactive R session from this example directory. The setup loads `bdynets` and the local helpers.
 
 [`prepare.R`](prepare.R) contains this case’s conversion functions.
@@ -70,37 +71,38 @@ The [prepared input guide](../../bdynets/inst/INPUT-FORMAT.md) describes the fin
 
 ## Read the supplied data
 
-Read the [supplied simulation-day observations](data/raw/output_LinkTDMOE.csv.gz)
-for day 10. The sample has 17,693,280 rows in the original order,
-covering 12,287 directed pairs and 1,440 source minutes. It retains all 22
-source columns. The clock counts minutes since simulation midnight.
+The CSV at `data/raw/output_LinkTDMOE.csv` contains 378,000 observations
+for 2,100 directed road pairs on simulation day 10. It includes the 22 source
+columns and minute observations from 08:00–08:59, 14:00–14:59 and
+18:00–18:59. The clock counts minutes since simulation midnight.
 
-The supplied [project geometry HTML](data/raw/saturation_dynamic_leaflet_osm_osmgeom.html)
+The project geometry file `data/raw/saturation_dynamic_leaflet_osm_osmgeom.html`
 contains a GeoJSON FeatureCollection in the JavaScript `const network`
 assignment. Its features give each road’s directed pair, index and
 longitude–latitude `LineString`. The [source manifest](data/raw/source-manifest.csv)
-lists the two input files and their checksums.
+lists the two source files and their checksums. The [data guide](data/README.md)
+describes the fields and the offline background.
 
 ```{r source-files}
-moe_file <- "data/raw/output_LinkTDMOE.csv.gz"
+moe_file <- "data/raw/output_LinkTDMOE.csv"
 geometry_file <- "data/raw/saturation_dynamic_leaflet_osm_osmgeom.html"
 
 cat(readLines(moe_file, n = 2L), sep = "\n")
 ```
 
-For Flow, the reader keeps `link_id_from_to`, `day_no`, `timestamp_in_min` and `link_volume_in_veh_per_hour_for_all_lanes`. The trailing comma on a source row is preserved in the file. `beijing_read_moe()` reads the supplied file and uses `beijing_moe_table()` to select columns by their original names. `beijing_read_network()` extracts the road properties and coordinates from the HTML.
+For Flow, `beijing_read_moe()` reads `link_id_from_to`, `day_no`, `timestamp_in_min` and `link_volume_in_veh_per_hour_for_all_lanes` by their original column names. `beijing_read_network()` reads the road properties and coordinates from the HTML.
 
 <details>
 <summary>Code that reads the CSV fields and the road geometry</summary>
 
-```{r source-readers, eval=FALSE, code=report_source("prepare.R", c("beijing_fields", "beijing_moe_table", "beijing_read_network", "beijing_network"))}
+```{r source-readers, eval=FALSE, code=report_source("prepare.R", c("beijing_fields", "beijing_example_minutes", "beijing_read_moe", "beijing_read_network", "beijing_network"))}
 ```
 
 </details>
 
 ```{r read-sources}
 fields <- beijing_fields
-minutes <- beijing_day_minutes
+minutes <- beijing_example_minutes
 observations <- beijing_read_moe(moe_file, fields)
 roads <- beijing_read_network(geometry_file)
 
@@ -120,7 +122,7 @@ print(example_road$geometry[[1L]])
 
 ### Build the native snapshot and the Flow tables
 
-Join CSV `link_id_from_to` to GeoJSON `edge_id`. The rates for a directed pair fill one row of the native matrix, with columns ordered by source minute. The native object keeps all source pairs and all 1,440 minutes. For the map, the GeoJSON `edge_index` becomes `road_id` and the 11,742 roads with geometry enter the plotted table. The other 545 source pairs have no matching geometry and remain in the native snapshot. The small tables follow one road over ten minutes so the five-minute calculation can be read row by row.
+Join CSV `link_id_from_to` to GeoJSON `edge_id`. The rates for a directed pair fill one row of the native matrix, with columns ordered by source minute. Each of the 2,100 pairs in the CSV matches a road geometry. The GeoJSON `edge_index` becomes `road_id` in the map. The tables follow one road over ten minutes so the five-minute calculation can be read row by row.
 
 <details>
 <summary>Code that indexes directed pairs and fills the native minute matrix</summary>
@@ -143,7 +145,7 @@ knitr::kable(data.frame(
 ), row.names = FALSE, caption = "Worked example: the same ten rates in the native minute matrix")
 ```
 
-The example averages the five observed hourly rates in each interval. For road 102, the first five rates shown above are 300, 720, 600, 1,080 and 540. Their mean is 648 vehicles/hour at the 08:00 frame start. The next five rates give 708 at 08:05. Each output frame starts at the first source minute multiplied by 60. The Flow preparation table pairs every mapped road with every five-minute start from 00:00 through 23:55. `write_beijing_prepared()` writes `source.rds` (the native object), `input.rds` (the Flow preparation tables), and `flow-frames.rds` (the aligned data passed to the map).
+The example averages the five observed hourly rates in each interval. For road 102, the first five rates shown above are 300, 720, 600, 1,080 and 540. Their mean is 648 vehicles/hour at the 08:00 frame start. The next five rates give 708 at 08:05. Each output frame starts at the first source minute multiplied by 60. The Flow preparation table pairs every mapped road with the 36 starts from 08:00–08:55, 14:00–14:55 and 18:00–18:55. `write_beijing_prepared()` writes `source.rds` (the native object), `input.rds` (the Flow preparation tables), and `flow-frames.rds` (the aligned data passed to the map).
 
 <details>
 <summary>Code that averages five-minute road rates and builds the Flow tables</summary>
@@ -181,7 +183,7 @@ knitr::kable(data.frame(
   roads = c(length(native$road_pairs), nrow(input$roads), nrow(flow_view$roads)),
   time_steps = c(length(native$minute), length(input$times), length(flow_view$times)),
   values = c(length(native$minute_rates), nrow(input$flow), length(flow_view$values))
-), row.names = FALSE, caption = "Files generated from the complete CSV")
+), row.names = FALSE, caption = "Files generated from the supplied inputs")
 worked_starts <- worked_minutes[c(1L, 6L)] * 60
 knitr::kable(input$flow[input$flow$road_id == example_road$road_id &
                         input$flow$time %in% worked_starts, ],
@@ -213,14 +215,14 @@ data.frame(frame_rows = nrow(flow_view$values),
 
 ## Draw the selected frame
 
-The prepared input contains all 288 five-minute frames. Their starts are seconds since the beginning of the simulation day. The map call selects one frame by its start time and draws the full prepared road extent. Its seven `log1p` colour classes are based on the complete series.
+The prepared input contains 36 five-minute frames. Their starts are seconds since the beginning of the simulation day. The map call selects one frame by its start time and draws the original network extent. Its seven `log1p` colour classes are based on all prepared frames.
 
 ### Load the offline background
 
 Load the supplied OpenStreetMap background for the Beijing road extent. The GeoJSON was prepared from OpenFreeMap vector tiles. Its roads, water and place names provide context for the simulator road layer.
 
 ```{r load-streets}
-street_paths <- "data/basemap-cache/beijing.geojson.gz"
+street_paths <- "data/basemap-cache/beijing.geojson"
 basemap <- if (isTRUE(params$basemap)) read_case_streets(street_paths)
 ```
 
@@ -234,19 +236,29 @@ plotted <- traffic_flow_map(
 
 ## Results
 
-The curve shows mean simulated road entry rate over the full day. The dashed line marks the frame shown on the map. Each point is the arithmetic mean of the available road values in that interval. Recorded zeros contribute to the mean.
+Each point is the arithmetic mean of the road entry rates in one five-minute frame. Recorded zeros contribute to the mean. The lines stop at the end of each observed period. The dashed vertical line marks the frame shown on the map.
 
 ```{r road-trend, fig.height=4.4, fig.width=8, out.width="100%"}
 trend <- traffic_trend(flow_view)
-plot(trend, metric = "mean", index = plotted$index,
-     ylab = "Mean road entry rate (vehicles/hour)")
+hours <- seq(floor(min(trend$time) / 3600),
+             ceiling(max(trend$time + flow_view$interval_seconds) / 3600))
+plot(trend$time, trend$mean, type = "n", xaxt = "n",
+     xlim = range(hours * 3600), ylim = c(0, max(1, trend$mean)),
+     xlab = "Simulation clock", ylab = "Mean road entry rate (vehicles/hour)")
+axis(1, at = hours * 3600, labels = sprintf("%02d:00", hours), cex.axis = 0.75)
+abline(v = trend$time[plotted$index], lty = 2, col = "#7b858b")
+adjacent <- which(diff(trend$time) == head(flow_view$interval_seconds, -1L))
+segments(trend$time[adjacent], trend$mean[adjacent],
+         trend$time[adjacent + 1L], trend$mean[adjacent + 1L],
+         col = "#365c70", lwd = 2)
+points(trend$time, trend$mean, col = "#365c70", pch = 16, cex = 0.45)
 ```
 
 ## Export the results
 
 Preparation saves its working files in a temporary directory. The draw calls
 use the current R graphics device. When running the blocks with `Rscript` and
-no device open, R can create `Rplots.pdf` in the working directory. To regenerate the report HTML and keep the selected map and complete drawing data, run this command from the example directory:
+no device open, R can create `Rplots.pdf` in the working directory. To regenerate the report HTML and keep the selected map and all prepared frames, run this command from the example directory:
 
 ```sh
 Rscript run.R 08:00 --offline --export

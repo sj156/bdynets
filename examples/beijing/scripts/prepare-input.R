@@ -376,9 +376,9 @@ write_traffic_input <- function(input,output_dir,source_files=character(),native
   na_token<-'\\N'
   strings<-unlist(lapply(tables,function(t)unlist(lapply(t,function(x)if(is.character(x))x else character()),use.names=FALSE)),use.names=FALSE)
   while(na_token%in%strings)na_token<-paste0(na_token,'_')
-  saveRDS(object,file.path(stage,'input.rds'),compress='xz',version=3)
-  saveRDS(road_frames,file.path(stage,'flow-frames.rds'),compress='xz',version=3)
-  if(!is.null(native))saveRDS(native,file.path(stage,'source.rds'),compress='xz',version=3)
+  saveRDS(object,file.path(stage,'input.rds'),compress=FALSE,version=3)
+  saveRDS(road_frames,file.path(stage,'flow-frames.rds'),compress=FALSE,version=3)
+  if(!is.null(native))saveRDS(native,file.path(stage,'source.rds'),compress=FALSE,version=3)
   for(name in names(tables)) {
     tab<-as.data.frame(.prep_csv(tables[[name]]),stringsAsFactors=FALSE,optional=TRUE)
     utils::write.csv(tab,file.path(stage,paste0(name,'.csv')),row.names=FALSE,na=na_token,fileEncoding='UTF-8')

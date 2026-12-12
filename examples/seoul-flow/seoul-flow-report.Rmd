@@ -1,0 +1,302 @@
+---
+title: "Seoul Road Flow on September 16, 2026"
+output:
+  html_document:
+    self_contained: true
+    md_extensions: "-tex_math_dollars"
+    toc: true
+    toc_depth: 3
+    number_sections: true
+    mathjax: null
+params:
+  plot_time: "08:00"
+  basemap: true
+  export: false
+  export_dir: "output"
+---
+
+<style>
+body{font-size:16px;line-height:1.72;color:#25364a}.main-container{max-width:1040px}
+h1,h2,h3{color:#17324d}pre{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+table{font-size:14px;display:block;overflow-x:auto}th,td{padding:7px 10px!important}
+img{max-width:100%;height:auto}.figure{margin:24px 0 36px}
+.caption{color:#42566b;margin:12px 0 0}
+</style>
+
+```{r presentation, include=FALSE}
+plain_output <- knitr::knit_hooks$get("output")
+knitr::knit_hooks$set(output = function(x, options) {
+  plain_output(gsub("[ \t]+\n", "\n", x, perl = TRUE), options)
+})
+figure_dir <- tempfile("report-figures-")
+dir.create(figure_dir)
+knitr::opts_chunk$set(fig.path = file.path(figure_dir, "figure-"), dev = "png",
+  fig.retina = 1, dpi = 180, echo = TRUE, message = FALSE, warning = FALSE,
+  out.width = "100%")
+```
+
+This example compares **08:00–09:00, 14:00–15:00 and 18:00–19:00** on
+**September 16, 2026**, in Seoul local time (KST). The maps draw the same
+**215 directional service links**. The final figure shows all 24 hours
+in each direction at **Hangang Bridge**.
+
+## Set up the example
+
+From the repository root, install `bdynets` with `R CMD INSTALL bdynets`.
+Restore the local inputs from the [example-data bundle](../DATA-SOURCES.md#restore-the-example-data) before running the report.
+Run the R blocks in order from this example directory. The
+workbook reader and link matcher use the `python3` on your path. Install their
+dependencies in that Python environment with
+`python3 -m pip install openpyxl "shapely>=2,<3" pyproj`. Rendering the full
+report also uses rmarkdown, knitr and Pandoc.
+
+The blocks use the functions in [`prepare.R`](prepare.R) and write their outputs to `work`.
+
+```{r start}
+library(bdynets)
+source("scripts/prepare-input.R", local = TRUE)
+source("prepare.R", local = TRUE)
+source("scripts/report-export.R", local = TRUE)
+source("scripts/street-context.R", local = TRUE)
+if (!exists("params", inherits = FALSE)) {
+  params <- rmarkdown::yaml_front_matter("seoul-flow-report.Rmd")$params
+}
+work <- tempfile("seoul-flow-report-")
+dir.create(work)
+```
+
+## Read the workbook and road files
+
+### Read the station counts and coordinates
+
+Start with the TOPIS workbook `data/raw/seoul-topis-2026-09.xlsx`. The counts
+sheet (`2026년 09월`) gives 278 rows for September 16. Each row has a station
+ID, a direction and 24 hourly count fields. The coordinates sheet
+(`수집지점 주소 및 좌표`) gives the location and direction description for each
+station approach. [The workbook reader](scripts/read-workbook.py) joins them
+on station ID and direction and keeps rows with 24 numeric, nonnegative
+counts. It writes the joined data to `station-day.csv.gz`.
+
+```{r read-workbook}
+raw <- file.path("data", "raw")
+workbook <- file.path(raw, "seoul-topis-2026-09.xlsx")
+derived <- file.path(work, "source-tables")
+dir.create(derived)
+stations <- seoul_station_day(workbook, derived)
+bridge_station <- stations[stations$site == bridge_site, ]
+knitr::kable(bridge_station[c("site", "direction", "lat", "lon", params$plot_time)],
+  row.names = FALSE, caption = "The worked hour for both C-09 station directions")
+worked_time <- as.POSIXct(paste(seoul_day, params$plot_time),
+  format = "%Y-%m-%d %H:%M", tz = seoul_timezone)
+worked_end <- format(worked_time + 3600, "%H:%M", tz = seoul_timezone)
+```
+
+The resulting table has `r nrow(stations)` station-direction records at
+`r length(unique(stations$site))` stations. The `r params$plot_time` column
+counts vehicles from `r params$plot_time` to `r worked_end` in Seoul local time.
+
+### Match a station direction to a road link
+
+The road register `data/raw/seoul-service-links.csv.gz` supplies the link ID,
+street name and endpoint names. The file `data/raw/seoul-link-vertices.csv.gz`
+gives coordinates ordered by vertex number for each link ID. The [data guide](data/README.md#input-files)
+records both November 2026 snapshots.
+
+[The link matcher](scripts/match-sources.py) joins those CSVs by the official
+link ID and creates a polyline from the ordered vertices. It projects the
+station and link coordinates to EPSG:5186 to measure distance in metres.
+A candidate needs a matching road name and must be within 25 m. Direction is
+checked using endpoint descriptions, named nodes or the separate coordinates
+for opposite directions. If two eligible candidates are too close to
+distinguish, the match is dropped. Each retained official link has one
+measurement source. The code records which links also match with a 15 m
+distance limit.
+
+The matcher reads the original road CSVs and the station table just created.
+It writes `road-matches.csv` (one row per matched link) and
+`road-vertices.csv.gz` (one row per ordered vertex of those links, back in
+longitude and latitude). The three tables together make up `native`.
+
+```{r bridge-links}
+links <- seoul_matched_links(raw, derived)
+native <- c(list(stations = stations), links)
+sources <- seoul_sources()
+
+bridge_matches <- native$roads[native$roads$site == bridge_site, ]
+knitr::kable(bridge_matches[c("link_id", "site", "measured_direction", "match_method", "distance_m")],
+  row.names = FALSE, caption = "The two link IDs assigned to station C-09")
+vertices <- native$vertices[native$vertices$link_id == bridge_matches$link_id[1L], ]
+knitr::kable(head(vertices, 3), row.names = FALSE, caption = "First three ordered vertices of that road link")
+```
+
+The map uses `r nrow(native$roads)` directed links from
+`r length(unique(native$roads$site))` stations. The road link ID will index
+both its geometry and its hourly counts in the drawing input.
+
+## Prepare the drawing input
+
+Convert the matched link IDs to `roads$road_id` and the ordered vertices
+to one geometry per road. Look up the 24 count columns using station ID
+and direction, then reshape the data to one row per road and time.
+The 24 frame starts belong to September 16 in `Asia/Seoul`. A separate
+Flow object contains the same 24 hours for the two bridge directions.
+
+```{r shape-road-tables}
+inputs <- seoul_inputs(native)
+bridge_hour <- subset(inputs$bridge$flow, time == worked_time)
+knitr::kable(bridge_hour, row.names = FALSE, caption = "The two C-09 counts in long road-hour form")
+```
+
+### Save the Flow objects
+
+At this point `native` holds the joined workbook and road tables.
+`seoul_inputs(native)` has produced two objects, `inputs$map` for the 215
+matched links and `inputs$bridge` for the two C-09 directions. The code below
+passes both to [`write_traffic_input()`](scripts/prepare-input.R). It saves
+the two road-hour tables and uses those same tables to build the two Flow
+matrices. For every count, `match(time, times)` chooses its row and
+`match(road_id, roads$road_id)` chooses its column.
+
+```{r prepared-day}
+prepared_dir <- file.path(work, "prepared-data")
+input_path <- write_seoul(native, inputs, prepared_dir, sources)
+saved_source <- readRDS(file.path(prepared_dir, "source.rds"))
+saved_input <- readRDS(input_path)
+frames_path <- file.path(prepared_dir, "flow-frames.rds")
+frames <- bdynets::read_traffic(frames_path)
+bridge_dir <- file.path(prepared_dir, "hangang-bridge")
+bridge_input <- readRDS(file.path(bridge_dir, "input.rds"))
+bridge_frames <- bdynets::read_traffic(file.path(bridge_dir, "flow-frames.rds"))
+clock <- as.POSIXct(frames$times, origin = "1970-01-01", tz = seoul_timezone)
+knitr::kable(data.frame(
+  series = c("Seoul", "Hangang Bridge"),
+  road_hour_rows = c(nrow(saved_input$flow), nrow(bridge_input$flow)),
+  matrix_rows = c(nrow(frames$values), nrow(bridge_frames$values)),
+  matrix_columns = c(ncol(frames$values), ncol(bridge_frames$values)),
+  unit = c(frames$unit, bridge_frames$unit)
+), row.names = FALSE, caption = "Road-hour tables and drawing matrices read back from the new RDS files")
+```
+
+| File under `prepared-data/` | Written from | Used for |
+|---|---|---|
+| `source.rds` | `native`, built from the workbook's count and coordinate sheets and the matches and vertices derived from the two road CSVs. | Trace a plotted value to a station direction and official road geometry. |
+| `input.rds` | `inputs$map`, the geometries and the 5,160 road-hour counts produced by `seoul_inputs()`. | Inspect the row for any road ID and hour. |
+| `flow-frames.rds` | The same map tables, aligned by hour and road ID into a 24 × 215 matrix with geometries and units. | Pass to `traffic_flow_map()`. |
+| `hangang-bridge/input.rds` | `inputs$bridge`, the two C-09 roads and their 48 road-hour rows from the prepared map tables. | Inspect the two bridge directions and their counts. |
+| `hangang-bridge/flow-frames.rds` | The bridge tables aligned into a 24 × 2 matrix. | Pass to `traffic_trend()` for the two directional curves. |
+
+### Trace a count into the map matrix
+
+Counter C-09 supplies both directions at Hangang Bridge. The worked example
+uses the northbound observation, which the workbook labels inbound.
+
+```{r trace-flow}
+worked <- subset(bridge_matches, traffic_direction == "유입")
+row <- match(as.numeric(worked_time), frames$times)
+column <- match(worked$link_id, frames$roads$road_id)
+original <- subset(saved_source$stations, site == bridge_site & direction == "유입")
+road_hour <- subset(saved_input$flow, road_id == worked$link_id & time == worked_time)
+bridge_column <- match(worked$link_id, bridge_frames$roads$road_id)
+knitr::kable(data.frame(local_start = format(worked_time, "%H:%M", tz = seoul_timezone),
+  link = worked$link_id, source_count = original[[params$plot_time]],
+  road_hour_count = road_hour$flow, matrix_row = row, matrix_column = column,
+  map_value = frames$values[row, column], bridge_value = bridge_frames$values[row, bridge_column]),
+  row.names = FALSE, caption = "The same count in the saved source, road-hour table, and two Flow matrices")
+```
+
+## Draw the selected times
+
+The three maps use the same directional links and extent. Each call receives
+the complete 24-hour Flow input and selects one hour. The three maps use the
+same fixed class boundaries at 500, 1,000, 1,500, 2,000, 2,500 and 3,000
+vehicles per hour, so colours show the same range at every hour.
+
+### Load the offline background
+
+The background at `data/basemap-cache/seoul-streets.geojson.gz` uses
+OpenStreetMap data from OpenFreeMap. The colored lines use the Seoul
+road geometry from the linked service vertices.
+
+```{r load-streets}
+basemap <- if (isTRUE(params$basemap)) read_case_streets("data/basemap-cache/seoul-streets.geojson.gz")
+starts <- paste(seoul_day, seoul_map_times)
+seoul_flow_style <- list(breaks = seq(500, 3000, by = 500))
+```
+
+### 08:00
+
+```{r flow-0800, fig.width=10.5, fig.height=8.1, fig.align="center", fig.cap="Seoul, 08:00 KST. The same 215 road links are used in all three comparisons."}
+map_0800 <- bdynets::traffic_flow_map(frames_path, time_label = starts[1L],
+  basemap = basemap, full_extent = TRUE, padding = 0.08,
+  flow_style = seoul_flow_style)
+```
+
+### 14:00
+
+```{r flow-1400, fig.width=10.5, fig.height=8.1, fig.align="center", fig.cap="Seoul, 14:00 KST. The same 215 road links are used in all three comparisons."}
+map_1400 <- bdynets::traffic_flow_map(frames_path, time_label = starts[2L],
+  basemap = basemap, full_extent = TRUE, padding = 0.08,
+  flow_style = seoul_flow_style)
+```
+
+### 18:00
+
+```{r flow-1800, fig.width=10.5, fig.height=8.1, fig.align="center", fig.cap="Seoul, 18:00 KST. The same 215 road links are used in all three comparisons."}
+map_1800 <- bdynets::traffic_flow_map(frames_path, time_label = starts[3L],
+  basemap = basemap, full_extent = TRUE, padding = 0.08,
+  flow_style = seoul_flow_style)
+```
+
+## Results
+
+```{r map-results}
+maps <- list(map_0800, map_1400, map_1800)
+summary <- do.call(rbind, lapply(maps, function(map) map$road_summary))
+summary$local_start <- format(clock[summary$frame], "%H:%M", tz = seoul_timezone)
+knitr::kable(summary[c("local_start", "roads", "available", "missing", "median", "mean")],
+  row.names = FALSE, digits = 1, caption = "The fixed 215-link road network at each comparison hour")
+```
+
+### All-day directional flow at Hangang Bridge
+
+Both directions have one entry for every hour. Northbound runs from the
+south end to the north end of Hangang Bridge, toward downtown. Southbound
+runs in the reverse direction. The dashed guides mark the three map windows.
+
+```{r hangang-trend, fig.width=10.5, fig.height=5.1, fig.align="center", fig.cap="Published hourly northbound and southbound counts at Hangang Bridge, station C-09."}
+north <- bdynets::traffic_trend(bridge_frames, region = bridge_regions[1L])
+south <- bdynets::traffic_trend(bridge_frames, region = bridge_regions[2L])
+at <- as.numeric(as.POSIXct(starts, format = "%Y-%m-%d %H:%M", tz = seoul_timezone))
+colors <- c("#1A659E", "#AE4C28")
+overlay <- substitute({
+  graphics::abline(v = AT, col = "#A0A7AE", lty = 2)
+  graphics::lines(X, Y, col = COLORS[2L], lwd = 2)
+  graphics::legend("topleft", c("Northbound", "Southbound"), col = COLORS, lwd = 2,
+    bty = "n", cex = 0.87)
+}, list(AT = at, X = south$time, Y = south$mean, COLORS = colors))
+plot(north, metric = "mean", main = "Hangang Bridge | hourly vehicle counts", col = colors[1L],
+  xlab = "Seoul local time (KST)", ylab = "Vehicles per hour",
+  ylim = c(0, max(c(north$mean, south$mean)) * 1.12), panel.last = overlay)
+```
+
+## Export the results
+
+Run from the example directory using the installed package.
+
+```sh
+Rscript run.R --offline --export --output-dir seoul-flow-export
+```
+
+The export saves the four figures and both prepared inputs. A whole-hour
+argument changes the worked observation. The three map times stay fixed.
+
+```{r export-results, include=FALSE}
+if (params$export) {
+  export_static_report(params$export_dir, prepared_dir, c(
+    "seoul-flow-0800.png" = "flow-0800",
+    "seoul-flow-1400.png" = "flow-1400",
+    "seoul-flow-1800.png" = "flow-1800",
+    "seoul-hangang-flow.png" = "hangang-trend"
+  ))
+}
+```
