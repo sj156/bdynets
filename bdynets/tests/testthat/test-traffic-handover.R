@@ -372,3 +372,29 @@ test_that("a Unicode-capable PDF device accepts a Chinese title and place label"
     output_file = path, draw = FALSE))
   expect_gt(file.info(path)$size, 0)
 })
+
+test_that("OD legend titles describe the supplied count measure", {
+  nodes <- data.frame(node_id = c("A", "B"), longitude = c(-87.65, -87.63),
+    latitude = c(41.88, 41.89))
+  routes <- data.frame(origin_id = "A", destination_id = "B",
+    origin_longitude = -87.65, origin_latitude = 41.88,
+    destination_longitude = -87.63, destination_latitude = 41.89, flow = 1200L)
+  frame <- structure(list(nodes = nodes, all_nodes = nodes, routes = routes,
+    selected_flow = 1200L, within_node_flow = 0L, selected_records = 1L,
+    active_pairs = 1L, start_time = 0, end_time = 300, timezone = "UTC",
+    unit = "moves"), class = "bdynets_od_pairs")
+  pdf <- tempfile(fileext = ".pdf")
+  on.exit(unlink(pdf), add = TRUE)
+  draw_text <- function(...) {
+    grDevices::pdf(pdf, compress = FALSE, useKerning = FALSE)
+    tryCatch(traffic_od_map(frame, ...), finally = grDevices::dev.off())
+    readLines(pdf, warn = FALSE, skipNul = TRUE)
+  }
+
+  expect_true(any(grepl("Count per directed OD pair", draw_text(), fixed = TRUE, useBytes = TRUE)))
+  expect_true(any(grepl("Estimated job changes", draw_text(legend_title = "Estimated job changes"),
+    fixed = TRUE, useBytes = TRUE)))
+  expect_error(traffic_od_map(frame, legend_title = NA_character_, draw = FALSE), "legend_title")
+  frame$routes$flow <- 1200.5
+  expect_error(traffic_od_map(frame, draw = FALSE), "nonnegative integers")
+})
