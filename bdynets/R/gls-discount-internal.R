@@ -167,6 +167,24 @@ accept_reference <- function(Y, H, offset, beta, discount, ref, cfg) {
     list(accepted = accept, ref = if (accept) proposed else ref)
 }
 
+# Conditional on B + L * beta[0] and all factor increments, translating the
+# path preserves every fitted log intensity. The B and beta[0] Gaussian priors
+# give the proposal below. Only the reference innovation variances need an
+# MH correction because the increments themselves are translation invariant.
+.gls_shift_factor <- function(Y, H, offset, B, L, beta, prior_var, discount, ref, cfg) {
+    loading <- L[, 1L]
+    precision <- 1 + sum(loading^2 / prior_var)
+    initial <- attr(beta, "initial")
+    delta <- rnorm(1L, (sum(loading * B / prior_var) - initial) / precision,
+                   1 / sqrt(precision))
+    candidate_offset <- offset - H[, , 1L] * delta
+    candidate <- beta + delta
+    attr(candidate, "initial") <- initial + delta
+    ac <- accept_reference(Y, H, candidate_offset, candidate, discount, ref, cfg)
+    if (!ac$accepted) return(NULL)
+    list(B = B - loading * delta, offset = candidate_offset, beta = candidate, ref = ac$ref)
+}
+
 interweave_general_loading_factor <- function(Y, H, offset, beta, L, prior_var,
     discount, ref, proposal_sd, cfg) {
     delta <- rnorm(1L, 0, proposal_sd)
