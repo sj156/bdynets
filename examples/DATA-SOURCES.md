@@ -2,19 +2,19 @@
 
 ## Restore the example data
 
-The repository includes the reports, source code, figures and input guides
-for Beijing, Seoul, Hong Kong, NYC Yellow Taxi, aviation, electricity and jobs.
-The input data and offline map caches for these seven cases are on
-`SANDISK USB` in `bdynets-example-data/examples/<case>/data/`.
+The input data and offline map caches for the eleven examples in the
+[example index](README.md) are in `examples/<case>/data/` on
+`SANDISK USB`. The six original data archives each have a separate
+folder at the root of the drive, with their own `metadata.html`.
 
 From the repository root on macOS, copy the inputs into each matching local
 `examples/<case>/data/` directory, keeping the subdirectory layout. Run a
-single iteration for one case, or copy all seven as shown below. The
+single iteration for one case, or copy all eleven as shown below. The
 command uses the manifests and guides already in the checkout.
 
 ```sh
-bundle="/Volumes/SANDISK USB/bdynets-example-data/examples"
-for case_name in beijing seoul-flow hong-kong-speed nyc-taxi-od aviation electricity jobs; do
+bundle="/Volumes/SANDISK USB/examples"
+for case_name in beijing seoul-flow hong-kong-speed nyc-taxi-od aviation electricity jobs pems-flow pems-speed metropolis DivvyBike; do
   rsync -rt --exclude='._*' --exclude='.DS_Store' \
     --exclude='README.md' --exclude='source-manifest.csv' --exclude='original-sources.csv' \
     "$bundle/$case_name/data/" "examples/$case_name/data/" || break
@@ -22,7 +22,9 @@ done
 ```
 
 After copying the inputs, follow the case’s README for its dependencies,
-preparation commands and rendering options. [Example index](README.md)
+preparation commands and rendering options. Inputs for the three archived
+reproduction cases are under `examples/traffic-reference/` on the USB drive.
+The shared-data demonstration generates its inputs in R.
 
 ## Case inventories
 
