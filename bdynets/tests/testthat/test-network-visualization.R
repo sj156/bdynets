@@ -1,0 +1,93 @@
+test_that("topology and node or edge frames draw without coordinates", {
+  nodes <- data.frame(node_id = c("C", "A", "D", "B", "isolated"))
+  edges <- data.frame(edge_id = c("a-b", "b-a", "c-d", "c-c"), from = c("A", "B", "C", "C"),
+                      to = c("B", "A", "D", "C"))
+  network <- network_data(nodes, edges)
+  edges_panel <- network_panel(matrix(c(3, -2, 0, NA, 0, -4, 9, 1), nrow = 2L, byrow = TRUE),
+                               c(0, 60), edges$edge_id, network, "edge")
+  nodes_panel <- network_panel(matrix(seq_len(10), nrow = 2L),
+                               c(0, 60), nodes$node_id, network, "node")
+  f <- tempfile(fileext = ".pdf")
+  grDevices::pdf(f)
+  on.exit({grDevices::dev.off(); unlink(f)}, add = TRUE)
+  expect_no_warning(topology <- plot(network))
+  expect_identical(topology$nodes$node_id, nodes$node_id)
+  expect_no_warning(at_1 <- plot(edges_panel, time_index = 1, color_center = 0))
+  expect_no_warning(at_2 <- plot(edges_panel, time_index = 2, color_center = 0))
+  expect_no_warning(node_result <- plot(nodes_panel, time_index = 2))
+  expect_identical(node_result$nodes, at_1$nodes)
+  expect_identical(at_1$nodes, at_2$nodes)
+  expect_identical(at_1$values, edges_panel$values)
+  expect_identical(at_1$observed, !is.na(edges_panel$values))
+  expect_null(at_1$crs)
+  expect_identical(names(network$nodes), "node_id")
+  expect_equal(nrow(unique(at_1$nodes[c("x", "y")])), nrow(nodes))
+  expect_equal(plot(network_data(nodes[1, , drop = FALSE]))$nodes$node_id, "C")
+})
+
+test_that("the layout can be reused and keeps the node order and supplied geography", {
+  ids <- c("Z", "02", "00", "X")
+  nodes <- data.frame(node_id = ids)
+  edges <- data.frame(edge_id = c("first", "second"), from = ids[1:2], to = ids[2:3])
+  network <- network_data(nodes, edges)
+  shifts <- network_data(nodes[4:1, , drop = FALSE], edges[2:1, , drop = FALSE])
+  a <- network_layout(network, method = "circle")
+  b <- network_layout(shifts, method = "circle")
+  expect_identical(a$nodes$node_id, ids)
+  expect_equal(a$nodes$x, b$nodes$x[match(ids, b$nodes$node_id)])
+  expect_equal(a$nodes$y, b$nodes$y[match(ids, b$nodes$node_id)])
+  p <- network_panel(matrix(c(0, 1), nrow = 1L), 0, edges$edge_id, network, "edge")
+  prepared <- network_layout(p, method = "circle")
+  expect_identical(prepared$network$nodes, a$nodes)
+  expect_identical(prepared$values, p$values)
+  geographic <- network_data(transform(nodes, x = seq_along(ids), y = 51),
+                             edges, crs = "EPSG:4326")
+  expect_identical(network_layout(geographic), geographic)
+  expect_false(any(c("x", "y") %in% names(network$nodes)))
+})
+
+test_that("Kamada–Kawai is stable when invoked explicitly", {
+  skip_if_not_installed("igraph")
+  ids <- c("D", "A", "C", "B")
+  nodes <- data.frame(node_id = ids)
+  edges <- data.frame(edge_id = c("first", "second"), from = ids[1:2], to = ids[2:3])
+  set.seed(10)
+  a <- network_layout(network_data(nodes, edges), method = "kk")
+  set.seed(42)
+  b <- network_layout(network_data(nodes[4:1, , drop = FALSE], edges[2:1, , drop = FALSE]),
+                      method = "kk")
+  expect_equal(a$nodes$x, b$nodes$x[match(ids, b$nodes$node_id)])
+  expect_equal(a$nodes$y, b$nodes$y[match(ids, b$nodes$node_id)])
+})
+
+test_that("network trends use only time and measurements", {
+  nodes <- data.frame(node_id = c("A", "B"))
+  clock <- as.POSIXct("2025-07-15", tz = "UTC") + 0:2 * 3600
+  data <- network_panel(matrix(c(3, NA, 0, NA, NA, NA), ncol = 2L),
+                        clock, nodes$node_id, network_data(nodes), "node", unit = "vehicles")
+  trend <- network_trend(data, c("B", "A"), draw = FALSE)
+  expect_identical(trend$unit_id, rep(c("B", "A"), each = 3L))
+  expect_identical(trend$time, rep(clock, 2L))
+  expect_equal(trend$value, c(NA, NA, NA, 3, NA, 0))
+  expect_error(network_trend(data, "absent", draw = FALSE), "Unknown")
+  f <- tempfile(fileext = ".pdf")
+  grDevices::pdf(f)
+  on.exit({grDevices::dev.off(); unlink(f)}, add = TRUE)
+  expect_no_warning(network_trend(data, "B"))
+  expect_no_warning(network_trend(data, c("A", "B")))
+})
+
+test_that("the existing ggplot frame entry keeps its view and coordinate order", {
+  nodes <- data.frame(node_id = c("B", "A", "C"))
+  edges <- data.frame(edge_id = c("ba", "ac"), from = c("B", "A"), to = c("A", "C"))
+  panel <- network_panel(matrix(c(1, -1, 2, NA), nrow = 2L), c(0, 300),
+    edges$edge_id, network_data(nodes, edges), "edge")
+  view <- prepare_network_view(panel)
+  angle <- 2 * pi * (seq_len(nrow(nodes)) - 1) / nrow(nodes)
+  expect_s3_class(view, "bdynets_plot_view")
+  expect_identical(view$nodes$node_id, nodes$node_id)
+  expect_equal(view$nodes$x, cos(angle))
+  expect_equal(view$nodes$y, sin(angle))
+  expect_identical(view$values, panel$values)
+  expect_s3_class(plot_network_frame(view, index = 2L), "ggplot")
+})

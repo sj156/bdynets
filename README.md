@@ -84,6 +84,6 @@ sapply(study$cases, function(x) lpr_recovery(x$fits, x$truth)$position_rmse)
 
 ## Traffic data, numerical kernels and package development
 
-- Prepare and map traffic flow, speed and origin–destination trips. [Worked traffic examples](examples/README.md) · [Prepared input format](bdynets/inst/INPUT-FORMAT.md)
+- Prepare traffic flow, speed and origin–destination maps, or draw network topology and time series. [Example reports](examples/README.md) · [Prepared inputs and plotting](bdynets/inst/INPUT-FORMAT.md)
 - Reuse the scalar Gaussian state-space sampler and Poisson filtering kernels from R or C++. [Numerical kernel guide](bdynets/CPP-KERNELS.md)
 - Build the package, run its tests, and locate historical samplers. [Package guide](bdynets/README.md) · [Migration record](MIGRATION.md)

@@ -1,0 +1,14 @@
+"table","field","type","meaning","unit","required"
+"roads","road_id","character","Stable road identifier joining roads and speed.","",TRUE
+"roads","street_name","character","Official centerline STREET_ENAME.","",FALSE
+"roads","travel_direction","character","Official centerline TRAVEL_DIRECTION code.","",FALSE
+"roads","region","character","Named analysis corridor, or blank for other matched roads.","",FALSE
+"speed","road_id","character","Stable road identifier joining roads and speed.","",TRUE
+"speed","time","timestamp_seconds","Observation time. POSIXct values are Unix seconds in CSV; numeric values retain the supplied source clock.","seconds",TRUE
+"speed","speed","double","Observed road speed in the declared unit. Zero is a recorded observation.","km/h",TRUE
+"speed","valid_snapshots","integer","Distinct received snapshots carrying valid=Y for this road in the hour.","",FALSE
+"speed","received_snapshots","integer","Distinct official snapshots received in the hour; denominator for the valid coverage rule.","",FALSE
+"road-vertices","road_id","character","Stable road identifier joining roads and speed.","",TRUE
+"road-vertices","vertex","integer","One-based vertex order within the road, preserving its direction.","",TRUE
+"road-vertices","longitude","double","WGS84 longitude, degrees east.","degrees",TRUE
+"road-vertices","latitude","double","WGS84 latitude, degrees north.","degrees",TRUE

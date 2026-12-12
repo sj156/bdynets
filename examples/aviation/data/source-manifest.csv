@@ -1,0 +1,5 @@
+file,archive_table,official_source,selection
+aviation/observations.csv,航空-T100/observations.csv.gz,https://transtats.bts.gov/Fields.asp?gnoyr_VQ=GEE,2025-07; eight highest-volume JFK departures to contiguous U.S. airports
+aviation/nodes.csv,航空-T100/nodes.csv,https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_Aviation_Facilities/FeatureServer/0,Nine airport IDs from T-100; WGS84 points from FAA/BTS NTAD joined by airport code
+us-states.geojson.gz,cb_2025_us_state_20m.kml,https://www2.census.gov/geo/tiger/GENZ2025/kml/cb_2025_us_state_20m.zip,"Contiguous U.S. states and DC; polygon outlines at 1:20,000,000"
+basemap-cache/openfreemap-5-aef4facfc7e0c390.geojson.gz,OpenFreeMap vector tiles,https://openfreemap.org/quick_start/,"Roads, water, rivers and place labels at the zoom selected for the map extent"

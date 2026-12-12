@@ -1,13 +1,12 @@
-# Prepared inputs for Flow, Speed and OD maps
+# Prepared inputs for traffic maps and network diagrams
 
-These examples use the installed `bdynets` package. If you have the handover
-folder, run `R CMD INSTALL bdynets` from its root after installing the package
-dependencies listed in `bdynets/DESCRIPTION`. The handover’s `bdynets/README.md`
-gives the installation requirements.
+Run `R CMD INSTALL bdynets` from the repository root after installing the
+dependencies listed in `bdynets/DESCRIPTION`. See `bdynets/README.md` for
+installation requirements.
 
 Supply the complete prepared series and choose one frame to draw. Choose how to
 interpret source fields, group records, set intervals and handle missing source
-values during preparation. The handover’s five example reports show how those
+values during preparation. The Flow, Speed and OD reports show how those
 choices were made for their own data. In an installed R session, see
 `help("traffic_flow_map", package = "bdynets")`, `help("traffic_speed_map", package = "bdynets")`
 or `help("traffic_od_map", package = "bdynets")` for function arguments.
@@ -85,8 +84,8 @@ index. Choosing a frame for drawing leaves the full prepared series available.
 
 The blocks below start with values and geometry that are already prepared. Run
 them in an R session with the package installed, in a working directory where
-you want to save your RDS and map figures. The handover’s `examples/README.md`
-links to the five source-to-drawing reports.
+you want to save your RDS and map figures. The repository’s `examples/README.md`
+lists the source-to-figure reports and the steps to reproduce them.
 
 The prepared road object also works with `traffic_report()` for a static HTML
 report. By default, each road map fits every road vertex and event location in
@@ -118,8 +117,18 @@ traffic_flow_map(flow_file, time_label = "00:10",
 
 ### Speed
 
-The package uses fixed boundaries at 35, 40, 45, 50, 55 and 60 mph. In km/h the
-boundaries are the same physical speeds multiplied by 1.609344.
+By default, Speed maps use up to seven classes from the valid speeds in the
+complete input. For more than seven distinct speeds, the breaks come from
+equally spaced empirical quantiles. Tied breaks are combined. When there are
+up to seven distinct speeds, each value has its own class. Choosing a frame
+or region keeps the same scale. Missing speeds are grey, including in an
+all-missing input. A recorded zero is a speed value.
+
+To compare maps drawn from separate inputs, use the same unit and explicitly
+pass the same thresholds through `speed_breaks`. Supply one to six finite,
+positive, increasing boundaries in the input unit. For example, the PeMS
+freeway report calls `traffic_speed_map(..., speed_breaks = c(35, 40, 45, 50, 55, 60))`
+with an input in mph.
 
 ```r
 library(bdynets)
@@ -211,10 +220,12 @@ shown with a ring at the shared location.
 
 ## Prepare an OpenStreetMap background
 
-The supplied maps use local GeoJSON backgrounds with roads, water and place
-names from OpenStreetMap via OpenFreeMap. For new data, prepare the background
-once. This is optional. The three drawing functions accept a local GeoJSON or
-gzipped GeoJSON path as `basemap`. They use the local file during drawing.
+The geographic examples use local GeoJSON backgrounds with roads, water and
+place names from OpenStreetMap via OpenFreeMap. For new data, prepare the
+background once. Pass the path to a local GeoJSON or gzipped GeoJSON file
+as `basemap`. Road drawing also accepts a background attached to its input
+when `basemap` is omitted. Pass `basemap = NULL` to draw without context.
+Drawing uses local files or prepared objects.
 Supply a WGS84 FeatureCollection with two-dimensional `Point`, `LineString`
 or `Polygon` geometry. Split multipart geometries into individual features
 when preparing a custom background.
@@ -274,9 +285,9 @@ jsonlite::write_json(list(unname(extent)), "extents.json", digits = NA)
 
 **2. Prepare or reuse the cache in a terminal.** Change to the same directory
 you used in R. Replace the example paths below with the locations of your data
-directory and the script in your copy of the handover. Each case includes
-the same `scripts/acquire-osm.py`, which works for all three map types. The
-script chooses a tile zoom for each extent. It reuses a readable cache that covers that extent at the
+directory and the package script in your copy of the repository. The
+[`acquire-osm.py`](scripts/acquire-osm.py) script serves all three map types.
+It chooses a tile zoom for each extent. It reuses a readable cache that covers that extent at the
 required detail and downloads only the extents without a usable cache. When
 several files are needed, it combines their features in a single GeoJSON for
 drawing. The source caches stay available for other runs. The
@@ -289,8 +300,23 @@ an existing path file stays available.
 ```sh
 cd "/absolute/path/to/your/data"
 python3 -m pip install mapbox-vector-tile==2.2.0
-python3 "/absolute/path/to/handover/examples/DivvyBike/scripts/acquire-osm.py" extents.json basemap-cache --path-file background-path.txt
+python3 "/absolute/path/to/repository/bdynets/inst/scripts/acquire-osm.py" extents.json basemap-cache --path-file background-path.txt
 ```
+
+You can also prepare the same OpenFreeMap cache directly in R with the
+Python dependency above installed. Use the extent JSON written in step 1.
+
+```r
+extents <- jsonlite::fromJSON("extents.json", simplifyVector = FALSE)
+extents <- lapply(extents, function(extent) unlist(extent, use.names = FALSE))
+background <- bdynets::traffic_basemap(bounds = extents, cache_dir = "basemap-cache")
+```
+
+This returns the background object for `basemap`. With this R option, keep
+the `background` object for step 3 and skip its `readLines()` assignment.
+Pass `offline = TRUE` to require an existing covering cache. R can read
+that cache without Python. You can also pass an existing local GeoJSON or
+legacy basemap RDS path to `traffic_basemap()` to load it directly.
 
 **3. Draw in R with the local file.** Use the same data directory in R and
 run the block for your type. Use the RDS filename from step 1. Pass the path
@@ -323,11 +349,52 @@ bdynets::traffic_od_map(od_file, index = 1L, basemap = background,
   output_file = "od.png", draw = FALSE)
 ```
 
+## Draw a network without geographic coordinates
+
+For a diagram, start with a node table containing `node_id` and an edge
+table containing `edge_id`, `from` and `to`. Supply both `x` and `y` if
+you have positions to preserve. A topology diagram can be drawn as soon as
+the network is built.
+
+```r
+library(bdynets)
+nodes <- data.frame(node_id = c("A", "B", "C"))
+edges <- data.frame(edge_id = c("A-B", "B-C"),
+                    from = c("A", "B"), to = c("B", "C"))
+network <- network_data(nodes, edges, directed = TRUE)
+plot(network)
+```
+
+For measurements, give `network_panel()` one row per time and one column
+per node or edge ID. `NA` represents an unobserved value and zero remains
+an observation. `plot(panel, time_index = ...)` can generate the layout
+automatically. When drawing several frames, call `network_layout()` once
+and reuse the returned panel. Its layout comes from the complete network
+and remains fixed as the measurements change.
+
+```r
+values <- matrix(c(4, NA, -1, 0), nrow = 2, byrow = TRUE)
+times <- as.POSIXct("2026-01-01 08:00:00", tz = "UTC") + c(0, 3600)
+panel <- network_panel(values, times, edges$edge_id, network, unit_type = "edge",
+                       measure = "Net exchange", unit = "MW")
+panels_for_plot <- network_layout(panel)
+plot(panels_for_plot, time_index = 1, color_center = 0)
+plot(panels_for_plot, time_index = 2, color_center = 0)
+network_trend(panel, unit_ids = "A-B")
+```
+
+With igraph available, the default uses Kamada–Kawai for linked networks of
+up to 500 nodes. Otherwise the default arranges nodes in ID order on a circle.
+Use `method = "circle"` for the same layout across installations. Use
+`method = "kk"` to explicitly request Kamada–Kawai from igraph. These
+positions are schematic. For charts by time, `network_trend()` uses only
+time and the selected measurements. For geographic maps, the Flow and Speed
+inputs still provide road geometry, and the OD input provides endpoint
+coordinates.
+
 ## Case exports
 
-The handover’s `examples/README.md` links to the five source walkthroughs.
-The reports and source samples are part of the handover folder. Each `.Rmd`
-sets a default `plot_time` that the CLI clock argument can override. The
-report export saves the full drawing RDS and copies the PNG figures drawn
-for the report. Each case documents its own intermediate files and working
-directory.
+The repository’s `examples/README.md` links to each report and data setup.
+The traffic examples show how to generate the prepared series and export PNGs.
+The aviation, electricity and job-move reports show how the source CSVs
+become an edge panel and export figures into `maps/`.

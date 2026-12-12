@@ -1,7 +1,7 @@
 # MOE observations are hourly all-lane entry rates sampled at each minute.
 beijing_fields <- c(pair='link_id_from_to',day='day_no',minute='timestamp_in_min',
                     rate='link_volume_in_veh_per_hour_for_all_lanes')
-beijing_day_minutes <- 0:1439
+beijing_example_minutes <- c(480:539, 840:899, 1080:1139)
 
 beijing_network <- function(network) {
   if(!identical(network$type,'FeatureCollection')||any(network$features$geometry$type!='LineString'))
@@ -24,9 +24,10 @@ beijing_records <- function(records,roads,expected_minutes,fields=beijing_fields
      any(!is.finite(records$minute))||any(records$minute!=trunc(records$minute))||
      any(!is.finite(records$rate)|records$rate<0)||any(!nzchar(as.character(records$pair))))
     stop('MOE rows need a directed pair, a whole source minute and a nonnegative finite hourly rate.')
-  if(any(records$day!=day))stop('The original-format CSV must contain only the example day.')
-  if(!length(expected_minutes)||anyNA(expected_minutes)||any(diff(expected_minutes)!=1))
-    stop('Declare the consecutive source-minute domain.')
+  if(any(records$day!=day))stop('The supplied CSV must contain only the example day.')
+  if(!is.numeric(expected_minutes)||!length(expected_minutes)||any(!is.finite(expected_minutes))||
+     any(expected_minutes!=trunc(expected_minutes))||any(diff(expected_minutes)<=0))
+    stop('Declare the source minutes in strictly increasing order.')
   if(anyDuplicated(records[c('pair','minute')]))stop('Duplicate directed-pair and minute key.')
   pairs<-unique(as.character(records$pair))
   column<-match(records$minute,expected_minutes)
@@ -34,7 +35,8 @@ beijing_records <- function(records,roads,expected_minutes,fields=beijing_fields
     stop('Missing or unexpected directed-pair and minute record.')
   values<-matrix(NA_real_,length(pairs),length(expected_minutes))
   values[cbind(match(records$pair,pairs),column)]<-records$rate
-  if(any(!roads$edge_id%in%pairs))stop('Source minutes or directed geometry matches are incomplete.')
+  roads<-roads[roads$edge_id%in%pairs,,drop=FALSE]
+  if(!nrow(roads))stop('No directed geometry matches the supplied source pairs.')
   list(schema='beijing-native-minute-v1',road_pairs=pairs,minute=expected_minutes,
        minute_rates=values,roads=roads,day_no=day,source_field=unname(fields['rate']),source_columns=fields)
 }
@@ -42,17 +44,22 @@ beijing_records <- function(records,roads,expected_minutes,fields=beijing_fields
 beijing_input <- function(native,interval_minutes=5L) {
   if(!identical(native$schema,'beijing-native-minute-v1'))stop('Expected native MOE minute observations.')
   minute<-native$minute;rates<-native$minute_rates;roads<-native$roads
-  if(!length(minute)||anyNA(minute)||any(diff(minute)!=1)||ncol(rates)!=length(minute)||
-     nrow(rates)!=length(native$road_pairs)||anyDuplicated(native$road_pairs)||
-     any(!is.finite(rates)|rates<0))stop('Native MOE IDs, values and minute grid do not agree.')
+  if(!is.numeric(minute)||!length(minute)||any(!is.finite(minute))||any(diff(minute)<=0)||
+     ncol(rates)!=length(minute)||nrow(rates)!=length(native$road_pairs)||
+     anyDuplicated(native$road_pairs)||any(!is.finite(rates)|rates<0))
+    stop('Native MOE IDs, values and minute grid do not agree.')
   if(length(interval_minutes)!=1L||!is.finite(interval_minutes)||interval_minutes<1||
-     interval_minutes!=trunc(interval_minutes)||length(minute)%%interval_minutes||minute[1]%%interval_minutes)
+     interval_minutes!=trunc(interval_minutes)||interval_minutes>length(minute))
+    stop('Choose a positive whole number of minutes per frame.')
+  first<-which(minute%%interval_minutes==0L)
+  offsets<-seq_len(interval_minutes)-1L
+  if(length(minute)!=length(first)*interval_minutes||
+     !all(minute==as.vector(outer(offsets,minute[first],'+'))))
     stop('The interval must contain complete aligned source minutes.')
   road_row<-match(roads$edge_id,native$road_pairs)
   if(anyNA(road_row))stop('A directed geometry has no source MOE pair.')
-  first<-seq.int(1L,length(minute),by=interval_minutes)
   values<-matrix(0,nrow(roads),length(first))
-  for(offset in seq_len(interval_minutes)-1L)values<-values+rates[road_row,first+offset,drop=FALSE]
+  for(offset in offsets)values<-values+rates[road_row,first+offset,drop=FALSE]
   values<-values/interval_minutes
   starts<-minute[first]*60
   roads$road_id<-as.character(roads$edge_index)
@@ -64,7 +71,7 @@ beijing_input <- function(native,interval_minutes=5L) {
       source_pairs=length(native$road_pairs),display_roads=nrow(roads),
       excluded_pairs=length(native$road_pairs)-nrow(roads),native_minutes=length(minute),
       native_records=length(rates),retained_minute_records=nrow(roads)*length(minute),
-      operation='Arithmetic mean of the minute-sampled hourly entry rates; original example interval is five minutes.'))
+      operation='Arithmetic mean of the minute-sampled hourly entry rates; the example interval is five minutes.'))
   result
 }
 
@@ -76,40 +83,21 @@ beijing_read_network <- function(geometry_file) {
   beijing_network(jsonlite::fromJSON(literal))
 }
 
-# Restore the original CSV bytes for the report and command-line preparation.
-restore_beijing_csv <- function(archive_file, work_dir) {
-  csv_file <- file.path(work_dir, sub("[.]gz$", "", basename(archive_file)))
-  if (file.exists(csv_file)) stop("Choose an empty directory for the restored CSV.")
-  archive <- gzfile(archive_file, "rb")
-  on.exit(close(archive), add = TRUE)
-  output <- file(csv_file, "wb")
-  on.exit(close(output), add = TRUE)
-  repeat {
-    bytes <- readBin(archive, "raw", n = 1024L * 1024L)
-    if (!length(bytes)) break
-    writeBin(bytes, output)
-  }
-  csv_file
-}
-
-beijing_moe_table <- function(moe_file, fields) {
-  header<-names(read.csv(text=readLines(moe_file,n=1L),check.names=FALSE))
-  at<-match(unname(fields),header)
-  if(anyNA(at))stop('Required source columns are missing.')
-  data.table::fread(moe_file,skip=1L,header=FALSE,select=at,col.names=unname(fields),showProgress=FALSE)
-}
-
 beijing_read_moe <- function(moe_file, fields = beijing_fields) {
-  if (grepl("[.]gz$", moe_file)) {
-    work_dir <- tempfile("beijing-csv-")
-    dir.create(work_dir)
-    on.exit(unlink(work_dir, recursive = TRUE), add = TRUE)
-    moe_file <- restore_beijing_csv(moe_file, work_dir)
-  }
-  beijing_moe_table(moe_file, fields)
+  header <- scan(moe_file, what = character(), sep = ",", nlines = 1L, quiet = TRUE)
+  at <- match(unname(fields), header)
+  if (anyNA(at)) stop("Required source columns are missing.")
+  field_types <- list(pair = "", day = 0L, minute = 0L, rate = 0)
+  # A source row may end with an empty field after the named columns.
+  columns <- vector("list", length(header) + 1L)
+  columns[at] <- field_types[names(fields)]
+  values <- scan(moe_file, what = columns, sep = ",", skip = 1L,
+    multi.line = FALSE, fill = TRUE, quiet = TRUE)
+  as.data.frame(setNames(values[at], unname(fields)), optional = TRUE)
 }
 
-read_beijing_raw <- function(moe_file,geometry_file,fields=beijing_fields,day=10L,expected_minutes=beijing_day_minutes) {
+read_beijing_raw <- function(moe_file,geometry_file,fields=beijing_fields,day=10L,
+                            expected_minutes=beijing_example_minutes) {
   raw<-beijing_read_moe(moe_file,fields)
   roads<-beijing_read_network(geometry_file)
   native<-beijing_records(raw,roads,expected_minutes,fields,day)
@@ -126,7 +114,7 @@ write_beijing_prepared <- function(native, output_dir, sources, interval_minutes
 }
 
 prepare_example <- function(base='.',output_dir=file.path(base,'prepared'),interval_minutes=5L) {
-  moe_file <- file.path(base, "data", "raw", "output_LinkTDMOE.csv.gz")
+  moe_file <- file.path(base, "data", "raw", "output_LinkTDMOE.csv")
   geometry_file<-file.path(base,'data','raw','saturation_dynamic_leaflet_osm_osmgeom.html')
   native<-read_beijing_raw(moe_file,geometry_file)
   write_beijing_prepared(native,output_dir,c(moe_file,geometry_file),interval_minutes)

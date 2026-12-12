@@ -4,10 +4,13 @@
 \alias{network_view_data}
 \title{Build a common network visualization payload}
 \usage{
-network_view_data(x)
+network_view_data(x, layout = c("auto", "kk", "circle"))
 }
 \arguments{
-\item{x}{A bdynets_panel with node coordinates.}
+\item{x}{A bdynets_panel.}
+
+\item{layout}{Layout method passed to \code{\link{network_layout}} when positions
+are absent.}
 }
 \value{
 Versioned list of geometry, time, values, observation mask and measurement

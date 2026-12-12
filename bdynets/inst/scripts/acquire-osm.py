@@ -112,14 +112,16 @@ def valid_collection(cache):
 
 
 def read_cache(path):
-    with gzip.open(path, "rt", encoding="utf-8") as stream:
+    file_open = gzip.open if path.suffix.lower() == ".gz" else open
+    with file_open(path, "rt", encoding="utf-8") as stream:
         return json.load(stream)
 
 
 def covering_cache(cache_dir, bounds, zoom):
     west, east, south, north = bounds
     best = None
-    for candidate in sorted(cache_dir.glob("*.geojson.gz")):
+    candidates = (*cache_dir.glob("*.geojson"), *cache_dir.glob("*.geojson.gz"))
+    for candidate in sorted(candidates):
         try:
             cache = read_cache(candidate)
             provenance = cache["provenance"]
@@ -244,11 +246,12 @@ def write_cache(result, output):
         staged.unlink(missing_ok=True)
 
 
-def prepare_scope(bounds, cache_dir):
+def prepare_scope(bounds, cache_dir, refresh=False):
     zoom = zoom_for(bounds)
-    cached = covering_cache(cache_dir, bounds, zoom)
-    if cached is not None:
-        return cached
+    if not refresh:
+        cached = covering_cache(cache_dir, bounds, zoom)
+        if cached is not None:
+            return cached
     identity = hashlib.sha256(json.dumps([bounds, zoom]).encode()).hexdigest()[:16]
     output = cache_dir / f"openfreemap-{zoom}-{identity}.geojson.gz"
     cache_dir.mkdir(parents=True, exist_ok=True)
@@ -282,12 +285,12 @@ def combine_scopes(paths, cache_dir):
     return output
 
 
-def prepare(extents, cache_dir):
+def prepare(extents, cache_dir, refresh=False):
     if not isinstance(extents, (list, tuple)) or not extents:
         raise ValueError("Supply one extent or a nonempty list of extents.")
     requested = extents if isinstance(extents[0], (list, tuple)) else [extents]
     bounds = sorted({tuple(validate_bounds(extent)) for extent in requested})
-    paths = sorted({prepare_scope(list(extent), cache_dir) for extent in bounds})
+    paths = sorted({prepare_scope(list(extent), cache_dir, refresh=refresh) for extent in bounds})
     return combine_scopes(paths, cache_dir)
 
 
@@ -306,6 +309,7 @@ if __name__ == "__main__":
     parser.add_argument("extent", type=Path, help="JSON extent or list of west, east, south, north extents")
     parser.add_argument("cache_dir", type=Path)
     parser.add_argument("--path-file", type=Path, help="Save the absolute GeoJSON path after preparation succeeds")
+    parser.add_argument("--refresh", action="store_true", help="Fetch tiles again")
     args = parser.parse_args()
     if args.path_file is not None:
         destination = args.path_file.resolve()
@@ -315,7 +319,7 @@ if __name__ == "__main__":
             parser.error("--path-file must be a text pointer separate from the GeoJSON cache.")
         if destination == args.cache_dir.resolve() or destination.is_dir():
             parser.error("--path-file must name a text file, not a directory.")
-    path = prepare(json.loads(args.extent.read_text(encoding="utf-8")), args.cache_dir).resolve()
+    path = prepare(json.loads(args.extent.read_text(encoding="utf-8")), args.cache_dir, refresh=args.refresh).resolve()
     if args.path_file is not None:
         write_path_file(args.path_file, path)
     print(path)

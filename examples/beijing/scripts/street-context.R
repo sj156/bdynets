@@ -2,9 +2,7 @@
 read_case_streets <- function(paths) {
   coordinates <- function(rows) do.call(rbind, lapply(rows, unlist, use.names = FALSE))
   collections <- lapply(paths, function(path) {
-    connection <- gzfile(path, "rb")
-    on.exit(close(connection))
-    map <- jsonlite::fromJSON(connection, simplifyVector = FALSE)
+    map <- jsonlite::read_json(path, simplifyVector = FALSE)
     map$features <- lapply(map$features, function(feature) {
       geometry <- feature$geometry
       geometry$coordinates <- switch(geometry$type,

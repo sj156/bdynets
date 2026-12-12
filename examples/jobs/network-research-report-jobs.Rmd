@@ -1,0 +1,188 @@
+---
+title: "Census job-to-job flows"
+output:
+  html_document:
+    self_contained: true
+    md_extensions: "-tex_math_dollars"
+    toc: true
+    toc_depth: 3
+    number_sections: true
+    mathjax: null
+params:
+  export: false
+---
+
+<style>
+body{font-size:16px;line-height:1.72;color:#25364a}.main-container{max-width:1040px}
+h1,h2,h3{color:#17324d}pre{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+table{font-size:14px;display:block;overflow-x:auto}th,td{padding:7px 10px!important}
+img{max-width:100%;height:auto;display:block;margin:0 auto}
+</style>
+
+```{r presentation, include=FALSE}
+figure_dir <- tempfile("network-report-")
+dir.create(figure_dir)
+knitr::opts_chunk$set(fig.path = file.path(figure_dir, "figure-"), dev = "png",
+                     fig.width = 10, fig.height = 6.9, fig.retina = 1, dpi = 170,
+                     out.width = "100%", message = FALSE, cache = FALSE)
+```
+
+## Set up
+
+From the repository root, install `bdynets` with `R CMD INSTALL bdynets`.
+Restore the local inputs from the [example-data bundle](../DATA-SOURCES.md#restore-the-example-data) before running the report.
+Run the R blocks from `examples/jobs`. The [source manifest](data/source-manifest.csv)
+identifies the local inputs and their sources. `figures.R` contains the
+drawing functions used below.
+
+```{r setup}
+library(bdynets)
+source("figures.R", local = TRUE)
+manifest <- read.csv("data/source-manifest.csv")
+export_figures <- exists("params", inherits = FALSE) && isTRUE(params$export)
+```
+
+With R Markdown, knitr and Pandoc installed, `Rscript run.R` rebuilds this
+HTML report. Use `Rscript run.R --export` to also write the PNG to `maps/`.
+
+## Read the quarterly estimates and state points
+
+The [Census J2JOD release](https://lehd.ces.census.gov/data/j2j/R2026Q3/) gives
+quarterly estimates by former and new workplace state. The supplied sample
+contains eight California outbound pairs and their reverse directions in 2024
+Q3. `job_to_job_total` combines the continuous-employment estimate `EE` and
+the brief-nonemployment estimate `AQHire` where both are published. The table
+retains the two estimates and their status flags. The node file holds state
+names and [Census Gazetteer representative points](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.2025.html).
+Read IDs as text to keep leading zeroes, including California's `06`.
+
+```{r jobs-input}
+job_nodes <- read.csv("data/jobs/nodes.csv", colClasses = c(node_id = "character"))
+job_data <- read.csv("data/jobs/observations.csv",
+  colClasses = c(time = "character", origin = "character", destination = "character"))
+knitr::kable(head(job_nodes[c("node_id", "state_name", "x", "y")], 3),
+             caption = "State IDs and representative points")
+knitr::kable(head(job_data[c("time", "edge_id", "EE", "AQHire", "job_to_job_total",
+                            "sEE", "sAQHire")], 3),
+             caption = "Quarterly estimates as supplied")
+```
+
+## Make the quarterly panel and prepare the routes
+
+Use the first month to represent each quarter on the panel's time axis. July
+1 represents the start of 2024 Q3. Both directions are retained in the
+panel. For the map, select rows whose origin is `06`, then link each selected
+state pair to its two Gazetteer points.
+
+```{r jobs-panel-code}
+sample_panel <- function(case, nodes, observations, periods, times, field,
+                         measure, unit, aggregation, directed = TRUE, crs = "EPSG:4326") {
+  edges <- unique(observations[c("edge_id", "origin", "destination")])
+  names(edges) <- c("edge_id", "from", "to")
+  at <- cbind(match(observations$time, periods), match(observations$edge_id, edges$edge_id))
+  values <- matrix(NA_real_, nrow = length(periods), ncol = nrow(edges),
+                   dimnames = list(periods, edges$edge_id))
+  values[at] <- observations[[field]]
+
+  sources <- list(sources = manifest[startsWith(manifest$file, paste0(case, "/")), ])
+  network <- network_data(nodes, edges, directed = directed, crs = crs, provenance = sources)
+  network_panel(values, times, edges$edge_id, network, unit_type = "edge",
+                measure = measure, unit = unit, aggregation = aggregation, provenance = sources)
+}
+```
+
+```{r jobs-routes-code}
+geographic_pairs <- function(panel, edge_ids, index = 1L) {
+  edges <- panel$network$edges
+  edges <- edges[match(edge_ids, edges$edge_id), ]
+  flow <- panel$values[index, edges$edge_id]
+  keep <- !is.na(flow) & flow > 0 & edges$from != edges$to
+  edges <- edges[keep, ]
+  flow <- flow[keep]
+  nodes <- panel$network$nodes
+  nodes <- nodes[nodes$node_id %in% c(edges$from, edges$to), ]
+  locations <- data.frame(node_id = nodes$node_id, longitude = nodes$x, latitude = nodes$y)
+  origin <- match(edges$from, locations$node_id)
+  destination <- match(edges$to, locations$node_id)
+  routes <- data.frame(
+    origin_id = edges$from, destination_id = edges$to,
+    origin_longitude = locations$longitude[origin], origin_latitude = locations$latitude[origin],
+    destination_longitude = locations$longitude[destination],
+    destination_latitude = locations$latitude[destination],
+    flow = unname(flow)
+  )
+  order_at <- order(-routes$flow, routes$origin_id, routes$destination_id)
+  structure(list(nodes = locations, routes = routes[order_at, ]),
+            class = "bdynets_od_pairs")
+}
+```
+
+```{r jobs-convert}
+job_periods <- sort(unique(job_data$time))
+quarter <- as.integer(substr(job_periods, 7L, 7L))
+first_month <- 1L + 3L * (quarter - 1L)
+job_times <- as.POSIXct(sprintf("%s-%02d-01", substr(job_periods, 1L, 4L), first_month),
+                       format = "%Y-%m-%d", tz = "UTC")
+job_panel <- sample_panel("jobs", job_nodes, job_data, job_periods, job_times, "job_to_job_total",
+  measure = "Job-to-job moves", unit = "moves", aggregation = "Quarterly sum of published EE and AQHire")
+outbound <- job_data$edge_id[job_data$origin == "06"]
+job_pairs <- geographic_pairs(job_panel, outbound)
+knitr::kable(head(job_pairs$routes, 3), row.names = FALSE, caption = "Joined outbound state routes")
+```
+
+## Load the map background
+
+Use the endpoints' WGS84 longitude and latitude to get the extent. The
+OpenStreetMap background in the [data bundle](data/README.md#input-files) was prepared for that extent
+from OpenFreeMap vector tiles. It contains roads, water and place names.
+`us-states.geojson.gz` adds the Census state outlines. The R blocks read local
+files and draw offline.
+
+```{r jobs-basemap}
+extent <- traffic_map_extent(job_pairs$nodes, padding = 0.10)
+basemap_file <- "data/basemap-cache/openfreemap-5-a322e65bfae20380.geojson.gz"
+background <- traffic_map_base(basemap_file, extent)
+state_features <- traffic_map_base("data/us-states.geojson.gz", extent)$features
+boundary_lines <- Filter(function(feature) feature$geometry$type == "LineString", state_features)
+```
+
+For your own endpoints, see [prepare a background from your
+coordinates](README.md#prepare-a-background-for-your-own-endpoints). The same
+extent calculation feeds the tile preparation tool and the drawing step.
+
+## Draw the California outbound map
+
+Each arrow connects the previous and new workplace states at their representative points. `draw_geographic_map()` uses the package's `traffic_map_canvas()`
+for the background and `traffic_od_layer()` for the arrow styles below.
+
+```{r jobs-figure}
+job_args <- list(panel = job_panel, pairs = job_pairs, extent = extent,
+                 basemap = background, boundary_lines = boundary_lines,
+                 heading = "Job moves from California",
+                 subtitle = "2024 Q3  |  Eight leading destination states by place of work",
+                 source = "Sources: U.S. Census LEHD J2JOD, Gazetteer state points and state boundaries.",
+                 breaks = c(4000, 6000, 8000),
+                 labels = c("Up to 4,000", "4,001–6,000", "6,001–8,000", "Over 8,000"),
+                 legend_title = "Estimated job changes")
+do.call(draw_geographic_map, job_args)
+```
+
+For each mapped destination, swap the endpoint IDs to find the corresponding
+return flow in the quarterly panel.
+
+```{r jobs-directions}
+routes <- job_pairs$routes
+reverse_id <- paste0(routes$destination_id, ">", routes$origin_id)
+partners <- job_nodes$label[match(routes$destination_id, job_nodes$node_id)]
+knitr::kable(data.frame(state = partners, from_CA = routes$flow,
+                       to_CA = unname(job_panel$values[1L, reverse_id])),
+             col.names = c("Partner state", "From California", "To California"),
+             caption = "Published estimates across both directions")
+```
+
+```{r jobs-export}
+if (export_figures) {
+  dir.create("maps", showWarnings = FALSE)
+  invisible(do.call(write_figure, c(list("maps/j2jod-california.png", draw_geographic_map), job_args)))
+}
+```

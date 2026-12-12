@@ -1,0 +1,4 @@
+# Data copied from the example-data bundle
+/data/basemap-cache/
+/data/jobs/
+/data/us-states.geojson.gz

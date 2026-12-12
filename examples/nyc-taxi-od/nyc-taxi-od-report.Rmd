@@ -1,0 +1,322 @@
+---
+title: "New York Yellow Taxi: Midtown–Airport OD"
+output:
+  html_document:
+    self_contained: true
+    md_extensions: "-tex_math_dollars"
+    toc: true
+    toc_depth: 3
+    number_sections: true
+    mathjax: null
+params:
+  basemap: true
+  plot_time: "07:00"
+  export: false
+  export_dir: "output"
+---
+
+<style>
+body{font-size:16px;line-height:1.72;color:#25364a}.main-container{max-width:1040px}h1,h2,h3{color:#17324d}pre{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}table{font-size:14px;display:block;overflow-x:auto}th,td{padding:7px 10px!important}img{max-width:100%;height:auto;display:block;margin:0 auto}
+</style>
+
+```{r report-style, include=FALSE}
+figure_dir <- tempfile("report-figures-")
+dir.create(figure_dir)
+knitr::opts_chunk$set(
+  fig.path = file.path(figure_dir, "figure-"), dev = "png",
+  fig.retina = 1, dpi = 180,
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE,
+  cache = FALSE
+)
+```
+
+Prepare directed origin–destination (OD) counts for yellow taxi departures on
+**14 January 2026** between JFK or LaGuardia and four Midtown Manhattan taxi
+zones. Follow one original pickup from the supplied Parquet to an arrow on the
+**07:00–10:00** or **16:00–19:00** map.
+
+## Set up the example
+
+From the repository root, install `bdynets` with `R CMD INSTALL bdynets`.
+Restore the local inputs from the [example-data bundle](../DATA-SOURCES.md#restore-the-example-data) before running the report.
+The report uses `rmarkdown`, `knitr` and Pandoc. Install PyArrow with
+`python3 -m pip install pyarrow` for the Parquet reader.
+
+Run the R blocks in order from the directory containing this report.
+[`prepare.R`](prepare.R) calls the source readers and prepares the OD tables.
+Working files go in a temporary directory.
+
+```{r setup}
+library(bdynets)
+source("scripts/prepare-input.R", local = TRUE)
+source("prepare.R", local = TRUE)
+if (!exists("params", inherits = FALSE)) {
+  params <- rmarkdown::yaml_front_matter("nyc-taxi-od-report.Rmd")$params
+}
+
+worked_clock <- match.arg(as.character(params$plot_time), c("07:00", "16:00"))
+timezone <- "America/New_York"
+work_dir <- tempfile("nyc-preparation-")
+dir.create(work_dir)
+```
+
+The [prepared input guide](../../bdynets/inst/INPUT-FORMAT.md) describes the final
+drawing object.
+
+## Read the supplied data
+
+### Read the pickup records
+
+The Parquet at `data/raw/yellow_tripdata_2026-01.parquet` contains all
+130,024 pickups on January 14, 2026, in the 20-column TLC Yellow Taxi
+schema. [The PyArrow reader](scripts/read-trips.py) passes the three fields
+below to R through a temporary CSV. The
+R reader keeps the two zone IDs as character keys.
+
+| Field | Meaning in this example |
+|---|---|
+| `tpep_pickup_datetime` | Local pickup timestamp. Assigns the trip to a window. |
+| `PULocationID` | TLC Taxi Zone ID at pickup. Joins to the origin node. |
+| `DOLocationID` | TLC Taxi Zone ID at drop-off. Joins to the destination node. |
+
+```{r read-raw}
+raw_trips <- read_nyc_trips()
+knitr::kable(head(raw_trips, 3), row.names = FALSE, caption = "Three original TLC pickups")
+```
+
+### Derive the six zone points
+
+Read the official TLC polygons from `data/raw/taxi_zones.zip` and name the
+zones by `LocationID` using `data/raw/taxi_zone_lookup.csv`. The [data guide](data/README.md#input-files)
+lists these sources.
+[The zone reader](scripts/prepare-zones.py) chooses the largest part of each
+selected zone in the source State Plane projection. It tests 11 horizontal
+lines across the part, accounting for holes, and takes the midpoint of the
+longest interior segment. It converts these points to WGS 84 longitude
+and latitude.
+
+```{r read-zone-points}
+source_nodes <- read_nyc_nodes()
+knitr::kable(source_nodes, row.names = FALSE, digits = 6,
+  caption = "Six representative points derived from the official TLC polygons and lookup")
+```
+
+## Prepare the drawing input
+
+### Convert pickup times and select the zone pairs
+
+Parse the original pickup clock and verify the date. Keep a pickup when one
+endpoint is JFK or LaGuardia and the other is one of the four Midtown zones.
+Both directions qualify. Each qualifying source row contributes one trip.
+The `source_row` field records its one-based row position in the supplied
+Parquet.
+
+```{r prepare-day}
+prepared_day <- prepare_nyc_day(raw_trips, source_nodes)
+counts <- prepared_day$input$provenance
+knitr::kable(data.frame(source_pickups = counts$source_departures,
+  selected_zone_pickups = counts$retained_trips,
+  other_pickups = counts$source_departures - counts$retained_trips),
+  row.names = FALSE, format.args = list(big.mark = ","), caption = "All-day source and study-scope counts")
+departures <- head(prepared_day$input$flows, 3)
+departures$time <- format(departures$time, "%Y-%m-%d %H:%M:%S", tz = timezone)
+knitr::kable(departures, row.names = FALSE,
+  caption = "Three selected pickups after converting the clock and zone keys")
+```
+
+### Prepare the zone-level OD input
+
+The points derived from the Shapefile and lookup table become `nodes`.
+Each retained Parquet pickup becomes one row in `flows`, joining its two
+zone IDs to `nodes$node_id`. `write_nyc_zone_input()` passes
+`prepared_day$input` to [`write_traffic_input()`](scripts/prepare-input.R),
+which saves those two tables with the local clock, units and source
+information as `zones/input.rds`. The next step reads that file to choose
+the two time windows and aggregate departures.
+
+```{r prepare-zones}
+prepared_dir <- file.path(work_dir, "prepared-data")
+zone_file <- write_nyc_zone_input(prepared_day$input, file.path(prepared_dir, "zones"))
+zone_input <- readRDS(zone_file)
+data.frame(nodes = nrow(zone_input$nodes), departures = nrow(zone_input$flows),
+  unit = zone_input$unit, time_kind = zone_input$time_kind)
+```
+
+### Aggregate the two OD windows and save the results
+
+The two windows are **07:00–10:00** and **16:00–19:00**. Each includes its start
+and excludes its end. `traffic_od_select()` selects departures in the interval.
+`traffic_od_pairs()` counts trips by ordered pair and attaches endpoint
+coordinates. The ordered list of both frames is saved to `od-frames.rds`.
+Each frame carries its source window, nodes, routes and trip totals.
+The returned `result` contains both frames and the tables used to explain
+them. `write_nyc_exports()` saves `result` and `result$frames` separately.
+
+| File under `prepared-data/` | Written from | Used for |
+|---|---|---|
+| `zones/input.rds` | `prepared_day$input`, the zone points and one row per qualifying pickup across the supplied day. | Supplies the departures and endpoints for both windows. |
+| `input.rds` | `result`, which contains the selected source rows, window summaries, routes, directions and frames. | Inspect the totals and draw the airport direction chart. |
+| `od-frames.rds` | Only `result$frames`, the two OD windows with counted directed pairs and their endpoint coordinates. | Pass to `traffic_od_map()` to draw either window. |
+
+```{r prepare-map-input}
+result <- prepare_nyc_od(prepared_day, zone_input)
+output_files <- write_nyc_exports(result, prepared_dir)
+x <- readRDS(output_files[["summary"]])
+map_input_file <- output_files[["frames"]]
+od_frames <- readRDS(map_input_file)
+
+totals <- x$windows
+totals$start_time <- format(totals$start_time, "%H:%M", tz = timezone)
+totals$end_time <- format(totals$end_time, "%H:%M", tz = timezone)
+knitr::kable(totals, row.names = FALSE, format.args = list(big.mark = ","),
+  col.names = c("Window", "Start", "End", "All yellow taxi pickups", "Selected trips", "Directed pairs"),
+  caption = "Window counts stored in input.rds")
+```
+
+```{r preview-routes}
+knitr::kable(head(od_frames[[1L]]$routes, 3), row.names = FALSE, digits = 6,
+  caption = "Three morning routes stored in od-frames.rds")
+```
+
+### Trace a pickup to its arrow
+
+Follow one pickup contributing to the busiest directed pair in the selected
+walkthrough window. The source row index identifies its three original values.
+In `zones/input.rds` the same row becomes a one-trip departure. Its clock and
+ordered IDs then select the arrow in the appropriate frame.
+
+```{r worked-route}
+i <- match(worked_clock, totals$start_time)
+lead <- od_frames[[i]]$routes[1L, ]
+contributors <- subset(x$selected_trips, window == totals$window[i] &
+  PULocationID == lead$origin_id & DOLocationID == lead$destination_id)
+worked_row <- contributors$source_row[1L]
+worked_trip <- zone_input$flows[match(worked_row, zone_input$flows$source_row), ]
+knitr::kable(data.frame(source_row = worked_row, raw_trips[worked_row, ]),
+  row.names = FALSE, caption = "Original pickup in the supplied Parquet")
+worked_trip$time <- format(worked_trip$time, "%Y-%m-%d %H:%M:%S", tz = timezone)
+knitr::kable(worked_trip, row.names = FALSE, caption = "The same pickup in the zone-level OD input")
+lead_zones <- zone_input$nodes$zone[match(c(lead$origin_id, lead$destination_id), zone_input$nodes$node_id)]
+knitr::kable(data.frame(origin_id = lead$origin_id, origin = lead_zones[1L],
+  destination_id = lead$destination_id, destination = lead_zones[2L],
+  flow = lead$flow), row.names = FALSE,
+  caption = "The directed arrow and its total across all contributing pickups")
+knitr::kable(lead[c("origin_longitude", "origin_latitude",
+  "destination_longitude", "destination_latitude")], row.names = FALSE, digits = 6,
+  caption = "The two zone points stored with that arrow in od-frames.rds")
+```
+
+## Draw the selected windows
+
+Pass the complete `od-frames.rds` to `bdynets::traffic_od_map()` and select each
+frame by its start time. Both calls use the same map bounds. The package
+calculates colour classes across the complete prepared series, so the two maps
+share one scale. Arrows connect zone representative points.
+
+### Load the offline background
+
+The local GeoJSON supplies roads, water and place names from OpenStreetMap
+via OpenFreeMap. It also carries the six official TLC Taxi Zone boundaries
+and the example labels. Both maps reuse this background. The `--no-basemap`
+option removes the entire background, including those boundaries and labels.
+The prepared OD frames supply the arrows and their endpoints.
+
+```{r load-map-context}
+zone_context <- "data/basemap-cache/nyc-tlc-zones.geojson.gz"
+basemap <- if (isTRUE(params$basemap)) {
+  jsonlite::read_json(zone_context, simplifyVector = FALSE)
+}
+map_bounds <- c(-74.030, -73.735, 40.615, 40.820)
+map_title <- "Yellow taxi trips | Midtown and the airports"
+map_caption <- "Arrows connect TLC taxi-zone representative points."
+```
+
+### Draw the morning OD window
+
+```{r morning-map, fig.width=9, fig.height=6, fig.cap="Morning pickups, 07:00–10:00. Times Square to LaGuardia is the busiest pair, with 57 trips."}
+bdynets::traffic_od_map(
+  map_input_file, time_label = "07:00", basemap = basemap, bounds = map_bounds,
+  title = map_title,
+  subtitle = "Morning pickups · 07:00–10:00 | January 14, 2026 · New York local time",
+  caption = map_caption
+)
+```
+
+### Draw the evening OD window
+
+```{r evening-map, fig.width=9, fig.height=6, fig.cap="Evening pickups, 16:00–19:00. JFK to Times Square is the busiest pair, with 51 trips."}
+bdynets::traffic_od_map(
+  map_input_file, time_label = "16:00", basemap = basemap, bounds = map_bounds,
+  title = map_title,
+  subtitle = "Evening pickups · 16:00–19:00 | January 14, 2026 · New York local time",
+  caption = map_caption
+)
+```
+
+## Compare directions by airport
+
+The same directed route table supplies the bar chart. A trip from an airport has
+the airport ID in the pickup field. The four direction counts for each window
+sum to the mapped trip count.
+
+```{r direction-counts}
+windows_by_direction <- xtabs(trips ~ airport + direction + window, data = x$directions)
+knitr::kable(as.data.frame(windows_by_direction, responseName = "trips"),
+  row.names = FALSE, caption = "Counts used in the direction chart")
+```
+
+```{r direction-chart, fig.width=9, fig.height=4.6, fig.cap="The airport and direction counts sum to 252 morning trips and 276 evening trips."}
+b <- x$directions
+times <- sprintf("%s · %s–%s", totals$window, totals$start_time, totals$end_time)
+b$period <- factor(b$window, levels = totals$window, labels = times)
+b$airport <- factor(b$airport, levels = c("JFK", "LaGuardia"))
+b$direction <- factor(b$direction, levels = c("To airport", "From airport"))
+dodge <- ggplot2::position_dodge(width = 0.75)
+
+ggplot2::ggplot(b, ggplot2::aes(x = airport, y = trips, fill = direction)) +
+  ggplot2::geom_col(position = dodge, width = 0.66) +
+  ggplot2::geom_text(ggplot2::aes(label = trips), position = dodge, vjust = -0.4,
+    size = 3.6, colour = "#25364a") +
+  ggplot2::facet_wrap(~period) +
+  ggplot2::scale_fill_manual(values = c("To airport" = "#26608b", "From airport" = "#aa5028")) +
+  ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = c(0, 0.16))) +
+  ggplot2::labs(title = "Yellow taxi trips by direction and airport",
+    subtitle = "JFK and LaGuardia · Four Midtown taxi zones · January 14, 2026",
+    x = NULL, y = "Trips", fill = NULL, caption = "Source: NYC Taxi and Limousine Commission") +
+  ggplot2::theme_minimal(base_size = 12) +
+  ggplot2::theme(plot.title.position = "plot", plot.title = ggplot2::element_text(face = "bold"),
+    panel.grid.major.x = ggplot2::element_blank(), panel.grid.minor = ggplot2::element_blank(),
+    legend.position = "bottom", strip.text = ggplot2::element_text(face = "bold"),
+    panel.spacing = grid::unit(1.2, "lines"))
+```
+
+## Export the results
+
+Run the report from this example directory:
+
+```sh
+Rscript run.R 07:00 --offline --export
+```
+
+Use `07:00` or `16:00` to choose the pickup window traced in the walkthrough.
+Both maps and the direction chart render in either case. The default
+destination is a new `output/` directory.
+Use `--output-dir NEW_DIRECTORY` to choose another destination.
+
+The figures are saved in `output/maps/`. Under `output/prepared-data/`, the
+`zones/` subdirectory contains the zone tables and data dictionary.
+`input.rds` contains the example summary and `od-frames.rds` holds both frames
+for direct use by `traffic_od_map()`. The CSV tables include the selected
+pickups, drawn routes and direction counts.
+
+```{r export-results, include=FALSE}
+if (params$export) {
+  source("scripts/report-export.R", local = TRUE)
+  export_static_report(params$export_dir, prepared_dir, c(
+    "nyc-od-morning.png" = "morning-map",
+    "nyc-od-evening.png" = "evening-map",
+    "nyc-od-directions.png" = "direction-chart"))
+}
+```

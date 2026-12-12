@@ -1,0 +1,331 @@
+---
+title: "Hong Kong Road Speed around Victoria Harbour"
+output:
+  html_document:
+    self_contained: true
+    md_extensions: "-tex_math_dollars"
+    toc: true
+    toc_depth: 3
+    number_sections: true
+    mathjax: null
+params:
+  plot_time: "08:00"
+  basemap: true
+  export: false
+  export_dir: "output"
+---
+
+<style>
+body{font-size:16px;line-height:1.72;color:#25364a}.main-container{max-width:1040px}
+h1,h2,h3{color:#17324d}pre{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+table{font-size:14px;display:block;overflow-x:auto}th,td{padding:7px 10px!important;overflow-wrap:anywhere}
+img{max-width:100%;height:auto}.figure{margin:24px 0 36px}
+.caption{color:#42566b;margin:12px 0 0}
+</style>
+
+```{r presentation, include=FALSE}
+plain_output <- knitr::knit_hooks$get("output")
+knitr::knit_hooks$set(output = function(x, options) {
+  plain_output(gsub("[ \t]+\n", "\n", x, perl = TRUE), options)
+})
+figure_dir <- tempfile("report-figures-")
+dir.create(figure_dir)
+knitr::opts_chunk$set(fig.path = file.path(figure_dir, "figure-"), dev = "png",
+  fig.retina = 1, dpi = 180,
+  echo = TRUE, message = FALSE, warning = FALSE,
+                      out.width = "100%")
+```
+
+This example prepares hourly road speeds in km/h around Victoria Harbour.
+The maps compare the same local hour on **Monday, 16 November 2026** and
+**Sunday, 22 November 2026**. The input covers all 24 hours of each date.
+The trend follows three named corridors across both days.
+
+## Set up the example
+
+From the repository root, install `bdynets` with `R CMD INSTALL bdynets`.
+Restore the local inputs from the [example-data bundle](../DATA-SOURCES.md#restore-the-example-data) before running the report.
+Run the R blocks in order from this example directory. The
+source reader uses Python 3 and its standard library. Rendering the full
+report also uses rmarkdown, knitr and Pandoc.
+
+[`scripts/read-source.R`](scripts/read-source.R) reads the source files.
+[`prepare.R`](prepare.R) computes hourly speeds and writes the results to `work`.
+
+```{r start}
+library(bdynets)
+source("scripts/prepare-input.R", local = TRUE)
+source("prepare.R", local = TRUE)
+source("scripts/report-export.R", local = TRUE)
+source("scripts/street-context.R", local = TRUE)
+if (!exists("params", inherits = FALSE)) {
+  params <- rmarkdown::yaml_front_matter("hong-kong-speed-report.Rmd")$params
+}
+work <- tempfile("hong-kong-speed-report-")
+dir.create(work)
+```
+
+The [prepared input guide](../../bdynets/inst/INPUT-FORMAT.md) describes the
+standard Speed drawing object.
+
+## Read the speed archives and road centerlines
+
+Start with the Hong Kong Transport Department's
+speed archives `data/raw/irnAvgSpeed-2026-11-16.zip` and
+`data/raw/irnAvgSpeed-2026-11-22.zip`, then match the segments to
+`data/raw/CENTERLINE.kmz`. The [source manifest](data/raw/source-manifest.csv)
+identifies those files.
+
+### Read each snapshot and match it to a road
+
+```{r source-files}
+sources <- hk_speed_sources()
+centerline <- sources[1L]
+speed_archives <- sources[2:3]
+knitr::kable(data.frame(file = basename(c(centerline, speed_archives)),
+  first_member = vapply(c(centerline, speed_archives),
+    function(path) basename(utils::unzip(path, list = TRUE)$Name[1L]), character(1))),
+  row.names = FALSE, caption = "The input archives and their first members")
+```
+
+[The Python reader](scripts/read-source.py) opens `doc.kml` inside the KMZ
+and reads `ROUTE_ID`, `STREET_ENAME`, `TRAVEL_DIRECTION` and the ordered
+longitude and latitude for each placemark. It opens every XML snapshot
+inside the two ZIPs, assigns a `snapshot_id` and looks up each XML
+`segment_id` in the centerline register. The original speed and validity
+flag are kept for the IDs found in both files. The vertices keep their
+original order at seven decimal places.
+
+```{r read-source-archives}
+source_tables <- file.path(work, "source-tables")
+dir.create(source_tables)
+extract_hk_tables(source_tables, centerline, speed_archives)
+```
+
+| Table written by the reader | One row represents |
+|---|---|
+| `snapshots.csv` | One XML snapshot, with its internal date, time and archive member |
+| `observations.csv` | One source speed and validity flag for a matched road in a snapshot |
+| `register.csv` | One matched centerline and its road name and direction |
+| `vertices.csv` | One vertex, with its position along a matched centerline |
+
+### Join the observation time and road ID
+
+R reads the four tables into `native`. It parses the `date` and `time`
+inside the XML as local time in `Asia/Hong_Kong`. The hour calculation
+uses this time instead of the timestamp in the archive member name.
+The `snapshot_id` connects each observation to that clock. The
+`segment_id` connects it to `ROUTE_ID` in the register and vertex table.
+Follow the Cross Harbour Tunnel segment `2905` through both dates. The
+tables show a sample of its 08:00-hour readings and three vertices of its
+matching centerline.
+
+```{r source-days}
+native <- read_hk_speed_tables(source_tables)
+source_days <- as.data.frame(table(Date = native$snapshots$date), responseName = "snapshots")
+knitr::kable(source_days, row.names = FALSE, caption = "Observation dates and received snapshots")
+
+worked_road <- "2905"
+worked_hours <- hk_hour_times(native, 8L)
+road_observations <- subset(native$observations, segment_id == worked_road)
+road_observations$observed_at <- native$snapshots$time[
+  match(road_observations$snapshot_id, native$snapshots$snapshot_id)]
+worked_readings <- lapply(worked_hours, function(hour) {
+  subset(road_observations, observed_at >= hour & observed_at < hour + 3600)
+})
+knitr::kable(do.call(rbind, lapply(worked_readings, head, 3L)), row.names = FALSE,
+  caption = "First three 08:00-hour readings for segment 2905 on each date")
+road_vertices <- subset(native$vertices, ROUTE_ID == worked_road)
+knitr::kable(head(road_vertices, 3L), row.names = FALSE,
+  caption = "First three ordered centerline vertices for segment 2905")
+```
+
+## Prepare the drawing input
+
+A road's hourly speed is the median of its readings with `valid = Y` in the
+half-open interval `[hour, hour + 1)`. It needs valid readings for at least
+80% of the distinct snapshots received in that hour. For the 08:00 hour,
+that requires at least 22 out of 27 on Monday and 24 out of 29 on Sunday.
+The comparison uses the 1,365 roads that meet the threshold at 08:00 on
+both dates. Every hour uses this fixed road set. When a road falls below
+the hourly threshold its value stays missing.
+
+```{r build-hourly-speeds}
+speed_details <- hk_speed_details(native)
+worked_speed <- subset(speed_details$input$speed,
+  road_id == worked_road & time %in% worked_hours)
+knitr::kable(worked_speed, row.names = FALSE,
+  caption = "The two hourly speeds calculated for segment 2905")
+```
+
+### Save the Speed object
+
+The two speed ZIPs and the KMZ produced `native` in the reading steps.
+`hk_speed_details(native)$input` contains the fixed road geometries and the
+hourly speed table calculated from those readings. `write_hk_speed()` sends
+both objects to [`write_traffic_input()`](scripts/prepare-input.R). The
+writer saves the parsed observations and the hourly table, and turns the
+hourly table into the Speed matrix indexed by frame start and road ID.
+
+```{r prepared-days}
+prepared_dir <- file.path(work, "prepared-data")
+input_path <- write_hk_speed(native, speed_details$input, prepared_dir, sources)
+frames_path <- file.path(prepared_dir, "speed-frames.rds")
+saved_input <- readRDS(input_path)
+frames <- readRDS(frames_path)
+clock <- as.POSIXct(frames$times, origin = "1970-01-01", tz = native$timezone)
+knitr::kable(data.frame(roads = nrow(saved_input$roads), road_hours = nrow(saved_input$speed),
+  hour_frames = length(clock), unit = saved_input$unit), row.names = FALSE)
+```
+
+| File under `prepared-data/` | Written from | Used for |
+|---|---|---|
+| `source.rds` | `native`, the parsed snapshot times, original speeds and validity flags from the two ZIPs, joined by segment ID to the KMZ centerlines and ordered vertices. | Find the readings and the centerline for an hourly result. |
+| `input.rds` | `speed_details$input`, the fixed road table, hourly medians and received and valid snapshot counts. | Inspect the hourly calculation for each road. |
+| `speed-frames.rds` | The same hourly table aligned to 48 frame starts and 1,365 roads, with geometry and km/h units. | Pass to `traffic_speed_map()` or calculate the corridor curves. |
+
+The export also includes road and speed CSVs, a field dictionary, source
+identities and checksums.
+
+### Trace the 08:00 speed values on both days
+
+For segment `2905`, use all the valid readings in each 08:00 hour to
+recompute the median and show it beside the value read from `input.rds`.
+The two columns use the same road ID and local hour.
+
+```{r trace-hourly-speed}
+worked <- subset(saved_input$speed, road_id == worked_road & time %in% worked_hours)
+worked$recomputed_median <- vapply(worked_readings, function(rows) {
+  median(rows$speed[rows$valid == "Y"])
+}, numeric(1))
+knitr::kable(worked, row.names = FALSE, caption = "Worked road speed from the original snapshot values")
+```
+
+### From the road table to the exact drawing input
+
+The shared writer places each value at
+`values[match(time, times), match(road_id, roads$road_id)]`. Missing values
+stay missing and observed zero speeds stay zero.
+
+```{r aligned-drawing-input}
+time_rows <- match(as.numeric(worked$time), frames$times)
+road_column <- match(worked_road, frames$roads$road_id)
+knitr::kable(data.frame(time = worked$time, row = time_rows, column = road_column,
+  value_in_input_table = worked$speed, value_in_drawing_matrix = frames$values[time_rows, road_column]),
+  row.names = FALSE, caption = "The worked road in the two map-ready frames")
+```
+
+## Draw the selected hour
+
+Both calls use the complete 48-frame Speed RDS. `traffic_speed_map()` derives
+the speed classes from valid values across both dates and all roads, so
+the two maps share one legend. The selected local hour controls which
+values are drawn. The worked rows above show 08:00.
+
+### Load the offline background
+
+Both maps reuse the supplied local GeoJSON, prepared from OpenStreetMap
+via OpenFreeMap. Its roads, water and place names provide context. The
+prepared Speed frames supply the measured centerlines.
+
+```{r load-streets}
+street_path <- "data/basemap-cache/hong-kong-centerlines.geojson.gz"
+basemap <- if (isTRUE(params$basemap)) read_case_streets(street_path)
+plot_time <- as.character(params$plot_time)
+map_starts <- paste(native$dates, plot_time)
+end_hour <- as.integer(substr(plot_time, 1L, 2L)) + 1L
+window_label <- sprintf("%s–%02d:00 Hong Kong time", plot_time, end_hour)
+```
+
+### Monday, 16 November 2026
+
+```{r monday-map, fig.width=11, fig.height=7.5, fig.align="center", fig.cap=sprintf("Monday road speeds, %s. Colors show the median of valid readings.", window_label)}
+monday_map <- bdynets::traffic_speed_map(
+  frames_path, time_label = map_starts[1L], basemap = basemap,
+  title = "Victoria Harbour road speed (Hong Kong time)",
+  full_extent = TRUE, padding = 0.04
+)
+```
+
+### Sunday, 22 November 2026
+
+```{r sunday-map, fig.width=11, fig.height=7.5, fig.align="center", fig.cap=sprintf("Sunday road speeds, %s. Colors show the median of valid readings.", window_label)}
+sunday_map <- bdynets::traffic_speed_map(
+  frames_path, time_label = map_starts[2L], basemap = basemap,
+  title = "Victoria Harbour road speed (Hong Kong time)",
+  full_extent = TRUE, padding = 0.04
+)
+```
+
+## Results
+
+```{r map-results}
+map_stats <- rbind(
+  cbind(day = "Monday", monday_map$road_summary),
+  cbind(day = "Sunday", sunday_map$road_summary)
+)
+selected_hour <- format(clock[monday_map$index], "%H:%M", tz = native$timezone)
+knitr::kable(map_stats[c("day", "roads", "available", "missing", "median", "mean")],
+  digits = 1, row.names = FALSE, caption = "Road coverage and speed in the selected maps")
+```
+
+At `r selected_hour` Hong Kong time, the median across available road
+speeds is `r sprintf("%.1f", map_stats$median[1L])` km/h on Monday and
+`r sprintf("%.1f", map_stats$median[2L])` km/h on Sunday. The table gives
+the number of roads with an available speed on each date.
+
+### Corridor speed curves
+
+For each corridor, `bdynets::traffic_trend()` calculates the unweighted mean
+of its available hourly road values. Monday and Sunday share a Hong Kong
+clock axis. The vertical marker identifies the selected map hour. The plotted
+corridor segments come from the same fixed road set used for the maps.
+
+```{r corridor-trends, fig.height=5.1, fig.width=11, fig.align="center", fig.cap="Mean of hourly road medians for three Victoria Harbour corridors, in Hong Kong local time."}
+corridors <- unname(hk_corridors)
+trend <- lapply(corridors, function(name) bdynets::traffic_trend(frames, region = name))
+day_index <- format(clock, "%Y-%m-%d", tz = native$timezone)
+monday <- day_index == native$dates[1L]
+sunday <- day_index == native$dates[2L]
+axis_trend <- trend[[1L]][monday, ]
+attr(axis_trend, "time_label_format") <- "%H:%M"
+day_speeds <- do.call(cbind, lapply(trend, function(x) cbind(x$mean[monday], x$mean[sunday])))
+colors <- rep(c("#155E98", "#B75520", "#137362"), each = 2)
+line_types <- rep(c(1, 2), times = length(corridors))
+overlay <- substitute({
+  for (i in seq.int(2L, ncol(Y))) graphics::lines(X, Y[, i],
+    col = COLORS[i], lty = TYPES[i], lwd = 2)
+  graphics::legend("bottomleft", legend = CORRIDORS, col = COLORS[c(1, 3, 5)],
+    lty = 1, lwd = 2, bty = "n", cex = 0.85, inset = 0.015)
+  graphics::legend("bottomright", legend = c("Monday 16 Nov", "Sunday 22 Nov"),
+    col = "#3C4855", lty = c(1, 2), lwd = 2, bty = "n", cex = 0.85, inset = 0.015)
+}, list(X = axis_trend$time, Y = day_speeds, COLORS = colors, TYPES = line_types,
+        CORRIDORS = corridors))
+plot(axis_trend, metric = "mean", index = match(monday_map$index, which(monday)),
+  main = "Hourly speeds by Victoria Harbour corridor",
+  xlab = "Hong Kong local time", ylab = "Mean of hourly road medians (km/h)",
+  ylim = c(0, max(day_speeds, na.rm = TRUE) + 5), col = colors[1L], panel.last = overlay)
+```
+
+## Export the results
+
+Run this command from the case directory:
+
+```sh
+Rscript run.R 08:00 --offline --export
+```
+
+Choose another hourly start to update both maps and the trend marker. The
+default export directory is a new `output/`. Use `--output-dir NEW_DIRECTORY`
+to choose another destination. Exports include all three figures under
+`maps/` and all 48 hourly frames under `prepared-data/`.
+
+```{r export-results, include=FALSE}
+if (params$export) {
+  export_static_report(params$export_dir, prepared_dir, c(
+    "hong-kong-speed-monday.png" = "monday-map",
+    "hong-kong-speed-sunday.png" = "sunday-map",
+    "hong-kong-corridor-speed.png" = "corridor-trends"
+  ))
+}
+```

@@ -361,10 +361,11 @@ basemap <- if (isTRUE(params$basemap)) read_case_streets(street_paths)
 
 ```{r la-map, fig.width=11, fig.height=8.1, out.width="100%", fig.align="center", fig.cap="Los Angeles Area freeway speed and CHP starts in the selected hour."}
 plot_time <- params$plot_time
+freeway_breaks <- c(35, 40, 45, 50, 55, 60)
 regions <- c("Los Angeles Area", "San Francisco Bay Area")
 la_map <- traffic_speed_map(
   frames_path, time_label = plot_time, region = regions[1L], basemap = basemap,
-  full_extent = TRUE, padding = 0.04
+  full_extent = TRUE, padding = 0.04, speed_breaks = freeway_breaks
 )
 ```
 
@@ -373,7 +374,7 @@ la_map <- traffic_speed_map(
 ```{r bay-map, fig.width=7.1, fig.height=10.5, out.width="70%", fig.align="center", fig.cap="San Francisco Bay Area freeway speed and CHP starts in the selected hour."}
 bay_map <- traffic_speed_map(
   frames_path, time_label = plot_time, region = regions[2L], basemap = basemap,
-  full_extent = TRUE, padding = 0.04
+  full_extent = TRUE, padding = 0.04, speed_breaks = freeway_breaks
 )
 ```
 

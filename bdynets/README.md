@@ -252,11 +252,13 @@ IDs, time-by-unit observations, exposure and missingness. Existing model APIs
 are unchanged. `beijing_panel()` and `largest_panel()` feed the same
 `network_view_data()` payload and `plot()` method. See the
 [collaborator guide](../examples/shared-data/README.md) for migration examples
-and the synthetic, no-fitting demonstration.
+and the synthetic, no-fitting demonstration. For networks without coordinates,
+use the [layout and plotting guide](inst/INPUT-FORMAT.md#draw-a-network-without-geographic-coordinates)
+to draw topology, individual frames and time series.
 
 ## Traffic measurements and reported events
 
-The [five traffic examples](../examples/README.md) prepare their source data
+The [traffic examples](../examples/README.md) prepare their source data
 and pass the completed drawing inputs to the package. Their reports require
 rmarkdown, knitr and Pandoc. City-traffic-M also uses Python 3 with NumPy,
 pandas and PyArrow.
@@ -270,7 +272,7 @@ than one date. The file extension in `output_file` selects PNG or PDF.
 
 The following R calls use the files written by `Rscript run.R --export` after
 running that command from the Beijing, PeMS Speed and Divvy case directories.
-Run the calls from the handover root.
+Run the calls from the repository root.
 
 ```r
 library(bdynets)
@@ -284,6 +286,7 @@ traffic_flow_map(
 traffic_speed_map(
   "examples/pems-speed/output/prepared-data/speed-frames.rds",
   time_label = "08:00", region = "Los Angeles Area", basemap = NULL,
+  speed_breaks = c(35, 40, 45, 50, 55, 60),
   output_file = "pems-speed-los-angeles.png", draw = FALSE
 )
 
@@ -297,23 +300,21 @@ traffic_od_map(
 The [input specification](inst/INPUT-FORMAT.md) provides runnable examples,
 metadata fields and default legend rules. Locate the same guide from an
 installed R session with `system.file("INPUT-FORMAT.md", package = "bdynets")`.
-Flow uses seven `log1p` classes, Speed uses fixed speed limits for its classes,
-and OD computes classes from positive drawable counts across the supplied frames.
+Flow uses seven `log1p` classes. Speed derives up to seven classes from the
+complete input unless `speed_breaks` is supplied. OD computes classes from
+positive drawable counts across the supplied frames.
 
 The [background guide](inst/INPUT-FORMAT.md#prepare-an-openstreetmap-background)
 shows how to prepare and reuse OpenStreetMap context via OpenFreeMap. Calculate
 the coverage for the output size and layout you intend to use, then pass the
 local GeoJSON or gzipped GeoJSON path as `basemap`. Road maps fit all roads in
-the selected area by default. The example reports use bundled local backgrounds
-by default. Use `--no-basemap` to omit them.
+the selected area by default. The example reports use local backgrounds by default. Use `--no-basemap` to omit them.
 
 ### Run the examples
 
-The [example index](../examples/README.md) links to the five reports, source
-samples and commands. From a case directory, run `Rscript run.R` to build its
-HTML report. Its `.Rmd` sets the default map time through `plot_time`. The road
-reports use `"08:00"`, and Divvy uses `"00:00"` for its first three-hour window.
-Pass a prepared frame start in `HH:MM` to override it for that run.
+The [example index](../examples/README.md) links to the reports, data setup
+and commands. From a case directory, run `Rscript run.R` to build its HTML
+report. See each traffic case for its supported frame-time arguments.
 Each PeMS report draws separate Los Angeles and San Francisco Bay Area figures
 for the chosen hour. The Divvy report draws a portrait view of the selected
 window and keeps the trip-count scale based on all prepared windows.

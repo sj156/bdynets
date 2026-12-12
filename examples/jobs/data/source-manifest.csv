@@ -1,0 +1,5 @@
+file,archive_table,official_source,selection
+jobs/observations.csv,换岗-J2JOD/observations.csv.gz,https://lehd.ces.census.gov/data/j2j/R2026Q3/,2024-Q3; eight largest California outflows and the corresponding reverse directions
+jobs/nodes.csv,换岗-J2JOD/nodes.csv,https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.2025.html,Nine states joined by two-digit FIPS to Census Gazetteer representative points
+us-states.geojson.gz,cb_2025_us_state_20m.kml,https://www2.census.gov/geo/tiger/GENZ2025/kml/cb_2025_us_state_20m.zip,"Contiguous U.S. states and DC; polygon outlines at 1:20,000,000"
+basemap-cache/openfreemap-5-a322e65bfae20380.geojson.gz,OpenFreeMap vector tiles,https://openfreemap.org/quick_start/,"Roads, water, rivers and place labels at the zoom selected for the map extent"
