@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
 import csv
 import hashlib
 import importlib.util
@@ -41,7 +42,7 @@ def atomic_save(value, path):
     os.replace(pending, path)
 
 
-def read_inputs(folder, device):
+def read_inputs(folder, device, expected_cells):
     times = pd.read_csv(folder / "split.csv")
     names = (folder / "links.txt").read_text().splitlines()
     features = (folder / "features.txt").read_text().splitlines()
@@ -61,7 +62,7 @@ def read_inputs(folder, device):
     raw = matrix("raw_counts", (n,k))
     assert np.isfinite(counts).all() and (counts >= 0).all()
     assert np.array_equal(raw[quality], counts[quality])
-    assert quality[splits["test"]].sum() == 51544
+    assert quality[splits["test"]].sum() == expected_cells
     valid_train = np.where(quality[splits["train"]], counts[splits["train"]], np.nan)
     mean = np.nanmean(valid_train, axis=0)
     sd = np.nanstd(valid_train, axis=0, ddof=1)
@@ -113,13 +114,18 @@ def run(args):
     method, seed = METHODS[args.model]
     engine = load_engine(args.engine.resolve())
     cfg = engine.Config()
+    if args.schedule == "pilot":
+        cfg = replace(cfg, max_epochs=45, patience=8)
+    elif args.schedule == "smoke":
+        cfg = replace(cfg, max_epochs=2, patience=2)
     engine.set_seed(seed)
-    torch.set_num_threads(4)
+    torch.set_num_threads(args.threads)
     torch.set_float32_matmul_precision("high")
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.backends.cudnn.allow_tf32 = True
     device = torch.device("cuda")
-    times, names, splits, counts, mean, sd, A, W, channels, batch, quality = read_inputs(root / "input", device)
+    times, names, splits, counts, mean, sd, A, W, channels, batch, quality = read_inputs(
+        root / "input", device, 51544 if args.schedule == "full" else 3455)
     model = make_model(engine, args.model, A, W, channels, device)
     optimizer = torch.optim.Adam(model.parameters(), lr=cfg.learning_rate, weight_decay=cfg.weight_decay)
     out = root / args.model
@@ -233,5 +239,7 @@ if __name__ == "__main__":
     parser.add_argument("model", choices=METHODS)
     parser.add_argument("--engine", type=Path, default=DEFAULT_ENGINE)
     parser.add_argument("--batch-size", type=int, default=64)
+    parser.add_argument("--schedule", choices=("full", "pilot", "smoke"), default="full")
+    parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--profile", action="store_true")
     run(parser.parse_args())

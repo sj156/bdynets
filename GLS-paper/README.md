@@ -75,7 +75,14 @@ Rscript GLS-paper/tools/chicago-competitors.R --action=run --results-dir="$RESUL
 Rscript GLS-paper/tools/chicago-gls.R --action=report --results-dir="$RESULTS" --cores=1
 ```
 
-For the Orange County PeMS workday panel, terminal commands and seven-method forecast comparison, see the [PeMS workstation guide](applications/pems/workstation/README.md).
+**Orange County PeMS.** [PeMS launcher guide](applications/pems/README.md) · [Archived GLSS comparison](applications/pems/workstation/README.md). The pilot fits adaptive and vanilla GLS on 12 detectors. Only adaptive GLS receives the five-workday same-slot average. The competitor driver runs standard PNAR(1), PNAR(2), sa-PGSS, Graph WaveNet and STGCN. PeMS neural jobs use CUDA PyTorch.
+
+```sh
+RESULTS="$PWD/results-pilot"
+Rscript GLS-paper/tools/pems-gls.R --action=run --profile=pilot --results-dir="$RESULTS" --cores=3
+Rscript GLS-paper/tools/pems-competitors.R --action=run --profile=pilot --results-dir="$RESULTS" --cores=6
+Rscript GLS-paper/tools/pems-gls.R --action=report --profile=pilot --results-dir="$RESULTS" --cores=1
+```
 
 <a id="cases-for-collaborator-review"></a>
 
