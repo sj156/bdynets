@@ -66,6 +66,15 @@
 #' proposal standard deviation adapted during warmup from
 #' `interweave_initial_sd`. The default is a random-walk scale move and
 #' zero rescaling steps.
+#' In general fits with a static network, \code{factor_shift = TRUE} translates
+#' the factor path and compensates the static coefficients once per iteration.
+#' The conditional Gaussian proposal includes the time-zero prior and retains
+#' the reference covariance correction. The default is \code{FALSE}.
+#' For general hybrid fits with a static network, \code{local_scale_transport = TRUE}
+#' adds a PG update that integrates out each target's static coefficients and
+#' loadings when proposing local scales, then transports the coefficients and
+#' corrects for the factor reference density. It also updates free global and
+#' graph scales at fixed edge variances. The default is \code{FALSE}.
 #' General fits record per-iteration counts and step sizes in
 #' `coefficient_trace`, and stop on a failed startup movement/stability check.
 #' `progress_every` is the iteration interval for chain progress messages.
@@ -214,6 +223,8 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...,
     local_prior_refresh = FALSE,
     global_scale_interweave = FALSE,
     global_scale_transport = FALSE,
+    factor_shift = FALSE,
+    local_scale_transport = FALSE,
     static_target_block_size = if (profile == "smoke") 1L else 4L,
     static_pcn_initial_step = if (profile == "smoke") 0.20 else 0.80,
     static_pcn_target_acceptance = 0.25,
@@ -265,6 +276,15 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...,
     stop("discount_update must be 'conditional' or 'collapsed'.", call. = FALSE)
   if (cfg$discount_update == "collapsed" && cfg$factor_evolution != "discount")
     stop("Collapsed discount sampling requires discount factor evolution.", call. = FALSE)
+  if (!is.logical(cfg$factor_shift) || length(cfg$factor_shift) != 1L || is.na(cfg$factor_shift))
+    stop("factor_shift must be TRUE or FALSE.", call. = FALSE)
+  if (cfg$factor_shift && !isTRUE(cfg$static_network))
+    stop("factor_shift requires a static network.", call. = FALSE)
+  if (!is.logical(cfg$local_scale_transport) || length(cfg$local_scale_transport) != 1L ||
+      is.na(cfg$local_scale_transport))
+    stop("local_scale_transport must be TRUE or FALSE.", call. = FALSE)
+  if (cfg$local_scale_transport && (!isTRUE(cfg$hybrid_sampler) || !isTRUE(cfg$static_network)))
+    stop("local_scale_transport requires hybrid_sampler and a static network.", call. = FALSE)
   if (!is.logical(cfg$hybrid_sampler) || length(cfg$hybrid_sampler) != 1L ||
       is.na(cfg$hybrid_sampler))
     stop("hybrid_sampler must be TRUE or FALSE.", call. = FALSE)
@@ -551,6 +571,10 @@ gls_fit <- function(
   control <- .validate_gls_control(control)
   if (control$discount_update == "collapsed")
     stop("Use gls_fit_general() for collapsed discount sampling.", call. = FALSE)
+  if (control$factor_shift)
+    stop("Use gls_fit_general() for factor_shift.", call. = FALSE)
+  if (control$local_scale_transport)
+    stop("Use gls_fit_general() for local_scale_transport.", call. = FALSE)
   if (control$global_scale_interweave || control$global_scale_transport)
     stop("Use gls_fit_general() for noncentered global-scale updates.", call. = FALSE)
   if (!is.null(control$fixed_tau))

@@ -1,6 +1,8 @@
 # PeMS adapter of frozen Divvy / Simulation 1 functions; no source edits.
 args <- commandArgs(TRUE)
-stopifnot(length(args)==4L)
+stopifnot(length(args) %in% 4:5)
+schedule <- if (length(args)==5L) match.arg(args[5],c("full","pilot","smoke")) else "full"
+expected <- if (schedule=="full") 51544L else 3455L
 input_file <- normalizePath(args[1],winslash='/'); simulation_script <- normalizePath(args[2],winslash='/')
 out <- args[3]; dir.create(out,recursive=TRUE,showWarnings=FALSE); workers<-as.integer(args[4])
 definitions<-parse(simulation_script)
@@ -42,6 +44,16 @@ stopifnot(isTRUE(all.equal(original_tune(Ycheck,spec,30,123,cfg_check),tune_one_
 stopifnot(isTRUE(all.equal(original_filter(Ycheck[,1],rep(NA_real_,50),spec,30,123,cfg_check),filter_one_edge(Ycheck[,1],rep(NA_real_,50),spec,30,123,cfg_check),tolerance=0)))
 d<-readRDS(input_file);Y<-as.matrix(d$Y);colnames(Y)<-as.character(d$series_labels);QUALITY<-as.matrix(d$quality_mask);test<-d$split$test
 cfg$train_end<-max(d$split$train);cfg$validation_end<-max(d$split$validation);cfg$total<-nrow(Y);cfg$signals<-NULL
+if (schedule=="pilot") {
+  cfg$tuning_particles <- 80L
+  cfg$final_particles <- 500L
+} else if (schedule=="smoke") {
+  cfg$tuning_particles <- 20L
+  cfg$final_particles <- 40L
+  cfg$discount_centres <- head(cfg$discount_centres,2L)
+  cfg$ar_coefficients <- cfg$ar_coefficients[1L]
+  cfg$innovation_sds <- cfg$innovation_sds[1L]
+}
 grid<-expand.grid(discount_centre=cfg$discount_centres,ar_coefficient=cfg$ar_coefficients,innovation_sd=cfg$innovation_sds,KEEP.OUT.ATTRS=FALSE)
 cache<-file.path(out,'cache');dir.create(cache,showWarnings=FALSE)
 atomic_save<-function(x,p) {tmp<-tempfile(tmpdir=dirname(p));saveRDS(x,tmp);stopifnot(file.rename(tmp,p))}
@@ -69,7 +81,7 @@ run<-function() {
  pred<-unlist(lapply(ii,function(i)readRDS(chunk_path(i))),recursive=FALSE)
  getm<-function(k)vapply(pred,'[[',numeric(length(test)),k)
  mu<-getm('Prediction');lo<-getm('Lower95');hi<-getm('Upper95');ls<-getm('LogPredictive');obs<-Y[test,,drop=FALSE];ok<-QUALITY[test,,drop=FALSE]
- stopifnot(sum(ok)==51544,all(is.finite(mu)),all(mu>=0),all(is.finite(ls[ok])))
+ stopifnot(sum(ok)==expected,all(is.finite(mu)),all(mu>=0),all(is.finite(ls[ok])))
  dev<-poisson_deviance(obs,mu)
  metrics<-data.frame(Method='sa-PGSS',Cells=sum(ok),Deviance=mean(dev[ok]),MAE=mean(abs(obs-mu)[ok]),RMSE=sqrt(mean((obs-mu)[ok]^2)),Log_score=mean(ls[ok]),Coverage95=mean((obs>=lo&obs<=hi)[ok]),Width95=mean((hi-lo)[ok]))
  saveRDS(list(mean=mu,lower=lo,upper=hi,log_score=ls,rows=test,input_md5=manifest$input_md5),file.path(out,'forecasts.rds'))

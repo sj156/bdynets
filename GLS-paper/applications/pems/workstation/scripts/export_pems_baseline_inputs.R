@@ -1,10 +1,11 @@
 args <- commandArgs(TRUE)
-stopifnot(length(args)==2L)
+stopifnot(length(args) %in% 2:3)
+expected <- if (length(args)==3L) as.integer(args[3]) else 51544L
 d <- readRDS(args[1]); out <- args[2]
 dir.create(out, recursive=TRUE, showWarnings=FALSE)
 Y <- as.matrix(d$Y); Q <- as.matrix(d$quality_mask)
 colnames(Y)<-as.character(d$series_labels)
-stopifnot(identical(dim(Y),dim(Q)),all(is.finite(Y)),all(Y>=0),sum(Q[d$split$test,])==51544L)
+stopifnot(identical(dim(Y),dim(Q)),all(is.finite(Y)),all(Y>=0),sum(Q[d$split$test,])==expected)
 emit <- function(x,n) writeBin(as.double(t(as.matrix(x))),file.path(out,paste0(n,'.f32')),size=4,endian='little')
 emit(Y,'counts'); emit(d$Y_raw,'raw_counts'); emit(d$covariates,'calendar')
 emit(d$graph$A,'adjacency'); emit(d$graph$W,'weights')

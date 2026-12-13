@@ -1,6 +1,14 @@
 # Urban population MH modules
 
-These modules support the [four-fit urban study](../../graphMoDE/studies/urban-mh-20261211/README.md).
+The [lagged urban baseline](../../graphMoDE/studies/urban-lagged-20261213/README.md) uses the same ten Poisson experts in Exp-W and MoDE. Both model configurations set `first_lag = 1`, `rho = 5` and `discount_bounds = c(0.8, 0.999)`. The narrower interval (0.9, 0.999) applies only when drawing initial discounts.
+
+## Observation and allocation updates
+
+For expert k, `.gmde_urban_contexts` uses an intercept followed by the log of one plus the group mean count at each of lags 1 through k. The incoming allocation determines the group totals and sizes. Empty groups have zero entries after the intercept. The design is fixed until the next sweep. Omitting `first_lag` preserves the lags 0 through k − 1 used in the [December 11 four-fit study](../../graphMoDE/studies/urban-mh-20261211/README.md).
+
+The [complete-score kernel](gmde-urban-fullscore.R) scores all destinations with the emission, membership and affected transition terms. It excludes the current label from the proposal and applies the reverse-proposal correction. The [baseline checks](../../graphMoDE/studies/urban-lagged-20261213/scripts/check-core.R) cover both lag conventions, empty groups, history length, transition scores, balance and sequential updates.
+
+## Source files
 
 - `gmde-urban-population.R`: the original synthetic data generator.
 - `gmde-urban-sweep.R`: fixed-within-sweep observation designs, graph-model initialization and original MH sweep.

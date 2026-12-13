@@ -1,22 +1,24 @@
 # graphMoDE simulation results
 
-The current study compares original and complete-score Metropolis allocation proposals in Exp-W graphMoDE and graph-free MoDE, using the same synthetic urban population data: 100 sites, 168 observed hours and five generating types.
+The [lagged urban study](studies/urban-lagged-20261213/README.md) compares Exp-W graphMoDE and graph-free MoDE on one synthetic week. The two fits use only past counts in the observation vectors, complete-score non-self Metropolis updates, a path proposal multiplier of 5 and baseline discounts in (0.8, 0.999).
 
-| Model | Proposal | ARI | Classes | Office split |
-|---|---|---:|---:|---|
-| Exp-W graphMoDE | Original MH | 0.856 | 10 | 13+7 |
-| Exp-W graphMoDE | Complete-score MH | 0.951 | 8 | 20 |
-| MoDE | Original MH | 0.877 | 10 | 18+2 |
-| MoDE | Complete-score MH | 0.918 | 10 | 19+1 |
+**Both representative partitions keep the 20 office sites together. Neither fit recovers five groups.** The extra groups split individual generating types. No fitted group in either pooled map combines different types.
 
-**Better representative partitions do not establish convergence.** All improved chains retain fixed allocations after warmup, none recovers five occupied classes in the retained draws, and all registered joint diagnostic criteria fail. The inter-sweep data-dependent design refresh also lacks a single-joint-posterior invariance argument.
+| Model | Pooled Dahl ARI | Occupied groups | Matched sites | Draws with all offices together | Draws with five groups |
+|---|---:|---:|---:|---:|---:|
+| Exp-W graphMoDE | 0.9378 | 9 | 95/100 | 6,000/8,000 | 0/8,000 |
+| MoDE | 0.9179 | 10 | 93/100 | 4,000/8,000 | 0/8,000 |
 
-[Read the complete study, settings, results and parameter traces](studies/urban-mh-20261211/README.md).
+![Generating groups and the two pooled Dahl partitions](studies/urban-lagged-20261213/figures/partitions.png)
 
-![Original and complete-score MH comparison](studies/urban-mh-20261211/figures/urban-four-fit-comparison.png)
+Each model used four chains of 4,000 sweeps, retaining the last 2,000 per chain. Exp-W accepted 0 of 800,000 site moves after warmup and MoDE accepted 8. No monitored summary passed all convergence criteria. Treat the maps as descriptions of these runs. Section 3.5 establishes detailed balance for the allocation step with a fixed design. Invariance under the design refresh between sweeps remains open.
 
-Core functions are maintained in [`bdynets/R`](../bdynets/R) and native routines in [`bdynets/src`](../bdynets/src). This directory holds study configurations, analysis scripts, small results and English figures. It does not contain private provider data or full MCMC payloads.
+- [Data, settings, seeds and parameter traces](studies/urban-lagged-20261213/README.md)
+- [Pooled results](studies/urban-lagged-20261213/results/comparison.csv) and [chain summaries](studies/urban-lagged-20261213/results/chains.csv)
+- [Reproduction instructions](studies/urban-lagged-20261213/REPRODUCE.md) and [R implementation](../bdynets/R/README-urban-mh.md)
 
 ## Historical studies
+
+The [December 11 proposal comparison](studies/urban-mh-20261211/README.md) uses the original observation vectors including the current hour. It compares original and complete-score MH for both models. The lagged study reuses the same simulated counts.
 
 The [November 14 eight-method study](README-20261114.md) and its D01/D02 results remain historical evidence. They use a different design and are not relabeled as the current urban experiment. Earlier pilot limitations remain in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
