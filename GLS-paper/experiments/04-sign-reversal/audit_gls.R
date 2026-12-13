@@ -2,10 +2,11 @@
 script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value=TRUE))
 source(file.path(dirname(normalizePath(gsub("~+~", " ", script, fixed=TRUE))), "driver-options.R"))
 args <- commandArgs(TRUE)
-stopifnot(length(args) %in% 1:2)
+stopifnot(length(args) %in% 1:3)
+type <- if(length(args)==3L) match.arg(args[3],c("dynamic","adaptive")) else "dynamic"
 cases <- c("rho-015", "rho-020", "rho-025", "rho-030")
-if (length(args) == 2L) cases <- match.arg(args[2], cases)
-cases <- s4_gls_dir(s4_case(args[1],cases),Sys.getenv("BDYNETS_REVERSAL_METHODS","methods"))
+if (length(args) >= 2L) cases <- match.arg(args[2], cases)
+cases <- s4_gls_dir(s4_case(args[1],cases),Sys.getenv("BDYNETS_REVERSAL_METHODS","methods"),type)
 for (folder in cases) {
   stopifnot(file.exists(file.path(folder, "scored.rds")))
   fit <- bdynets::gls_load_draws(readRDS(file.path(folder, "fit.rds")))
@@ -18,7 +19,7 @@ for (folder in cases) {
   chain_ids <- sort(unique(fit$chain_id))
   stopifnot(identical(as.integer(chain_ids),seq_len(fit$control$n_chains)))
   effects <- vector("list",length(chain_ids))
-  stopifnot(identical(fit$method, "dynamic_physical"))
+  stopifnot(identical(fit$method, paste0(type,"_physical")))
   for (i in seq_along(chain_ids)) {
     chain <- chain_ids[i]
     s <- which(fit$chain_id == chain)

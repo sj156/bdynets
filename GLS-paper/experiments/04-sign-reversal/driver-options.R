@@ -8,7 +8,7 @@ s4_chain_schedule <- function(profile) {
 s4_options <- function(group, entry, args) {
   if (any(!grepl("^--[a-z-]+=.+$", args))) stop("Use --option=value.")
   keys <- sub("^--([^=]+)=.*$", "\\1", args)
-  allowed <- c("action","cores","workers","output","data-root","profile","replicate","scenario","method","cxx","task")
+  allowed <- c("action","cores","workers","output","data-root","profile","replicate","scenario","method","cxx","task","model")
   if (anyDuplicated(keys) || any(!keys %in% allowed)) stop("Unknown or repeated option.")
   opt <- setNames(sub("^--[^=]+=", "", args), keys)
   get <- function(key, fallback) if (key %in% names(opt)) opt[[key]] else fallback
@@ -35,9 +35,12 @@ s4_options <- function(group, entry, args) {
     x
   }
   cases <- c("rho-015","rho-020","rho-025","rho-030")
-  methods <- if(group=="gls") "gls" else c("poisson-lasso","pnar-1","pnar-2","pdp","sa-pgss","graph-wavenet")
+  model <- match.arg(get("model","vanilla"),c("vanilla","adaptive"))
+  if(model=="adaptive" && group=="competitors") stop("--model=adaptive is a GLS specification.")
+  gls_method <- if(model=="adaptive") "adaptive-gls" else "gls"
+  methods <- if(group=="gls") gls_method else c("poisson-lasso","pnar-1","pnar-2","pdp","sa-pgss","graph-wavenet")
   root <- path.expand("~/bdynets-results")
-  config <- list(group=group,entry=entry,here=file.path(dirname(dirname(entry)),"experiments","04-sign-reversal"),
+  config <- list(model=model,group=group,entry=entry,here=file.path(dirname(dirname(entry)),"experiments","04-sign-reversal"),
     action=match.arg(get("action","plan"),c("plan","data","run","report")),profile=profile,reps=reps,
     cases=pick(get("scenario","all"),cases),methods=pick(get("method","all"),methods),
     cores=int(get("cores","4")),workers=int(get("workers","100000")),
@@ -63,7 +66,11 @@ s4_rep_parent <- function(case) {
 s4_case_id <- function(case) if (s4_flat()) basename(dirname(case)) else basename(case)
 s4_data_name <- function() if (s4_flat()) "data.rds" else "panel.rds"
 s4_methods <- function(case) if (s4_flat()) case else file.path(case,"methods")
-s4_gls_dir <- function(case,methods) {
+s4_gls_dir <- function(case,methods,type="dynamic") {
+  if (identical(type,"adaptive")) {
+    if (s4_flat()) return(file.path(case,"adaptive-gls"))
+    return(file.path(case,methods,"adaptive-gls"))
+  }
   if (s4_flat()) file.path(case,"gls") else file.path(case,methods,"gls-dynamic")
 }
 s4_records <- function(case) if (s4_flat()) case else file.path(case,"run-records")

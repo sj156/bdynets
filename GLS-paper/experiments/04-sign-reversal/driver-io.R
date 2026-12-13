@@ -37,16 +37,20 @@ s4_stage <- function(config,case,method,work) {
   lock <- s4_lock(file.path(folder,"job.lock"));on.exit(filelock::unlock(lock))
   rep <- as.integer(sub("^rep-","",basename(s4_rep_parent(case))))
   identity <- list(runtime=config$runtime,profile=config$profile,method=method,replicate=rep,
-    seed=switch(method,gls=927114L+(rep-1L)*1009L,"sa-pgss"=20260912L+(rep-1L)*1009L,
+    seed=switch(method,"adaptive-gls"=,gls=927114L+(rep-1L)*1009L,"sa-pgss"=20260912L+(rep-1L)*1009L,
       "graph-wavenet"=247000L+rep,NULL),compiler=if(method=="pdp") config$cxx,
     inputs=s4_hash(setNames(s4_inputs(case),c(s4_data_name(),"truth.rds"))),
     torch=if(method=="graph-wavenet") s4_neural_code(config)$study1_torch_runtime(),
     glmnet=if(method %in% c("poisson-lasso","pdp")) as.character(utils::packageVersion("glmnet")))
-  if(method=="gls") identity$sampling <- s4_chain_schedule(config$profile)
+  if(method %in% c("gls","adaptive-gls")) identity$sampling <- s4_chain_schedule(config$profile)
+  if(method=="adaptive-gls") identity$specification <- "adaptive-intercept-shared-calendar-v1"
   path <- file.path(folder,"job.rds")
   if(file.exists(path)) {
     old <- readRDS(path)
-    if(!identical(old$identity,identity)) stop("Saved scientific settings differ: ",folder,"; use a new output.")
+    check <- unique(c(names(old$identity),names(identity)))
+    if (isTRUE(config$family) && method=="gls" && identical(old$status,"complete"))
+      check <- setdiff(check,"runtime")
+    if(!identical(old$identity[check],identity[check])) stop("Saved scientific settings differ: ",folder,"; use a new output.")
     if(old$status=="complete") {
       if(!identical(old$hashes,s4_hash(setNames(file.path(case,names(old$hashes)),names(old$hashes)))))
         stop("Cached outputs changed: ",folder)

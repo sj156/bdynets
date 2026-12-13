@@ -26,7 +26,13 @@ Rscript GLS-paper/tools/divvy-gls.R --action=plan --cores="$gls_cores" --results
 Rscript GLS-paper/tools/divvy-competitors.R --action=plan --cores="$competitor_cores" --results-dir="$divvy_results"
 ```
 
-Both horizons run by default. On a fresh production run the GLS plan shows **2 pending fits** for the annual case study and one-step forecast, then **1** for the 24-hour forecast. The competitor plan shows **38 pending jobs per horizon**. If the annual and one-step analyses already finished, expect **0 of 2** and **0 of 38** pending under `divvy-summer/`. Plan checks the saved configuration, stage markers and key outputs. The budgets above allow 58 concurrent compute workers; reduce the two values so their sum fits your machine.
+Both horizons run by default. The GLS command runs vanilla and adaptive models for each of the one-step, annual retrospective and 24-hour analyses. A fresh production plan has three vanilla and three adaptive fits. With the verified vanilla stages on the mounted MCMC drive, use this command to add just the three adaptive fits.
+
+```bash
+Rscript GLS-paper/tools/divvy-gls.R --action=run --cores=10 --results-dir=/Volumes/MCMC/GLS
+```
+
+Ten cores run one fit at a time with ten concurrent chain processes. Saved vanilla stages keep their published package build and outputs. The launcher installs the checkout’s adaptive sampler under `divvy-summer/adaptive-R-library/` and records package, data and fitting-source fingerprints. The adaptive specification pools route intercepts and shares the calendar slopes across routes. It uses the same calendar lags, train and test rows, graph, four-point discount grid, chain length and forecast origins as the corresponding vanilla fit. The summer comparisons use the frozen full-support projection, so adaptive GLS and adaptive GLSS have identical forecasts. The annual retrospective selects its own descriptive DSS support. The adaptive stages have separate checkpoints and completion records. Repeat the same command to continue an interrupted fit. The competitor plan shows **38 pending jobs per horizon**. If the annual and one-step analyses already finished, expect **0 of 2** and **0 of 38** pending under `divvy-summer/`. Plan checks the saved configuration, stage markers and key outputs. The budgets above allow 58 concurrent compute workers; reduce the two values so their sum fits your machine.
 
 ## 3. Run GLS and competitors, then build the report
 
@@ -57,10 +63,13 @@ Start with `divvy-summer/reports/both-horizons-comparison.csv`. Filter to `block
 
 | Output under the results parent | Contents |
 |---|---|
+| `divvy-summer/annual-adaptive-gls/` | Adaptive annual smoothing, descriptive DSS support, per-chain process IDs and diagnostics |
+| `divvy-summer/adaptive-gls/`, `divvy-summer-24h/adaptive-gls/` | Adaptive forecasts, posterior draw chunks and chain diagnostics |
+| `reports/august-comparison-with-adaptive.csv` within each summer folder | Nine methods at that horizon, including the adaptive GLS/GLSS forecast |
 | `divvy-summer/annual-gls/` | Annual demand heatmap, smoothed coefficients, directed neighbor map, projection path and chain diagnostics |
 | `divvy-summer/reports/august-comparison.csv` | One-step scores for GLSS and seven competitors |
 | `divvy-summer-24h/reports/august-comparison.csv` | 24-hour scores for the same targets and methods |
-| `divvy-summer/reports/both-horizons-comparison.csv` | Both horizons in one table, with whole-August and three block scores |
+| `divvy-summer/reports/both-horizons-comparison.csv` | All nine methods at both horizons, with whole-August and three block scores |
 | `divvy-summer/reports/paired-mae*` | One-step GLSS–Graph WaveNet paired errors by workday, route and workday–route, plus a PDF |
 
 **Data and periods.** The two included ZIPs are aggregate Divvy data. They contain the same 24 frozen OD pairs; the calendar data includes weekend observations, and the summer long table provides exact 3-hour clock lags. Pairs and geographic representatives were fixed in April 2020. Original data: https://divvy-tripdata.s3.amazonaws.com/index.html . Weekday holidays count as workdays. July 16–31 tunes neural epochs and benchmark settings on one-step count MAE after fitting through July 15. Batch competitor refits use 360, 416 and 472 weekday time bins before Aug 3, 12 and 21. Each block contains 56 origins and 24 OD targets. Rolling August scores cover 4,032 cells. Future target observations are excluded from parameter estimation and lag inputs at each forecast origin.

@@ -75,6 +75,11 @@ out of the Pólya–Gamma likelihood during a global-scale slice update and
 transports them through their conditional Gaussian distributions. The
 proposal is corrected for the factor path. Its frequency depends only on
 the number of training rows and the size of the largest target dictionary.
+In \code{\link[=gls_fit_general]{gls_fit_general()}}, \code{baseline_pooling = "adaptive"} gives the series
+intercepts a common center with
+regularized global-local shrinkage of series deviations. Each supplied covariate has one slope shared by all series.
+With the default independent priors, the intercept centers are the logs
+of the supplied or training-based series means.
 General fits use the Simulation 1 target-block/pCN coefficient proposal.
 \code{reference_backend = "native"} uses the compiled rank-one reference filter;
 \code{"R"} retains the original bracketed R solver for numerical comparisons.

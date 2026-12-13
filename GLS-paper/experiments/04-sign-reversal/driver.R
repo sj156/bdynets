@@ -1,5 +1,5 @@
 # Small fixed entry points load separate planning, data, fit and report modules.
-s4_main <- function(group,entry,args) {
+s4_main <- function(group,entry,args,family=FALSE) {
   here<-file.path(dirname(dirname(entry)),"experiments","04-sign-reversal")
   for(name in c("options","io","data","schedule","gls","competitors","report"))
     sys.source(file.path(here,paste0("driver-",name,".R")),envir=environment(s4_main))
@@ -11,7 +11,34 @@ s4_main <- function(group,entry,args) {
     .libPaths(value$config$libraries)
     return(s4_worker(value$config,value$replicate,value$case))
   }
+  models <- args[startsWith(args,"--model=")]
+  if (group %in% c("gls","report") && (!length(models) || identical(models,"--model=both"))) {
+    args <- args[!startsWith(args,"--model=")]
+    vanilla <- s4_options(group,entry,c(args,"--model=vanilla"))
+    if (group=="report" || vanilla$action=="report") {
+      family_report <- vanilla
+      family_report$model <- "both"
+      s4_report(family_report)
+      all_strengths <- length(vanilla$cases)==4L &&
+        identical(sort(vanilla$reps),seq.int(min(vanilla$reps),max(vanilla$reps)))
+      if (all_strengths) {
+        external <- c("poisson-lasso","pnar-1","pnar-2","pdp","sa-pgss","graph-wavenet")
+        records <- unlist(lapply(vanilla$reps,function(r) lapply(vanilla$cases,function(id)
+          file.path(s4_records(s4_case(s4_rep(vanilla$output,r),id)),external,"job.rds"))))
+        if (all(file.exists(records)) && all(vapply(records,function(p)
+              identical(readRDS(p)$status,"complete"),logical(1)))) {
+          Sys.setenv(BDYNETS_REVERSAL_METHODS=s4_method_dir(vanilla))
+          s4_report(vanilla)
+        }
+      }
+      return(invisible(NULL))
+    }
+    s4_main(group,entry,c(args,"--model=vanilla"),family=TRUE)
+    if(vanilla$action!="data") s4_main(group,entry,c(args,"--model=adaptive"),family=TRUE)
+    return(invisible(NULL))
+  }
   config<-s4_options(group,entry,args)
+  config$family <- family
   if(group=="report") config$action<-"report"
   if(config$action=="report") {
     Sys.setenv(BDYNETS_REVERSAL_METHODS=s4_method_dir(config))

@@ -13,10 +13,14 @@ run_panel_worker <- function(queue, shared, study, arm, entry) {
   batch <- readRDS(file.path(queue, "plan.rds"))
   stopifnot(identical(batch$entry, entry))
   # Apply the fit prior only within this invocation's dedicated worker process.
-  previous <- options(bdynets.study1.discount_grid = batch$discount_grid)
+  previous <- options(bdynets.study1.discount_grid = batch$discount_grid,
+                      bdynets.study.baseline_pooling = batch$baseline_pooling)
   on.exit(options(previous), add = TRUE)
   runtime <- experiment_runtime()
+  if (identical(batch$baseline_pooling, "adaptive")) runtime$baseline_pooling <- "adaptive"
   sources <- c("study.R", file.path("..", "tools", basename(entry)))
+  if (identical(batch$baseline_pooling, "adaptive"))
+    sources <- c(sources, "panel-schedule.R")
   repeat {
     i <- claim_panel(queue, nrow(batch$panels))
     if (i > nrow(batch$panels)) break
@@ -136,7 +140,8 @@ schedule_panels <- function(shared, study, arm, entry, action, args) {
   pass <- flags[!grepl("^--(cores|output|scenario|replicate|method|profile)=", flags)]
   pass <- c(pass, paste0("--output=", output), paste0("--cores=", fit_cores),
             if (!generating) paste0("--method=", paste(methods, collapse = ",")), paste0("--profile=", profile))
-  saveRDS(list(action = if (generating) "generate" else "fit", entry = entry, flags = pass, panels = panels, discount_grid = grid),
+  saveRDS(list(action = if (generating) "generate" else "fit", entry = entry, flags = pass, panels = panels, discount_grid = grid,
+               baseline_pooling = getOption("bdynets.study.baseline_pooling")),
           file.path(queue, "plan.rds"))
   saveRDS(1L, file.path(queue, "next.rds"))
   env <- Sys.getenv()

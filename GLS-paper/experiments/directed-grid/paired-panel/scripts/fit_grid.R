@@ -4,7 +4,10 @@ here <- if (length(script)) dirname(normalizePath(gsub("~+~", " ", script, fixed
 source(file.path(here, "fit_panel.R"))
 
 fit_grid <- function(input_path, directory, method, profile = "formal", tau = "learn") {
-  method <- match.arg(method, c("static_physical", "dynamic_constant", "dynamic_physical"))
+  method <- match.arg(method, c("static_physical", "dynamic_constant", "dynamic_physical",
+                                "adaptive_static_physical", "adaptive_dynamic_constant", "adaptive_dynamic_physical"))
+  adaptive <- startsWith(method, "adaptive_")
+  design <- sub("^adaptive_", "", method)
   profile <- match.arg(profile, c("formal", "smoke"))
   learn <- identical(tau, "learn")
   fixed <- if (learn) 1 else as.numeric(tau)
@@ -31,9 +34,12 @@ fit_grid <- function(input_path, directory, method, profile = "formal", tau = "l
     graph_laplace_rho0 = 0.9, shrinkage_spec = if (learn) "learned_dictionary" else "graph_laplace_fixed_tau",
     fixed_tau = fixed, dss_predictive_tolerance = .007, dss_max_draws = 600L,
     dss_validation_draws = 150L, dss_n_lambda = 100L, predictive_draws = 600L)
-  static <- method == "static_physical"
+  if (adaptive) {
+    cfg$baseline_pooling <- bdynets::gls_study_control("smoke", baseline_pooling="adaptive")$baseline_pooling
+  }
+  static <- design == "static_physical"
   adapter <- if (static) file.path(here, "grid_static_kernel.R") else file.path(here, "study_rank_one.R")
-  features <- if (method == "dynamic_constant") matrix(numeric(), nrow(pairs), 0L) else
+  features <- if (design == "dynamic_constant") matrix(numeric(), nrow(pairs), 0L) else
     study_function(".gls_study_make_graph_laplace_feature")(input$graph, pairs, cfg$graph_laplace_rho0)
   stopifnot(file.exists(adapter))
   settings <- list(input_md5 = unname(tools::md5sum(input_path)), method = method, profile = profile,

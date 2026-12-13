@@ -187,6 +187,10 @@
 }
 
 .gls_study_validate_control <- function(cfg) {
+  if (!is.null(cfg$baseline_pooling) && !identical(cfg$baseline_pooling, "adaptive") &&
+      !identical(cfg$baseline_pooling, "independent"))
+    stop("baseline_pooling must be independent or adaptive.")
+  if (identical(cfg$baseline_pooling, "independent")) cfg$baseline_pooling <- NULL
   # Saved controls produced before fixed_tau became configurable used the
   # Graph-Laplace tau-one specification, for which the implied value is one.
   if (is.null(cfg$fixed_tau)) cfg$fixed_tau <- 1

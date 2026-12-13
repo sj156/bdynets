@@ -106,7 +106,7 @@ grid_predictor <- function(fit, here, rolling, ids, seed,
   x <- fit$X[rows, , drop = FALSE]
   q <- fit$covariates[rows, , drop = FALSE]
   cfg <- fit$control
-  static <- identical(fit$method, "static_physical")
+  static <- fit$method %in% c("static_physical","adaptive_static_physical")
   coords <- cbind(fit$pairs$source, fit$pairs$target)
   project <- function(coef) {
     B <- matrix(0, k, k)

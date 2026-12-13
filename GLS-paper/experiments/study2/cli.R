@@ -5,7 +5,7 @@ s2_options <- function(group, entry, args) {
   if (anyDuplicated(keys)) stop("Repeated option.")
   opt <- setNames(sub("^--[^=]+=", "", args), keys)
   allowed <- c("action", "cores", "workers", "profile", "study", "replicate", "data-root",
-               "output", "gls-root", "competitors-root", "unstable", "method", "task", "dss-loss")
+               "output", "gls-root", "competitors-root", "unstable", "method", "task", "dss-loss", "model")
   if (any(!keys %in% allowed)) stop("Unknown option: ", paste(setdiff(keys, allowed), collapse = ", "))
   get <- function(key, fallback) if (key %in% names(opt)) opt[[key]] else fallback
   integer_option <- function(key, fallback) {
@@ -24,9 +24,11 @@ s2_options <- function(group, entry, args) {
   })))
   root <- path.expand("~/bdynets-results")
   criterion <- match.arg(get("dss-loss", "mean_neg_log_prob"), c("mean_neg_log_prob", "poisson_deviance"))
+  adaptive <- match.arg(get("model", "vanilla"), c("vanilla", "adaptive")) == "adaptive"
+  if (adaptive && group == "competitors") stop("--model=adaptive is a GLS specification.")
   out <- path.expand(get("output", file.path(root, paste0("study2-", group))))
   studies <- match.arg(get("study", "both"), c("both", "signal", "paired"))
-  config <- list(dss_loss = criterion, group = group, entry = entry, here = file.path(dirname(dirname(entry)), "experiments", "study2"),
+  config <- list(adaptive = adaptive, dss_loss = criterion, group = group, entry = entry, here = file.path(dirname(dirname(entry)), "experiments", "study2"),
     action = match.arg(get("action", "plan"), c("plan", "run", "data", "report")),
     profile = profile, studies = if (studies == "both") c("signal", "paired") else studies,
     reps = reps, cores = integer_option("cores", 12L), workers = integer_option("workers", 1000L),
@@ -50,6 +52,13 @@ s2_options <- function(group, entry, args) {
     config$output <- if (group == "report" || config$action == "report") reports else
       config[[paste0(group,"_root")]]
   }
+  if (adaptive) {
+    config$vanilla_root <- config$gls_root
+    if (group == "gls" && !nzchar(config$study_root)) config$gls_root <- file.path(out,criterion)
+    config$gls_root <- file.path(config$gls_root, "adaptive")
+    config$output <- if (group == "report" || config$action == "report")
+      file.path(config$output, "adaptive-report") else config$gls_root
+  }
   for (path in config[c("output", "data_root", "gls_root", "competitors_root")])
     if (!grepl("^(/|[A-Za-z]:[/\\\\])", path)) stop("Use absolute output and data paths.")
   if (group != "competitors" && config$methods != "all") stop("--method is for the competitors script.")
@@ -62,13 +71,15 @@ s2_cases <- function(study, profile = "full") {
   base <- c("physical_static", "physical_dynamic", "mixed_static", "mixed_dynamic")
   c(base, paste0(base, "_q015"))
 }
-s2_methods <- function(group, study) {
+s2_methods <- function(group, study, adaptive = FALSE) {
+  if (group == "gls" && isTRUE(adaptive)) return(if (study == "signal") "adaptive_gls" else
+    c("adaptive_static_physical", "adaptive_dynamic_physical", "adaptive_dynamic_constant"))
   if (group == "gls") return(if (study == "signal") "gls" else
     c("static_physical", "dynamic_physical", "dynamic_constant"))
   c("pnar1", "pnar2", "sa-pgss", "stgcn", "graph-wavenet", "lasso", "pooled-pnar")
 }
 s2_selected <- function(config, study) {
-  methods <- s2_methods(config$group, study)
+  methods <- s2_methods(config$group, study, config$adaptive)
   if (config$methods == "all") methods else intersect(methods, strsplit(config$methods, ",", fixed = TRUE)[[1L]])
 }
 s2_folder <- function(root, rep, study) {
@@ -86,7 +97,7 @@ s2_method_dir <- function(config,rep,folder,id,method,group=config$group) {
     if (group == "gls" && config$dss_loss != "mean_neg_log_prob") method <- paste(method,config$dss_loss,sep="-")
     return(file.path(s2_case_dir(config,rep,id),gsub("_","-",method)))
   }
-  if (group == "gls" && startsWith(id,"signal_")) return(file.path(folder,"gls"))
+  if (group == "gls" && startsWith(id,"signal_")) return(file.path(folder,method))
   file.path(folder,if(group=="gls") "fits" else "benchmarks",id,method)
 }
 s2_input <- function(config,rep,folder,id) {

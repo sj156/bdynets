@@ -2,6 +2,8 @@
 
 GLSS is the sparse summary of the GLS model in the R package `bdynets`. GLS estimates how counts on one link help predict later counts on another and how those relationships vary over time. Decoupled shrinkage and selection (DSS) projects the fitted model onto a smaller set of lagged predictors.
 
+See [running adaptive GLS on a second machine](remote-README.md) for the frozen Study 2–4 transfer and the PeMS command.
+
 ## Install from GitHub
 
 <a id="linux-installation"></a>
@@ -47,6 +49,28 @@ Study 1 planning can generate missing simulated data. Each guide gives the separ
 | [Study 2 · Directed grid](study2-README.md) | Vary signal strength, propagation distance and time variation on a road network. When can GLSS recover the active relationships? |
 | [Study 3 · Upstream surges](study3-README.md) | Compare matched surge conditions. When does an upstream count improve the next downstream forecast? |
 | [Study 4 · Sign reversal](study4-README.md) | Reverse a lag coefficient during the series. Can the model recover the change and retain forecast accuracy after selection? |
+
+### Fit the GLS family
+
+The GLS family compares vanilla and adaptive models on the same panels. For the existing MCMC archive, the comparison uses saved vanilla fits or published summaries and runs the adaptive model. Each posterior supplies both a continuous GLS forecast and its GLSS projection. A fresh replication can fit both models. Adaptive GLS shrinks the series intercepts toward an estimated common level. When calendar regressors are present, all series share their slopes. The intercept slab and global prior scale are both 0.5. Lag predictors, graph priors and forecast windows follow the original study designs.
+
+| Launcher | Additional adaptive fits in the full profile |
+| --- | --- |
+| [Study 1](study1-README.md) | 100 fits on the original 50 replicates under two maps |
+| [Study 2](study2-README.md) | 30 signal-strength fits and 240 paired-grid fits with the static physical and both dynamic specifications |
+| [Study 3](study3-README.md) | 400 full-network and own-history fits on 200 panels |
+| [Study 4](study4-README.md) | 200 fits across four sign-reversal strengths |
+
+Use the same commands as before. Each synthetic model uses four independent chains. The Divvy workstation command uses ten concurrent chains per adaptive fit. For example, from the repository root:
+
+```sh
+ROOT=/Volumes/MCMC/GLS
+Rscript GLS-paper/tools/study1-gls.R --action=plan --cores=12 --results-dir="$ROOT"
+Rscript GLS-paper/tools/study2-gls.R --action=plan --cores=12 --results-dir="$ROOT"
+Rscript GLS-paper/tools/divvy-gls.R --action=plan --cores=10 --results-dir="$ROOT"
+```
+
+Use `--action=run` for sampling and `--action=report` for the paired summaries. The study drivers also accept `--model=vanilla` or `--model=adaptive` for a single arm. They keep each arm’s MCMC files separately and recognize the original split data and result directories on the MCMC volume for Studies 1 and 2. The archived vanilla Study 1 fit used an earlier sampler. The paired comparison records this difference. Use separate package installations to preserve the sampler environment for in-progress checkpoints.
 
 ## Reproduce the application case studies
 

@@ -110,6 +110,11 @@
   ) else add(fit$tau, "tau", "tau")
   rows <- list(tau_row,
                add(fit$network_rms, "network_RMS", "network_RMS"))
+  for (field in c("baseline_center", "baseline_global_scale")) {
+    draws <- fit[[field]]
+    if (!is.null(draws)) for (j in seq_len(ncol(draws)))
+      rows[[length(rows) + 1L]] <- add(draws[, j], field, sprintf("%s[%d]", field, j))
+  }
   for (j in seq_len(ncol(fit$alpha)))
     rows[[length(rows) + 1L]] <- add(fit$alpha[, j], "alpha", paste0("alpha[", j, "]"))
   if (length(dim(fit$gamma)) == 3L)

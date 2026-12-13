@@ -127,3 +127,28 @@ test_that("smoke study runs GLS, DSS, prediction, and PNAR", {
   )
   expect_equal(length(scenario$dss$d), nrow(design$pairs))
 })
+
+test_that("adaptive grid fits retain and diagnose the fitted pooling prior", {
+  skip_if_not_installed("BayesLogit")
+  control <- gls_study_control("smoke", baseline_pooling = "adaptive")
+  design <- gls_study_design(control)
+  panel <- gls_simulate_grid(0.1, design)
+  memory <- gls_fit_study(panel, design, control)
+  held_out <- c(memory$split$validation, memory$split$test)
+  panel$Y[held_out, ] <- panel$Y[held_out, ] + 1
+  disk <- gls_load_draws(gls_fit_study(panel, design, control,
+    draw_dir = tempdir(), chunk_size = 3L))
+  for (field in c("baseline_center", "baseline_global_scale", "alpha", "gamma", "theta_bar"))
+    expect_identical(memory[[field]], disk[[field]])
+  expect_equal(ncol(disk$baseline_center), 1L + ncol(disk$covariates))
+  expect_true(all(is.finite(disk$baseline_center)))
+  expect_equal(ncol(disk$baseline_global_scale), 1L)
+  for (j in seq_len(dim(disk$gamma)[3L])) {
+    for (i in seq_len(dim(disk$gamma)[2L])) {
+      expect_equal(disk$gamma[, i, j], unname(disk$baseline_center[, j + 1L]))
+    }
+  }
+  expect_true(all(is.finite(disk$baseline_global_scale) & disk$baseline_global_scale > 0))
+  types <- gls_diagnostics(disk)$ParameterType
+  expect_true(all(c("baseline_center", "baseline_global_scale") %in% types))
+})

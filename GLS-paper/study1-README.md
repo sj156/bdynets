@@ -1,13 +1,17 @@
 # Study 1 — Forecasting and neighbor recovery under graph error
 
 - **Design.** Each of 50 replicates generates 50 periods at 20 sites. Ten downstream sites each draw two distinct upstream parents with coefficients +0.75 and −0.75. Every site has own-lag coefficient 0.20 on log-counts centered at log(81), with reference rate 80. The correct map and the map with 25% target edge displacement share the same counts. Periods 1–24 fit the models, 25–30 select tuning settings, and 31–50 evaluate rolling one-step forecasts.
-- **Models.** One GLS fit produces continuous GLS and sparse GLSS. The seven competitors are pooled PNAR(1), target-specific PNAR(1) and PNAR(2), Poisson lasso, sa-PGSS, STGCN, and Graph WaveNet. The full schedule has 100 GLS jobs and 700 competitor jobs.
+- **Models.** The GLS launcher fits both the independent-intercept and adaptive-intercept priors. Each posterior produces continuous GLS and its validation-selected sparse projection, GLSS. The graph-error panels have no calendar covariates. The seven competitors are pooled PNAR(1), target-specific PNAR(1) and PNAR(2), Poisson lasso, sa-PGSS, STGCN, and Graph WaveNet. The full schedule has 200 GLS fits (100 per prior) and 700 competitor jobs.
 - **Neighbor recovery.** Compare directed precision and recall, recovery of removed links, and selection of inserted links. Own lags are excluded. GLS screens cross-site effects using their training-posterior RMS amplitude.
 - **Forecasts.** Compare count MAE, count RMSE, mean negative log predictive probability, and 95% predictive interval coverage and width against pooled PNAR(1) on matched replicates.
 
 ## Output layout
 
 `--results-dir` takes the parent of the four study directories. For example, `--results-dir="$PWD/results"` writes `results/study1-graph-error/rep-001/data.rds`. Each replicate stores its shared generated data once. Each map folder contains `map.rds` and the corresponding method folders. The optional strong-signal condition has its own counts and its own `data.rds`. Reports are collected under `reports/`.
+
+The unchanged GLS plan, run and report commands cover both priors. Use `--model=vanilla` or `--model=adaptive` to request one prior. Adaptive checkpoints, draws and DSS scores go under `$RESULTS/adaptive/study1-graph-error`. The joint HTML includes scores and paired differences for GLS and GLSS. Its detailed family tables are in the adaptive study's `reports/` folder.
+
+For the original `study1/panels/01-graph-error` archive, passing its parent (e.g. `--results-dir=/Volumes/MCMC/GLS`) automatically uses the saved panel files. The family run verifies completed vanilla records against the panel checksums, MCMC schedule and requested discount grid before skipping them. Adaptive draws then go in `study1/adaptive/01-graph-error`. For a partial archive made with an older runtime, missing vanilla fits go in `study1/vanilla-current/01-graph-error`. Reports distinguish reference runtimes. The historical jobs predate the current hybrid sampler.
 
 Repeat the original fit command to resume. Existing split-root runs accept their original paths and options. Keep draw-backed runs at their original absolute paths so their saved draw manifests can resolve the chunks. Use separate results roots for smoke and full runs.
 

@@ -18,7 +18,9 @@ gls_read_general_draws(
 \item{fields}{Names of retained draw arrays. Available fields are
 \code{B}, \code{discount}, \code{initial_beta}, \code{reference_mean}, \code{reference_variance},
 \code{alpha}, \code{gamma}, \code{beta_path}, \code{final_beta}, \code{L}, \code{amplitude},
-\code{theta_average}, \code{tau}, \code{network_rms}, and \code{chi} for learned affinity.}
+\code{theta_average}, \code{tau}, \code{network_rms}, and \code{chi} for learned affinity.
+Adaptive baseline fits also retain \code{baseline_center} and
+\code{baseline_global_scale}, with one center column for the intercept and each shared slope, and a single global scale for the intercept deviations.}
 
 \item{max_draws}{Optional positive integer maximum. Draws are sampled across
 chains as evenly as possible. The default uses all retained iterations.}

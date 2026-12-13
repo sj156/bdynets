@@ -63,11 +63,12 @@ divvy_main <- function(group, root, args) {
   workers <- min(cores,length(jobs))
   peak <- workers
   if (group=="glss" && workers>0L) {
-    peak <- min(cores,10L*workers)
-    for (i in seq_along(jobs)) {
-      share <- peak %/% workers + as.integer(i <= peak %% workers)
-      jobs[[i]][[4]] <- c(jobs[[i]][[4]],share)
-    }
+    if (cores < 10L && action == "run" && mode == "full")
+      stop("Divvy GLS uses ten concurrent chains per fit; specify --cores=10 or greater.")
+    workers <- min(length(jobs),max(1L,cores %/% 10L))
+    share <- min(cores,10L)
+    peak <- workers*share
+    for (i in seq_along(jobs)) jobs[[i]][[4]] <- c(jobs[[i]][[4]],share)
   }
   if (action == "data") {
     archive <- file.path(root,"divvy-summer-common-inputs.zip")
@@ -104,8 +105,17 @@ divvy_main <- function(group, root, args) {
       prior <- old$hash[["workstation-common.R"]]
       known <- c("e12148791a4d342794513ba033ca2e4f","b2add060754ce9918796f2ba50c7f639")
       if (prior %in% known) compatible$hash["counts.R"] <- "105359a783f09282ed2b3e5cc254b92d"
-      if (prior %in% c(known,"b6c9553b0e7294fbcf149d6d8ce2f064","d7f1afdacdebc4de5d3d73545bd081bb","71c2a6cdc76783e935cc3e17bf63816b","48ec3ee65b3e934c8abacfa2f97a3503"))
+      if (prior %in% c(known,"dfdc43a88a1558122026edf57769d090","b6c9553b0e7294fbcf149d6d8ce2f064","d7f1afdacdebc4de5d3d73545bd081bb","71c2a6cdc76783e935cc3e17bf63816b","48ec3ee65b3e934c8abacfa2f97a3503"))
         compatible$hash["workstation-common.R"] <- prior
+      # These releases share the frozen vanilla fit/score protocol. Only
+      # the paired script digests below are equivalent for historical reuse.
+      updated <- c("glss.R"="680310ca82dd8ac0b45e2f23df914a3a","24h/glss.R"="3fe878191726516408f329a9a47d3007","score.R"="d05e0fb85f0add7273f005cd47d433c5")
+      legacy <- c("glss.R"="7e6dbdc2ed42640d64272b72b506fbc1","24h/glss.R"="7918742d1546571deb23fb893d5729d9",
+                  "score.R"="02d5c87b8ddf3663eaca27f4553b5d46")
+      for (key in intersect(names(updated), names(compatible$hash))) {
+        if (identical(unname(compatible$hash[key]),unname(updated[key])) &&
+            identical(unname(old$hash[key]),unname(legacy[key]))) compatible$hash[key] <- legacy[key]
+      }
       if (identical(old,compatible)) spec <- old
     }
   }

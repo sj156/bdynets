@@ -3,15 +3,29 @@ s2_seed <- function(study, rep, attempt = 1L)
   as.integer(c(signal = 20261011, paired = 20261130)[[study]] + (rep - 1 + 50 * (attempt - 1)) * 100003)
 s2_data <- function(config, rep, study) {
   job <- s2_folder(config$data_root, rep, study)
-  lock <- s2_lock(file.path(job, "data.lock"), wait = TRUE)
-  on.exit(filelock::unlock(lock))
   path <- file.path(job, if(s2_flat(config)) "generation.rds" else "data.rds")
+  # A completed adaptive input is an immutable archive with a committed manifest.
+  # The hash check below is read-only, including on an external data volume.
+  committed <- (isTRUE(config$adaptive) || isTRUE(config$family)) && file.exists(path) && identical(readRDS(path)$status,"complete")
+  if (!committed) {
+    lock <- s2_lock(file.path(job, "data.lock"), wait = TRUE)
+    on.exit(filelock::unlock(lock))
+  }
   identity <- list(split_design = "rolling-half", study = study, replicate = rep, profile = config$profile,
                    runtime = config$runtime, policy = config$unstable)
   history <- list()
   if (file.exists(path)) {
     meta <- readRDS(path)
-    if (!identical(meta$identity, identity)) stop("Frozen data settings differ: ", job)
+    # Completed panels can be reused with the new sampler. Verify the sampling
+    # design, deterministic redraw seed and every archived input byte below.
+    check <- names(identity)
+    if ((isTRUE(config$adaptive) || isTRUE(config$family)) && identical(meta$status, "complete")) {
+      check <- setdiff(check, "runtime")
+      if (!length(meta$history) || !length(meta$hashes) ||
+          !identical(meta$seed, s2_seed(study, rep, length(meta$history))))
+        stop("Invalid frozen panel manifest: ", job)
+    }
+    if (!identical(meta$identity[check], identity[check])) stop("Frozen data settings differ: ", job)
     history <- meta$history
     if (meta$status == "complete") {
       base <- if (s2_flat(config)) config$study_root else file.path(job,"results")

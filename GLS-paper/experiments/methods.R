@@ -130,6 +130,8 @@ fit_experiment_method <- function(method,panel,profile,seed,dir,cores,checkpoint
     # Other study protocols retain their published four-point prior.
     settings$discount_grid <- c(0.90, 0.95, 0.98, 0.995)
   }
+  if (identical(getOption("bdynets.study.baseline_pooling"), "adaptive"))
+    settings$baseline_pooling <- "adaptive"
   control <- do.call(bdynets::gls_control, c(settings, experiment_chain_schedule(case, profile)))
   observed <- panel$Y[test,,drop=FALSE]
   if (method=="gls-static") {

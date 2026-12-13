@@ -16,7 +16,9 @@ gls_study_control(
 \item{sensitivity}{Optional named sensitivity preset. Use
 \code{\link[=gls_study_sensitivity_presets]{gls_study_sensitivity_presets()}} to list the available presets.}
 
-\item{...}{Named replacements for study settings.}
+\item{...}{Named replacements for study settings. Set
+\code{baseline_pooling = "adaptive"} to shrink the series intercepts and share the Fourier
+coefficients across series. See \code{\link[=gls_control]{gls_control()}} for the baseline prior.}
 }
 \value{
 A validated \code{gls_study_control} object.

@@ -169,6 +169,10 @@ if (nrow(sparse)) {
 } else cat("No matched continuous and DSS forecasts are available.")
 ```
 
+```{r gls-family, echo=FALSE, results="asis"}
+report_gls_family("all", c("mae", "rmse", "mean_neg_log_prob"))
+```
+
 ### Forecasts across methods and map errors
 
 All methods forecast one step ahead at the same test origins. MAE and RMSE measure count error. Lower mean negative log predictive probability indicates higher probability assigned to the observed counts. Read mean interval width alongside coverage relative to 0.95. Point forecasts use plug-in Poisson distributions. GLS, GLSS and sa-PGSS use their predictive distributions.

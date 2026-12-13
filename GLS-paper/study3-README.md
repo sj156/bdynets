@@ -14,10 +14,10 @@ Each full panel contains eight source–target pairs and eight unaffected series
 
 | Driver | Fitted models |
 | --- | --- |
-| [GLS](tools/study3-gls.R) | `gls` uses all 576 candidate lag pairs and learns the Graph-Laplace weight on the supplied network (`rho0=0.9`). `gls-own` uses the 24 own-history lags, which have equal affinity. Both learn the global shrinkage scale. |
+| [GLS](tools/study3-gls.R) | `gls` uses all 576 candidate lag pairs and learns the Graph-Laplace weight on the supplied network (`rho0=0.9`). `gls-own` uses the 24 own-history lags, which have equal affinity. Each dictionary is fitted under both the vanilla and adaptive intercept priors. Every fit yields continuous GLS and the validation-selected sparse projection GLSS. The surge panels have no calendar covariates. |
 | [Competitors](tools/study3-competitors.R) | `pnar` uses the supplied network average, `sa-pgss` fits each stream separately and tunes its discounts on validation, and `graph-wavenet` learns an adaptive graph for point forecasts. |
 
-Four conditions × 50 replicate IDs give **200 panels** and 1,000 scheduled method jobs. Additional transmission strengths remain planned extensions. Current competitors use R, including the shared native R torch implementation of Graph WaveNet.
+Four conditions × 50 replicate IDs give **200 panels** and 1,400 scheduled method jobs. Additional transmission strengths remain planned extensions. Current competitors use R, including the shared native R torch implementation of Graph WaveNet.
 
 ## Run the study
 
@@ -52,7 +52,7 @@ store. A fresh output directory is needed when replacing historical Python
 Graph WaveNet fits with R torch fits; their software identities are distinct.
 
 The full profile keeps the existing design: **50 replicates × four conditions =
-200 panels**, with **400 GLS fits** and **600 competitor fits**. Each GLS fit
+200 panels**, with **800 GLS fits** (400 per prior) and **600 competitor fits**. Each GLS fit
 has **four chains, 15,000 iterations, 5,000 warm-up and thin=1**: 10,000
 retained draws per chain and 40,000 per fit. With 12
 available cores, GLS processes up to three panels with four chain workers each;
@@ -67,7 +67,13 @@ fitting for a selected panel. Ranges and lists are accepted, for example
 Use `--profile=smoke` throughout, with fresh data/output roots, for a small
 workflow check. Smoke uses four chains of 16 iterations with eight warm-up.
 Use `--profile=pilot --replicate=1` for the manuscript-sized four-condition
-pilot; it uses an independent seed stream and the full MCMC length.
+pilot. On a fresh results root it uses an independent seed stream and the full MCMC length.
+
+On a fresh results root the default GLS commands run and compare both priors. Use `--model=vanilla` or `--model=adaptive` for one prior, or `--method=gls` for the full dictionary alone. The shared core budget applies to one prior at a time. Adaptive checkpoints and draws are under `$RESULTS/adaptive/study3-upstream-surges`. Its `reports/` folder gives the raw panel scores and matched adaptive-minus-vanilla differences for each GLS and GLSS specification. The joint HTML includes these comparisons.
+
+For frozen inputs in the earlier `03-surges` layout, pass `--data-root=/absolute/path/to/data-parent --output=/absolute/path/to/results-parent` to plan, run and report. Use the same profile and seed as the input manifest. The full design contains 200 panels. The four manuscript pilot panels use a different seed stream. Raw retained-draw arrays for the full four-way comparison require about 437 GiB before compression and filesystem overhead (200 panels, two priors and two dictionaries).
+
+On the existing MCMC comparison SSD, repeat the normal command with `--results-dir=/Volumes/MCMC/GLS`. Markers in `study3/` and `study3-published-pilot/` select adaptive additions automatically. The default full profile fits both adaptive lag dictionaries to 200 frozen panels. The published pilot (`--profile=pilot --replicate=1`) fits them to its four separately verified panel replays, using four chains of 5,000 iterations including 4,000 warm-up. Its report joins completed adaptive forecast scores to the published three-chain vanilla scores. The full report describes the full cohort. On either marked root, `--action=data` verifies the frozen inputs. Use `--model=vanilla` or `--model=both` explicitly when new vanilla fits are intended. Fresh results directories retain the standard family protocol above.
 
 Repeat the same run command to resume committed MCMC checkpoints or reuse
 completed verified jobs. Settings, seeds, frozen inputs, code identities and

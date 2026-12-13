@@ -23,7 +23,13 @@ grid_study_chain_kernel <- function() {
     stopifnot(!anyNA(pair_index), P == k*k)
     init <- .gls_study_initial_static_fit(Y, X, Q, pairs, cfg)
     theta <- init$theta_bar
+    adaptive <- identical(cfg$baseline_pooling,"adaptive")
+    if (adaptive) {
+      pooling <- .gls_pooling_initial(Y)
+      init$gamma[,] <- 0
+    }
     coef <- rbind(init$alpha, t(init$gamma), matrix(theta[pair_index], k, k))
+    active <- if (adaptive) c(1L,network) else seq_len(p)
     fixed <- cfg$shrinkage_spec %in% c("graph_laplace_fixed_tau", "graph_laplace_tau1")
     u_tau <- if (fixed) cfg$fixed_tau^2 else 0.05^2
     nu_tau <- if (fixed) NA_real_ else rinvgamma(1L, 0.5, 1/cfg$tau_prior_scale^2)
@@ -53,7 +59,12 @@ grid_study_chain_kernel <- function() {
     tau_draw <- rms_draw <- numeric(cap)
     # gls_load_draws uses a common rank-one storage schema. The explicit
     # zeros give exactly theta(t)=theta_bar even in shared downstream code.
-    arrays <- function() list(alpha = alpha_draw, gamma = gamma_draw,
+    if (adaptive) {
+      centers <- matrix(0,cap,1L+pQ)
+      global_scales <- matrix(0,cap,1L)
+    }
+    arrays <- function() {
+      draws <- list(alpha = alpha_draw, gamma = gamma_draw,
       theta_bar = theta_draw, L = array(0, c(cap, P, 1L)),
       beta_path = array(0, c(cap, TT + 1L, 1L)), final_beta = matrix(0, cap, 1L),
       amplitude = abs(theta_draw), theta_average = theta_draw,
@@ -61,18 +72,41 @@ grid_study_chain_kernel <- function() {
       discount = rep(NA_real_, cap),
       discount_probability = matrix(NA_real_, cap, length(cfg$discount_grid)),
       network_rms = rms_draw, ref_m_T = matrix(0, cap, 1L), ref_C_T = array(0, c(cap, 1L, 1L)))
+      if (adaptive) {
+        draws$baseline_center <- centers
+        draws$baseline_global_scale <- global_scales
+      }
+      draws
+    }
     for (iter in seq_len(cfg$n_iter)) {
       zeta <- as.numeric(Z %*% coef - log_shape)
       omega <- matrix(pmax(BayesLogit::rpg(length(zeta), h, zeta), 1e-10), TT, k)
       gram <- crossprod(products, omega)
-      rhs <- crossprod(Z, kappa + omega * log_shape)
+      weighted <- kappa + omega * log_shape
+      if (adaptive) {
+        pooling <- .gls_pooling_update(pooling,coef[1L,])
+        # Moving the common level and slopes keeps all intercept deviations
+        # fixed. Rank zero has no state-evolution correction.
+        if (pQ) {
+          common <- .gls_shared_calendar_draw(weighted/omega, omega, Q,
+            Z %*% coef, 0, coef[1L,], t(coef[seasons,,drop=FALSE]), pooling, 1)
+          pooling$mean <- common$mean
+          coef[1L,] <- common$alpha
+          coef[seasons,] <- t(common$gamma)
+          weighted <- weighted - omega * (Q %*% coef[seasons,,drop=FALSE])
+        }
+        intercept_rhs <- as.numeric(pooling$precision) * pooling$mean
+      }
+      rhs <- crossprod(Z, weighted)
       rhs[1L, ] <- rhs[1L, ] + intercept_rhs
       inv_lambda2 <- 1/pmax(u_tau * u_local * g^2, 1e-14)
       precision <- matrix(0, p, p)
       for (a in seq_len(k)) {
         precision[upper_index] <- precision[lower_index] <- gram[, a]
         diag(precision) <- diag(precision) + c(prior_common, inv_lambda2[pair_index[, a]])
-        coef[, a] <- .gls_pcn_precision(precision, rhs[, a], coef[, a], 1)
+        if (adaptive) precision[1L,1L] <- gram[1L,a] + pooling$precision[a,1L]
+        coef[active, a] <- .gls_pcn_precision(precision[active,active,drop=FALSE],
+          rhs[active,a],coef[active,a],1)
       }
       theta[pair_index] <- coef[network, , drop = FALSE]
       S <- theta^2
@@ -116,6 +150,10 @@ grid_study_chain_kernel <- function() {
         slot <- slot + 1L
         alpha_draw[slot, ] <- coef[1L, ]
         gamma_draw[slot, , ] <- t(coef[seasons, , drop = FALSE])
+        if (adaptive) {
+          centers[slot,] <- c(pooling$mean,coef[seasons,1L])
+          global_scales[slot,] <- exp(pooling$log_global)
+        }
         theta_draw[slot, ] <- theta
         lambda_draw[slot, ] <- sqrt(u_tau*u_local)*g
         tau_draw[slot] <- sqrt(u_tau)
