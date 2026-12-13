@@ -1,5 +1,5 @@
-# PeMS specialization of chicago-crime/formal/baseline.R. Only intercepts
-# vary by detector. The Fourier slopes and the coefficient on recent are shared.
+# PeMS specialization of chicago-crime/formal/baseline.R. Intercepts and Fourier
+# slopes vary by detector. Only the coefficient on recent is shared.
 pems_sampler <- function(Y, Q0, tr, recent, pairs, dest) {
   force(dest)
   k <- ncol(Y)
@@ -30,7 +30,7 @@ pems_sampler <- function(Y, Q0, tr, recent, pairs, dest) {
   # At initialization we solve for ridge means, including temporary loadings.
   # During sampling L is fixed and we draw from the full joint conditional
   # before applying the MH correction for the reference covariance.
-  regression <- function(X,pairs,target,omega,prec,prior_var,path=NULL) {
+  regression <- function(X,pairs,target,omega,prec,prior_var,path=NULL,season_prec=rep(16,d-1L)) {
     initialize <- !is.null(path)
     P <- diag(c(precision,1))
     h <- c(precision*prior,0)
@@ -38,8 +38,8 @@ pems_sampler <- function(Y, Q0, tr, recent, pairs, dest) {
     for (i in seq_len(k)) {
       j <- groups[[i]]
       Z <- X[,pairs$source[j],drop=FALSE]
-      V <- cbind(1,Z)
-      penalty <- c(prec[i],1/prior_var[j])
+      V <- cbind(U,Z)
+      penalty <- c(prec[i],season_prec,1/prior_var[j])
       if (initialize) {
         V <- cbind(V,Z*path)
         penalty <- c(penalty,rep(1600,length(j)))
@@ -55,7 +55,7 @@ pems_sampler <- function(Y, Q0, tr, recent, pairs, dest) {
     }
     v <- if (initialize) c(solve(P,h)) else
       bdynets:::.gls_pcn_precision(P,h,numeric(d+1L),1)
-    a <- numeric(k)
+    a <- matrix(0,k,d)
     L <- B <- numeric(nrow(pairs))
     off <- c(U%*%v[1:d])+R*v[d+1]
     if (initialize) {
@@ -68,16 +68,16 @@ pems_sampler <- function(Y, Q0, tr, recent, pairs, dest) {
       rhs <- f$y-f$C%*%v
       if (!initialize) rhs <- rhs+rnorm(nrow(f$T))
       u <- backsolve(f$T,rhs)
-      a[i] <- v[1]+u[1]
-      B[j] <- u[1+seq_along(j)]
+      a[i,] <- v[1:d]+u[1:d]
+      B[j] <- u[d+seq_along(j)]
       if (initialize) {
-        Z <- f$V[,1+seq_along(j),drop=FALSE]
-        L[j] <- u[1+length(j)+seq_along(j)]
-        err[,i] <- err[,i]-u[1]-Z%*%B[j]
+        Z <- f$V[,d+seq_along(j),drop=FALSE]
+        L[j] <- u[d+length(j)+seq_along(j)]
+        err[,i] <- err[,i]-U%*%u[1:d]-Z%*%B[j]
         H[,i] <- Z%*%L[j]
       } else off[,i] <- off[,i]+f$V%*%u
     }
-    fit <- list(alpha=a,B=B,b=v[1:d],rho=v[d+1],offset=off)
+    fit <- list(alpha=a[,1],gamma=a[,-1,drop=FALSE],B=B,b=v[1:d],rho=v[d+1],offset=off)
     if (initialize) fit <- c(fit,list(L=L,err=err,H=H))
     fit
   }
@@ -99,10 +99,10 @@ pems_sampler <- function(Y, Q0, tr, recent, pairs, dest) {
     e$z <- matrix(0,k,1L)
     e$g <- log(slab)
     e$rho <- fit$rho
-    e$trace <- matrix(0,cfg$n_iter,d+3L,
-      dimnames=list(NULL,c("level",colnames(Q0),"rho","sd_level","joint_accepted")))
+    e$trace <- matrix(0,cfg$n_iter,2*d+2L,
+      dimnames=list(NULL,c("level",colnames(Q0),"rho","sd_level","joint_accepted",paste0("sd_",colnames(Q0)))))
     list(alpha=fit$alpha,B=fit$B,L=fit$L+L,
-         gamma=matrix(c(fit$b[-1],fit$rho),k,d,byrow=TRUE),state=e)
+         gamma=cbind(fit$gamma,fit$rho),state=e)
   }
   env$update_general_targets_with_reference <- function(ystar,X,Q,Y,beta,omega,pairs,
       prior_var,means,current,discount,ref,pcn_step,cfg,ids,H,offset) {
@@ -112,7 +112,7 @@ pems_sampler <- function(Y, Q0, tr, recent, pairs, dest) {
     accept <- bdynets:::accept_reference
     a <- cbind(current$alpha,current$gamma[,-d,drop=FALSE])
     dev <- sweep(a,2,e$b,"-")
-    stopifnot(max(abs(dev[,-1])) < 1e-9)
+    season_prec <- rgamma(d-1L,2+k/2,rate=1/16+colSums(dev[,-1,drop=FALSE]^2)/2)
 
     # Regularized global-local prior for the detector intercept deviations.
     z <- e$z
@@ -134,11 +134,11 @@ pems_sampler <- function(Y, Q0, tr, recent, pairs, dest) {
     e$g <- g
     prec <- exp(-2*z)*exp(-2*g) + 1/slab^2
 
-    joint <- regression(X,pairs,ystar-H[,,1]*c(beta),omega,prec,prior_var)
+    joint <- regression(X,pairs,ystar-H[,,1]*c(beta),omega,prec,prior_var,season_prec=season_prec)
     ac <- accept(Y,H,joint$offset,beta,discount,ref,cfg)
     if (ac$accepted) {
       a[,1] <- joint$alpha
-      a[,-1] <- rep(joint$b[-1],each=k)
+      a[,-1] <- joint$gamma
       current$B <- joint$B
       offset <- joint$offset
       ref <- ac$ref
@@ -155,21 +155,21 @@ pems_sampler <- function(Y, Q0, tr, recent, pairs, dest) {
     H2 <- H
     off <- offset
     cand <- a
-    fixed <- matrix(0,nrow(U),k)+c(U[,-1]%*%e$b[-1])+R*e$rho
+    fixed <- R*e$rho
     yadj <- ystar-fixed
     for (i in seq_len(k)) {
       j <- groups[[i]]
       V <- X[,pairs$source[j],drop=FALSE]
-      D <- cbind(1,V,V*c(beta))
+      D <- cbind(U,V,V*c(beta))
       w <- omega[,i]
-      prec0 <- c(prec[i],1/prior_var[j],1/(cfg$dynamic_loading_scale^2*prior_var[j]))
+      prec0 <- c(prec[i],season_prec,1/prior_var[j],1/(cfg$dynamic_loading_scale^2*prior_var[j]))
       rhs <- crossprod(D,w*yadj[,i])
-      rhs[1] <- rhs[1]+prec[i]*e$b[1]
-      b <- draw(crossprod(D,D*w)+diag(prec0),rhs,c(a[i,1],B[j],L[j,1]),pcn_step)
-      cand[i,1] <- b[1]
-      B[j] <- b[1+seq_along(j)]
-      L[j,1] <- b[1+length(j)+seq_along(j)]
-      off[,i] <- fixed[,i]+cand[i,1]+V%*%B[j]
+      rhs[1:d] <- rhs[1:d]+prec0[1:d]*e$b
+      b <- draw(crossprod(D,D*w)+diag(prec0),rhs,c(a[i,],B[j],L[j,1]),pcn_step)
+      cand[i,] <- b[1:d]
+      B[j] <- b[d+seq_along(j)]
+      L[j,1] <- b[d+length(j)+seq_along(j)]
+      off[,i] <- fixed[,i]+U%*%cand[i,]+V%*%B[j]
       H2[,i,1] <- V%*%L[j,1]
     }
     for (idx in blocks) {
@@ -197,6 +197,7 @@ pems_sampler <- function(Y, Q0, tr, recent, pairs, dest) {
                         bdynets:::static_network(X,pairs,current$B,k=k)))<1e-7,
                 max(abs(H[,,1]-bdynets:::static_network(X,pairs,current$L[,1],k=k)))<1e-7)
     }
+    e$trace[it,d+3L+seq_len(d-1L)] <- 1/sqrt(season_prec)
     e$trace[it,seq_len(d+2L)] <- c(e$b,e$rho,sd(a[,1]))
     if (it==cfg$n_iter && chain$ss==cfg$state_block_substeps)
       bdynets::bdynets_atomic_write(file.path(dest,paste0("trace-",chain$chain_id,".rds")),

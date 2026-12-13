@@ -54,3 +54,19 @@ Rscript GLS-paper/tools/pems-gls.R --action=run --profile=full --model=adaptive_
 
 Keep pems-results for diagnostics and scoring. The separate [joint PeMS
 report](applications/pems/README.md) also requires the other models.
+
+## Hierarchical calendar revision
+
+Use a fresh export with specification.txt set to adaptive-hierarchical-calendar-v3.
+The older transfer contains shared-slope fits. It cannot contribute adaptive
+rows to the new comparison. Retain the old results separately. The new export
+reuses all vanilla scores and schedules 270 hierarchical Study 2 fits when
+no full hierarchical fits exist. The short pilot fits have separate roots.
+
+The default adaptive model gives each seasonal term a learned normal mean
+and between-series variance. For the unpooled calendar comparison pass
+seasonal_pooling = "independent" with baseline_pooling = "adaptive" to the
+R control constructor. The adaptive rank-one sampler integrates the factor
+path when drawing the discount. Check rank-normalized R-hat, bulk and tail
+ESS and discount transitions before interpreting results. A constant
+discount does not establish mixing.

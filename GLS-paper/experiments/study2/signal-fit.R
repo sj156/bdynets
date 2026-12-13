@@ -38,8 +38,9 @@ s2_signal_fit <- function(simulation, design, control, draw_dir, chunk_size) {
     for (chain in chains) {
       chunk <- readRDS(file.path(store$path,chain$draw_chunks$files[1L]))
       gamma <- chunk$draws$gamma
-      if (any(vapply(seq_len(dim(gamma)[3L]),function(j)
-          any(gamma[,,j] != gamma[,1L,j]),logical(1)))) stop("Adaptive signal fit has different calendar slopes across series.")
+      if (ncol(chunk$draws$baseline_global_scale) != 1L + ncol(Q) ||
+          !all(vapply(seq_len(dim(gamma)[3L]),function(j)
+          any(gamma[,,j] != gamma[,1L,j]),logical(1)))) stop("Expected hierarchical series-specific calendar slopes.")
     }
   }
   structure(list(label = "GLS", pairs = design$pairs, Fg = design$affinity_features,

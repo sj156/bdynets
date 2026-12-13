@@ -22,16 +22,16 @@ local({
   weight <- matrix(runif(n*k,.2,2),n)
   engine <- pems_sampler(Y,Q,seq_len(n),R,pairs,root)
   sampler <- environment(engine$update_general_targets_with_reference)$regression
-  D <- rbind(cbind(1,X,0,0,1,Q,R[,1]),cbind(0,0,0,1,X[,2],1,Q,R[,2]))
-  P <- crossprod(D,D*c(weight))+diag(c(2,4,6,3,5,1/9,1,1,1))
+  D <- rbind(cbind(1,Q,X,0,0,0,0,1,Q,R[,1]),cbind(0,0,0,0,0,1,Q,X[,2],1,Q,R[,2]))
+  P <- crossprod(D,D*c(weight))+diag(c(2,16,16,4,6,3,16,16,5,1/9,1,1,1))
   h <- crossprod(D,c(weight*target))
-  h[6] <- h[6]+log(mean(Y))/9
+  h[10] <- h[10]+log(mean(Y))/9
   set.seed(42)
-  noise <- rnorm(9)
-  expected <- c(solve(P,h)+backsolve(chol(P),noise[c(5:9,1:4)]))
+  noise <- rnorm(13)
+  expected <- c(solve(P,h)+backsolve(chol(P),noise[c(5:13,1:4)]))
   set.seed(42)
   z <- sampler(X,pairs,target,weight,c(2,3),1/(4:6))
-  actual <- c(z$alpha[1]-z$b[1],z$B[c(1,3)],z$alpha[2]-z$b[1],z$B[2],z$b,z$rho)
+  actual <- c(z$alpha[1]-z$b[1],z$gamma[1,]-z$b[-1],z$B[c(1,3)],z$alpha[2]-z$b[1],z$gamma[2,]-z$b[-1],z$B[2],z$b,z$rho)
   stopifnot(max(abs(actual-expected))<1e-10,max(abs(c(z$offset)-D%*%expected))<1e-10)
 
   # A real two-lag run must restore the adaptive shrinkage, trace, accepted

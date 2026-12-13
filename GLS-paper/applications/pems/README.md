@@ -37,13 +37,13 @@ The GLS seed defaults to 20260904. If overriding --seed, use the same value for 
 
 The packaged workday panel has 1,344 rows of 15-minute counts. It uses eight training days, three validation days and three test days (June 16–18, 2026). Both GLS models use one factor, self and directed neighbor terms at workday lags 1 and 480, a graph-Laplace prior and an equal-weight discount grid from 0.2 through 0.9. Both fit the supplied working counts with causal imputations. Scoring uses the original valid observations. Vanilla GLS retains loading initialization SD 0.05 and conditional discount updates.
 
-Adaptive GLS partially pools detector intercepts and shares all eight Fourier slopes. Its single shared history slope multiplies
+Adaptive GLS partially pools detector intercepts and all eight detector-specific Fourier slopes. Its single shared history slope multiplies
 
 ```
 R[i,t] = log1p(mean(Y[i,t-96], Y[i,t-192], Y[i,t-288], Y[i,t-384], Y[i,t-480])) - center
 ```
 
-Here mean denotes the average of those five values. The center is the global mean of the transformed predictor over training rows only. The first five workdays of history come from the bundled May lag-480 records. Forecasts use earlier observed workdays, including earlier test days as they become available. There are no detector-specific calendar deviations. Use [model.R](model.R) and its private sampler for prediction so that the last design column indexes the history matrix correctly.
+Here mean denotes the average of those five values. The center is the global mean of the transformed predictor over training rows only. The first five workdays of history come from the bundled May lag-480 records. Forecasts use earlier observed workdays, including earlier test days as they become available. Each harmonic has its own learned mean and between-detector variance. Use [model.R](model.R) and its private sampler for prediction so that the last design column indexes the history matrix correctly.
 
 The separate benchmark panel supplies standard PNAR(1), PNAR(2), sa-PGSS, Graph WaveNet and STGCN. None receives the five-workday mean. Pilot sa-PGSS uses 80 tuning and 500 forecast particles, and each neural model uses 12 past intervals with a 45-epoch cap and patience 8. Full uses the original 300/2,000 particles and 180/24 schedule. The probability scores for PNAR and the neural networks use Poisson distributions at their predicted means.
 
@@ -59,7 +59,7 @@ Rscript GLS-paper/applications/pems/check-discount.R "$RESULTS/pems"
 Rscript GLS-paper/applications/pems/check-edges.R "$RESULTS/pems"
 ```
 
-The training-only start uses alternating weighted ridge fits to log counts with a residual singular vector and independent loading jitter (SD 0.0025). The ridge penalties affect initialization only. A joint Gaussian proposal eliminates the detector intercept deviations and static lag coefficients by a Schur complement and samples them back conditional on the shared effects. Its Metropolis correction accounts for the change in factor innovation variances.
+The training-only start uses alternating weighted ridge fits to log counts with a residual singular vector and independent loading jitter (SD 0.0025). The ridge penalties affect initialization only. A joint Gaussian proposal eliminates detector-specific intercept and calendar deviations and static lag coefficients by a Schur complement and samples them back conditional on the shared effects. Its Metropolis correction accounts for the change in factor innovation variances.
 
 Only the local detector blocks tune the pCN step during warmup. Each sweep groups consecutive detectors into blocks of size ceiling(K/6), giving two detectors per block in the pilot. The sampler uses two state updates and two loading rescalings per iteration, a factor translation with compensating static coefficients, collapsed discount sampling, global-scale interweaving and transport. The hybrid sampler already refreshes selected local scales and edges.
 

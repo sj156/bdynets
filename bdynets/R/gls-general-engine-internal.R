@@ -68,7 +68,7 @@ update_general_block <- function(ystar, X, Q, beta, omega, pairs, prior_var, mea
         prec <- c(1/cfg$alpha_prior_sd^2, rep(1/cfg$season_prior_sd^2, pQ), if (cfg$static_network) 1/prior_var[ii], rep(1/(ds^2 * prior_var[ii]), each = r))
         pm <- c(log(means[a]), rep(0, length(prec) - 1L))
         if (!is.null(cfg$baseline_conditional)) {
-            baseline <- seq_len(1L + pQ)
+            baseline <- seq_along(cfg$baseline_conditional$mean)
             prec[baseline] <- cfg$baseline_conditional$precision[a, ]
             pm[baseline] <- cfg$baseline_conditional$mean
         }
@@ -92,21 +92,15 @@ update_general_targets_with_reference <- function(ystar, X, Q, Y, beta, omega,
     H = NULL, offset = NULL) {
     k <- ncol(Y); r <- ncol(beta)
     if (is.null(ids)) ids <- split(seq_len(nrow(pairs)), pairs$target)
-    shared <- !is.null(cfg$baseline_conditional) && ncol(Q) > 0L
-    target_Q <- if (shared) Q[, FALSE, drop = FALSE] else Q
-    if (shared) ystar <- sweep(ystar, 1L, drop(Q %*% current$gamma[1L, ]), "-")
-    design <- .gls_target_design_cache(X, target_Q, beta, pairs, ids,
+    design <- .gls_target_design_cache(X, Q, beta, pairs, ids,
         static = cfg$static_network)
     if (is.null(H)) H <- build_network_array(X, pairs, current$L, r, k)
     if (is.null(offset)) offset <- baseline_general(current$alpha, current$gamma, Q) +
         static_network(X, pairs, current$B, k = k)
     accepted <- proposed <- 0L
     for (targets in .gls_study_make_target_blocks(k, cfg$static_target_block_size)) {
-        target_state <- current
-        if (shared) target_state$gamma <- current$gamma[, FALSE, drop = FALSE]
-        candidate <- update_general_block(ystar, X, target_Q, beta, omega, pairs,
-            prior_var, means, cfg, targets, target_state, pcn_step, ids, design)
-        if (shared) candidate$gamma <- current$gamma
+        candidate <- update_general_block(ystar, X, Q, beta, omega, pairs,
+            prior_var, means, cfg, targets, current, pcn_step, ids, design)
         # Only the selected target columns change. Keep the accepted reference
         # and all other columns, including after a rejected proposal.
         candidate_H <- H; candidate_offset <- offset
@@ -175,7 +169,6 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
             if (cfg$static_network) { B[ii] <- L[ii, 1L] * reference; L[ii, ] <- 0 }
         } else alpha[a] <- log(means[a])
     }
-    if (identical(cfg$baseline_pooling, "adaptive") && pQ) gamma[,] <- 0
     # Match Simulation 1's nonzero loading and informed state initialization.
     L[,] <- rnorm(length(L), sd = cfg$initial_loading_sd)
     attr(beta, "initial") <- rep(0, r)
@@ -249,10 +242,11 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
     adaptive_baseline <- identical(cfg$baseline_pooling, "adaptive")
     if (adaptive_baseline) {
         pooling <- .gls_pooling_initial(Y)
-        slopes <- if (is.null(colnames(Q)) && pQ) paste0("covariate", seq_len(pQ)) else colnames(Q)
-        baseline_global_scale <- matrix(NA_real_, S, 1L, dimnames = list(NULL, "(Intercept)"))
-        baseline_center <- matrix(NA_real_, S, 1L + pQ,
-            dimnames = list(NULL, c("(Intercept)", slopes)))
+          hierarchical <- pQ > 0L && !identical(cfg$seasonal_pooling, "independent")
+        labels <- "(Intercept)"
+        if (hierarchical) labels <- c(labels, if (is.null(colnames(Q))) paste0("x",seq_len(pQ)) else colnames(Q))
+        baseline_global_scale <- baseline_center <- matrix(NA_real_, S, length(labels),
+            dimnames = list(NULL, labels))
     }
     draw_arrays <- function() {
         draws <- list(B = B_save, discount = discount_save, initial_beta = initial_beta,
@@ -324,7 +318,8 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
         ystar <- log(RNB) + (Y - RNB)/(2 * omega)
         if (adaptive_baseline) {
             pooling <- .gls_pooling_update(pooling, alpha)
-            cfg$baseline_conditional <- pooling[c("mean", "precision")]
+            if (hierarchical) pooling <- .gls_calendar_update(pooling, gamma, cfg$season_prior_sd)
+            cfg$baseline_conditional <- .gls_baseline_conditional(pooling)
         }
         prior_var <- v * u * affinity_sq
         if (any(!is.finite(prior_var) | prior_var <= 0)) stop("Non-finite shrinkage variance.")
@@ -337,18 +332,6 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
                 discount <- joint$discount; ref <- joint$ref; beta <- joint$beta
             } else {
                 beta <- ffbs_factor_identified(ystar - offset, H, omega, W = ref$W, backend = cfg$backend)
-            }
-            if (adaptive_baseline && pQ) {
-                proposal <- .gls_shared_calendar_draw(ystar, omega, Q, offset,
-                    network_contribution(H, beta), alpha, gamma, pooling, pcn_step)
-                common <- accept_reference(Y, H, proposal$offset, beta, discount, ref, cfg)
-                if (common$accepted) {
-                    alpha <- proposal$alpha; gamma <- proposal$gamma; offset <- proposal$offset
-                    pooling$mean <- proposal$mean; cfg$baseline_conditional$mean <- pooling$mean
-                    ref <- common$ref
-                }
-                iter_accepted <- iter_accepted + as.integer(common$accepted)
-                iter_proposed <- iter_proposed + 1L
             }
             block <- update_general_targets_with_reference(ystar, X, Q, Y, beta, omega,
                 pairs, prior_var, means, list(alpha = alpha, gamma = gamma, B = B, L = L),
@@ -510,8 +493,8 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
             tau_save[si] <- if (estimate_tau) sqrt(v) else fixed_tau
             if (learn_affinity) chi_save[si] <- chi
             if (adaptive_baseline) {
-                baseline_center[si, ] <- c(pooling$mean, gamma[1L, ])
-                baseline_global_scale[si, ] <- exp(pooling$log_global)
+                baseline_center[si, ] <- c(pooling$mean, pooling$calendar_mean)
+                baseline_global_scale[si, ] <- c(exp(pooling$log_global), sqrt(as.numeric(pooling$calendar_variance)))
             }
             network_rms[si] <- sqrt(mean((offset - baseline_general(alpha, gamma, Q) +
                 network_contribution(H, beta))^2))
@@ -887,7 +870,7 @@ basic_convergence <- function(fit, signal, cfg = CFG) {
     n_parameters <- sum(ncol(fit$baseline_center), ncol(fit$baseline_global_scale), ncol(fit$B), monitor_discount, 2L, !is.null(fit$chi),
         ncol(fit$alpha), prod(dim(fit$gamma)[2:3]), ncol(fit$amplitude), ncol(fit$theta_average))
     parameters <- types <- character(n_parameters)
-    rhats <- esses <- rep(NA_real_, n_parameters)
+    rhats <- esses <- tails <- rep(NA_real_, n_parameters)
     pos <- 0L
     tau_is_fixed <- !is.null(fit$control$fixed_tau)
     chain_indices <- split(seq_along(fit$chain_id), fit$chain_id)
@@ -897,8 +880,10 @@ basic_convergence <- function(fit, signal, cfg = CFG) {
         types[pos] <<- type
         if (tau_is_fixed && name == "tau") return(invisible(NULL))
         mat <- do.call(cbind, lapply(chain_indices, function(rows) value[rows]))
-        rhats[pos] <<- split_rhat(mat)
-        esses[pos] <<- acf_ess(mat)
+        stat <- .gls_rank_diagnostics(mat)
+        rhats[pos] <<- stat[1]
+        esses[pos] <<- stat[2]
+        tails[pos] <<- stat[3]
     }
     add_matrix <- function(x, type, labels) for (j in seq_len(ncol(x))) add_vector(labels[j], type, x[, j])
     if (!is.null(fit$B)) add_matrix(fit$B, "static_propagation", paste0("B[", fit$pairs$pair, "]"))
@@ -918,9 +903,10 @@ basic_convergence <- function(fit, signal, cfg = CFG) {
     pair_names <- fit$pairs$pair
     add_matrix(fit$amplitude, "trajectory_amplitude", paste0("amplitude[", pair_names, "]"))
     add_matrix(fit$theta_average, "mean_theta", paste0("mean_theta[", pair_names, "]"))
-    data.frame(signal = signal, ParameterType = types, Parameter = parameters,
-        SplitRhat = rhats, ESS = esses,
+    out <- data.frame(signal = signal, ParameterType = types, Parameter = parameters,
+        SplitRhat = rhats, ESS = esses, TailESS = tails,
         PassRhat = is.finite(rhats) & rhats <= cfg$mcmc_rhat_threshold,
         PassESS = is.finite(esses) & esses >= cfg$mcmc_ess_threshold)
+    .gls_discount_summary(out, fit, cfg)
 }
 

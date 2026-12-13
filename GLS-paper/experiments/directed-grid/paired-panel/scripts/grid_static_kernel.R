@@ -26,10 +26,10 @@ grid_study_chain_kernel <- function() {
     adaptive <- identical(cfg$baseline_pooling,"adaptive")
     if (adaptive) {
       pooling <- .gls_pooling_initial(Y)
-      init$gamma[,] <- 0
+      hierarchical <- pQ > 0L && !identical(cfg$seasonal_pooling, "independent")
     }
     coef <- rbind(init$alpha, t(init$gamma), matrix(theta[pair_index], k, k))
-    active <- if (adaptive) c(1L,network) else seq_len(p)
+    active <- seq_len(p)
     fixed <- cfg$shrinkage_spec %in% c("graph_laplace_fixed_tau", "graph_laplace_tau1")
     u_tau <- if (fixed) cfg$fixed_tau^2 else 0.05^2
     nu_tau <- if (fixed) NA_real_ else rinvgamma(1L, 0.5, 1/cfg$tau_prior_scale^2)
@@ -60,8 +60,8 @@ grid_study_chain_kernel <- function() {
     # gls_load_draws uses a common rank-one storage schema. The explicit
     # zeros give exactly theta(t)=theta_bar even in shared downstream code.
     if (adaptive) {
-      centers <- matrix(0,cap,1L+pQ)
-      global_scales <- matrix(0,cap,1L)
+      centers <- matrix(0,cap,1L+hierarchical*pQ)
+      global_scales <- matrix(0,cap,1L+hierarchical*pQ)
     }
     arrays <- function() {
       draws <- list(alpha = alpha_draw, gamma = gamma_draw,
@@ -85,20 +85,17 @@ grid_study_chain_kernel <- function() {
       weighted <- kappa + omega * log_shape
       if (adaptive) {
         pooling <- .gls_pooling_update(pooling,coef[1L,])
-        # Moving the common level and slopes keeps all intercept deviations
-        # fixed. Rank zero has no state-evolution correction.
-        if (pQ) {
-          common <- .gls_shared_calendar_draw(weighted/omega, omega, Q,
-            Z %*% coef, 0, coef[1L,], t(coef[seasons,,drop=FALSE]), pooling, 1)
-          pooling$mean <- common$mean
-          coef[1L,] <- common$alpha
-          coef[seasons,] <- t(common$gamma)
-          weighted <- weighted - omega * (Q %*% coef[seasons,,drop=FALSE])
-        }
+        if (hierarchical) pooling <- .gls_calendar_update(pooling,
+          t(coef[seasons,,drop=FALSE]), cfg$season_prior_sd)
         intercept_rhs <- as.numeric(pooling$precision) * pooling$mean
+        if (hierarchical) {
+          prior_common[seasons] <- 1/pooling$calendar_variance
+          weighted_rhs <- prior_common[seasons] * pooling$calendar_mean
+        }
       }
       rhs <- crossprod(Z, weighted)
       rhs[1L, ] <- rhs[1L, ] + intercept_rhs
+      if (adaptive && hierarchical) rhs[seasons, ] <- rhs[seasons, ,drop=FALSE] + weighted_rhs
       inv_lambda2 <- 1/pmax(u_tau * u_local * g^2, 1e-14)
       precision <- matrix(0, p, p)
       for (a in seq_len(k)) {
@@ -151,8 +148,8 @@ grid_study_chain_kernel <- function() {
         alpha_draw[slot, ] <- coef[1L, ]
         gamma_draw[slot, , ] <- t(coef[seasons, , drop = FALSE])
         if (adaptive) {
-          centers[slot,] <- c(pooling$mean,coef[seasons,1L])
-          global_scales[slot,] <- exp(pooling$log_global)
+          centers[slot,] <- c(pooling$mean,pooling$calendar_mean)
+          global_scales[slot,] <- c(exp(pooling$log_global),sqrt(as.numeric(pooling$calendar_variance)))
         }
         theta_draw[slot, ] <- theta
         lambda_draw[slot, ] <- sqrt(u_tau*u_local)*g

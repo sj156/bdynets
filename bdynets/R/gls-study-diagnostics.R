@@ -1,3 +1,24 @@
+# Constants (including chains frozen at distinct values) cannot establish mixing.
+.gls_rank_diagnostics <- function(mat) {
+  if (nrow(mat) < 4L || ncol(mat) < 2L) return(rep(NA_real_, 3L))
+  if (!all(is.finite(mat)) ||
+      any(apply(mat, 2L, function(v) all(v == v[1L]))))
+    return(c(Inf, 0, 0))
+  c(posterior::rhat(mat), posterior::ess_bulk(mat), posterior::ess_tail(mat))
+}
+
+.gls_discount_summary <- function(out, fit, cfg) {
+  out$DiscountChanges <- out$DiscountOccupancy <- NA_character_
+  idx <- out$ParameterType == "discount"
+  if (any(idx)) {
+    chains <- split(fit$discount, fit$chain_id)
+    out$DiscountChanges[idx] <- paste(vapply(chains, function(x) sum(diff(x) != 0), integer(1)), collapse = "|")
+    out$DiscountOccupancy[idx] <- paste(vapply(chains, function(x)
+      paste(paste(names(table(x)), as.integer(table(x)), sep = "="), collapse = ","), ""), collapse = "|")
+  }
+  out
+}
+
 .gls_study_split_rhat <- function(draw_matrix) {
   draw_matrix <- as.matrix(draw_matrix); n <- nrow(draw_matrix); m <- ncol(draw_matrix)
   if (m < 2L || n < 4L) return(NA_real_)
@@ -93,8 +114,9 @@
   add <- function(values, type, name) {
     n <- min(vapply(groups, length, integer(1)))
     mat <- do.call(cbind, lapply(groups, function(ii) values[ii[seq_len(n)]]))
+    stat <- .gls_rank_diagnostics(mat)
     data.frame(signal = signal, ParameterType = type, Parameter = name,
-      SplitRhat = .gls_study_split_rhat(mat), ESS = .gls_study_acf_ess(mat))
+      SplitRhat = stat[1], ESS = stat[2], TailESS = stat[3])
   }
   fixed_tau <- cfg$shrinkage_spec %in%
     c("graph_laplace_fixed_tau", "graph_laplace_tau1")
@@ -106,10 +128,12 @@
   tau_row <- if (fixed_tau) data.frame(
     signal = signal, ParameterType = "tau_fixed",
     Parameter = sprintf("tau=%g (fixed)", fixed_tau_value),
-    SplitRhat = NA_real_, ESS = NA_real_
+    SplitRhat = NA_real_, ESS = NA_real_, TailESS = NA_real_
   ) else add(fit$tau, "tau", "tau")
   rows <- list(tau_row,
                add(fit$network_rms, "network_RMS", "network_RMS"))
+  if (length(fit$discount) && all(is.finite(fit$discount)) && length(cfg$discount_grid) > 1L)
+    rows[[length(rows) + 1L]] <- add(fit$discount, "discount", "discount")
   for (field in c("baseline_center", "baseline_global_scale")) {
     draws <- fit[[field]]
     if (!is.null(draws)) for (j in seq_len(ncol(draws)))
@@ -142,7 +166,7 @@
     out$SplitRhat <= cfg$mcmc_rhat_threshold)
   out$PassESS <- fixed | (is.finite(out$ESS) &
     out$ESS >= cfg$mcmc_ess_threshold)
-  out
+  .gls_discount_summary(out, fit, cfg)
 }
 
 .gls_study_prediction_metrics <- function(label, prediction, Y, truth, rows, signal) {

@@ -43,7 +43,7 @@ s4_stage <- function(config,case,method,work) {
     torch=if(method=="graph-wavenet") s4_neural_code(config)$study1_torch_runtime(),
     glmnet=if(method %in% c("poisson-lasso","pdp")) as.character(utils::packageVersion("glmnet")))
   if(method %in% c("gls","adaptive-gls")) identity$sampling <- s4_chain_schedule(config$profile)
-  if(method=="adaptive-gls") identity$specification <- "adaptive-intercept-shared-calendar-v1"
+  if(method=="adaptive-gls") identity$specification <- "adaptive-hierarchical-calendar-v3"
   path <- file.path(folder,"job.rds")
   if(file.exists(path)) {
     old <- readRDS(path)

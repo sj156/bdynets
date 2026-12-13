@@ -20,7 +20,7 @@ grid_config <- function(paper, root, adaptive) {
 check_grid_posterior <- function(path) {
   fit <- readRDS(path)
   cfg <- fit$control
-  if (!identical(cfg$baseline_pooling,"adaptive") || cfg$n_iter!=15000L ||
+  if (!identical(cfg$baseline_pooling,"adaptive") || identical(cfg$seasonal_pooling,"independent") || cfg$n_iter!=15000L ||
       cfg$burn_mcmc!=5000L || cfg$thin!=1L || cfg$n_chains!=4L ||
       !identical(vapply(fit$chains, function(ch) as.integer(ch$chain_id), integer(1)),1:4) ||
       !all(vapply(fit$chains, function(ch) {
@@ -28,6 +28,12 @@ check_grid_posterior <- function(path) {
         isTRUE(idx$n_saved==10000L && idx$last_iteration==15000L &&
                sum(idx$sizes)==10000L && length(idx$files)==length(idx$hashes))
       },logical(1)))) stop("Unexpected adaptive posterior schedule or incomplete chain: ",path)
+  if (ncol(fit$covariates)) {
+    chunk <- readRDS(file.path(dirname(path),"draws",basename(fit$draw_store$path),
+                              fit$chains[[1L]]$draw_chunks$files[1L]))
+    if (!identical(ncol(chunk$draws$baseline_global_scale),1L+ncol(fit$covariates)))
+      stop("Expected hierarchical calendar draws: ",path)
+  }
   invisible(fit)
 }
 

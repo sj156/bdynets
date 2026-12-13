@@ -56,11 +56,12 @@ run_model <- function() {
     retained <- seq.int(plan$burn+1L,plan$iterations)
     traces <- do.call(rbind,lapply(seq_len(chains),function(i)
       readRDS(file.path(dest,paste0("trace-",i,".rds")))[retained,,drop=FALSE]))
-    dm <- cbind(dm,traces[,c("level","rho","sd_level")])
+    dm <- cbind(dm,traces[,setdiff(colnames(traces),"joint_accepted"),drop=FALSE])
     # Check sampled slopes against the actual stored coefficients in each chain.
     ix <- as.integer(tapply(seq_along(cid),cid,tail,1L))
     gamma <- bdynets:::.gls_general_draw_view(fit,ix,"gamma")$gamma
-    for (j in seq_len(ncol(Q))) stopifnot(all(gamma[,,j]==traces[ix,j+1L]))
+    stopifnot(all(gamma[,,ncol(Q)]==traces[ix,"rho"]))
+    for (j in seq_len(ncol(Q)-1L)) stopifnot(any(gamma[,,j]!=gamma[,1L,j]))
     rates <- do.call(rbind,lapply(seq_len(chains),function(i) {
       ch <- fit$chains[[i]]
       t <- ch$coefficient_trace[retained,]

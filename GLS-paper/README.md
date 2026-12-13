@@ -52,7 +52,7 @@ Study 1 planning can generate missing simulated data. Each guide gives the separ
 
 ### Fit the GLS family
 
-The GLS family compares vanilla and adaptive models on the same panels. For the existing MCMC archive, the comparison uses saved vanilla fits or published summaries and runs the adaptive model. Each posterior supplies both a continuous GLS forecast and its GLSS projection. A fresh replication can fit both models. Adaptive GLS shrinks the series intercepts toward an estimated common level. When calendar regressors are present, all series share their slopes. The intercept slab and global prior scale are both 0.5. Lag predictors, graph priors and forecast windows follow the original study designs.
+The GLS family compares vanilla and adaptive models on the same panels. For the existing MCMC archive, the comparison uses saved vanilla fits or published summaries and runs the adaptive model. Each posterior supplies both a continuous GLS forecast and its GLSS projection. A fresh replication can fit both models. Adaptive GLS shrinks the series intercepts toward an estimated common level. Each calendar coefficient has a common mean and an estimated between-series variance. Adaptive rank-one fits sample the discount with the factor path integrated out. The intercept slab and global prior scale are both 0.5. Lag predictors, graph priors and forecast windows follow the original study designs.
 
 | Launcher | Additional adaptive fits in the full profile |
 | --- | --- |

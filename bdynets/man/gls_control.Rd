@@ -53,7 +53,7 @@ The implementation supports rank one and fixed graph affinities. Online
 assimilation uses one Polya-Gamma sweep per observation and is approximate.
 In general fits, \code{discount_update = "collapsed"} integrates the factor path
 out of the augmented Gaussian likelihood when sampling the discount, then
-draws the path by FFBS. The default \code{"conditional"} samples the discount
+draws the path by FFBS. For vanilla fits the default \code{"conditional"} samples the discount
 given the current path. Both updates use the configured grid and prior.
 In \code{\link[=gls_fit]{gls_fit()}} and \code{\link[=gls_fit_general]{gls_fit_general()}}, \code{hybrid_sampler = TRUE} adds
 partial transport of the free global scale and, when learned, graph
@@ -77,7 +77,7 @@ proposal is corrected for the factor path. Its frequency depends only on
 the number of training rows and the size of the largest target dictionary.
 In \code{\link[=gls_fit_general]{gls_fit_general()}}, \code{baseline_pooling = "adaptive"} gives the series
 intercepts a common center with
-regularized global-local shrinkage of series deviations. Each supplied covariate has one slope shared by all series.
+regularized global-local shrinkage of series deviations. Series-specific slopes share a learned mean and variance for each covariate. The hierarchical default uses a normal mean and inverse-gamma variance (shape 2, scale season_prior_sd squared divided by 16). Set seasonal_pooling to "independent" to keep unpooled slopes with adaptive intercepts.
 With the default independent priors, the intercept centers are the logs
 of the supplied or training-based series means.
 General fits use the Simulation 1 target-block/pCN coefficient proposal.

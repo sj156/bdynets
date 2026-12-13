@@ -6,10 +6,10 @@ s2_gls <- function(config, rep, study, meta, folder,
   data <- file.path(s2_folder(config$data_root, rep, study), "results")
   key <- list(runtime = config$runtime, data = meta$hashes, profile = config$profile, seed = meta$seed)
   if (isTRUE(config$adaptive)) {
-    if (!exists(".gls_shared_calendar_draw",envir=asNamespace("bdynets"),inherits=FALSE))
-      stop("Install the current bdynets checkout for adaptive intercepts and shared calendar coefficients.")
+    if (!exists(".gls_study_collapsed_step",envir=asNamespace("bdynets"),inherits=FALSE))
+      stop("Install the current bdynets checkout for adaptive intercepts and series-specific calendar coefficients.")
     key$model <- "adaptive"
-    key$specification <- "adaptive-intercept-shared-calendar-v1"
+    key$specification <- "adaptive-hierarchical-calendar-v3"
   }
   stage <- function(folder,identity,work) s2_stage(folder,identity,work,
     reuse_vanilla=isTRUE(config$family) && !isTRUE(config$adaptive))
