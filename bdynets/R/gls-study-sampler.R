@@ -91,11 +91,16 @@
   current <- list(alpha = alpha, gamma = gamma, theta_bar = theta_bar, L = L)
   current_ref <- reference; current_logB <- .gls_study_log_factor_evolution(beta, current_ref$W)
   ids <- split(seq_len(nrow(pairs)), pairs$target)
-  design <- .gls_target_design_cache(X, Q, beta[-1L, , drop = FALSE], pairs, ids)
+  shared <- identical(cfg$seasonal_pooling, "shared") && ncol(Q) > 0L
+  target_Q <- if (shared) Q[, FALSE, drop = FALSE] else Q
+  if (shared) ystar <- sweep(ystar, 1L, drop(Q %*% gamma[1L, ]), "-")
+  target_gamma <- if (shared) gamma[, FALSE, drop = FALSE] else gamma
+  design <- .gls_target_design_cache(X, target_Q, beta[-1L, , drop = FALSE], pairs, ids)
   for (targets in .gls_study_make_target_blocks(k, cfg$static_target_block_size)) {
-    candidate <- .gls_study_draw_static_targets(targets, ystar, omega, X, Q, beta, pairs,
-      current$alpha, current$gamma, current$theta_bar, current$L, lambda2,
+    candidate <- .gls_study_draw_static_targets(targets, ystar, omega, X, target_Q, beta, pairs,
+      current$alpha, if (shared) target_gamma else current$gamma, current$theta_bar, current$L, lambda2,
       means, pcn_step, cfg, ids = ids, design = design)
+    if (shared) candidate$gamma <- gamma
     candidate_H <- current_ref$H; candidate_offset <- current_ref$offset
     for (a in targets) {
       ii <- ids[[as.character(a)]]; src <- pairs$source[ii]
@@ -280,7 +285,9 @@
   adaptive <- identical(cfg$baseline_pooling, "adaptive")
   if (adaptive) {
     pooling <- .gls_pooling_initial(Y)
-    hierarchical <- pQ > 0L && !identical(cfg$seasonal_pooling, "independent")
+    shared_calendar <- pQ > 0L && identical(cfg$seasonal_pooling, "shared")
+    if (shared_calendar) gamma[,] <- 0
+    hierarchical <- pQ > 0L && (is.null(cfg$seasonal_pooling) || identical(cfg$seasonal_pooling, "hierarchical"))
   }
   chi <- if (M) rep(1 / cfg$chi_rate, M) else numeric(0)
   g <- .gls_study_affinity_from_chi(Fg, chi)
@@ -383,6 +390,20 @@
     lambda2 <- pmax(u_tau * u_local * g^2, 1e-14)
     if (adaptive) {
       pooling <- .gls_pooling_update(pooling, alpha)
+      if (shared_calendar) {
+        candidate <- .gls_shared_calendar_draw(ystar, omega, Q, offset,
+          network_contribution(comp$H, beta[-1L, , drop = FALSE]), alpha, gamma,
+          pooling, exp(static_log_step), cfg$season_prior_sd)
+        proposed_ref <- .gls_study_reference_filter(Y, X, Q, pairs, candidate$alpha,
+          candidate$gamma, theta_bar, L, discount, cfg, H = comp$H, offset = candidate$offset)
+        ratio <- .gls_study_log_factor_evolution(beta, proposed_ref$W) -
+          .gls_study_log_factor_evolution(beta, ref$W)
+        accept <- is.finite(ratio) && log(runif(1)) < ratio
+        if (accept) {
+          alpha <- candidate$alpha; gamma <- candidate$gamma
+          pooling$mean <- candidate$mean; ref <- proposed_ref
+        }
+      }
       if (hierarchical) pooling <- .gls_calendar_update(pooling, gamma, cfg$season_prior_sd)
       cfg$baseline_conditional <- .gls_baseline_conditional(pooling)
     }

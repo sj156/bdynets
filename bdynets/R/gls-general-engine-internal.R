@@ -92,15 +92,21 @@ update_general_targets_with_reference <- function(ystar, X, Q, Y, beta, omega,
     H = NULL, offset = NULL) {
     k <- ncol(Y); r <- ncol(beta)
     if (is.null(ids)) ids <- split(seq_len(nrow(pairs)), pairs$target)
-    design <- .gls_target_design_cache(X, Q, beta, pairs, ids,
+    shared <- identical(cfg$seasonal_pooling, "shared") && ncol(Q) > 0L
+    target_Q <- if (shared) Q[, FALSE, drop = FALSE] else Q
+    if (shared) ystar <- sweep(ystar, 1L, drop(Q %*% current$gamma[1L, ]), "-")
+    design <- .gls_target_design_cache(X, target_Q, beta, pairs, ids,
         static = cfg$static_network)
     if (is.null(H)) H <- build_network_array(X, pairs, current$L, r, k)
     if (is.null(offset)) offset <- baseline_general(current$alpha, current$gamma, Q) +
         static_network(X, pairs, current$B, k = k)
     accepted <- proposed <- 0L
     for (targets in .gls_study_make_target_blocks(k, cfg$static_target_block_size)) {
-        candidate <- update_general_block(ystar, X, Q, beta, omega, pairs,
-            prior_var, means, cfg, targets, current, pcn_step, ids, design)
+        target_state <- current
+        if (shared) target_state$gamma <- current$gamma[, FALSE, drop = FALSE]
+        candidate <- update_general_block(ystar, X, target_Q, beta, omega, pairs,
+            prior_var, means, cfg, targets, target_state, pcn_step, ids, design)
+        if (shared) candidate$gamma <- current$gamma
         # Only the selected target columns change. Keep the accepted reference
         # and all other columns, including after a rejected proposal.
         candidate_H <- H; candidate_offset <- offset
@@ -169,6 +175,7 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
             if (cfg$static_network) { B[ii] <- L[ii, 1L] * reference; L[ii, ] <- 0 }
         } else alpha[a] <- log(means[a])
     }
+    if (identical(cfg$seasonal_pooling, "shared") && pQ) gamma[,] <- 0
     # Match Simulation 1's nonzero loading and informed state initialization.
     L[,] <- rnorm(length(L), sd = cfg$initial_loading_sd)
     attr(beta, "initial") <- rep(0, r)
@@ -242,7 +249,8 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
     adaptive_baseline <- identical(cfg$baseline_pooling, "adaptive")
     if (adaptive_baseline) {
         pooling <- .gls_pooling_initial(Y)
-          hierarchical <- pQ > 0L && !identical(cfg$seasonal_pooling, "independent")
+        shared_calendar <- pQ > 0L && identical(cfg$seasonal_pooling, "shared")
+        hierarchical <- pQ > 0L && (is.null(cfg$seasonal_pooling) || identical(cfg$seasonal_pooling, "hierarchical"))
         labels <- "(Intercept)"
         if (hierarchical) labels <- c(labels, if (is.null(colnames(Q))) paste0("x",seq_len(pQ)) else colnames(Q))
         baseline_global_scale <- baseline_center <- matrix(NA_real_, S, length(labels),
@@ -332,6 +340,18 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
                 discount <- joint$discount; ref <- joint$ref; beta <- joint$beta
             } else {
                 beta <- ffbs_factor_identified(ystar - offset, H, omega, W = ref$W, backend = cfg$backend)
+            }
+            if (adaptive_baseline && shared_calendar) {
+                proposal <- .gls_shared_calendar_draw(ystar, omega, Q, offset,
+                    network_contribution(H, beta), alpha, gamma, pooling, pcn_step, cfg$season_prior_sd)
+                common <- accept_reference(Y, H, proposal$offset, beta, discount, ref, cfg)
+                if (common$accepted) {
+                    alpha <- proposal$alpha; gamma <- proposal$gamma; offset <- proposal$offset
+                    pooling$mean <- proposal$mean; cfg$baseline_conditional$mean <- pooling$mean
+                    ref <- common$ref
+                }
+                iter_accepted <- iter_accepted + as.integer(common$accepted)
+                iter_proposed <- iter_proposed + 1L
             }
             block <- update_general_targets_with_reference(ystar, X, Q, Y, beta, omega,
                 pairs, prior_var, means, list(alpha = alpha, gamma = gamma, B = B, L = L),

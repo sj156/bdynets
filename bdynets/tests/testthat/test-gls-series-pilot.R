@@ -40,6 +40,28 @@ test_that("calendar pooling keeps slopes local and learns a scale per column", {
   expect_equal(prior$precision[1,-1],1/state$calendar_variance)
   expect_equal(gls_control("smoke",baseline_pooling="adaptive")$discount_update,"collapsed")
   expect_equal(gls_control("smoke",baseline_pooling="adaptive",discount_update="conditional")$discount_update,"conditional")
-  expect_error(gls_control(seasonal_pooling="hierarchical"),"adaptive")
-  expect_equal(gls_study_control("smoke",baseline_pooling="adaptive",seasonal_pooling="independent")$seasonal_pooling,"independent")
+  for (control in list(gls_control, gls_study_control)) {
+    expect_error(control(seasonal_pooling="hierarchical"),"adaptive")
+    expect_error(control("smoke",baseline_pooling="adaptive",seasonal_pooling="other"),"seasonal_pooling")
+    for (mode in c("hierarchical","shared","independent"))
+      expect_silent(control("smoke",baseline_pooling="adaptive",seasonal_pooling=mode))
+  }
+})
+
+test_that("only explicit sensitivity fits depart from hierarchical pooling", {
+  for (mode in c("shared","independent","hierarchical")) {
+    cfg <- gls_study_control("smoke",baseline_pooling="adaptive",seasonal_pooling=mode)
+    design <- gls_study_design(cfg)
+    z <- gls_fit_study(gls_simulate_grid(0.1,design),design,cfg)
+    expect_identical(all(z$gamma[,1,]==z$gamma[,2,]),mode=="shared")
+    expect_identical(ncol(z$baseline_global_scale)>1,mode=="hierarchical")
+    graph <- gls_grid(2L)
+    set.seed(27)
+    Y <- matrix(rpois(14*nrow(graph$edges),3),14)
+    control <- gls_control("smoke", baseline_pooling="adaptive",seasonal_pooling=mode,
+      n_iter=10L,burn_mcmc=2L,n_chains=1L,parallel_chains=FALSE,progress_every=0L)
+    g <- gls_fit_general(Y,graph,cbind(trend=seq_len(14)/14),control=control)
+    expect_identical(all(g$gamma[,1,]==g$gamma[,2,]),mode=="shared")
+    expect_identical(ncol(g$baseline_global_scale)>1,mode=="hierarchical")
+  }
 })

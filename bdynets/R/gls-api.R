@@ -43,7 +43,7 @@
 #' the number of training rows and the size of the largest target dictionary.
 #' In [gls_fit_general()], `baseline_pooling = "adaptive"` gives the series
 #' intercepts a common center with
-#' regularized global-local shrinkage of series deviations. Series-specific slopes share a learned mean and variance for each covariate. The hierarchical default uses a normal mean and inverse-gamma variance (shape 2, scale season_prior_sd squared divided by 16). Set seasonal_pooling to "independent" to keep unpooled slopes with adaptive intercepts.
+#' regularized global-local shrinkage of series deviations. Series-specific slopes share a learned mean and variance for each covariate. The hierarchical default uses a normal mean and inverse-gamma variance (shape 2, scale season_prior_sd squared divided by 16). Explicit seasonal_pooling values "shared" and "independent" are for sensitivity analyses only.
 #' With the default independent priors, the intercept centers are the logs
 #' of the supplied or training-based series means.
 #' General fits use the Simulation 1 target-block/pCN coefficient proposal.
@@ -264,8 +264,9 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...,
 
 .validate_gls_control <- function(cfg) {
   if (!is.null(cfg$seasonal_pooling) && (!identical(cfg$baseline_pooling, "adaptive") ||
-      !(identical(cfg$seasonal_pooling, "independent") || identical(cfg$seasonal_pooling, "hierarchical"))))
-    stop("seasonal_pooling requires adaptive intercepts and must be hierarchical or independent.")
+      !any(vapply(c("hierarchical", "independent", "shared"),
+          function(mode) identical(cfg$seasonal_pooling, mode), logical(1)))))
+    stop("seasonal_pooling requires adaptive intercepts and must be hierarchical, independent or shared.")
   if ("baseline_pooling" %in% names(cfg)) {
     if (!identical(cfg$baseline_pooling, "adaptive") && !identical(cfg$baseline_pooling, "independent"))
       stop("baseline_pooling must be 'adaptive' or 'independent'.", call. = FALSE)

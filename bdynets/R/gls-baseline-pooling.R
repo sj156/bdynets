@@ -89,3 +89,21 @@
     h <- cbind(h, matrix(rep(1/state$calendar_variance, each = nrow(h)), nrow(h)))
   list(mean = c(state$mean, state$calendar_mean), precision = h)
 }
+
+# Gaussian augmented-data proposal for the common regression. Moving the common
+# level shifts every intercept by the same amount, preserving all deviations.
+# Each calling engine applies its own factor-evolution MH correction.
+.gls_shared_calendar_draw <- function(ystar, omega, Q, offset, dynamic, alpha,
+                                      gamma, pooling, step, season_sd) {
+  U <- cbind(1, Q)
+  current <- c(pooling$mean, gamma[1L, ])
+  prior <- c(pooling$prior_precision, rep(1/season_sd^2, ncol(Q)))
+  residual <- sweep(ystar - offset - dynamic, 1L, drop(U %*% current), "+")
+  precision <- crossprod(U, U * rowSums(omega)) + diag(prior, nrow = length(prior))
+  rhs <- crossprod(U, rowSums(omega * residual)) + prior * c(pooling$prior_mean, numeric(ncol(Q)))
+  candidate <- as.numeric(.gls_pcn_precision(precision, rhs, current, step))
+  delta <- candidate - current
+  list(mean = candidate[1L], alpha = alpha + delta[1L],
+       gamma = matrix(rep(candidate[-1L], each = length(alpha)), nrow = length(alpha)),
+       offset = sweep(offset, 1L, drop(U %*% delta), "+"))
+}

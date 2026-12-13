@@ -63,10 +63,14 @@ rows to the new comparison. Retain the old results separately. The new export
 reuses all vanilla scores and schedules 270 hierarchical Study 2 fits when
 no full hierarchical fits exist. The short pilot fits have separate roots.
 
-The default adaptive model gives each seasonal term a learned normal mean
-and between-series variance. For the unpooled calendar comparison pass
-seasonal_pooling = "independent" with baseline_pooling = "adaptive" to the
-R control constructor. The adaptive rank-one sampler integrates the factor
+Adaptive GLS partially pools every seasonal coefficient, learning a mean
+and between-series variance for each term. The adaptive rank-one sampler integrates the factor
 path when drawing the discount. Check rank-normalized R-hat, bulk and tail
 ESS and discount transitions before interpreting results. A constant
 discount does not establish mixing.
+
+The launchers always run the hierarchical specification. To request a
+sensitivity analysis explicitly, pass `seasonal_pooling = "shared"` or
+`seasonal_pooling = "independent"` together with
+`baseline_pooling = "adaptive"` to `gls_control()` or `gls_study_control()`.
+Use a separate output directory for each specification.

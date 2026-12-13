@@ -14,7 +14,7 @@
 #'   [gls_study_sensitivity_presets()] to list the available presets.
 #' @param ... Named replacements for study settings. Set
 #'   `baseline_pooling = "adaptive"` to shrink the series intercepts and hierarchically pool the Fourier
-#'   coefficients for each series. Rank-one adaptive fits integrate the factor path when sampling the discount. The hierarchical default uses a normal mean and inverse-gamma variance (shape 2, scale season_prior_sd squared divided by 16). Set seasonal_pooling to "independent" to keep unpooled slopes with adaptive intercepts. See [gls_control()] for the baseline prior.
+#'   coefficients for each series. Rank-one adaptive fits integrate the factor path when sampling the discount. The hierarchical default uses a normal mean and inverse-gamma variance (shape 2, scale season_prior_sd squared divided by 16). Explicit seasonal_pooling values "shared" and "independent" are for sensitivity analyses only. See [gls_control()] for the baseline prior.
 #' @return A validated `gls_study_control` object.
 #' @export
 gls_study_control <- function(profile = c("full", "quick", "smoke"),

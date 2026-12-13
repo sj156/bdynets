@@ -26,10 +26,12 @@ grid_study_chain_kernel <- function() {
     adaptive <- identical(cfg$baseline_pooling,"adaptive")
     if (adaptive) {
       pooling <- .gls_pooling_initial(Y)
-      hierarchical <- pQ > 0L && !identical(cfg$seasonal_pooling, "independent")
+      hierarchical <- pQ > 0L && (is.null(cfg$seasonal_pooling) || identical(cfg$seasonal_pooling, "hierarchical"))
+      shared <- pQ > 0L && identical(cfg$seasonal_pooling, "shared")
+      if (shared) init$gamma[,] <- 0
     }
     coef <- rbind(init$alpha, t(init$gamma), matrix(theta[pair_index], k, k))
-    active <- seq_len(p)
+    active <- if (adaptive && shared) c(1L,network) else seq_len(p)
     fixed <- cfg$shrinkage_spec %in% c("graph_laplace_fixed_tau", "graph_laplace_tau1")
     u_tau <- if (fixed) cfg$fixed_tau^2 else 0.05^2
     nu_tau <- if (fixed) NA_real_ else rinvgamma(1L, 0.5, 1/cfg$tau_prior_scale^2)
@@ -85,6 +87,14 @@ grid_study_chain_kernel <- function() {
       weighted <- kappa + omega * log_shape
       if (adaptive) {
         pooling <- .gls_pooling_update(pooling,coef[1L,])
+        if (shared) {
+          common <- .gls_shared_calendar_draw(weighted/omega, omega, Q,
+            Z %*% coef, 0, coef[1L,], t(coef[seasons,,drop=FALSE]), pooling, 1, cfg$season_prior_sd)
+          pooling$mean <- common$mean
+          coef[1L,] <- common$alpha
+          coef[seasons,] <- t(common$gamma)
+          weighted <- weighted - omega * (Q %*% coef[seasons,,drop=FALSE])
+        }
         if (hierarchical) pooling <- .gls_calendar_update(pooling,
           t(coef[seasons,,drop=FALSE]), cfg$season_prior_sd)
         intercept_rhs <- as.numeric(pooling$precision) * pooling$mean
