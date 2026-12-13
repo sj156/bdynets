@@ -1,0 +1,3 @@
+model,ARI,occupied,matched_sites,split_pairs,merged_pairs,chain,iteration,residential,office,commuting,steady,retail,office_together,path_rate,near_lower,K5_draws,accepted,proposed,rhat_loglik,bulk_ess_loglik
+Exp-W,0.937781785392245,9,95,92,0,1,2001,20,20,19+1,18+2,18+1+1,6000,0.278716216216216,0.97335,0,0,8e+05,3.05089064688705,4.5366579919114
+MoDE,0.917887752280896,10,93,120,0,3,2618,19+1,20,19+1,15+3+1+1,20,4000,0.296576923076923,0.9217,0,8,8e+05,3.0248547287593,4.52767104091234

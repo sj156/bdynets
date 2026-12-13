@@ -1,0 +1,32 @@
+{
+  "parent": "urban-lag-one-rho5-d080-20261212-v1",
+  "parent_completion_sha256": "b8c3534dbb9c9f7723da835a7339d46967c3e4c9e03f359c28a3d167092259d3",
+  "role": "Read-only parameter trace plots; no refitting or diagnostics rerun",
+  "theta_times": [1, 84, 168],
+  "spatial_sites": [1, 10, 45, 91, 100],
+  "selection_rule": "Times 1,84,168; four corners and closest site to (5,5), smallest site_id breaks ties; user approved.",
+  "original_slot_labels": true,
+  "thinning": 1,
+  "smoothing": false,
+  "iterations_scalar": [1, 4000],
+  "iterations_theta_field": [2001, 4000],
+  "scalar_parameters": 32,
+  "theta_selected_components_per_model": 195,
+  "spatial_selected_components": 50,
+  "pdf_pages": {
+    "scalar_parameters": 4,
+    "graph_theta": 30,
+    "mode_theta": 30,
+    "graph_spatial": 10
+  },
+  "fixed_settings": {
+    "rho": 5,
+    "c": 0.69314718055994529,
+    "graph_nu": 3,
+    "graph_tau": 1,
+    "first_lag": 1,
+    "discount_bounds": [0.80000000000000004, 0.999],
+    "mode_dirichlet_alpha": 0.10000000000000001
+  },
+  "parameter_change_does_not_imply_label_change": true
+}
