@@ -100,6 +100,15 @@ uses the candidate table's fixed weights.
 proposal standard deviation adapted during warmup from
 \code{interweave_initial_sd}. The default is a random-walk scale move and
 zero rescaling steps.
+In general fits with a static network, \code{factor_shift = TRUE} translates
+the factor path and compensates the static coefficients once per iteration.
+The conditional Gaussian proposal includes the time-zero prior and retains
+the reference covariance correction. The default is \code{FALSE}.
+For general hybrid fits with a static network, \code{local_scale_transport = TRUE}
+adds a PG update that integrates out each target's static coefficients and
+loadings when proposing local scales, then transports the coefficients and
+corrects for the factor reference density. It also updates free global and
+graph scales at fixed edge variances. The default is \code{FALSE}.
 General fits record per-iteration counts and step sizes in
 \code{coefficient_trace}, and stop on a failed startup movement/stability check.
 \code{progress_every} is the iteration interval for chain progress messages.

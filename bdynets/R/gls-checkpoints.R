@@ -36,6 +36,8 @@
   if (identical(inputs$control$local_prior_refresh, FALSE)) inputs$control$local_prior_refresh <- NULL
   if (identical(inputs$control$global_scale_interweave, FALSE)) inputs$control$global_scale_interweave <- NULL
   if (identical(inputs$control$global_scale_transport, FALSE)) inputs$control$global_scale_transport <- NULL
+  if (identical(inputs$control$factor_shift, FALSE)) inputs$control$factor_shift <- NULL
+  if (identical(inputs$control$local_scale_transport, FALSE)) inputs$control$local_scale_transport <- NULL
   if (identical(inputs$control$discount_update, "conditional")) inputs$control$discount_update <- NULL
   settings <- list(format = 1L, data_control = digest::digest(inputs, algo = "sha256"),
     chunk_size = as.numeric(chunk_size), every = as.numeric(every),
