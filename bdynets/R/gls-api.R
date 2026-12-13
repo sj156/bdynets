@@ -19,7 +19,7 @@
 #' assimilation uses one Polya-Gamma sweep per observation and is approximate.
 #' In general fits, `discount_update = "collapsed"` integrates the factor path
 #' out of the augmented Gaussian likelihood when sampling the discount, then
-#' draws the path by FFBS. The default `"conditional"` samples the discount
+#' draws the path by FFBS. For vanilla fits the default `"conditional"` samples the discount
 #' given the current path. Both updates use the configured grid and prior.
 #' In [gls_fit()] and [gls_fit_general()], `hybrid_sampler = TRUE` adds
 #' partial transport of the free global scale and, when learned, graph
@@ -43,7 +43,7 @@
 #' the number of training rows and the size of the largest target dictionary.
 #' In [gls_fit_general()], `baseline_pooling = "adaptive"` gives the series
 #' intercepts a common center with
-#' regularized global-local shrinkage of series deviations. Each supplied covariate has one slope shared by all series.
+#' regularized global-local shrinkage of series deviations. Series-specific slopes share a learned mean and variance for each covariate. The hierarchical default uses a normal mean and inverse-gamma variance (shape 2, scale season_prior_sd squared divided by 16). Set seasonal_pooling to "independent" to keep unpooled slopes with adaptive intercepts.
 #' With the default independent priors, the intercept centers are the logs
 #' of the supplied or training-based series means.
 #' General fits use the Simulation 1 target-block/pCN coefficient proposal.
@@ -211,12 +211,14 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...,
       (is.null(names(replacements)) || any(!nzchar(names(replacements))))) {
     stop("All replacement control settings must be named.", call. = FALSE)
   }
-  unknown <- setdiff(names(replacements), c(names(cfg), "baseline_pooling"))
+  unknown <- setdiff(names(replacements), c(names(cfg), "baseline_pooling", "seasonal_pooling"))
   if (length(unknown)) {
     stop("Unknown control setting(s): ", paste(unknown, collapse = ", "),
          call. = FALSE)
   }
   cfg[names(replacements)] <- replacements
+  if (identical(cfg$baseline_pooling, "adaptive") && identical(cfg$factor_evolution, "discount") &&
+      !"discount_update" %in% names(replacements)) cfg$discount_update <- "collapsed"
   .validate_gls_control(cfg)
 }
 
@@ -261,6 +263,9 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...,
 }
 
 .validate_gls_control <- function(cfg) {
+  if (!is.null(cfg$seasonal_pooling) && (!identical(cfg$baseline_pooling, "adaptive") ||
+      !(identical(cfg$seasonal_pooling, "independent") || identical(cfg$seasonal_pooling, "hierarchical"))))
+    stop("seasonal_pooling requires adaptive intercepts and must be hierarchical or independent.")
   if ("baseline_pooling" %in% names(cfg)) {
     if (!identical(cfg$baseline_pooling, "adaptive") && !identical(cfg$baseline_pooling, "independent"))
       stop("baseline_pooling must be 'adaptive' or 'independent'.", call. = FALSE)

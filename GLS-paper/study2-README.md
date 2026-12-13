@@ -167,7 +167,7 @@ For selection by Poisson deviance at the predictive mean, pass
 
 ## GLS family
 
-The standard GLS command fits vanilla and adaptive models to the same frozen panels. Both use the study’s four Fourier covariates. Adaptive GLS pools the intercepts toward an estimated common level and fits common calendar slopes across the 24 series. Each posterior supplies continuous GLS and its validation-selected GLSS forecast. The signal study adds 30 adaptive fits. The paired grid adds 240 adaptive fits across the static physical, dynamic physical and dynamic constant-affinity specifications. The static fit uses its rank-zero network prior with the same adaptive intercept and common calendar prior.
+The standard GLS command fits vanilla and adaptive models to the same frozen panels. Both use the study’s four Fourier covariates. Adaptive GLS pools the intercepts toward an estimated common level and estimates a separate slope for each series under a common normal distribution for each Fourier term. Each posterior supplies continuous GLS and its validation-selected GLSS forecast. The signal study adds 30 adaptive fits. The paired grid adds 240 adaptive fits across the static physical, dynamic physical and dynamic constant-affinity specifications. The static fit uses its rank-zero network prior with the same adaptive intercept and hierarchical calendar prior.
 
 On the MCMC volume the standard command recognizes the historical split-root layout and verifies the archived vanilla fits and scores before fitting pending adaptive models.
 

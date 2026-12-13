@@ -187,6 +187,9 @@
 }
 
 .gls_study_validate_control <- function(cfg) {
+  if (!is.null(cfg$seasonal_pooling) && (!identical(cfg$baseline_pooling, "adaptive") ||
+      !(identical(cfg$seasonal_pooling, "independent") || identical(cfg$seasonal_pooling, "hierarchical"))))
+    stop("seasonal_pooling requires adaptive intercepts and must be hierarchical or independent.")
   if (!is.null(cfg$baseline_pooling) && !identical(cfg$baseline_pooling, "adaptive") &&
       !identical(cfg$baseline_pooling, "independent"))
     stop("baseline_pooling must be independent or adaptive.")

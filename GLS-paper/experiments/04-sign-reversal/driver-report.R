@@ -26,7 +26,7 @@ s4_report <- function(config) {
           stopifnot(identical(job$identity$method, method),
                     identical(job$identity$sampling, s4_chain_schedule(config$profile)))
           type <- if (method=="gls") "dynamic" else "adaptive"
-          if (method=="adaptive-gls" && !identical(job$identity$specification,"adaptive-intercept-shared-calendar-v1"))
+          if (method=="adaptive-gls" && !identical(job$identity$specification,"adaptive-hierarchical-calendar-v3"))
             stop("Adaptive specification differs: ",case)
           dest <- s4_gls_dir(case,s4_method_dir(config),type)
           values <- read.csv(file.path(dest,"scores.csv"))

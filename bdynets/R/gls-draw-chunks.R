@@ -187,7 +187,7 @@
 #'   `alpha`, `gamma`, `beta_path`, `final_beta`, `L`, `amplitude`,
 #'   `theta_average`, `tau`, `network_rms`, and `chi` for learned affinity.
 #'   Adaptive baseline fits also retain `baseline_center` and
-#'   `baseline_global_scale`, with one center column for the intercept and each shared slope, and a single global scale for the intercept deviations.
+#'   `baseline_global_scale`, with one column for the intercept followed by the hierarchical slope means and standard deviations, respectively.
 #' @param max_draws Optional positive integer maximum. Draws are sampled across
 #'   chains as evenly as possible. The default uses all retained iterations.
 #' @param seed Integer seed for subset selection.

@@ -142,11 +142,9 @@ test_that("adaptive grid fits retain and diagnose the fitted pooling prior", {
     expect_identical(memory[[field]], disk[[field]])
   expect_equal(ncol(disk$baseline_center), 1L + ncol(disk$covariates))
   expect_true(all(is.finite(disk$baseline_center)))
-  expect_equal(ncol(disk$baseline_global_scale), 1L)
+  expect_equal(ncol(disk$baseline_global_scale), 1L + ncol(disk$covariates))
   for (j in seq_len(dim(disk$gamma)[3L])) {
-    for (i in seq_len(dim(disk$gamma)[2L])) {
-      expect_equal(disk$gamma[, i, j], unname(disk$baseline_center[, j + 1L]))
-    }
+    expect_true(any(disk$gamma[, 1L, j] != disk$gamma[, 2L, j]))
   }
   expect_true(all(is.finite(disk$baseline_global_scale) & disk$baseline_global_scale > 0))
   types <- gls_diagnostics(disk)$ParameterType

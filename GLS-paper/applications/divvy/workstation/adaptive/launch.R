@@ -48,7 +48,7 @@ divvy_adaptive <- function(root, args, published_archive=FALSE) {
     out <- summer(task)
     dir <- file.path(out, if(task=="annual") "annual-adaptive-gls" else "adaptive-gls")
     files <- file.path(root,c(generic, if(task=="24h") c("24h/glss.R","24h/data.R")))
-    identity <- list(model="adaptive-intercept-shared-calendar-v1", profile=mode, task=task,
+    identity <- list(model="adaptive-hierarchical-calendar-v3", profile=mode, task=task,
                      package_sources=package_id, data_and_code=hash(files,root))
     config <- file.path(dir,"configuration.rds")
     done <- file.path(dir,"complete.rds")

@@ -8,24 +8,6 @@
        precision = matrix(2 / slab^2, ncol(Y), 1L))
 }
 
-# Gaussian augmented-data proposal for the common regression. Moving the common
-# level shifts every intercept by the same amount, preserving all deviations.
-# Each calling engine applies its own factor-evolution MH correction.
-.gls_shared_calendar_draw <- function(ystar, omega, Q, offset, dynamic, alpha,
-                                      gamma, pooling, step) {
-  U <- cbind(1, Q)
-  current <- c(pooling$mean, gamma[1L, ])
-  prior <- c(pooling$prior_precision, rep(1, ncol(Q)))
-  residual <- sweep(ystar - offset - dynamic, 1L, drop(U %*% current), "+")
-  precision <- crossprod(U, U * rowSums(omega)) + diag(prior, nrow = length(prior))
-  rhs <- crossprod(U, rowSums(omega * residual)) + prior * c(pooling$prior_mean, numeric(ncol(Q)))
-  candidate <- as.numeric(.gls_pcn_precision(precision, rhs, current, step))
-  delta <- candidate - current
-  list(mean = candidate[1L], alpha = alpha + delta[1L],
-       gamma = matrix(rep(candidate[-1L], each = length(alpha)), nrow = length(alpha)),
-       offset = sweep(offset, 1L, drop(U %*% delta), "+"))
-}
-
 .gls_pooling_update <- function(state, alpha) {
   coefficients <- matrix(alpha, ncol = 1L)
   squared <- sweep(coefficients, 2L, state$mean, "-")^2
@@ -65,4 +47,45 @@
   state$log_local <- local
   state$precision <- h
   state
+}
+
+# Rank-one study paths include beta_0. Integrate the whole path conditional
+# on the PG variables, then resample it immediately at the selected discount.
+.gls_study_collapsed_step <- function(response, H, omega, references, prior) {
+  W <- vapply(references, function(ref) as.numeric(ref$W), numeric(nrow(response)))
+  dim(W) <- c(nrow(response), length(prior))
+  filtered <- .gls_discount_filter(response, H, omega, W)
+  logp <- log(prior) + filtered$log_likelihood
+  stopifnot(is.finite(max(logp)))
+  mass <- exp(logp - max(logp))
+  probability <- mass / sum(mass)
+  j <- sample.int(length(prior), 1L, prob = probability)
+  path <- .gls_discount_ffbs(filtered, W, j)
+  list(index = j, probability = probability,
+       beta = matrix(c(attr(path, "initial"), path), ncol = 1L))
+}
+
+# Each calendar column has its own mean and between-series variance.
+# gamma_ij | m_j,v_j ~ N(m_j,v_j), m_j ~ N(0,s^2),
+# v_j ~ IG(2,s^2/16), so E[v_j] = s^2/16. Training data only.
+.gls_calendar_update <- function(state, gamma, s) {
+  k <- nrow(gamma)
+  p <- ncol(gamma)
+  if (p) {
+    v <- state$calendar_variance
+    if (is.null(v)) v <- rep(s^2/16, p)
+    variance <- 1/(1/s^2 + k/v)
+    state$calendar_mean <- rnorm(p, variance * colSums(gamma)/v, sqrt(variance))
+    residual <- sweep(gamma, 2L, state$calendar_mean, "-")
+    state$calendar_variance <- 1/rgamma(p, shape = 2 + k/2,
+        rate = s^2/16 + colSums(residual^2)/2)
+  }
+  state
+}
+
+.gls_baseline_conditional <- function(state) {
+  h <- state$precision
+  if (length(state$calendar_variance))
+    h <- cbind(h, matrix(rep(1/state$calendar_variance, each = nrow(h)), nrow(h)))
+  list(mean = c(state$mean, state$calendar_mean), precision = h)
 }

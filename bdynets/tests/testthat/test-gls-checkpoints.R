@@ -64,11 +64,9 @@ test_that("adaptive pooling hyperparameters and coefficient draws survive restar
   expect_identical(saved, gls_read_general_draws(expected, fields))
   expect_identical(dim(saved$baseline_center), c(8L, 2L))
   expect_true(all(saved$baseline_global_scale > 0))
-  expect_equal(ncol(saved$baseline_global_scale), 1L)
+  expect_equal(ncol(saved$baseline_global_scale), 2L)
   for (j in seq_len(dim(saved$gamma)[3L])) {
-    for (i in seq_len(dim(saved$gamma)[2L])) {
-      expect_equal(saved$gamma[, i, j], unname(saved$baseline_center[, j + 1L]))
-    }
+    expect_true(any(saved$gamma[, 1L, j] != saved$gamma[, 2L, j]))
   }
   expect_true(all(apply(saved$baseline_center, 2L, var) > 0))
   expect_identical(gls_load_draws(resumed)$baseline_global_scale, expected$baseline_global_scale)

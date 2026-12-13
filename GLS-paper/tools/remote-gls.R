@@ -19,7 +19,7 @@ Sys.setenv(OMP_NUM_THREADS="1",OPENBLAS_NUM_THREADS="1",MKL_NUM_THREADS="1",
            R_LIBS=paste(.libPaths(),collapse=.Platform$path.sep))
 for (pkg in c("bdynets","digest","filelock","processx","parallelly","posterior"))
   if (!requireNamespace(pkg,quietly=TRUE)) stop("Missing R package: ",pkg)
-if (!exists(".gls_shared_calendar_draw",asNamespace("bdynets"),inherits=FALSE))
+if (!exists(".gls_study_collapsed_step",asNamespace("bdynets"),inherits=FALSE))
   stop("Install bdynets from this checkout.")
 for (name in c("cli","data","metrics","io","report","family","schedule"))
   source(file.path(paper,"experiments","study2",paste0(name,".R")))
@@ -65,6 +65,7 @@ export_bundle <- function() {
   on.exit(unlink(tmp,recursive=TRUE))
   copy_inputs(archive,tmp)
   grid_export(paper,archive,tmp)
+  writeLines("adaptive-hierarchical-calendar-v3",file.path(tmp,"specification.txt"))
   inputs <- list.files(tmp,recursive=TRUE)
   hashes <- s2_hash(setNames(file.path(tmp,inputs),inputs))
   write.csv(data.frame(path=inputs,sha256=unname(hashes)),file.path(tmp,"inputs.csv"),row.names=FALSE)
@@ -86,9 +87,12 @@ if (action=="export") {
   export_bundle()
 } else {
   root <- normalizePath(opt$bundle,mustWork=TRUE)
+  marker <- file.path(root,"specification.txt")
+  if (!file.exists(marker) || !identical(readLines(marker),"adaptive-hierarchical-calendar-v3"))
+    stop("Use a new hierarchical export. Earlier shared-slope scores cannot be pooled with this analysis.")
   inputs <- read.csv(file.path(root,"inputs.csv"),colClasses="character")
   stopifnot(nrow(inputs)>0L,!anyDuplicated(inputs$path),
-            all(c("study2-roster.csv","study2-saved.csv","study3/study3-comparison.dcf",
+            all(c("specification.txt","study2-roster.csv","study2-saved.csv","study3/study3-comparison.dcf",
                   "study4-sign-reversal/provenance/published-gls/panels.csv") %in% inputs$path))
   if (!identical(unname(s2_hash(file.path(root,inputs$path))),inputs$sha256))
     stop("Frozen inputs changed or are missing. Check the transfer.")

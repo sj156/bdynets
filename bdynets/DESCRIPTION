@@ -17,6 +17,7 @@ Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Depends: R (>= 4.1.0)
 Imports:
+    posterior,
     BayesLogit,
     digest,
     filelock,
@@ -39,7 +40,6 @@ NeedsCompilation: yes
 Suggests:
     igraph,
     torch,
-    posterior,
     beepr,
     testthat (>= 3.2.0)
 Config/testthat/edition: 3

@@ -85,7 +85,7 @@ pems_arm_cli <- function(arm, entry, args) {
     return(invisible(out))
   }
   if (arm=="gls") {
-    cat("GLS lags 1 and 480. Adaptive GLS shares calendar slopes and one slope on the\n",
+    cat("GLS lags 1 and 480. Adaptive GLS partially pools calendar slopes and shares one slope on the\n",
         "log1p of the mean at the same slot over five preceding workdays.\n",
         chains,"chains x",cfg$iterations,"iterations,",cfg$burn,"warmup per chain,",
         chains*(cfg$iterations-cfg$burn),"retained per model,",cfg$draws,

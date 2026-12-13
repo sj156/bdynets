@@ -14,7 +14,7 @@ s2_family_scores <- function(config,rep,study,meta,
     job <- readRDS(record); key <- job$identity
     if (!identical(job$status,"complete") || !identical(key$profile,config$profile) ||
         !identical(key$data,meta$hashes) || !identical(key$seed,meta$seed) ||
-        (adaptive && !identical(key$specification,"adaptive-intercept-shared-calendar-v1")) ||
+        (adaptive && !identical(key$specification,"adaptive-hierarchical-calendar-v3")) ||
         (!adaptive && !is.null(key$model)) || (!is.null(key$case) && !identical(key$case,id)) ||
         (!is.null(key$method) && !identical(key$method,method)))
       stop("Incompatible or incomplete GLS fit: ",record)

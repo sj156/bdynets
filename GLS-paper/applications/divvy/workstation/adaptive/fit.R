@@ -1,7 +1,7 @@
 # The frozen Divvy analysis has a four-point discount grid and a collapsed
 # discount update. Keep its nonhybrid sweep when changing the baseline prior.
 divvy_adaptive_control <- function(ctrl) {
-  stopifnot(exists(".gls_shared_calendar_draw", asNamespace("bdynets"), inherits=FALSE))
+  stopifnot(exists(".gls_study_collapsed_step", asNamespace("bdynets"), inherits=FALSE))
   ctrl$baseline_pooling <- "adaptive"
   ctrl$discount_grid <- c(.9, .95, .98, .995)
   ctrl$discount_prior <- rep(.25, 4L)
@@ -33,7 +33,7 @@ divvy_fit_ten_chains <- function(Y, X, Q, pairs, means, signal, cfg, draw_store,
 }
 
 divvy_adaptive_diagnostics <- function(fit, chain) {
-  fields <- c("tau","network_rms","discount","chi","baseline_center","baseline_global_scale")
+  fields <- c("tau","network_rms","discount","chi","baseline_center","baseline_global_scale","alpha","gamma")
   draws <- bdynets:::.gls_general_draw_fields(fit,seq_along(chain),fields)
   columns <- do.call(cbind,lapply(names(draws),function(field) {
     value <- as.matrix(draws[[field]])
@@ -46,5 +46,10 @@ divvy_adaptive_diagnostics <- function(fit, chain) {
     data.frame(quantity=colnames(columns)[j],rhat=posterior::rhat(trace),
                bulk_ess=posterior::ess_bulk(trace),tail_ess=posterior::ess_tail(trace))
   }))
+  dc <- split(draws$discount,chain)
+  result$changes <- result$occupancy <- NA_character_
+  result$changes[result$quantity=="discount"] <- paste(vapply(dc,function(z)sum(diff(z)!=0),integer(1)),collapse="|")
+  result$occupancy[result$quantity=="discount"] <- paste(vapply(dc,function(z)
+    paste(names(table(z)),as.integer(table(z)),sep="=",collapse=","),""),collapse="|")
   write.csv(result,"GLSS-diagnostics.csv",row.names=FALSE)
 }

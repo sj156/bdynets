@@ -55,7 +55,7 @@ s2_options <- function(group, entry, args) {
   if (adaptive) {
     config$vanilla_root <- config$gls_root
     if (group == "gls" && !nzchar(config$study_root)) config$gls_root <- file.path(out,criterion)
-    config$gls_root <- file.path(config$gls_root, "adaptive")
+    config$gls_root <- file.path(config$gls_root, "adaptive-hierarchical")
     config$output <- if (group == "report" || config$action == "report")
       file.path(config$output, "adaptive-report") else config$gls_root
   }
