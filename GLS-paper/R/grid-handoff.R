@@ -20,7 +20,8 @@ grid_config <- function(paper, root, adaptive) {
 check_grid_posterior <- function(path) {
   fit <- readRDS(path)
   cfg <- fit$control
-  if (!identical(cfg$baseline_pooling,"adaptive") || identical(cfg$seasonal_pooling,"independent") || cfg$n_iter!=15000L ||
+  if (!identical(cfg$baseline_pooling,"adaptive") ||
+      (!is.null(cfg$seasonal_pooling) && !identical(cfg$seasonal_pooling,"hierarchical")) || cfg$n_iter!=15000L ||
       cfg$burn_mcmc!=5000L || cfg$thin!=1L || cfg$n_chains!=4L ||
       !identical(vapply(fit$chains, function(ch) as.integer(ch$chain_id), integer(1)),1:4) ||
       !all(vapply(fit$chains, function(ch) {

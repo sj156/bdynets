@@ -77,7 +77,7 @@ proposal is corrected for the factor path. Its frequency depends only on
 the number of training rows and the size of the largest target dictionary.
 In \code{\link[=gls_fit_general]{gls_fit_general()}}, \code{baseline_pooling = "adaptive"} gives the series
 intercepts a common center with
-regularized global-local shrinkage of series deviations. Series-specific slopes share a learned mean and variance for each covariate. The hierarchical default uses a normal mean and inverse-gamma variance (shape 2, scale season_prior_sd squared divided by 16). Set seasonal_pooling to "independent" to keep unpooled slopes with adaptive intercepts.
+regularized global-local shrinkage of series deviations. Series-specific slopes share a learned mean and variance for each covariate. The hierarchical default uses a normal mean and inverse-gamma variance (shape 2, scale season_prior_sd squared divided by 16). Explicit seasonal_pooling values "shared" and "independent" are for sensitivity analyses only.
 With the default independent priors, the intercept centers are the logs
 of the supplied or training-based series means.
 General fits use the Simulation 1 target-block/pCN coefficient proposal.

@@ -1,9 +1,9 @@
 # Adaptive Chicago specification. Keep the installed network prior and hybrid sampler intact.
 make_sampler=function(model,cfg,dest){
- stopifnot(identical(model,"adaptive_gls"));shared=TRUE;with_recent=TRUE
+ stopifnot(identical(model,"adaptive_gls"));with_recent=TRUE
  # U is the intercept and the three calendar columns. The recent slope has a common N(0,1) prior.
- U=cbind(1,Q0[tr,]);d=ncol(U);allow=if(shared)1L else seq_len(d);p=length(allow)
- slab=c(.5,.2,.2,.2)[allow];prior=c(log(mean(Y[tr,])),rep(0,d-1));pr=1/c(3,rep(1,d-1))^2
+ U=cbind(1,Q0[tr,]);d=ncol(U);allow=seq_len(d);p=length(allow)
+ slab=.5;prior=c(log(mean(Y[tr,])),rep(0,d-1));pr=1/c(3,rep(1,d-1))^2
  R=recent[tr,];ids0=split(seq_len(nrow(P)),factor(P$target,levels=seq_len(k)))
  blocks=split(1:k,ceiling((1:k)/36))
  ns=asNamespace("bdynets");env=new.env(parent=ns)
@@ -14,22 +14,24 @@ make_sampler=function(model,cfg,dest){
   bdynets:::baseline_general(alpha,gamma[,1:3,drop=FALSE],Q[,1:3,drop=FALSE])+recent[Q[,4],,drop=FALSE]*gamma[1,4]
  }
  env$newstate=function(n){
-  e=new.env(parent=emptyenv());e$b=prior;e$z=matrix(0,k,p);e$g=log(slab);e$rho=0
+  e=new.env(parent=emptyenv());e$b=prior;e$z=matrix(0,k,1L);e$g=log(slab);e$rho=0
   e$trace=matrix(0,n,9,dimnames=list(NULL,c("level","trend","sin","cos","rho","sd_level","sd_trend","sd_sin","sd_cos")))
   e}
  env$update_general_targets_with_reference=function(ystar,X,Q,Y,beta,omega,pairs,prior_var,means,current,discount,ref,pcn_step,cfg,ids,H,offset){
   e=parent.frame()$extra;draw=bdynets:::.gls_pcn_precision;accept=bdynets:::accept_reference
   a=cbind(current$alpha,current$gamma[,1:3,drop=FALSE]);n=0L;proposed=0L
-  dev=sweep(a,2,e$b,"-");localdev=dev[,allow,drop=FALSE]
-  if(shared)stopifnot(max(abs(dev[,-1]))<1e-9)
+  dev=sweep(a,2,e$b,"-");localdev=dev[,1,drop=FALSE]
   z=e$z;g=e$g
   ll=function(z,g){h=sweep(sweep(exp(-2*z),2,exp(-2*g),"*"),2,1/slab^2,"+");.5*(log(h)-localdev^2*h)}
   lp=function(x)x-log1p(exp(2*x))
   for(step in 1:2){
-   zz=z+rnorm(k*p,0,1.05);take=log(runif(k*p))<ll(zz,g)-ll(z,g)+lp(zz)-lp(z);z[take]=zz[take]
-   gg=g+rnorm(p,0,1.6/sqrt(k));take=log(runif(p))<colSums(ll(z,gg)-ll(z,g))+lp(gg-log(slab))-lp(g-log(slab));g[take]=gg[take]}
+   zz=z+rnorm(k,0,1.05);take=log(runif(k))<ll(zz,g)-ll(z,g)+lp(zz)-lp(z);z[take]=zz[take]
+   gg=g+rnorm(1,0,1.6/sqrt(k));take=log(runif(1))<colSums(ll(z,gg)-ll(z,g))+lp(gg-log(slab))-lp(g-log(slab));g[take]=gg[take]}
   e$z=z;e$g=g
   prec=sweep(sweep(exp(-2*z),2,exp(-2*g),"*"),2,1/slab^2,"+")
+  # Normal deviations around the calendar means with IG(2, 1/16) variance per term.
+  h=rgamma(d-1L,2+k/2,rate=1/16+colSums(dev[,-1,drop=FALSE]^2)/2)
+  prec=cbind(prec,matrix(rep(h,each=k),k))
   res=ystar-offset-H[,,1]*c(beta)+c(U%*%e$b)
   precb=crossprod(U,U*rowSums(omega))+diag(pr)
   if(with_recent){
@@ -44,7 +46,6 @@ make_sampler=function(model,cfg,dest){
   if(ac$accepted){n=1L;a=sweep(dev,2,b,"+");offset=off;ref=ac$ref;e$b=b;if(with_recent)e$rho=rho}
   B=current$B;L=current$L;H2=H;off=offset;cand=a
   fixed=matrix(0,nrow(U),k)
-  if(shared)fixed=fixed+c(U[,-1]%*%e$b[-1])
   if(with_recent)fixed=fixed+R*e$rho
   yadj=ystar-fixed
   U1=U[,allow,drop=FALSE]

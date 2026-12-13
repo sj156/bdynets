@@ -40,7 +40,7 @@ Each chain runs 12,000 iterations, discards the first 6,000 and retains every fi
 | Specification | Baseline |
 | --- | --- |
 | Vanilla GLS | Each block has its own intercept, trend and seasonal coefficients with Gaussian priors. |
-| Adaptive GLS | The trend and seasonal coefficients are shared. One common estimated slope multiplies the log of one plus each block’s mean count over the preceding 12 months. A regularized global–local prior shrinks block intercepts toward an estimated common intercept. |
+| Adaptive GLS | Trend and seasonal coefficients vary by block under hierarchical normal priors. One common estimated slope multiplies the log of one plus each block’s mean count over the preceding 12 months. A regularized global–local prior shrinks block intercepts toward an estimated common intercept. |
 
 Both specifications use self and adjacent-block log-count predictors at lags 1 and 2, one latent factor and the same zero-centered graph shrinkage prior. The graph gives 6,416 directed coefficient terms across the two lags.
 
