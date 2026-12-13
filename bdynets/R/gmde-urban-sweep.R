@@ -1,14 +1,16 @@
-# Observation designs are computed once per scan, including counts at lag zero.
+# Use 0:(k-1) by default. The lag-only sensitivity uses 1:k for every expert.
 .gmde_urban_contexts <- function(input, labels, cfg) {
     K <- cfg$K
     history <- input$history
     times <- ncol(history) + seq_len(ncol(input$Y))
-    stopifnot(ncol(history) >= K - 1L)
+    first_lag <- if (is.null(cfg$first_lag)) 0L else cfg$first_lag
+    stopifnot(length(first_lag) == 1L, first_lag %in% 0:1,
+              ncol(history) >= K - 1L + first_lag)
     totals <- .gmde_sufficient(cbind(history, input$Y), labels, K)
     lapply(seq_len(K), function(k) {
         level <- numeric(ncol(totals$S))
         if (totals$N[k] > 0L) level <- log1p(totals$S[k, ] / totals$N[k])
-        F <- cbind(1, vapply(seq_len(k) - 1L, function(lag) level[times - lag],
+        F <- cbind(1, vapply(seq_len(k) - 1L + first_lag, function(lag) level[times - lag],
                              numeric(length(times))))
         p <- k + 1L
         cfg$initial_mean <- c(log(mean(input$Y)), numeric(k))

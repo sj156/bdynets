@@ -1,0 +1,26 @@
+{
+  "run": "urban-lag-one-rho5-d080-20261212-v1",
+  "source_commit": "0a68ef012aa5d45e4b27d8ff8d96a271dd75b6c9",
+  "completed_at": "2026-12-12T17:51:33.394281+08:00",
+  "artifacts": {
+    "graph/registration.json": "bd74374942ff0519efd2338f6777e79940c818498536f45204549afcd864a714",
+    "graph/recovery/contingency.csv": "f1fa229311daa20e2730dbd2128fa7dd5cd5ed152005d4b194d100ab7c35a1ca",
+    "graph/recovery/chain-agreement.csv": "94f4de31846079f39bd117c43e251f656657c91279cb6f111246b1a4864d7285",
+    "graph/recovery/chains.csv": "3e6b44a5c83f508a3c78cb22c769a8b7cf8746c856d14ee050e626f05a1afea3",
+    "graph/recovery/road-pair-diagnostics.csv": "f4e4a9ef9c75a338c268fe8c018bc9c68c840669b40dcad44bc4669dd6ae53df",
+    "graph/recovery/diagnostics.csv": "6b470a467922416f226f30bfb8c21c01154b9dd35c9b206cc476e0c8a80659ef",
+    "graph/recovery/representatives.csv": "973e53b3bee64c5e98d1cd37de59fc331ecf7d6e42cfab08816f38a2a20506fa",
+    "graph/recovery/pair-probabilities.csv": "390ed2a34c98759e0710ea76dd322a967da22599a9f19f9f887cb46f1b310661",
+    "graph/recovery/traces.csv": "f67a96fa9ff150f9b28fa61e09a209efe3c6e372ab7e83e8d199114c063f40f8",
+    "graph/recovery/sites.csv": "c1f73d02e4c11ae2670c41a2e639f9e3f5acdc470853b200c0357f312b123beb",
+    "mode/registration.json": "ba71b375c431b82e14c68947b4f9733614fba03743e7f8fff21cbec9b409a621",
+    "mode/recovery/contingency.csv": "74ce2d5254f36ea34a4b1a9d72cd249cafb6052bc16db62744407c4f4e350866",
+    "mode/recovery/chain-agreement.csv": "7298db018b69e6f4b0b8fb92626685a5ad725404f9b09cfb375c756ea446edaa",
+    "mode/recovery/chains.csv": "ca8804de34aefc653a70983c6bf3ddfe9637dc1f6c20ecc3e710b18c456c52b8",
+    "mode/recovery/diagnostics.csv": "7eaee2ca479d2a1da87c34bfbef06af80ed165ba81eb74a2d364fa7f3280019a",
+    "mode/recovery/representatives.csv": "2dfc3cb0272cd7eae4653de8244dee94473c5de6c1386d950e6b318ea0e2a63e",
+    "mode/recovery/pair-probabilities.csv": "35c2ddba52ad15307195c5882361001f0eaeb474fffbabdf55c863970c5c5383",
+    "mode/recovery/traces.csv": "39ad9f3cfb5a27d3b27a87c353f546ee0e18378b952bbeb9e362e941e067ed9f",
+    "mode/recovery/sites.csv": "e722af4f6f4163224ef9a7868e2e58b1a4c7c23bd6da847041974ee8ab385e54"
+  }
+}

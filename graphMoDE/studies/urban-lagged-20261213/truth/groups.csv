@@ -1,0 +1,101 @@
+site_id,group,group_name
+1,1,Residential
+2,1,Residential
+3,1,Residential
+4,1,Residential
+5,3,Commuting
+6,3,Commuting
+7,3,Commuting
+8,2,Office
+9,2,Office
+10,2,Office
+11,1,Residential
+12,1,Residential
+13,1,Residential
+14,3,Commuting
+15,3,Commuting
+16,3,Commuting
+17,3,Commuting
+18,2,Office
+19,2,Office
+20,2,Office
+21,1,Residential
+22,1,Residential
+23,1,Residential
+24,3,Commuting
+25,3,Commuting
+26,3,Commuting
+27,2,Office
+28,2,Office
+29,2,Office
+30,2,Office
+31,4,Steady
+32,4,Steady
+33,4,Steady
+34,5,Retail / leisure
+35,5,Retail / leisure
+36,5,Retail / leisure
+37,5,Retail / leisure
+38,1,Residential
+39,1,Residential
+40,1,Residential
+41,4,Steady
+42,4,Steady
+43,4,Steady
+44,5,Retail / leisure
+45,5,Retail / leisure
+46,5,Retail / leisure
+47,4,Steady
+48,1,Residential
+49,1,Residential
+50,1,Residential
+51,4,Steady
+52,4,Steady
+53,4,Steady
+54,5,Retail / leisure
+55,5,Retail / leisure
+56,5,Retail / leisure
+57,3,Commuting
+58,1,Residential
+59,1,Residential
+60,1,Residential
+61,2,Office
+62,2,Office
+63,2,Office
+64,2,Office
+65,4,Steady
+66,4,Steady
+67,4,Steady
+68,4,Steady
+69,1,Residential
+70,5,Retail / leisure
+71,2,Office
+72,2,Office
+73,2,Office
+74,3,Commuting
+75,4,Steady
+76,4,Steady
+77,4,Steady
+78,4,Steady
+79,5,Retail / leisure
+80,5,Retail / leisure
+81,2,Office
+82,2,Office
+83,3,Commuting
+84,3,Commuting
+85,3,Commuting
+86,4,Steady
+87,4,Steady
+88,5,Retail / leisure
+89,5,Retail / leisure
+90,5,Retail / leisure
+91,2,Office
+92,3,Commuting
+93,3,Commuting
+94,3,Commuting
+95,3,Commuting
+96,3,Commuting
+97,5,Retail / leisure
+98,5,Retail / leisure
+99,5,Retail / leisure
+100,5,Retail / leisure

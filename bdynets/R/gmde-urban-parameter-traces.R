@@ -7,6 +7,8 @@
     centre <- pos$site_id[which.min((pos$x_km-5)^2+(pos$y_km-5)^2)]
     sites <- c(corners[1:2],centre,corners[3:4])
     result <- list(times=times,sites=sites,positions=pos)
+    cfg <- jsonlite::read_json(file.path(root,"graph/registration.json"),simplifyVector=TRUE)$config
+    result$first_lag <- if (is.null(cfg$first_lag)) 0L else cfg$first_lag
     for (arm in c("graph","mode")) {
         tr <- read.csv(file.path(root,arm,"recovery/traces.csv"))
         stopifnot(nrow(tr)==16000L)
@@ -71,7 +73,9 @@
 .gmde_urban_trace_theta_page <- function(data,arm,k,tt) {
     p <- k+1L; nc <- if(p<=3L) p else 3L; nr <- ceiling(p/nc)
     par(mfrow=c(nr,nc),mar=c(3.3,3.3,2,1),oma=c(3,0,3,0),mgp=c(2,.55,0),family="sans")
-    coef_names <- c("Intercept","Current-time coefficient",if(k>1)paste0("Lag ",1:(k-1)," coefficient"))
+    coef_names <- if (isTRUE(data$first_lag == 1L)) {
+        c("Intercept",paste0("Lag ",seq_len(k)," coefficient"))
+    } else c("Intercept","Current-time coefficient",if(k>1)paste0("Lag ",1:(k-1)," coefficient"))
     for(j in 1:p) .gmde_urban_trace_panel(data[[arm]]$theta[[k]][,,tt,j],2001:4000,coef_names[j])
     if(p<nr*nc) for(j in seq_len(nr*nc-p)) plot.new()
     name <- if(arm=="graph")"graphMoDE (Exp-W)" else "MoDE"
@@ -97,7 +101,16 @@
 countdlm_urban_parameter_traces <- function(root,out,cache=NULL) {
     root <- normalizePath(root)
     stopifnot(!dir.exists(out),dir.create(out,recursive=FALSE))
+    read_cfg <- function(arm)
+        jsonlite::read_json(file.path(root,arm,"registration.json"),simplifyVector=TRUE)$config
+    gcfg <- read_cfg("graph")
+    mcfg <- read_cfg("mode")
+    for (key in c("first_lag","rho","discount_bounds","adjustment"))
+        stopifnot(identical(gcfg[[key]],mcfg[[key]]))
+    first <- if (is.null(gcfg$first_lag)) 0L else gcfg$first_lag
     data <- if(is.null(cache)) .gmde_urban_trace_extract(root) else readRDS(cache)
+    stopifnot(first %in% 0:1, identical(as.integer(first),
+        if(is.null(data$first_lag)) 0L else as.integer(data$first_lag)))
     write.csv(data$positions[data$sites,],file.path(out,"selected-spatial-sites.csv"),row.names=FALSE)
     # Verify every site's meaning in each chain without relabeling the draws.
     slots <- do.call(rbind,lapply(c("graph","mode"),function(arm) do.call(rbind,lapply(1:4,function(ch) {
@@ -137,7 +150,7 @@ countdlm_urban_parameter_traces <- function(root,out,cache=NULL) {
         par(mfrow=c(3,2),mar=c(3.3,3.3,2,1),oma=c(3,0,3,0),mgp=c(2,.55,0),family="sans")
         for(tt in 1:3) for(j in 1:2)
             .gmde_urban_trace_panel(data[[arm]]$theta[[1]][,,tt,j],2001:4000,
-                sprintf("t=%d: %s",data$times[tt],c("Intercept","Current-time coefficient")[j]))
+                sprintf("t=%d: %s",data$times[tt],c("Intercept",if(first==1L) "Lag 1 coefficient" else "Current-time coefficient")[j]))
         mtext(paste(if(arm=="graph")"graphMoDE (Exp-W)" else "MoDE",": theta example (k=1; all components in full PDF)"),side=3,outer=TRUE,line=.7,font=2,cex=1.3)
         .gmde_urban_trace_legend("MCMC iterations at fixed observation times t=1,84,168. Retained draws only.")
         invisible(dev.off())
@@ -154,7 +167,8 @@ countdlm_urban_parameter_traces <- function(root,out,cache=NULL) {
         original_slot_labels=TRUE,thinning=1L,smoothing=FALSE,iterations_scalar=c(1,4000),iterations_theta_field=c(2001,4000),
         scalar_parameters=32L,theta_selected_components_per_model=195L,spatial_selected_components=50L,
         pdf_pages=list(scalar_parameters=4L,graph_theta=30L,mode_theta=30L,graph_spatial=10L),
-        fixed_settings=list(rho=1,c=log(2),graph_nu=3,graph_tau=1,mode_dirichlet_alpha=.1),
+        fixed_settings=list(rho=gcfg$rho,c=gcfg$adjustment,graph_nu=gcfg$nu,graph_tau=gcfg$tau,
+            first_lag=first,discount_bounds=gcfg$discount_bounds,mode_dirichlet_alpha=mcfg$dirichlet_alpha),
         parameter_change_does_not_imply_label_change=TRUE)
     jsonlite::write_json(metadata,file.path(out,"report.json"),auto_unbox=TRUE,pretty=TRUE,digits=16)
     cat("Saved parameter traces:",normalizePath(out),"\n")
