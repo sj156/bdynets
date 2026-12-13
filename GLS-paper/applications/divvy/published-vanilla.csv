@@ -1,0 +1,15 @@
+horizon,path,md5
+one-step,divvy-summer/glss-configuration.rds,80c9d893a7a97b685ba87133f4f34392
+one-step,divvy-summer/gls/GLSS-diagnostics.csv,0bba841e16c83a7f23a8a00f021ea9d3
+one-step,divvy-summer/gls/august-forecasts.csv,abe8f26dfa0c60c96355da39b6312a9f
+one-step,divvy-summer/gls/GLSS-distribution.rds,3e036ee9bcf49460ff5aa92ba978fa6b
+one-step,divvy-summer/reports/glss-august-comparison.csv,953cf7d569ad25659436c46954306fdb
+one-step,divvy-summer/annual-gls/GLSS-diagnostics.csv,e39239c264c6f64cb60fa1be88398614
+one-step,divvy-summer/annual-gls/smoothed-theta.csv,5fbcb3e217b6c3f31acb4f673c9a113e
+one-step,divvy-summer/annual-gls/neighbor-effects.csv,3aa32ef55115c750a6ca71b3ce03a80b
+one-step,divvy-summer/annual-gls/projection-path.csv,adac4279b0eae986e6de8399dd7f457d
+24h,divvy-summer-24h/glss-configuration.rds,2d561db60de7ce0695d3b6bb47478e60
+24h,divvy-summer-24h/gls/GLSS-diagnostics.csv,387e9342a4bb51cb1ba899de064e34a9
+24h,divvy-summer-24h/gls/august-forecasts.csv,acb57c97931e55190345bb5bc3a64081
+24h,divvy-summer-24h/gls/GLSS-distribution.rds,b4e93123f69cffc79460118bfeaa0ed6
+24h,divvy-summer-24h/reports/glss-august-comparison.csv,412e8dda3634bd7e68cd370e8da2e308

@@ -40,6 +40,43 @@ test_that("general GLS continues exactly after warmup and sampling interruptions
   }
 })
 
+test_that("adaptive pooling hyperparameters and coefficient draws survive restart", {
+  root <- tempfile("gls-pooling-restart-")
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  graph <- gls_grid(2L)
+  set.seed(262)
+  y <- matrix(rpois(14L * nrow(graph$edges), 3), 14L)
+  cfg <- gls_control("smoke", baseline_pooling = "adaptive", n_iter = 10L,
+    factor_shift = TRUE, local_scale_transport = TRUE, discount_update = "collapsed",
+    burn_mcmc = 2L, n_chains = 1L, parallel_chains = FALSE, progress_every = 0L)
+  q <- cbind(trend = seq_len(nrow(y)) / nrow(y))
+  fit <- function(dir = NULL, resume = FALSE) gls_fit_general(y, graph, q, control = cfg,
+    checkpoint_dir = dir, chunk_size = 2L, checkpoint_every = 4L, resume = resume)
+  expected <- fit()
+  commit <- .gls_commit_chain
+  expect_error(with_mocked_bindings(fit(root), .gls_commit_chain = function(record, dir) {
+    commit(record, dir)
+    if (record$iteration == 4L) stop("interrupted adaptive fit")
+  }), "interrupted adaptive fit")
+  resumed <- fit(root, TRUE)
+  fields <- c("alpha", "gamma", "B", "L", "baseline_center", "baseline_global_scale")
+  saved <- gls_read_general_draws(resumed, fields)
+  expect_identical(saved, gls_read_general_draws(expected, fields))
+  expect_identical(dim(saved$baseline_center), c(8L, 2L))
+  expect_true(all(saved$baseline_global_scale > 0))
+  expect_equal(ncol(saved$baseline_global_scale), 1L)
+  for (j in seq_len(dim(saved$gamma)[3L])) {
+    for (i in seq_len(dim(saved$gamma)[2L])) {
+      expect_equal(saved$gamma[, i, j], unname(saved$baseline_center[, j + 1L]))
+    }
+  }
+  expect_true(all(apply(saved$baseline_center, 2L, var) > 0))
+  expect_identical(gls_load_draws(resumed)$baseline_global_scale, expected$baseline_global_scale)
+
+  expect_identical(gls_control("smoke"), gls_control("smoke", baseline_pooling = "independent"))
+  expect_error(gls_control("smoke", baseline_pooling = "other"), "baseline_pooling")
+})
+
 test_that("general GLS rolls back uncommitted chunks and preserves completed chains", {
   root <- tempfile("gls-restart-")
   on.exit(unlink(root, recursive = TRUE), add = TRUE)

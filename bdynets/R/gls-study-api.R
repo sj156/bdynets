@@ -12,7 +12,9 @@
 #' @param profile One of `"full"`, `"quick"`, or `"smoke"`.
 #' @param sensitivity Optional named sensitivity preset. Use
 #'   [gls_study_sensitivity_presets()] to list the available presets.
-#' @param ... Named replacements for study settings.
+#' @param ... Named replacements for study settings. Set
+#'   `baseline_pooling = "adaptive"` to shrink the series intercepts and share the Fourier
+#'   coefficients across series. See [gls_control()] for the baseline prior.
 #' @return A validated `gls_study_control` object.
 #' @export
 gls_study_control <- function(profile = c("full", "quick", "smoke"),
@@ -25,7 +27,7 @@ gls_study_control <- function(profile = c("full", "quick", "smoke"),
       (is.null(names(replacements)) || any(!nzchar(names(replacements))))) {
     stop("All replacement study settings must be named.", call. = FALSE)
   }
-  unknown <- setdiff(names(replacements), names(control))
+  unknown <- setdiff(names(replacements), c(names(control), "baseline_pooling"))
   if (length(unknown)) {
     stop("Unknown study setting(s): ", paste(unknown, collapse = ", "),
          call. = FALSE)

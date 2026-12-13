@@ -21,7 +21,7 @@ s2_plan <- function(config, tasks, cap) {
   for (i in seq_len(nrow(tasks))) {
     task <- tasks[i, ]; out <- s2_folder(config$output, task$replicate, task$study)
     if (!s2_flat(config) && config$group == "gls" && task$study == "signal") {
-      record <- file.path(out, "gls", "job.rds")
+      record <- file.path(out, s2_selected(config, "signal"), "job.rds")
       state <- if (!file.exists(record)) "new" else
         if (readRDS(record)$status == "complete") "complete" else "incomplete"
       counts[state] <- counts[state] + task$jobs
@@ -32,7 +32,7 @@ s2_plan <- function(config, tasks, cap) {
       counts[state] <- counts[state] + 1L
     }
   }
-  cat(sprintf("Study 2 / %s / %s\n", config$group, config$profile))
+  cat(sprintf("Study 2 / %s / %s\n", if (isTRUE(config$adaptive)) "adaptive GLS" else config$group, config$profile))
   for (s in config$studies) cat(sprintf("Section %s: %d conditions x %d replicates x %d fitted methods\n",
     if (s == "signal") "5.1" else "5.2", length(s2_cases(s, config$profile)), length(config$reps),
     length(s2_selected(config, s))))
@@ -53,11 +53,25 @@ s2_plan <- function(config, tasks, cap) {
 }
 s2_worker <- function(config, rep, study) {
   Sys.setenv(GLS_GRID_WORKERS_PER_RUN = as.character(config$per))
+  # Delegated grid fits have independent method directories. Their original
+  # replicate may already contain finished fits on the exporting machine.
+  single <- config$single_fit
+  if (!is.null(single)) {
+    stopifnot(s2_flat(config), config$group=="gls", config$adaptive,
+              config$profile=="full", config$action=="run", config$per==4L,
+              single$case %in% s2_cases(study), single$method %in% s2_selected(config,study))
+    manifest <- file.path(s2_folder(config$data_root,rep,study),"generation.rds")
+    if (!file.exists(manifest) || !identical(readRDS(manifest)$status,"complete"))
+      stop("Missing frozen grid inputs: ",manifest)
+  }
   meta <- s2_data(config, rep, study)
   if (config$action == "data" || meta$status != "complete") return(invisible(meta))
   folder <- s2_folder(config$output, rep, study)
+  if (!is.null(single))
+    return(s2_gls(config,rep,study,meta,folder,single$case,single$method))
   lock <- s2_lock(file.path(folder, "worker.lock")); on.exit(filelock::unlock(lock))
   record <- list(status = "running", started = Sys.time(), study = study, replicate = rep, data = meta)
+  if (isTRUE(config$adaptive)) record$model <- "adaptive"
   s2_save(record, file.path(folder, "worker.rds"))
   tryCatch({
     record$scores <- if (config$group == "gls") s2_gls(config, rep, study, meta, folder) else
@@ -104,6 +118,10 @@ s2_schedule <- function(config, tasks, cap) {
     }
     while (length(active) < cap$slots && next_task <= nrow(tasks)) {
       task <- tasks[next_task, ]; out <- s2_folder(config$output, task$replicate, task$study)
+      if (all(c("case","method") %in% names(task))) {
+        config$single_fit <- task[c("case","method")]
+        out <- s2_method_dir(config,task$replicate,out,task$case,task$method)
+      }
       dir.create(out, recursive = TRUE, showWarnings = FALSE)
       path <- file.path(queue, paste0(next_task, ".rds"))
       saveRDS(list(config = config, replicate = task$replicate, study = task$study), path)

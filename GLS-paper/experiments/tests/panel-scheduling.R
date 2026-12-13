@@ -20,7 +20,9 @@ check_scheduling <- function() {
   cli <- function(arm, output, ..., serial = FALSE, success = TRUE) {
     entry <- file.path(paper, "tools", drivers[[arm]])
     cmd <- if (serial) c(direct, entry, arm) else entry
+    # The serial reference implements the independent baseline only.
     args <- c("--vanilla", cmd, "--profile=smoke", if (serial) "--seed=200426",
+              if (arm=="gls" && !serial && !any(startsWith(c(...),"--model="))) "--model=vanilla",
               paste0("--output=", output), paste0("--data-root=", inputs), ...)
     log <- suppressWarnings(system2(file.path(R.home("bin"), "Rscript"), shQuote(args),
                                    stdout = TRUE, stderr = TRUE,
@@ -101,6 +103,13 @@ check_scheduling <- function() {
     log <- cli(arm, parallel_output, run, selection, "--cores=12", "--seed=1", success = FALSE)
     stopifnot(any(grepl("Panel failed", log, fixed = TRUE)))
   }
+  # Extending the archive must leave each completed reference job intact.
+  originals <- jobs(parallel_output,"gls")
+  before <- tools::md5sum(originals)
+  cli("gls",parallel_output,"--action=run","--model=both",selection,"--cores=4")
+  adaptive <- jobs(file.path(parallel_output,"adaptive"),"gls")
+  stopifnot(length(adaptive)==4L,identical(before,tools::md5sum(originals)),
+            all(vapply(adaptive,function(path) identical(readRDS(path)$status,"complete"),logical(1))))
   cli("competitors", parallel_output, "--action=report")
   provenance <- read.csv(file.path(parallel_output, "01-graph-error", "provenance.csv"))
   stopifnot(nrow(provenance) == 8L, setequal(provenance$method, unname(methods)),

@@ -8,7 +8,8 @@ times <- unique(obs$timestamp)
 stopifnot(length(times)==168,identical(obs$edge,rep(ids,168)),identical(obs$timestamp,rep(times,each=24)))
 Y <- matrix(obs$observed,ncol=24,byrow=TRUE)
 group <- args[3]
-spec <- readRDS(file.path(out,paste0(group,"-configuration.rds")))
+family <- if (group=="adaptive") "glss" else group
+spec <- readRDS(file.path(out,paste0(family,"-configuration.rds")))
 read <- function(path) read.csv(path,check.names=FALSE)
 rows <- list()
 for (arm in "reference") {
@@ -18,8 +19,9 @@ for (arm in "reference") {
     stopifnot(identical(names(df),c("timestamp",ids)),identical(df$timestamp,times))
     p <- as.matrix(df[ids])
     stopifnot(all(is.finite(p)),all(p>=0))
-    if (model %in% c("GLSS","sa-PGSS")) {
-      dist <- readRDS(file.path(dirname(path),paste0(model,"-distribution.rds")))
+    if (model %in% c("GLSS","Adaptive GLS/GLSS","sa-PGSS")) {
+      distribution <- if (model=="Adaptive GLS/GLSS") "GLSS" else model
+      dist <- readRDS(file.path(dirname(path),paste0(distribution,"-distribution.rds")))
       stopifnot(identical(dist$timestamp,times),identical(dist$ids,ids))
     } else dist <- poisson_count_forecast(Y,p)
     do.call(rbind,lapply(0:3,function(block) {
@@ -29,7 +31,9 @@ for (arm in "reference") {
                  coverage95=m[[3]],width95=m[[4]],mean_neg_log_prob=m[[5]])
     }))
   }
-  if (group=="glss") {
+  if (group=="adaptive") {
+    rows <- list(score("Adaptive GLS/GLSS",file.path(out,"adaptive-gls","august-forecasts.csv")))
+  } else if (group=="glss") {
     rows <- list(score("GLSS",file.path(out,"gls","august-forecasts.csv")))
   } else {
     for (m in c("PNAR1","PNAR2","Ridge-PNAR2","Threshold-NAR","sa-PGSS"))
@@ -54,9 +58,19 @@ publish <- function(table, name) {
 publish(summary,paste0(group,"-august-comparison.csv"))
 other <- if (group=="glss") "competitors" else "glss"
 peer <- file.path(reports,paste0(other,"-august-comparison.csv"))
-if (file.exists(peer) && identical(spec,readRDS(file.path(out,paste0(other,"-configuration.rds"))))) {
+if (group!="adaptive" && file.exists(peer) && identical(spec,readRDS(file.path(out,paste0(other,"-configuration.rds"))))) {
   both <- rbind(summary,read(peer))
   stopifnot(nrow(both)==32L,length(unique(both$model))==8L)
   publish(both[order(both$block,both$model),],"august-comparison.csv")
+}
+groups <- c("glss","competitors","adaptive")
+tables <- file.path(reports,paste0(groups,"-august-comparison.csv"))
+if (all(file.exists(tables)) && file.exists(file.path(out,"adaptive-gls","complete.rds"))) {
+  stopifnot(identical(readRDS(file.path(out,"glss-configuration.rds")),
+                      readRDS(file.path(out,"competitors-configuration.rds"))))
+  combined <- do.call(rbind,lapply(tables,read))
+  stopifnot(nrow(combined)==36L, length(unique(combined$model))==9L,
+            !anyDuplicated(combined[c("model","block")]), all(combined$cells[combined$block==0]==4032L))
+  publish(combined[order(combined$block,combined$model),],"august-comparison-with-adaptive.csv")
 }
 print(subset(summary,block==0),row.names=FALSE)

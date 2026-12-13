@@ -39,9 +39,19 @@ dimnames(full_A) <- list(labels, labels)
 graph <- bdynets::gls_graph(data.frame(name = labels), A = full_A)
 split <- list(train = 1:300, validation = 301:375, test = 376:450)
 v <- rep(c(1, -1), K / 2L)
-keep_rds <- function(x, path) {
+pilot <- file.path(dirname(normalizePath(gsub("~+~"," ",source_file_arg,fixed=TRUE))),
+                   "reference","pilot-001")
+keep_rds <- function(x, path, original=NULL) {
+  # File headers carry the writer's R version and encoding. Preserve the
+  # original pilot bytes only after the pinned generator reproduces its values.
+  if (!is.null(original) && !identical(x,readRDS(original)))
+    stop("Regenerated data differ from the original pilot: ", original)
   if (file.exists(path)) {
     if (!identical(readRDS(path), x)) stop("Frozen file differs: ", path)
+  } else if (!is.null(original)) {
+    bdynets::bdynets_atomic_write(path,function(dest) {
+      if (!file.copy(original,dest,overwrite=TRUE)) stop("Unable to stage original pilot: ",original)
+    })
   } else {
     bdynets::bdynets_atomic_write(path, function(dest) saveRDS(x, dest, version = 3))
   }
@@ -76,9 +86,10 @@ for (id in seq_len(ids[2])) {
     folder <- s4_case(rep_dir,case)
     dir.create(folder, recursive = TRUE, showWarnings = FALSE)
     input <- file.path(folder,s4_data_name())
-    keep_rds(panel, input)
-    keep_rds(truth, file.path(folder, "truth.rds"))
-    keep_rds(seed, file.path(folder, "rng-stream.rds"))
+    original <- function(name) if(id==1L) file.path(pilot,case,name) else NULL
+    keep_rds(panel, input, original("panel.rds"))
+    keep_rds(truth, file.path(folder, "truth.rds"), original("truth.rds"))
+    keep_rds(seed, file.path(folder, "rng-stream.rds"), original("rng-stream.rds"))
     records[[j]] <- data.frame(replicate = id, rho = rho, case = case, panel_sha256 = study_sha256(input),
       truth_sha256 = study_sha256(file.path(folder, "truth.rds")), master_seed = master_seed,
       stream_number = 5L * (id - 1L) + j, stringsAsFactors = FALSE)

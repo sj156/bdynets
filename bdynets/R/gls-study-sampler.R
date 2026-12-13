@@ -55,6 +55,11 @@
       rep(1 / cfg$season_prior_sd^2, pQ), 1 / lambda2[ii],
       rep(1 / (cfg$c_ell^2 * lambda2[ii]), each = r))
     mean_prior <- c(log(means[a]), rep(0, length(precision_prior) - 1L))
+    if (!is.null(cfg$baseline_conditional)) {
+      baseline <- seq_len(1L + pQ)
+      precision_prior[baseline] <- cfg$baseline_conditional$precision[a, ]
+      mean_prior[baseline] <- cfg$baseline_conditional$mean
+    }
     Pmat <- .gls_weighted_precision(Z, omega[, a], precision_prior)
     rhs <- crossprod(Z, omega[, a] * ystar[, a]) + precision_prior * mean_prior
     current <- c(alpha[a], if (pQ) gamma[a, ] else numeric(0),
@@ -86,11 +91,16 @@
   current <- list(alpha = alpha, gamma = gamma, theta_bar = theta_bar, L = L)
   current_ref <- reference; current_logB <- .gls_study_log_factor_evolution(beta, current_ref$W)
   ids <- split(seq_len(nrow(pairs)), pairs$target)
-  design <- .gls_target_design_cache(X, Q, beta[-1L, , drop = FALSE], pairs, ids)
+  shared <- !is.null(cfg$baseline_conditional) && ncol(Q) > 0L
+  target_Q <- if (shared) Q[, FALSE, drop = FALSE] else Q
+  if (shared) ystar <- sweep(ystar, 1L, drop(Q %*% gamma[1L, ]), "-")
+  target_gamma <- if (shared) gamma[, FALSE, drop = FALSE] else gamma
+  design <- .gls_target_design_cache(X, target_Q, beta[-1L, , drop = FALSE], pairs, ids)
   for (targets in .gls_study_make_target_blocks(k, cfg$static_target_block_size)) {
-    candidate <- .gls_study_draw_static_targets(targets, ystar, omega, X, Q, beta, pairs,
-      current$alpha, current$gamma, current$theta_bar, current$L, lambda2,
+    candidate <- .gls_study_draw_static_targets(targets, ystar, omega, X, target_Q, beta, pairs,
+      current$alpha, if (shared) target_gamma else current$gamma, current$theta_bar, current$L, lambda2,
       means, pcn_step, cfg, ids = ids, design = design)
+    if (shared) candidate$gamma <- gamma
     candidate_H <- current_ref$H; candidate_offset <- current_ref$offset
     for (a in targets) {
       ii <- ids[[as.character(a)]]; src <- pairs$source[ii]
@@ -272,6 +282,11 @@
     c("graph_laplace_fixed_tau", "graph_laplace_tau1")
   init <- .gls_study_initial_static_fit(Y, X, Q, pairs, cfg)
   alpha <- init$alpha; gamma <- init$gamma; theta_bar <- init$theta_bar; L <- init$L
+  adaptive <- identical(cfg$baseline_pooling, "adaptive")
+  if (adaptive) {
+    pooling <- .gls_pooling_initial(Y)
+    if (pQ) gamma[,] <- 0
+  }
   chi <- if (M) rep(1 / cfg$chi_rate, M) else numeric(0)
   g <- .gls_study_affinity_from_chi(Fg, chi)
   # A strict L=0 start leaves beta unobserved and makes the covariance-
@@ -312,8 +327,12 @@
                                                                 length(cfg$discount_grid))
   ref_m_T_save <- matrix(NA_real_, Ssave, r)
   ref_C_T_save <- array(NA_real_, c(Ssave, r, r))
+  if (adaptive) {
+    centers <- matrix(NA_real_, Ssave, 1L + pQ)
+    global_scales <- matrix(NA_real_, Ssave, 1L)
+  }
   draw_arrays <- function() {
-    list(alpha = alpha_save, gamma = gamma_save, theta_bar = bar_save,
+    draws <- list(alpha = alpha_save, gamma = gamma_save, theta_bar = bar_save,
       L = L_save, beta_path = beta_save,
       final_beta = matrix(beta_save[, TT + 1L, , drop = TRUE],
                           nrow = Ssave, ncol = r),
@@ -321,6 +340,11 @@
       lambda_pair = lambda_save, tau = tau_save, chi = chi_save,
       discount = discount_save, discount_probability = discount_prob_save,
       network_rms = network_save, ref_m_T = ref_m_T_save, ref_C_T = ref_C_T_save)
+    if (adaptive) {
+      draws$baseline_center <- centers
+      draws$baseline_global_scale <- global_scales
+    }
+    draws
   }
   static_accept <- static_propose <- chi_accept <- chi_propose <- 0L
   scale_accept <- scale_propose <- 0L; scale_total_jump <- 0
@@ -350,6 +374,24 @@
     beta <- .gls_study_ffbs_factor_discount(ystar, omega, offset, comp$H, ref$W)
 
     lambda2 <- pmax(u_tau * u_local * g^2, 1e-14)
+    if (adaptive) {
+      pooling <- .gls_pooling_update(pooling, alpha)
+      if (pQ) {
+        candidate <- .gls_shared_calendar_draw(ystar, omega, Q, offset,
+          network_contribution(comp$H, beta[-1L, , drop = FALSE]), alpha, gamma,
+          pooling, exp(static_log_step))
+        proposed_ref <- .gls_study_reference_filter(Y, X, Q, pairs, candidate$alpha,
+          candidate$gamma, theta_bar, L, discount, cfg, H = comp$H, offset = candidate$offset)
+        ratio <- .gls_study_log_factor_evolution(beta, proposed_ref$W) -
+          .gls_study_log_factor_evolution(beta, ref$W)
+        accept <- is.finite(ratio) && log(runif(1)) < ratio
+        if (accept) {
+          alpha <- candidate$alpha; gamma <- candidate$gamma
+          pooling$mean <- candidate$mean; ref <- proposed_ref
+        }
+      }
+      cfg$baseline_conditional <- pooling[c("mean", "precision")]
+    }
     block <- .gls_study_update_static_with_reference_correction(ystar, omega, X, Q, Y,
       beta, pairs, alpha, gamma, theta_bar, L, lambda2, means, discount,
       ref, exp(static_log_step), cfg)
@@ -446,6 +488,10 @@
     if (iter > cfg$burn_mcmc && (iter - cfg$burn_mcmc) %% cfg$thin == 0L) {
       save_id <- save_id + 1L; alpha_save[save_id, ] <- alpha
       if (pQ) gamma_save[save_id, , ] <- gamma
+      if (adaptive) {
+        centers[save_id, ] <- c(pooling$mean, gamma[1L, ])
+        global_scales[save_id, ] <- exp(pooling$log_global)
+      }
       bar_save[save_id, ] <- theta_bar; L_save[save_id, , ] <- L
       beta_save[save_id, , ] <- beta
       theta <- sweep(L %*% t(beta[-1L, , drop = FALSE]), 1L, theta_bar, "+")
@@ -531,7 +577,7 @@
 .gls_study_combine_chains <- function(chains, pairs, Fg, cfg) {
   ids <- seq_len(cfg$n_chains)
   nsave <- vapply(chains, function(z) nrow(z$alpha), integer(1))
-  list(label = "GLS", pairs = pairs, Fg = Fg,
+  out <- list(label = "GLS", pairs = pairs, Fg = Fg,
     chain_id = rep(ids, nsave), chains = chains,
     alpha = do.call(rbind, lapply(chains, `[[`, "alpha")),
     gamma = .gls_study_bind_array_first(lapply(chains, `[[`, "gamma")),
@@ -571,4 +617,9 @@
                                             "interweave_mean_abs_log_jump"),
       interweave_final_sd = vapply(chains, `[[`, numeric(1),
                                    "interweave_final_sd")))
+  if (identical(cfg$baseline_pooling, "adaptive")) {
+    for (field in c("baseline_center", "baseline_global_scale"))
+      out[[field]] <- do.call(rbind, lapply(chains, `[[`, field))
+  }
+  out
 }

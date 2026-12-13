@@ -34,6 +34,12 @@ grid_score_fit <- function(input, stored_fit, here, criterion = c("mean_neg_log_
   } else {
     fit <- bdynets::gls_load_draws(stored_fit)
     cfg <- fit$control
+    if (startsWith(method,"adaptive_")) {
+      stopifnot(identical(cfg$baseline_pooling,"adaptive"))
+      ids <- unique(round(seq(1L,dim(fit$gamma)[1L],length.out=min(100L,dim(fit$gamma)[1L]))))
+      for (j in seq_len(dim(fit$gamma)[3L]))
+        if (any(fit$gamma[ids,,j] != fit$gamma[ids,1L,j])) stop("Adaptive calendar slopes differ across series.")
+    }
     stopifnot(identical(input$Y, fit$Y), identical(input$covariates,fit$covariates),
               identical(input$split, fit$split), identical(cfg$dss_predictive_tolerance, 0.007))
     message("Building training DSS path")

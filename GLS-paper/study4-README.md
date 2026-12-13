@@ -50,8 +50,7 @@ Rscript GLS-paper/tools/study4-gls.R --action=plan --cores=12 --results-dir="$RE
 Rscript GLS-paper/tools/study4-competitors.R --action=plan --cores=12 --results-dir="$RESULTS"
 ~~~
 
-Replace `plan` with `run` to execute each group. There is no arm selector or
-Python environment. Both groups generate or verify identical fixed-seed inputs.
+Replace `plan` with `run` to execute each group. Both groups generate or verify identical fixed-seed inputs.
 Use the same results root for data generation, both fitting commands and the joint report.
 
 ~~~sh
@@ -66,12 +65,11 @@ First-time generation and PDP compilation fetch checksum-verified reference
 sources. R plus a C++17 toolchain are required; use `--cxx=/path/to/g++` if
 the PDP compiler is not on PATH.
 
-The full study has **200 condition panels, 200 GLS fits and 1,200 competitor
+A fresh full study has **200 condition panels, 400 GLS fits and 1,200 competitor
 fits**, including 200 structural PDP fits. Continuous GLS and GLSS give two
-forecast scores per GLS fit; all seven forecasters give 1,400 panel–method
-scores. Each GLS fit uses **four chains, 15,000 iterations, 5,000 warm-up and
-thin=1**, retaining **10,000 draws per chain and 40,000 per fit**. The default
-200 GLS fits therefore run 800 chains.
+forecast scores per GLS fit. The four GLS/GLSS forecasts and six competitors
+give 2,000 panel–method scores. Each GLS fit uses **four chains, 15,000 iterations, 5,000 warm-up and
+thin=1**, retaining **10,000 draws per chain and 40,000 per fit**. The 400 GLS fits therefore run 1,600 chains.
 
 With 12 available cores, GLS runs up to three panels with four chain workers
 each; competitors runs up to 12 panels with one compute worker each. Methods
@@ -130,3 +128,16 @@ The public scripts select GLS, competitors or reporting.
 `driver-data.R`, `driver-io.R`, `driver-gls.R`, `driver-competitors.R`
 and `driver-report.R` separate planning, inputs, scheduling, fitting and summaries.
 The original scientific generator, samplers, scoring and C++ solver remain separate.
+
+## GLS family
+
+On a fresh run, the standard GLS launcher fits both vanilla and adaptive GLS on each frozen sign-reversal panel. An output root registered by the verified `provenance/published-gls/` reference reuses the published vanilla results for replicates 1–50. The launcher checks the count, truth and RNG files before scheduling only adaptive fits on those panels. Explicit `--model=both` and `--model=vanilla` retain their usual behavior. Adaptive GLS pools series intercepts toward a common level. The models use the same rank-one network, all 900 lag pairs, forecast windows, MCMC budget and DSS rule. Each posterior supplies its continuous forecast and validation-selected GLSS forecast. Verified completed vanilla posteriors can be reused with the current launcher.
+
+~~~sh
+Rscript GLS-paper/tools/study4-gls.R --action=run --results-dir=/Volumes/MCMC/GLS --cores=12
+Rscript GLS-paper/tools/study4-gls.R --action=report --results-dir=/Volumes/MCMC/GLS --cores=1
+~~~
+
+For a registered archive, the standard report waits for the selected adaptive fits. With all 50 replicates it writes `published-comparison-forecasts.csv` and `published-comparison-structure.csv` in the adaptive report directory. These compare published and adaptive means and between-panel standard deviations. Subset reports summarize the selected adaptive panels.
+
+The `gls-family/` report for runs with both raw fit records lists forecasts, recovery scores and adaptive-minus-vanilla comparisons by replicate. Forecast scores include MAE, RMSE, mean negative log predictive probability and the empirical coverage and width of exact 90% Poisson-mixture intervals. Fit draws and diagnostics use separate method directories. Use `--model=vanilla` or `--model=adaptive` for one baseline.

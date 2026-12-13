@@ -98,3 +98,40 @@ diagnostic_counts <- function(x) {
     Available_ESS = sum(is.finite(d$ESS)),
     ESS_below_target = sum(d$ESS < x$control$mcmc_ess_threshold, na.rm = TRUE))
 }
+
+# Pairing is already verified against the frozen panel in the family collector.
+report_gls_family <- function(window, metrics) {
+  root <- Sys.getenv("BDYNETS_GLS_FAMILY_REPORT")
+  if (!nzchar(root)) return(invisible(NULL))
+  scores_path <- file.path(root, "comparison.csv")
+  cat("\n\n## GLS baseline comparison\n\n")
+  if (!file.exists(scores_path)) {
+    cat("Adaptive GLS forecasts are pending.\n")
+    return(invisible(NULL))
+  }
+  scores <- utils::read.csv(scores_path)
+  keep <- scores$window == window & scores$metric %in% metrics &
+    scores$method %in% c("gls", "gls-dss", "gls-own", "gls-own-dss")
+  z <- scores[keep, ]
+  if (!nrow(z)) { cat("No completed scores for this window.\n"); return(invisible(NULL)) }
+  labels <- c(gls = "GLS", `gls-dss` = "GLSS", `gls-own` = "Own-history GLS", `gls-own-dss` = "Own-history GLSS")
+  z$method <- unname(labels[z$method])
+  keys <- c("scenario", "model", "method", "metric", "runtime")
+  groups <- split(z, interaction(z[keys], drop=TRUE))
+  values <- do.call(rbind, lapply(groups, function(g) {
+    data.frame(g[1, keys], panels=nrow(g), finite=sum(is.finite(g$value)),
+               value=if (all(is.finite(g$value))) mean(g$value) else NA_real_)
+  }))
+  if (length(unique(values$runtime)) == length(unique(values$model))) values$runtime <- NULL
+  else values$runtime <- substr(values$runtime, 1, 10)
+  print(knitr::kable(values, row.names=FALSE, digits=4,
+     caption="Mean panel scores for continuous GLS and its validation-selected sparse projection (GLSS)."))
+  paired <- utils::read.csv(file.path(root, "paired.csv"))
+  take <- paired$window == window & paired$metric %in% metrics & paired$method %in% names(labels)
+  paired <- paired[take, , drop=FALSE]
+  if (nrow(paired)) {
+    paired$method <- unname(labels[paired$method]); cat("\n\n")
+    print(knitr::kable(paired[c("scenario","method","metric","paired_n","finite_n","difference","mcse")],
+      row.names=FALSE,digits=4,caption="Adaptive minus vanilla on matched panels. MCSE is the standard error across replicate differences."))
+  }
+}

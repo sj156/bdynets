@@ -41,6 +41,11 @@
 #' transports them through their conditional Gaussian distributions. The
 #' proposal is corrected for the factor path. Its frequency depends only on
 #' the number of training rows and the size of the largest target dictionary.
+#' In [gls_fit_general()], `baseline_pooling = "adaptive"` gives the series
+#' intercepts a common center with
+#' regularized global-local shrinkage of series deviations. Each supplied covariate has one slope shared by all series.
+#' With the default independent priors, the intercept centers are the logs
+#' of the supplied or training-based series means.
 #' General fits use the Simulation 1 target-block/pCN coefficient proposal.
 #' `reference_backend = "native"` uses the compiled rank-one reference filter;
 #' `"R"` retains the original bracketed R solver for numerical comparisons.
@@ -206,7 +211,7 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...,
       (is.null(names(replacements)) || any(!nzchar(names(replacements))))) {
     stop("All replacement control settings must be named.", call. = FALSE)
   }
-  unknown <- setdiff(names(replacements), names(cfg))
+  unknown <- setdiff(names(replacements), c(names(cfg), "baseline_pooling"))
   if (length(unknown)) {
     stop("Unknown control setting(s): ", paste(unknown, collapse = ", "),
          call. = FALSE)
@@ -256,6 +261,12 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...,
 }
 
 .validate_gls_control <- function(cfg) {
+  if ("baseline_pooling" %in% names(cfg)) {
+    if (!identical(cfg$baseline_pooling, "adaptive") && !identical(cfg$baseline_pooling, "independent"))
+      stop("baseline_pooling must be 'adaptive' or 'independent'.", call. = FALSE)
+    # Keep the control and checkpoint identity of historical independent fits.
+    if (identical(cfg$baseline_pooling, "independent")) cfg$baseline_pooling <- NULL
+  }
   if (is.null(cfg$backend)) cfg$backend <- "R"
   if (!is.character(cfg$backend) || length(cfg$backend) != 1L ||
       is.na(cfg$backend) || !cfg$backend %in% c("cpp", "R"))
@@ -569,6 +580,8 @@ gls_fit <- function(
   Y <- .validate_count_matrix(Y)
   graph <- .validate_gls_graph(graph)
   control <- .validate_gls_control(control)
+  if (identical(control$baseline_pooling, "adaptive"))
+    stop("Use gls_fit_general() for adaptive baseline pooling.", call. = FALSE)
   if (control$discount_update == "collapsed")
     stop("Use gls_fit_general() for collapsed discount sampling.", call. = FALSE)
   if (control$factor_shift)

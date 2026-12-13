@@ -1,7 +1,7 @@
 #!/usr/bin/env Rscript
 # Score a completed fit on frozen validation/test windows and the two training regimes.
 args <- commandArgs(TRUE)
-stopifnot(length(args) %in% 2:3)
+stopifnot(length(args) %in% 2:4)
 file_arg <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value=TRUE))
 here <- dirname(normalizePath(gsub("~+~"," ",file_arg,fixed=TRUE)))
 source(file.path(here,"driver-options.R"))
@@ -10,15 +10,23 @@ scripts <- normalizePath(Sys.getenv("BDYNETS_GRID_SCRIPTS", file.path(here,
 for(s in c("fit_panel.R","grid_recovery.R","grid_forecast.R","study_rank_one.R","select_dss.R"))
   sys.source(file.path(scripts,s), envir=environment())
 data_file <- normalizePath(args[1L],winslash="/",mustWork=TRUE)
-type <- match.arg(args[2L], "dynamic")
-formal <- match.arg(if(length(args)==3L) args[3L] else "formal",c("formal","smoke"))=="formal"
-folder <- s4_gls_dir(dirname(data_file),if(formal) "methods" else "smoke-methods")
+type <- match.arg(args[2L], c("dynamic", "adaptive"))
+formal <- match.arg(if(length(args)>=3L) args[3L] else "formal",c("formal","smoke"))=="formal"
+folder <- s4_gls_dir(dirname(data_file),if(formal) "methods" else "smoke-methods",type)
+fit_folder <- folder
+if (length(args)==4L) {
+  folder <- args[4L]
+  dir.create(folder,recursive=TRUE,showWarnings=FALSE)
+}
 lock <- filelock::lock(file.path(folder,"score.lock"),timeout=0L)
 if(is.null(lock)) stop("Score in use")
 input <- readRDS(data_file)
-compact_fit <- readRDS(file.path(folder,"fit.rds"))
-stopifnot(identical(compact_fit$input_md5, unname(tools::md5sum(data_file))))
-fit <- bdynets::gls_load_draws(compact_fit)
+compact_fit <- readRDS(file.path(fit_folder,"fit.rds"))
+stopifnot(identical(type == "adaptive", identical(compact_fit$control$baseline_pooling,"adaptive")),
+          identical(compact_fit$input_md5, unname(tools::md5sum(data_file))))
+draw_dir <- if (!is.null(compact_fit$draw_store) && !dir.exists(compact_fit$draw_store$path))
+  file.path(fit_folder,"draws",basename(compact_fit$draw_store$path)) else NULL
+fit <- bdynets::gls_load_draws(compact_fit,draw_dir=draw_dir)
 cfg <- fit$control; tr <- fit$split$train; va <- fit$split$validation; te <- fit$split$test
 pairs <- fit$pairs
 study <- asNamespace("bdynets")
@@ -70,9 +78,19 @@ final <- rowMeans(theta[,!before,drop=FALSE])*convert
 
 forecasts <- list(); scores <- list(); detail <- list()
 safe_ratio <- function(a,b) if(b>0) a/b else NA_real_
+source(file.path(here,"predictive_intervals.R"))
+distribution_scores <- list()
 for(j in unique(decision)) {
-  lambda <- test_predict(path$D[,j])
-  forecasts[[as.character(j)]] <- rowMeans(lambda[positions,,,drop=FALSE],dims=2L)
+  rates <- test_predict(path$D[,j])[positions,,,drop=FALSE]
+  mu <- rowMeans(rates,dims=2L)
+  forecasts[[as.character(j)]] <- mu
+  observed <- fit$Y[te,,drop=FALSE]
+  bounds <- poisson_mixture_intervals(rates,c(.05,.95))
+  distribution_scores[[as.character(j)]] <- data.frame(
+    test_RMSE=sqrt(mean((observed-mu)^2)),
+    mean_neg_log_prob=mean(bdynets::gls_dss_validation_loss(observed,rates,"mean_neg_log_prob")),
+    coverage90=mean(observed >= bounds$lower & observed <= bounds$upper),
+    width90=mean(bounds$upper-bounds$lower))
 }
 for(label in names(decision)) {
   j <- unname(decision[label])
@@ -91,6 +109,7 @@ for(label in names(decision)) {
            self_TP=sum(!cross & retained & active),self_FP=sum(!cross & retained & !active),
            self_both_signs=sum(!cross & correct),
            cross_effect_RMSE=sqrt(mean(c((pre[cross]-actual_pre[cross])^2,(post[cross]-actual_post[cross])^2))))
+  row <- cbind(row,distribution_scores[[as.character(j)]])
   scores[[label]] <- row
   detail[[label]] <- data.frame(decision=label,target=pairs$target,source=pairs$source,
      selected=retained,true_pre=actual_pre,true_post=actual_post,

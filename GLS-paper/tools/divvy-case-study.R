@@ -9,7 +9,7 @@ opts <- setNames(sub("^--[^=]+=", "", args),keys)
 get_option <- function(key,default) if (key %in% keys) opts[[key]] else default
 action <- match.arg(get_option("action","plan"),c("plan","run","report","data"))
 profile <- match.arg(get_option("profile","full"),c("full","smoke"))
-parent <- path.expand(get_option("results-dir","~/bdynets-results"))
+parent <- path.expand(get_option("results-dir","/Volumes/MCMC/GLS"))
 if (!grepl("^(/|[A-Za-z]:/)",parent)) stop("--results-dir must be absolute.")
 entry <- sub("^--file=","",grep("^--file=",commandArgs(FALSE),value=TRUE))
 tools_dir <- dirname(normalizePath(gsub("~+~"," ",entry,fixed=TRUE)))
@@ -33,12 +33,18 @@ if (action %in% c("plan","run")) {
   if (!grepl("^[1-9][0-9]*$",input) || is.na(budget)) stop("Specify a positive --cores=N.")
   competitors <- if (profile=="full") 38L else 30L
   capacity <- c(20L,competitors,10L,competitors)
-  # Give every concurrent launcher a worker first, then fill its independent jobs.
-  waves <- split(seq_len(nrow(tasks)),ceiling(seq_len(nrow(tasks))/min(budget,nrow(tasks))))
-  cat(sprintf("Total CPU budget %d; at most %d compute workers across both horizons.\n",
-              budget,min(budget,sum(capacity))))
+  # Allocate complete ten-chain fits before assigning spare cores to competitors.
+  if (budget < 10L) stop("The joint Divvy launcher needs --cores=10 or greater.")
+  minimum <- c(10L,1L,10L,1L)
+  waves <- list()
+  for (j in seq_len(nrow(tasks))) {
+    last <- length(waves)
+    if (!last || sum(minimum[waves[[last]]])+minimum[j]>budget) waves[[last+1L]] <- j
+    else waves[[last]] <- c(waves[[last]],j)
+  }
+  cat(sprintf("Total CPU budget %d. Each GLS fit runs ten concurrent chains.\n",budget))
   for (i in waves) {
-    allocation <- rep(1L,length(i))
+    allocation <- minimum[i]
     while(sum(allocation)<budget && any(allocation<capacity[i])) {
       eligible <- which(allocation<capacity[i])
       j <- eligible[which.min(allocation[eligible]/capacity[i][eligible])]
@@ -66,10 +72,10 @@ if (action %in% c("report","run")) {
   comparisons <- list()
   for (horizon in c("one-step","24h")) {
     folder <- if (horizon=="one-step") "divvy-summer" else "divvy-summer-24h"
-    report <- file.path(parent,folder,"reports","august-comparison.csv")
+    report <- file.path(parent,folder,"reports","august-comparison-with-adaptive.csv")
     scores <- read.csv(report)
-    stopifnot(nrow(scores)==32L,length(unique(scores$model))==8L,
-              sum(scores$block==0)==8L,all(scores$cells[scores$block==0]==4032L))
+    stopifnot(nrow(scores)==36L,length(unique(scores$model))==9L,
+              sum(scores$block==0)==9L,all(scores$cells[scores$block==0]==4032L))
     comparisons[[horizon]] <- data.frame(horizon=horizon,scores)
     cat("Verified forecast comparison:",report,"\n")
   }

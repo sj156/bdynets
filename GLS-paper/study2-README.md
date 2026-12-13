@@ -59,8 +59,8 @@ R/package environment. New runs write under `study2-directed-grid/` in the selec
   Both neural methods use the package trainer and the same zero floor for
   Poisson rates as the general rolling comparison.
 
-For 10 replicates, plan prints **110 condition panels**, **270 GLS fits** and
-**770 competitor fits**. GLSS reuses the Section 5.1 GLS fit. Each group has
+For 10 replicates, plan prints **110 condition panels**, **270 vanilla and 270 adaptive GLS fits** and
+**770 competitor fits**. Each GLSS decision reuses its corresponding GLS fit. Each group has
 20 scheduling tasks, one replicate and subsection per task. With 12 available
 cores, GLS runs up to three tasks, each with four chain workers; competitors
 runs up to 12 tasks with one compute worker each. Methods within each task run
@@ -164,3 +164,16 @@ differences with circular blocks of eight (shortened for small validation sets).
 For selection by Poisson deviance at the predictive mean, pass
 `--dss-loss=poisson_deviance` to the GLS and report commands. The default is
 `--dss-loss=mean_neg_log_prob`. The two comparisons share frozen data and competitor forecasts.
+
+## GLS family
+
+The standard GLS command fits vanilla and adaptive models to the same frozen panels. Both use the study’s four Fourier covariates. Adaptive GLS pools the intercepts toward an estimated common level and fits common calendar slopes across the 24 series. Each posterior supplies continuous GLS and its validation-selected GLSS forecast. The signal study adds 30 adaptive fits. The paired grid adds 240 adaptive fits across the static physical, dynamic physical and dynamic constant-affinity specifications. The static fit uses its rank-zero network prior with the same adaptive intercept and common calendar prior.
+
+On the MCMC volume the standard command recognizes the historical split-root layout and verifies the archived vanilla fits and scores before fitting pending adaptive models.
+
+~~~sh
+Rscript GLS-paper/tools/study2-gls.R --action=run --results-dir=/Volumes/MCMC/GLS --cores=12
+Rscript GLS-paper/tools/study2-gls.R --action=report --results-dir=/Volumes/MCMC/GLS --cores=1
+~~~
+
+The `gls-family/` report contains the forecasts for both decisions and both models plus paired adaptive-minus-vanilla differences. In the split layout it is written under `study2-gls/mean_neg_log_prob/`. The standalone report also collects the existing competitor and recovery summaries when complete. Use `--model=vanilla` or `--model=adaptive` for one model. Reinstall this checkout before the first adaptive run.

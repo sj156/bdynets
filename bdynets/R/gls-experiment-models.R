@@ -104,6 +104,8 @@ gls_static_forecast <- function(Y, X, covariates, pairs, train_rows, test_rows,
                                 resume = FALSE, cores = 1L, graph = NULL) {
   Y <- .validate_count_matrix(Y)
   control <- .validate_gls_control(control)
+  if (identical(control$baseline_pooling, "adaptive"))
+    stop("The static forecast benchmark uses independent baseline priors.", call. = FALSE)
   k <- ncol(Y)
   stopifnot(identical(dim(Y), dim(X)), all(is.finite(X)),
     nrow(covariates) == nrow(Y), all(is.finite(covariates)),

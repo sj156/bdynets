@@ -12,6 +12,15 @@ s4_data <- function(config,rep) {
   if(!file.exists(manifest)) s4_script(config,"generate.R",c(config$data_root,rep,rep),file.path(folder,"data.log"))
   saved <- read.csv(manifest)
   stopifnot(identical(saved$case,c("rho-015","rho-020","rho-025","rho-030")),all(saved$replicate==rep))
+  if (!all(saved$master_seed==20261129L) ||
+      !identical(as.integer(saved$stream_number),5L*(rep-1L)+seq_len(nrow(saved))))
+    stop("Frozen Study 4 panel manifest has the wrong RNG allocation: ",manifest)
+  if (rep==1L) {
+    original <- read.csv(file.path(config$here,"reference","pilot-001","panels.csv"))
+    if (!identical(saved$panel_sha256,original$panel_sha256) ||
+        !identical(saved$truth_sha256,original$truth_sha256))
+      stop("Study 4 replicate 1 differs from the original manuscript panels.")
+  }
   for(i in seq_len(nrow(saved))) {
     paths <- s4_inputs(s4_case(folder,saved$case[i]))
     stopifnot(identical(unname(s4_hash(paths)),unname(unlist(saved[i,c("panel_sha256","truth_sha256")]))))

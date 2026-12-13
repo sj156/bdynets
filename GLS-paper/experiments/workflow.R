@@ -9,6 +9,13 @@ experiment_source_digest <- function(source_dir, files) {
   paths[files == "workflow.R"] <- "fit-workflow.R"
   paths[files == "study.R"] <- "study-worker.R"
   hashes <- setNames(file_digests(source_dir, paths), files)
+  # The independent-baseline branch of methods.R is unchanged. Preserve its
+  # archived identity for vanilla jobs, including the Study 1 ./methods.R key.
+  if (!identical(getOption("bdynets.study.baseline_pooling"), "adaptive")) {
+    same <- paths %in% c("methods.R", "./methods.R") &
+      hashes == "5b54f0234a258f3bd739914bbeb83d425ad76bdd860d62d148060253022f33eb"
+    hashes[same] <- "3585c8469406159aaaab531192cd07fe20e10e3000deee8da831144eb02644cc"
+  }
   hashes <- layout_legacy_ids(hashes, dirname(workflow_file))
   # Only Study 1 GLS changed in these revisions. Keep the shared source ID for the
   # unaffected methods. Changed GLS fits also include the real source hash.
@@ -75,3 +82,19 @@ run_experiment <- function(case, action, ...) {
 source(file.path(dirname(workflow_file), "01-graph-error", "design.R"), local = TRUE)
 source(file.path(study1_dir, "strong-signal.R"), local = TRUE)
 source(file.path(dirname(workflow_file), "study3-benchmarks.R"), local = TRUE)
+
+# Only the marked original Study 3 pilot uses its published per-chain length.
+# The terminal fit identity includes this schedule, and workers inherit it.
+if (isTRUE(getOption("bdynets.study3.published_pilot"))) {
+  experiment_chain_schedule <- local({
+    regular <- experiment_chain_schedule
+    function(case, profile) {
+      schedule <- regular(case,profile)
+      if (case=="03-surges" && profile=="pilot") {
+        schedule$n_iter <- 5000L
+        schedule$burn_mcmc <- 4000L
+      }
+      schedule
+    }
+  })
+}

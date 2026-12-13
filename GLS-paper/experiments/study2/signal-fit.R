@@ -34,6 +34,14 @@ s2_signal_fit <- function(simulation, design, control, draw_dir, chunk_size) {
     pairs = design$pairs, features = design$affinity_features, means = simulation$means,
     signal = simulation$signal, cfg = control, store = store, folder = directory)
   ns$.gls_check_chains(chains, seq_len(control$n_chains))
+  if (identical(control$baseline_pooling,"adaptive") && ncol(Q)) {
+    for (chain in chains) {
+      chunk <- readRDS(file.path(store$path,chain$draw_chunks$files[1L]))
+      gamma <- chunk$draws$gamma
+      if (any(vapply(seq_len(dim(gamma)[3L]),function(j)
+          any(gamma[,,j] != gamma[,1L,j]),logical(1)))) stop("Adaptive signal fit has different calendar slopes across series.")
+    }
+  }
   structure(list(label = "GLS", pairs = design$pairs, Fg = design$affinity_features,
     chains = chains, draw_store = store, Y = simulation$Y, X = X, covariates = Q,
     train_rows = tr, split = split, scaler = scaler[c("center", "scale")],

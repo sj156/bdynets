@@ -39,6 +39,8 @@
   if (identical(inputs$control$factor_shift, FALSE)) inputs$control$factor_shift <- NULL
   if (identical(inputs$control$local_scale_transport, FALSE)) inputs$control$local_scale_transport <- NULL
   if (identical(inputs$control$discount_update, "conditional")) inputs$control$discount_update <- NULL
+  if (identical(inputs$control$baseline_pooling, "adaptive") && !is.null(inputs$covariates) && ncol(inputs$covariates) > 0L)
+    inputs$baseline_specification <- "adaptive-intercept-shared-calendar-v1"
   settings <- list(format = 1L, data_control = digest::digest(inputs, algo = "sha256"),
     chunk_size = as.numeric(chunk_size), every = as.numeric(every),
     runtime = list(R.version$version.string, R.version$platform, RNGkind(),

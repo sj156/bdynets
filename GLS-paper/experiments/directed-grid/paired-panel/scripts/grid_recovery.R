@@ -9,7 +9,7 @@ grid_training_estimate <- function(fit, train_length) {
                 amplitude = abs(fit$coefficients)))
   }
   center <- colMeans(fit$theta_bar)
-  if (identical(fit$method, "static_physical")) {
+  if (fit$method %in% c("static_physical","adaptive_static_physical")) {
     theta <- matrix(center, length(center), train_length)
   } else {
     paths <- fit$beta_path[, -1L, 1L]

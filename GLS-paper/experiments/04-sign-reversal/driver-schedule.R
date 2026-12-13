@@ -66,7 +66,7 @@ s4_schedule <- function(config,tasks,cap) {
     }
     while(length(active)<cap$slots&&next_task<=nrow(tasks)) {
       task<-tasks[next_task,];case<-s4_case(s4_rep(config$output,task$replicate),task$case)
-      log<-file.path(s4_records(case),paste0(config$group,"-worker.log"))
+      log<-file.path(s4_records(case),paste0(if(identical(config$model,"adaptive")) "adaptive-gls" else config$group,"-worker.log"))
       dir.create(dirname(log),recursive=TRUE,showWarnings=FALSE)
       file<-file.path(queue,paste0(next_task,".rds"))
       saveRDS(list(config=config,replicate=task$replicate,case=task$case),file)

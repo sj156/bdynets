@@ -292,6 +292,8 @@ print.gls_general_fit <- function(x, ...) {
 .gls_general_diagnostic_view <- function(fit) {
   if (is.null(fit$draw_store)) return(fit)
   fields <- c("B", "discount", "tau", "network_rms", "alpha", "gamma", "amplitude", "theta_average")
+  if (identical(fit$control$baseline_pooling, "adaptive"))
+    fields <- c(fields, "baseline_center", "baseline_global_scale")
   if (identical(fit$control$affinity_model, "graph_laplace")) fields <- c(fields, "chi")
   chains <- .gls_general_chain_ids(fit)
   view <- .gls_general_draw_fields(fit, seq_along(chains), fields)

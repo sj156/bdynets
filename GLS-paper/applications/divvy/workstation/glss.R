@@ -41,6 +41,10 @@ iters <- if(smoke) 20L else 50000L
 ctrl <- gls_control("quick",n_iter=iters,burn_mcmc=iters%/%2L,n_chains=10L,thin=1L,
   parallel_chains=TRUE,seed=20260904L,fixed_tau=NULL,affinity_model="graph_laplace",
   discount_update="collapsed",predictive_draws=if(smoke) 10L else 450L)
+adaptive <- identical(args[5L], "adaptive")
+source(file.path(root,"adaptive","fit.R"))
+if (adaptive) ctrl <- divvy_adaptive_control(ctrl)
+fit_engine <- if (as.integer(args[4]) == 10L) divvy_fit_ten_chains else bdynets:::fit_general_gls
 pairs <- gls_all_pairs(graph,ctrl,lags=lags)
 pairs <- subset(pairs,source==target | A[cbind(target,source)]>0)
 pairs$predictor <- as.integer(pairs$source+(match(pairs$lag,lags)-1L)*ncol(Y))
@@ -50,10 +54,16 @@ cp <- bdynets:::.gls_checkpoint_directory("checkpoint",100L)
 lock <- bdynets:::.gls_checkpoint_lock(file.path(cp,"run.lock"))
 store <- bdynets:::.gls_checkpoint_store(cp,NULL,100L,100L,file.exists(file.path(cp,"run.rds")),
  list(Y=Y[tr,],X=X[tr,],Q=Q[tr,],pairs=pairs,control=ctrl))
-fit <- bdynets:::fit_general_gls(Y[tr,],X[tr,],Q[tr,],pairs,means,0,ctrl,
+fit <- fit_engine(Y[tr,],X[tr,],Q[tr,],pairs,means,0,ctrl,
   draw_store=store,affinity_features=aff,max_workers=min(10L,as.integer(args[4])))
 fit$X <- X; fit$Y <- Y; fit$covariates <- Q; fit$train_rows <- tr; fit$signal <- 0; fit$control <- ctrl
 fit$label <- "summer"; class(fit) <- c("gls_general_fit","list")
+if (adaptive) {
+  fit$graph <- graph
+  fit$means <- means
+  fit$lags <- sort(unique(pairs$lag))
+  bdynets::bdynets_atomic_write("fit.rds", function(path) saveRDS(fit,path))
+}
 if (annual) {
   source(file.path(root,"retrospective.R"))
   divvy_case_study(fit,pairs,data$edges,ts,Y,if(smoke) 100L else 450L,data$groups)
@@ -71,11 +81,15 @@ if (annual) {
 
 chain <- bdynets:::.gls_general_chain_ids(fit)
 stopifnot(length(unique(chain))==10L,all(table(chain)==iters%/%2L))
-trace <- bdynets:::.gls_general_draw_fields(fit,seq_along(chain),c("tau","network_rms"))
-diag <- do.call(rbind,lapply(names(trace)[names(trace)%in%c("tau","network_rms")],function(nm) {
-  mat <- do.call(cbind,split(trace[[nm]],chain))
-  data.frame(quantity=nm,rhat=posterior::rhat(mat),bulk_ess=posterior::ess_bulk(mat))
-}))
-stopifnot(nrow(diag)==2L)
-write.csv(diag,"GLSS-diagnostics.csv",row.names=FALSE)
+if (adaptive) {
+  divvy_adaptive_diagnostics(fit,chain)
+} else {
+  trace <- bdynets:::.gls_general_draw_fields(fit,seq_along(chain),c("tau","network_rms"))
+  diag <- do.call(rbind,lapply(names(trace)[names(trace)%in%c("tau","network_rms")],function(nm) {
+    mat <- do.call(cbind,split(trace[[nm]],chain))
+    data.frame(quantity=nm,rhat=posterior::rhat(mat),bulk_ess=posterior::ess_bulk(mat))
+  }))
+  stopifnot(nrow(diag)==2L)
+  write.csv(diag,"GLSS-diagnostics.csv",row.names=FALSE)
+ }
 filelock::unlock(lock)

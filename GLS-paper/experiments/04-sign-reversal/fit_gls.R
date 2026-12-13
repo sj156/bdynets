@@ -9,10 +9,10 @@ default_scripts <- file.path(here, "..", "directed-grid", "paired-panel", "scrip
 scripts <- normalizePath(Sys.getenv("BDYNETS_GRID_SCRIPTS", default_scripts), winslash="/", mustWork=TRUE)
 source(file.path(scripts, "fit_panel.R"))
 data_path <- normalizePath(args[1L], winslash="/", mustWork=TRUE)
-type <- match.arg(args[2L], "dynamic")
+type <- match.arg(args[2L], c("dynamic", "adaptive"))
 formal <- match.arg(if(length(args)==3L) args[3L] else "formal",c("formal","smoke"))=="formal"
 sampling <- s4_chain_schedule(if(formal) "full" else "smoke")
-folder <- s4_gls_dir(dirname(data_path),if(formal) "methods" else "smoke-methods")
+folder <- s4_gls_dir(dirname(data_path),if(formal) "methods" else "smoke-methods",type)
 dir.create(folder,recursive=TRUE,showWarnings=FALSE)
 lock <- filelock::lock(file.path(folder,"fit.lock"),timeout=0L)
 if(is.null(lock)) stop("GLS fit directory in use")
@@ -35,6 +35,9 @@ control <- bdynets::gls_study_control("full", seed=sampler_seed, factor_dim=1L, 
   dss_validation_draws=if(formal) 150L else 9L, predictive_draws=if(formal) 600L else 12L,
   dss_max_draws=if(formal) 600L else 12L, dss_n_lambda=if(formal) 100L else 6L,
   dss_predictive_tolerance=.007)
+if (type == "adaptive") {
+  control$baseline_pooling <- bdynets::gls_study_control("smoke", baseline_pooling="adaptive")$baseline_pooling
+}
 features <- study_function(".gls_study_make_graph_laplace_feature")(input$graph,pairs,.9)
 cross <- pairs$source!=pairs$target
 stopifnot(ncol(features)==1L, diff(range(features[cross,1L]))<1e-9,

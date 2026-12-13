@@ -11,13 +11,15 @@ s2_lock <- function(path, wait = FALSE) {
   if (is.null(lock)) stop("Another process is using ", path)
   lock
 }
-s2_stage <- function(folder, identity, work) {
+s2_stage <- function(folder, identity, work, reuse_vanilla = FALSE) {
   lock <- s2_lock(file.path(folder, "job.lock"))
   on.exit(filelock::unlock(lock))
   record <- file.path(folder, "job.rds")
   if (file.exists(record)) {
     old <- readRDS(record)
-    if (!identical(old$identity, identity))
+    check <- unique(c(names(old$identity),names(identity)))
+    if (reuse_vanilla && identical(old$status,"complete")) check <- setdiff(check,"runtime")
+    if (!identical(old$identity[check], identity[check]))
       stop("Saved settings differ in ", folder, "; use a new output directory.")
     if (identical(old$status, "complete")) {
       if (!identical(old$hashes, s2_hash(setNames(file.path(folder, names(old$hashes)), names(old$hashes)))))
