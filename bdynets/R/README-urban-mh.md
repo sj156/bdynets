@@ -1,5 +1,9 @@
 # Urban population MH modules
 
+The [versioned implementation](urban-allocation/README.md) adds the two candidate-specific allocation steps. [All three classifications and trace plots](../../graphMoDE/studies/urban-allocation-20261214/README.md) are available side by side. The later code uses its own loader. Keep the original code below and its archive intact for independent reproduction.
+
+## Version I · Original complete-score implementation
+
 The [lagged urban baseline](../../graphMoDE/studies/urban-lagged-20261213/README.md) uses the same ten Poisson experts in Exp-W and MoDE. Both model configurations set `first_lag = 1`, `rho = 5` and `discount_bounds = c(0.8, 0.999)`. The narrower interval (0.9, 0.999) applies only when drawing initial discounts.
 
 ## Observation and allocation updates
