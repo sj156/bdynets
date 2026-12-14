@@ -1,4 +1,4 @@
-# Data copied from the example-data bundle
+# Local input files
 /data/basemap-cache/
 /data/aviation/
 /data/us-states.geojson.gz

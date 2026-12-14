@@ -5,7 +5,7 @@ The [data guide](data/README.md) documents the local inputs and fields.
 Figures include [06:00 UTC](maps/eia930-0600-utc.png) · [18:00 UTC](maps/eia930-1800-utc.png) · [24-hour series](maps/eia930-ontario-new-york.png).
 
 From the repository root, install `bdynets` with `R CMD INSTALL bdynets`.
-Restore the case’s `data/` files from the [example-data bundle](../DATA-SOURCES.md#restore-the-example-data) before running the commands.
+Place the inputs listed in the [data guide](data/README.md) under `data/` before running the example.
 With R Markdown, knitr and Pandoc installed, run these commands here.
 
 ```sh

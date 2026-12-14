@@ -4,7 +4,7 @@ From the repository root, install `bdynets` (`R CMD INSTALL bdynets`). The reade
 needs jsonlite; rendering needs rmarkdown and knitr. No fitting or downloads occur.
 
 ```sh
-Rscript examples/beijing/run.R "data/Beijing Data/processed/beijing-visualization.json.gz" /tmp/new-beijing-figures
+Rscript examples/beijing/run.R "data/Beijing Data/processed/beijing-visualization.json.gz" new-beijing-figures
 Rscript -e 'rmarkdown::render("examples/beijing/beijing-traffic-maps.Rmd")'
 ```
 

@@ -20,7 +20,7 @@ records the official link IDs, station directions and matching evidence.
 ## Run from this example directory
 
 From the repository root, install `bdynets` with `R CMD INSTALL bdynets`.
-Restore the case’s `data/` files from the [example-data bundle](../DATA-SOURCES.md#restore-the-example-data) before running the commands.
+Place the inputs listed in the [data guide](data/README.md) under `data/` before running the example.
 Preparation and rendering use `python3` with
 openpyxl, Shapely 2 and pyproj. Install them in the Python environment
 you use for this example:
@@ -39,8 +39,8 @@ Rscript run.R --offline --export --output-dir seoul-flow-export
 Rscript prepare.R seoul-flow-prepared
 ```
 
-The report uses `bdynets::traffic_flow_map()` and
-`bdynets::traffic_trend()`. A whole-hour argument to `run.R` selects the
+Use a new directory for each export. The report draws maps with `traffic_flow_map()`. It extracts the two bridge
+series with `traffic_trend()` and plots them with `network_trend()`. A whole-hour argument to `run.R` selects the
 worked observation. The plot times stay fixed.
 
 Both R entry points read the supplied TOPIS workbook and service-link

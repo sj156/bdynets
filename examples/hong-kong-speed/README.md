@@ -24,7 +24,7 @@ complete 48-hour input. They show the 08:00–09:00 hour by default on Monday, 1
 ## Run from this example directory
 
 From the repository root, install `bdynets` with `R CMD INSTALL bdynets`.
-Restore the case’s `data/` files from the [example-data bundle](../DATA-SOURCES.md#restore-the-example-data) before running the commands.
+Place the inputs listed in the [data guide](data/README.md) under `data/` before running the example.
 Preparation and rendering use `python3` and its
 standard library. Rendering also needs `rmarkdown`, `knitr` and Pandoc. The
 case uses the installed package’s R dependencies, including `data.table`,
@@ -33,14 +33,14 @@ case uses the installed package’s R dependencies, including `data.table`,
 ```sh
 Rscript run.R
 Rscript run.R 09:00 --no-basemap
-Rscript run.R 08:00 --offline --export
-Rscript run.R --export --output-dir hong-kong-speed-export
+Rscript run.R 08:00 --offline --export --output-dir hong-kong-speed-export
 ```
 
 The default report hour is set by `plot_time` in the R Markdown. A clock
-argument selects the same hour on both dates and moves the marker on the
-corridor chart. The basemap is read from the local data bundle. `--no-basemap` omits it.
-Without `--output-dir`, export writes to a new `output/` directory.
+argument selects the same hour on both dates. The
+corridor chart aligns the complete days by local hour. The basemap is read from the local map cache. `--no-basemap` omits it.
+Use a new directory for each export. The command above writes the three
+figures and the prepared data to `hong-kong-speed-export/`.
 
 ## Prepare or draw without rendering the report
 
@@ -64,6 +64,6 @@ bdynets::traffic_speed_map(
 ```
 
 The [prepared input guide](../../bdynets/inst/INPUT-FORMAT.md) describes
-the drawing object. The report's corridor chart calls
-`bdynets::traffic_trend()` for the mean of the hourly road values and uses
-its plot method with a shared day clock.
+the drawing object.
+The report uses `traffic_trend()` to compute each corridor’s hourly mean, then
+`network_trend()` to draw the six series on a common local clock.

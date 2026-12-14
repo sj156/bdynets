@@ -258,7 +258,7 @@ to draw topology, individual frames and time series.
 
 ## Traffic measurements and reported events
 
-The [traffic examples](../examples/README.md) prepare their source data
+The [traffic examples](../examples/) prepare their source data
 and pass the completed drawing inputs to the package. Their reports require
 rmarkdown, knitr and Pandoc. City-traffic-M also uses Python 3 with NumPy,
 pandas and PyArrow.
@@ -308,18 +308,18 @@ The [background guide](inst/INPUT-FORMAT.md#prepare-an-openstreetmap-background)
 shows how to prepare and reuse OpenStreetMap context via OpenFreeMap. Calculate
 the coverage for the output size and layout you intend to use, then pass the
 local GeoJSON or gzipped GeoJSON path as `basemap`. Road maps fit all roads in
-the selected area by default. The example reports use local backgrounds by default. Use `--no-basemap` to omit them.
+the selected area by default. See the case README for background options.
 
 ### Run the examples
 
-The [example index](../examples/README.md) links to the reports, data setup
-and commands. From a case directory, run `Rscript run.R` to build its HTML
+Each folder in [examples](../examples/) describes its inputs and commands.
+From a case directory, run `Rscript run.R` to build its HTML
 report. See each traffic case for its supported frame-time arguments.
 Each PeMS report draws separate Los Angeles and San Francisco Bay Area figures
 for the chosen hour. The Divvy report draws a portrait view of the selected
 window and keeps the trip-count scale based on all prepared windows.
 
-Add `--export` to save the complete prepared series in `output/prepared-data/`
+For cases with a separate output directory, add `--export` to save the
+prepared series in `output/prepared-data/`
 and copy the report’s map PNGs to `output/maps/`. Use `--output-dir NEW_DIRECTORY`
-with `--export` to use a different destination. Run a case’s `prepare.R` to
-prepare its data separately and generate reusable tables and provenance.
+with `--export` to use a different destination. See the case README for its available options.

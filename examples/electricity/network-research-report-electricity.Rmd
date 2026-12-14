@@ -30,14 +30,12 @@ knitr::opts_chunk$set(fig.path = file.path(figure_dir, "figure-"), dev = "png",
 ## Set up
 
 From the repository root, install `bdynets` with `R CMD INSTALL bdynets`.
-Restore the local inputs from the [example-data bundle](../DATA-SOURCES.md#restore-the-example-data) before running the report.
+Place the inputs listed in the [data guide](data/README.md) under `data/` before running the example.
 Run the R blocks from `examples/electricity`. The [source manifest](data/source-manifest.csv)
-identifies the local inputs and their sources. `figures.R` contains the
-drawing functions used below.
+identifies the local inputs and their sources.
 
 ```{r setup}
 library(bdynets)
-source("figures.R", local = TRUE)
 manifest <- read.csv("data/source-manifest.csv")
 export_figures <- exists("params", inherits = FALSE) && isTRUE(params$export)
 ```
@@ -131,47 +129,33 @@ knitr::kable(power_panel$network$nodes[c("node_id", "x", "y")],
 
 ## Compare two UTC hours
 
-`draw_interchange_frame()` passes the panel and the chosen row number to
-the package plot method with `color_center = 0`. Both diagrams use a symmetric
-scale set by the largest absolute measurement across all 24 rows. Negative
-values are blue, zero is neutral, and positive values are red. Read the
-pair's reference direction in the table above. The `x` and `y` values
-position the nodes on a schematic. They have no geographic CRS in
-`network_data()`, so the diagram uses the panel plot method and has no
-geographic background.
+The package's panel plot uses `color_center = 0` at both hours. Both diagrams
+use a symmetric scale set by the largest absolute measurement across all 24
+rows. Negative values are blue, zero is neutral, and positive values are red.
+Read the pair's reference direction in the table above. The coordinates
+position the nodes in a schematic with no geographic CRS.
 
 ```{r electricity-figures}
-power_args <- function(i) {
-  list(panel = power_panel, index = power_indices[i],
-       heading = paste("Electricity interchange at", power_hours[i], "UTC"),
-       subtitle = "15 July 2025  |  Nine pairs  |  Schematic layout  |  Shared scale centred on zero",
-       source = "Source: U.S. EIA Form 930  |  Schematic positions.",
-       label_positions = if (supplied_layout)
-         c(IESO = 3L, NYIS = 3L, ISNE = 4L, DUK = 1L, TVA = 1L))
+if (export_figures) dir.create("maps", showWarnings = FALSE)
+for (i in seq_along(power_hours)) {
+  filename <- sprintf("maps/eia930-%s-utc.png", gsub(":", "", power_hours[i]))
+  bdynets::traffic_map_output(function() {
+    plot(power_panel, time_index = power_indices[i], color_center = 0, node_labels = TRUE,
+      axes = FALSE, main = paste("Electricity interchange at", power_hours[i], "UTC"))
+  }, output_file = if (export_figures) filename, width = 10, height = 6.9, dpi = 170)
 }
-for (i in seq_along(power_hours)) do.call(draw_interchange_frame, power_args(i))
 ```
 
 ## Follow one connection across the day
 
-Take the `IESO>NYIS` column for all hour endings in the panel. The markers
-highlight the same hours selected for the schematic figures. This chart
-uses the selected UTC hours and signed MW values returned by the package's `network_trend()`.
+The package's `network_trend()` draws the `IESO>NYIS` column for all 24 hour
+endings. Positive values are IESO to NYIS and negative values are NYIS to IESO.
 
 ```{r electricity-series}
-series_args <- list(panel = power_panel, edge_id = "IESO>NYIS",
-  comparison_hours = as.integer(format(power_panel$time[power_indices], "%H", tz = "UTC")))
-do.call(draw_interchange_series, series_args)
-```
-
-```{r electricity-export}
-if (export_figures) {
-  dir.create("maps", showWarnings = FALSE)
-  for (i in seq_along(power_hours)) {
-    filename <- sprintf("maps/eia930-%s-utc.png", gsub(":", "", power_hours[i]))
-    do.call(write_figure, c(list(filename, draw_interchange_frame), power_args(i)))
-  }
-  invisible(do.call(write_figure, c(list("maps/eia930-ontario-new-york.png", draw_interchange_series),
-                                   series_args)))
-}
+invisible(bdynets::traffic_map_output(function() {
+  bdynets::network_trend(power_panel, "IESO>NYIS",
+    main = "Ontario–New York interchange over 24 hours",
+    xlab = "Hour ending (UTC)", ylab = "Net interchange (MW)")
+}, output_file = if (export_figures) "maps/eia930-ontario-new-york.png",
+width = 10, height = 6.9, dpi = 170))
 ```

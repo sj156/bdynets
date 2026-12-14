@@ -40,7 +40,7 @@ zones. Follow one original pickup from the supplied Parquet to an arrow on the
 ## Set up the example
 
 From the repository root, install `bdynets` with `R CMD INSTALL bdynets`.
-Restore the local inputs from the [example-data bundle](../DATA-SOURCES.md#restore-the-example-data) before running the report.
+Place the inputs listed in the [data guide](data/README.md) under `data/` before running the example.
 The report uses `rmarkdown`, `knitr` and Pandoc. Install PyArrow with
 `python3 -m pip install pyarrow` for the Parquet reader.
 
@@ -157,7 +157,7 @@ them. `write_nyc_exports()` saves `result` and `result$frames` separately.
 | File under `prepared-data/` | Written from | Used for |
 |---|---|---|
 | `zones/input.rds` | `prepared_day$input`, the zone points and one row per qualifying pickup across the supplied day. | Supplies the departures and endpoints for both windows. |
-| `input.rds` | `result`, which contains the selected source rows, window summaries, routes, directions and frames. | Inspect the totals and draw the airport direction chart. |
+| `input.rds` | `result`, which contains the selected source rows, window summaries, routes, directions and frames. | Inspect the totals and draw the airport direction matrices. |
 | `od-frames.rds` | Only `result$frames`, the two OD windows with counted directed pairs and their endpoint coordinates. | Pass to `traffic_od_map()` to draw either window. |
 
 ```{r prepare-map-input}
@@ -238,7 +238,7 @@ map_caption <- "Arrows connect TLC taxi-zone representative points."
 ```{r morning-map, fig.width=9, fig.height=6, fig.cap="Morning pickups, 07:00–10:00. Times Square to LaGuardia is the busiest pair, with 57 trips."}
 bdynets::traffic_od_map(
   map_input_file, time_label = "07:00", basemap = basemap, bounds = map_bounds,
-  title = map_title,
+  title = map_title, legend_title = "Taxi trips",
   subtitle = "Morning pickups · 07:00–10:00 | January 14, 2026 · New York local time",
   caption = map_caption
 )
@@ -249,7 +249,7 @@ bdynets::traffic_od_map(
 ```{r evening-map, fig.width=9, fig.height=6, fig.cap="Evening pickups, 16:00–19:00. JFK to Times Square is the busiest pair, with 51 trips."}
 bdynets::traffic_od_map(
   map_input_file, time_label = "16:00", basemap = basemap, bounds = map_bounds,
-  title = map_title,
+  title = map_title, legend_title = "Taxi trips",
   subtitle = "Evening pickups · 16:00–19:00 | January 14, 2026 · New York local time",
   caption = map_caption
 )
@@ -257,39 +257,31 @@ bdynets::traffic_od_map(
 
 ## Compare directions by airport
 
-The same directed route table supplies the bar chart. A trip from an airport has
-the airport ID in the pickup field. The four direction counts for each window
-sum to the mapped trip count.
+The direction table supplies two airport OD matrices for the same pickup times.
+Rows are origins and columns are destinations. Cells outside the airport–Midtown
+selection stay missing. Both panels use the package's common trip colour scale.
+The table retains the exact counts for both directions.
 
 ```{r direction-counts}
 windows_by_direction <- xtabs(trips ~ airport + direction + window, data = x$directions)
 knitr::kable(as.data.frame(windows_by_direction, responseName = "trips"),
-  row.names = FALSE, caption = "Counts used in the direction chart")
+  row.names = FALSE, caption = "Counts used in the airport OD matrices")
+
+locations <- c("Midtown", dimnames(windows_by_direction)$airport)
+windows <- totals$window
+matrices <- array(NA_real_, dim = c(length(locations), length(locations), length(windows)),
+  dimnames = list(locations, locations,
+                  sprintf("%s · %s–%s", windows, totals$start_time, totals$end_time)))
+matrices["Midtown", locations[-1L], ] <- windows_by_direction[, "To airport", windows]
+matrices[locations[-1L], "Midtown", ] <- windows_by_direction[, "From airport", windows]
 ```
 
-```{r direction-chart, fig.width=9, fig.height=4.6, fig.cap="The airport and direction counts sum to 252 morning trips and 276 evening trips."}
-b <- x$directions
-times <- sprintf("%s · %s–%s", totals$window, totals$start_time, totals$end_time)
-b$period <- factor(b$window, levels = totals$window, labels = times)
-b$airport <- factor(b$airport, levels = c("JFK", "LaGuardia"))
-b$direction <- factor(b$direction, levels = c("To airport", "From airport"))
-dodge <- ggplot2::position_dodge(width = 0.75)
+```{r direction-morning, fig.width=7.5, fig.height=4.6, fig.cap="Airport OD for the morning window."}
+bdynets::plot_od_matrix(matrices, index = 1L)
+```
 
-ggplot2::ggplot(b, ggplot2::aes(x = airport, y = trips, fill = direction)) +
-  ggplot2::geom_col(position = dodge, width = 0.66) +
-  ggplot2::geom_text(ggplot2::aes(label = trips), position = dodge, vjust = -0.4,
-    size = 3.6, colour = "#25364a") +
-  ggplot2::facet_wrap(~period) +
-  ggplot2::scale_fill_manual(values = c("To airport" = "#26608b", "From airport" = "#aa5028")) +
-  ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = c(0, 0.16))) +
-  ggplot2::labs(title = "Yellow taxi trips by direction and airport",
-    subtitle = "JFK and LaGuardia · Four Midtown taxi zones · January 14, 2026",
-    x = NULL, y = "Trips", fill = NULL, caption = "Source: NYC Taxi and Limousine Commission") +
-  ggplot2::theme_minimal(base_size = 12) +
-  ggplot2::theme(plot.title.position = "plot", plot.title = ggplot2::element_text(face = "bold"),
-    panel.grid.major.x = ggplot2::element_blank(), panel.grid.minor = ggplot2::element_blank(),
-    legend.position = "bottom", strip.text = ggplot2::element_text(face = "bold"),
-    panel.spacing = grid::unit(1.2, "lines"))
+```{r direction-evening, fig.width=7.5, fig.height=4.6, fig.cap="Airport OD for the evening window."}
+bdynets::plot_od_matrix(matrices, index = 2L)
 ```
 
 ## Export the results
@@ -297,15 +289,15 @@ ggplot2::ggplot(b, ggplot2::aes(x = airport, y = trips, fill = direction)) +
 Run the report from this example directory:
 
 ```sh
-Rscript run.R 07:00 --offline --export
+Rscript run.R 07:00 --offline --export --output-dir nyc-od-export
 ```
 
 Use `07:00` or `16:00` to choose the pickup window traced in the walkthrough.
-Both maps and the direction chart render in either case. The default
-destination is a new `output/` directory.
-Use `--output-dir NEW_DIRECTORY` to choose another destination.
+Both maps and both direction matrices render in either case. Use a new
+export directory for each run.
 
-The figures are saved in `output/maps/`. Under `output/prepared-data/`, the
+The four figures go to `nyc-od-export/maps/`. Under
+`nyc-od-export/prepared-data/`, the
 `zones/` subdirectory contains the zone tables and data dictionary.
 `input.rds` contains the example summary and `od-frames.rds` holds both frames
 for direct use by `traffic_od_map()`. The CSV tables include the selected
@@ -317,6 +309,7 @@ if (params$export) {
   export_static_report(params$export_dir, prepared_dir, c(
     "nyc-od-morning.png" = "morning-map",
     "nyc-od-evening.png" = "evening-map",
-    "nyc-od-directions.png" = "direction-chart"))
+    "nyc-od-directions.png" = "direction-morning",
+    "nyc-od-directions-evening.png" = "direction-evening"))
 }
 ```

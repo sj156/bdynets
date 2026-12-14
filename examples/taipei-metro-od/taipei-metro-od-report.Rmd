@@ -1,0 +1,183 @@
+---
+title: "Taipei Metro Station-to-Station Journeys"
+output:
+  html_document:
+    self_contained: true
+    md_extensions: "-tex_math_dollars"
+    toc: true
+    toc_depth: 3
+    number_sections: true
+    mathjax: null
+---
+
+<style>
+body{font-size:16px;line-height:1.72;color:#25364a}.main-container{max-width:1040px}
+h1,h2,h3{color:#17324d}pre{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+table{font-size:14px;display:block;overflow-x:auto}th,td{padding:7px 10px!important}
+img{max-width:100%;height:auto}.figure{margin:24px 0 36px}
+.caption{color:#42566b;margin:12px 0 0}
+</style>
+
+```{r presentation, include=FALSE}
+knitr::opts_chunk$set(out.width = "100%", fig.align = "center", echo = TRUE,
+  message = FALSE, cache = FALSE, fig.retina = 1,
+  fig.process = function(path) {
+    name <- paste0(knitr::opts_current$get("label"), ".png")
+    file.copy(path, file.path("maps", name), overwrite = TRUE)
+    path
+  })
+dir.create("maps", showWarnings = FALSE)
+knitr::read_chunk("prepare.R")
+```
+
+This example compares directed passenger journeys in **08:00–09:00** and
+**18:00–19:00** on **September 1, 2025**, Taipei local time. Each map shows the
+20 largest station pairs in its hour. Two OD matrices compare both
+directions among six stations using a common scale.
+
+## Start in the example directory
+
+From the project root, run `R CMD INSTALL bdynets`. Place the files listed in the [data guide](data/README.md) under this example’s `data/` directory.
+Run the R blocks below in order from `examples/taipei-metro-od`.
+Rendering with `Rscript run.R` executes the same blocks from [prepare.R](prepare.R)
+and saves the figures in `maps/`. See the [file dictionary](data/README.md)
+and [drawing inputs](../../bdynets/inst/INPUT-FORMAT.md).
+
+```{r setup}
+library(bdynets)
+```
+
+## Read the journeys and locations
+
+The five CSV columns give local date, hour, entry station, exit station
+and journeys. The 21 published hours omit 02:00 through 04:00.
+
+The local `station-locations.csv` comes from [transform-stations.py](scripts/transform-stations.py).
+It converts municipal points in `raw/taipei-official-stations.geojson`
+from EPSG:3826 to WGS84 and averages points for a name when both coordinate
+spans are below 0.003°. Line codes keep distinct IDs at a common station.
+新店區公所 uses the point labelled 新店市公所. The layer lacks 頂埔, so its
+point comes from [TDX station TRTC-BL01](https://bookdown.org/chiajungyeh/TDX_Guide/rail-data.html).
+
+```{r journeys}
+
+```
+
+
+
+```{r journeys-example}
+head(source[source[[2]] == "08", ], 4)
+subset(source_nodes, node_id %in% c("新店區公所", "頂埔", "BL板橋"))
+```
+
+## Prepare the OD input
+
+### Match both endpoints
+
+Standardise 台 to 臺 and remove the station suffix except in 車站. Match
+entry and exit separately and keep line prefixes. Each station ID has
+one point. The bounds set a shared view for both maps.
+
+```{r stations}
+
+```
+
+
+
+```{r stations-example}
+c(source_rows = nrow(records), located_rows = nrow(mapped), ids = nrow(nodes))
+```
+
+### Build two one-hour frames
+
+For each comparison hour rank positive cross-station counts, breaking ties
+by entry then exit ID. Attach both endpoint coordinates to the 20 largest
+pairs. `selected_flow` counts all located journeys in that hour, including
+same-station journeys recorded separately in `within_node_flow`.
+`active_pairs` counts all positive cross-station pairs before ranking.
+The RDS contains these two frames. The first arrow below can be traced
+to its original station pair and count.
+
+```{r od-input}
+
+```
+
+
+
+```{r od-input-example}
+first <- frames[[1]]$routes[1, ]
+source[records$hour == hours[1] & records$origin_id == first$origin_id &
+  records$destination_id == first$destination_id, ]
+first
+frames_path <- "data/taipei-od-frames.rds"
+saveRDS(frames, frames_path)
+```
+
+Compare cross-station journeys before and after matching. The last column
+sums only the 20 arrows shown in each map.
+
+```{r coverage}
+
+```
+
+
+
+```{r coverage-example}
+coverage
+```
+
+## Draw the morning and evening maps
+
+The local OpenStreetMap background contains roads, water and place names
+from OpenFreeMap vector tiles. Pass its local GeoJSON path directly to the
+map function for offline drawing.
+
+```{r background}
+base <- "data/basemap-cache/taipei-streets.geojson.gz"
+```
+
+
+
+```{r taipei-od-morning, fig.width=10.5, fig.height=7.6, dpi=170}
+traffic_od_map(frames_path, time_label = "08:00", basemap = base,
+  bounds = bounds, title = "Taipei Metro passenger journeys",
+  subtitle = "20 largest directed pairs", legend_title = "Passenger journeys per OD pair",
+  node_size = 0.5, single_flow_dashed = FALSE)
+```
+
+
+
+```{r taipei-od-evening, fig.width=10.5, fig.height=7.6, dpi=170}
+traffic_od_map(frames_path, time_label = "18:00", basemap = base,
+  bounds = bounds, title = "Taipei Metro passenger journeys",
+  subtitle = "20 largest directed pairs", legend_title = "Passenger journeys per OD pair",
+  node_size = 0.5, single_flow_dashed = FALSE)
+```
+
+## Compare six stations
+
+Use the matched records before ranking to retain both directions and
+observed zeros. The array indexes entry, exit and hour. Each chart uses
+the same station order and colour range.
+
+```{r matrix-data}
+
+```
+
+
+
+```{r matrix-data-example}
+od[1:2, 1:2, 1]
+```
+
+
+
+```{r taipei-od-matrix-morning, fig.width=8.8, fig.height=6.7, dpi=155}
+plot_od_matrix(od, index = 1L) + ggplot2::labs(fill = "Journeys")
+```
+
+
+
+```{r taipei-od-matrix-evening, fig.width=8.8, fig.height=6.7, dpi=155}
+plot_od_matrix(od, index = 2L) + ggplot2::labs(fill = "Journeys")
+```

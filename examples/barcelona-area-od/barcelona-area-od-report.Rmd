@@ -1,0 +1,195 @@
+---
+title: "Barcelona Area Trips by Origin and Destination"
+output:
+  html_document:
+    self_contained: true
+    md_extensions: "-tex_math_dollars"
+    toc: true
+    toc_depth: 3
+    number_sections: true
+    mathjax: null
+---
+
+<style>
+body{font-size:16px;line-height:1.72;color:#25364a}.main-container{max-width:1040px}
+h1,h2,h3{color:#17324d}pre{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+table{font-size:14px;display:block;overflow-x:auto}th,td{padding:7px 10px!important}
+img{max-width:100%;height:auto}.figure{margin:24px 0 36px}
+.caption{color:#42566b;margin:12px 0 0}
+</style>
+
+```{r presentation, include=FALSE}
+knitr::opts_chunk$set(out.width = "100%", fig.align = "center", echo = TRUE,
+  message = FALSE, cache = FALSE, fig.retina = 1,
+  fig.process = function(path) {
+    name <- paste0(knitr::opts_current$get("label"), ".png")
+    file.copy(path, file.path("maps", name), overwrite = TRUE)
+    path
+  })
+dir.create("maps", showWarnings = FALSE)
+knitr::read_chunk("prepare.R")
+```
+
+Compare morning and evening demand in the Barcelona area on **17 September 2024**.
+The maps show the 100 largest directed pairs at each peak. The matrices
+compare all ten city districts. Times are local to Barcelona.
+
+## Start in the example directory
+
+From the project root, run `R CMD INSTALL bdynets`. Place the files listed in the [data guide](data/README.md) under this example’s `data/` directory. Run `Rscript run.R` in `examples/barcelona-area-od` or run the blocks
+below in order. The report uses [prepare.R](prepare.R), the local
+[one-day data and geography](data/README.md) and the package's
+[standard inputs](../../bdynets/inst/INPUT-FORMAT.md).
+
+```{r setup}
+library(bdynets)
+```
+
+## Read the trips and locations
+
+The Spanish Ministry of Transport estimates trips from mobile network data.
+The local `data/zones.csv` gives a WGS84 point for each of 139 zones,
+including ten city districts. [centroids.py](scripts/centroids.py) reads
+the zone IDs and points from the ministry's `District-Centroids` shapefile
+and transforms EPSG:25830 coordinates to longitude and latitude.
+The DBF contains the IDs, SHP the points, SHX their index, PRJ the coordinate
+system and CPG the text encoding. The same zone ID joins each trip endpoint
+to one row of this table. The map bounds leave a margin around these points.
+
+The pipe-delimited trip file covers 24 hours, 14 activity combinations
+and trips within the same zone. Read only the five columns needed here.
+In source order, `fecha` gives the date, `periodo` the start hour,
+`origen` and `destino` the two zone IDs, and `viajes` the estimated
+number of trips for that group. Read IDs as text to retain leading zeros.
+The nine omitted group columns and final trip-distance total are marked
+`NULL` in the column specification.
+
+```{r journeys}
+```
+
+```{r inspect}
+head(records, 3)
+head(nodes, 3)
+c(rows = nrow(records), zones = nrow(nodes), hours = length(unique(records$periodo)))
+```
+
+## Prepare the OD input
+
+### Find the two peak hours
+
+Sum the published trip estimates in thousandths by hour and directed pair.
+Keep trips within zones for the daily total. For the maps, rank hours by
+trips between different zones. Search start hours 06 through 10 and 16
+through 20 separately.
+
+```{r aggregate}
+```
+
+```{r peaks}
+c(daily_trips = round(sum(hourly$flow)))
+round(totals[as.character(c(6:10, 16:20))])
+labels
+```
+
+### Build two frames
+
+Rank each hour independently using the decimal estimates. Resolve ties by
+origin and destination ID. The package expects integer counts in OD frames,
+so round after aggregation and ranking. Each arrow joins two centroids.
+The arrows represent demand between zones. Within-zone trips contribute
+to `selected_flow` and `within_node_flow` without adding arrows.
+`selected_records` counts source rows in the hour. All 139 points in
+`all_nodes` define the study area.
+
+```{r od-input}
+```
+
+```{r export}
+frames_path <- "data/barcelona-od-frames.rds"
+saveRDS(frames, frames_path)
+first <- frames[[1]]$routes[1, ]
+rows <- records[records$periodo == hours[1] & records$origen == first$origin_id &
+                records$destino == first$destination_id, ]
+head(rows, 3)
+c(groups = nrow(rows), estimated = sum(rows$viajes), mapped = first$flow)
+first
+```
+
+The first morning arrow combines the groups above and the remaining rows
+for the same hour and pair. Its endpoint columns come from `zones.csv`.
+The saved RDS contains only the two peak frames.
+
+### Compare flows across the city boundary
+
+**Pairs** counts positive directed links across the 139 zones. **Trips**
+sums those links. **Inbound** and **Outbound** count only trips crossing
+between Barcelona and the other 129 zones. **Top100** gives the share of
+all interzonal trips shown on each map.
+
+```{r coverage}
+```
+
+```{r table}
+knitr::kable(coverage, format.args = list(big.mark = ","))
+```
+
+Morning demand is higher into the city. In the evening more trips leave
+the city. These totals include every positive cross-zone pair, while the
+100 largest account for roughly one third of the estimated trips.
+
+## Draw the morning and evening maps
+
+Read the same two-frame file for each map so the package computes one
+colour scale. The cached OpenStreetMap background from OpenFreeMap shows
+roads, water and place names. A zone without a visible arrow can still
+have trips below the display threshold.
+
+```{r background}
+base <- "data/basemap-cache/barcelona-streets.geojson.gz"
+```
+
+### Morning
+
+```{r barcelona-od-morning, fig.width=11, fig.height=9, dpi=180}
+traffic_od_map(frames_path, time_label = clocks[1], basemap = base,
+  bounds = bounds, title = "Barcelona area | Top 100 interzonal flows",
+  legend_title = "Estimated trips",
+  caption = "Spanish Ministry of Transport | 139 zones. Arrows connect zone centres and show travel direction.")
+```
+
+### Evening
+
+```{r barcelona-od-evening, fig.width=11, fig.height=9, dpi=180}
+traffic_od_map(frames_path, time_label = clocks[2], basemap = base,
+  bounds = bounds, title = "Barcelona area | Top 100 interzonal flows",
+  legend_title = "Estimated trips",
+  caption = "Spanish Ministry of Transport | 139 zones. Arrows connect zone centres and show travel direction.")
+```
+
+## Compare Barcelona's ten city districts
+
+Read each row as the origin and each column as the destination.
+D01 through D10 correspond to district IDs 0801901 through 0801910.
+Match each zone ID to a row or column and each peak hour to an array slice.
+The matrices use all 90 directed cross-district pairs per hour and a shared
+colour scale. Grey diagonal cells exclude trips within the same district. Values retain
+the decimal estimates before map ranking and rounding.
+
+```{r matrix-data}
+```
+
+```{r matrix-example}
+round(od["D10", "D02", ])
+round(od["D02", "D10", ])
+```
+
+The strongest district pair changes direction. D10 to D02 leads in the
+morning and D02 to D10 leads in the evening.
+
+```{r barcelona-od-matrix-morning, fig.width=8.8, fig.height=6.7, dpi=155}
+plot_od_matrix(od, index = 1L) + ggplot2::labs(fill = "Estimated trips")
+```
+
+```{r barcelona-od-matrix-evening, fig.width=8.8, fig.height=6.7, dpi=155}
+plot_od_matrix(od, index = 2L) + ggplot2::labs(fill = "Estimated trips")
+```
