@@ -57,6 +57,8 @@ choose the 08:00 frame and the Los Angeles region from the complete input.
 bdynets::traffic_flow_map(
   "pems-flow-prepared/flow-frames.rds", time_label = "08:00",
   region = "Los Angeles Area", basemap = "data/basemap-cache/los-angeles.geojson.gz",
+  padding = 0.04,
+  width = 11, height = 8.1, dpi = 180,
   output_file = "pems-flow-los-angeles.png", draw = FALSE, full_extent = TRUE
 )
 ```

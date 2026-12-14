@@ -54,6 +54,8 @@ Draw the 08:00 frame from the full series produced by `prepare.R`.
 bdynets::traffic_flow_map(
   "prepared/flow-frames.rds", time_label = "08:00",
   basemap = "data/basemap-cache/yekaterinburg.geojson.gz",
+  padding = 0.04,
+  width = 9, height = 9.6, dpi = 180,
   output_file = "metropolis-flow.png", draw = FALSE, full_extent = TRUE
 )
 ```
