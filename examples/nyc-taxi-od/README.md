@@ -43,14 +43,17 @@ matrices to `maps/` and the complete OD input and CSV tables to
 `prepared-data/zones/` subdirectory holds the source-to-zone preparation.
 Choose a new directory for each export.
 
-After running `Rscript prepare.R nyc-od-prepared`, draw the 16:00 window with
-the report bounds and figure dimensions.
+After running `Rscript prepare.R nyc-od-prepared`, draw the 16:00 window
+with the same labels and layout as the evening map in the report.
 
 ```r
 bdynets::traffic_od_map(
   "nyc-od-prepared/od-frames.rds", time_label = "16:00",
   basemap = "data/basemap-cache/nyc-tlc-zones.geojson.gz",
   bounds = c(-74.030, -73.735, 40.615, 40.820),
+  title = "Yellow taxi trips | Midtown and the airports", legend_title = "Taxi trips",
+  subtitle = "Evening pickups · 16:00–19:00 | January 14, 2026 · New York local time",
+  caption = "Arrows connect TLC taxi-zone representative points.",
   width = 9, height = 6, dpi = 180,
   output_file = "nyc-evening.png", draw = FALSE
 )

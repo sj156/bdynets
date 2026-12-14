@@ -58,6 +58,8 @@ bdynets::traffic_speed_map(
   "pems-speed-prepared/speed-frames.rds", time_label = "08:00",
   region = "Los Angeles Area", basemap = "data/basemap-cache/los-angeles.geojson.gz",
   speed_breaks = c(35, 40, 45, 50, 55, 60),
+  padding = 0.04,
+  width = 11, height = 8.1, dpi = 180,
   output_file = "pems-speed-los-angeles.png", draw = FALSE, full_extent = TRUE
 )
 ```

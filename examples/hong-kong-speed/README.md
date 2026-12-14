@@ -58,6 +58,8 @@ bdynets::traffic_speed_map(
   "hong-kong-speed-prepared/speed-frames.rds",
   time_label = "2026-11-22 08:00",
   basemap = "data/basemap-cache/hong-kong-centerlines.geojson.gz",
+  title = "Victoria Harbour road speed (Hong Kong time)",
+  width = 11, height = 7.5, dpi = 180,
   output_file = "hong-kong-sunday.png", draw = FALSE,
   full_extent = TRUE, padding = 0.04
 )
