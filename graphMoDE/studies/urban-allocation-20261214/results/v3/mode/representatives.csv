@@ -1,0 +1,7 @@
+"partition","occupied","ARI","split_pairs","merged_pairs","exact","matched_sites","iteration","chain"
+"initial",10,0.25362962962963,708,208,0,36,0,NA
+"pooled_Dahl",5,1,0,0,1,100,2001,1
+"Dahl_chain_1",5,1,0,0,1,100,2001,1
+"Dahl_chain_2",5,1,0,0,1,100,2001,2
+"Dahl_chain_3",5,1,0,0,1,100,2001,3
+"Dahl_chain_4",5,1,0,0,1,100,2001,4

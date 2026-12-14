@@ -1,0 +1,58 @@
+{
+  "chains": 4,
+  "sweeps": 4000,
+  "config": {
+    "K": 10,
+    "nu": 3,
+    "tau": 1,
+    "rho": 5,
+    "adjustment": 0.6931471805599453,
+    "discount_prior": [
+      19,
+      1
+    ],
+    "discount_bounds": [
+      0.8,
+      0.999
+    ],
+    "discount_step": 0.15,
+    "block_size": 168,
+    "ess_limit": 10000,
+    "warmup": 2000,
+    "first_lag": 1
+  },
+  "initial_discount_bounds": [
+    0.9,
+    0.999
+  ],
+  "start_seeds": [
+    261209901,
+    261209902,
+    261209903,
+    261209904
+  ],
+  "sweep_seeds": [
+    261211901,
+    261211902,
+    261211903,
+    261211904
+  ],
+  "initial_h": [
+    0.5,
+    1,
+    1.5,
+    2
+  ],
+  "initial_log_range_offsets": [
+    -0.25,
+    0,
+    0.25,
+    0.5
+  ],
+  "source_commit": "1713ef021112faffa7a664e88091c85282c895b0",
+  "method": "graph",
+  "model": "graph",
+  "proposal": "candidate_fixed",
+  "source_run": "urban-lag-one-rho5-d080-consistent-mh-20261213-v1/graph",
+  "version": "v2"
+}
