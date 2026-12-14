@@ -44,7 +44,7 @@ The trend follows three named corridors across both days.
 ## Set up the example
 
 From the repository root, install `bdynets` with `R CMD INSTALL bdynets`.
-Restore the local inputs from the [example-data bundle](../DATA-SOURCES.md#restore-the-example-data) before running the report.
+Place the inputs listed in the [data guide](data/README.md) under `data/` before running the example.
 Run the R blocks in order from this example directory. The
 source reader uses Python 3 and its standard library. Rendering the full
 report also uses rmarkdown, knitr and Pandoc.
@@ -277,34 +277,33 @@ the number of roads with an available speed on each date.
 ### Corridor speed curves
 
 For each corridor, `bdynets::traffic_trend()` calculates the unweighted mean
-of its available hourly road values. Monday and Sunday share a Hong Kong
-clock axis. The vertical marker identifies the selected map hour. The plotted
-corridor segments come from the same fixed road set used for the maps.
+of available hourly road values. Align Monday and Sunday by Hong Kong clock
+hour, then pass the six series as a standard panel to `network_trend()`.
+The corridor segments come from the same fixed road set used for the maps.
 
-```{r corridor-trends, fig.height=5.1, fig.width=11, fig.align="center", fig.cap="Mean of hourly road medians for three Victoria Harbour corridors, in Hong Kong local time."}
+```{r corridor-trends, fig.height=5.1, fig.width=11, fig.align="center", fig.cap="Mean of hourly road medians for three Victoria Harbour corridors, aligned by Hong Kong clock hour."}
 corridors <- unname(hk_corridors)
 trend <- lapply(corridors, function(name) bdynets::traffic_trend(frames, region = name))
 day_index <- format(clock, "%Y-%m-%d", tz = native$timezone)
 monday <- day_index == native$dates[1L]
 sunday <- day_index == native$dates[2L]
-axis_trend <- trend[[1L]][monday, ]
-attr(axis_trend, "time_label_format") <- "%H:%M"
-day_speeds <- do.call(cbind, lapply(trend, function(x) cbind(x$mean[monday], x$mean[sunday])))
-colors <- rep(c("#155E98", "#B75520", "#137362"), each = 2)
-line_types <- rep(c(1, 2), times = length(corridors))
-overlay <- substitute({
-  for (i in seq.int(2L, ncol(Y))) graphics::lines(X, Y[, i],
-    col = COLORS[i], lty = TYPES[i], lwd = 2)
-  graphics::legend("bottomleft", legend = CORRIDORS, col = COLORS[c(1, 3, 5)],
-    lty = 1, lwd = 2, bty = "n", cex = 0.85, inset = 0.015)
-  graphics::legend("bottomright", legend = c("Monday 16 Nov", "Sunday 22 Nov"),
-    col = "#3C4855", lty = c(1, 2), lwd = 2, bty = "n", cex = 0.85, inset = 0.015)
-}, list(X = axis_trend$time, Y = day_speeds, COLORS = colors, TYPES = line_types,
-        CORRIDORS = corridors))
-plot(axis_trend, metric = "mean", index = match(monday_map$index, which(monday)),
-  main = "Hourly speeds by Victoria Harbour corridor",
-  xlab = "Hong Kong local time", ylab = "Mean of hourly road medians (km/h)",
-  ylim = c(0, max(day_speeds, na.rm = TRUE) + 5), col = colors[1L], panel.last = overlay)
+local_clock <- format(clock, "%H:%M", tz = native$timezone)
+local_hours <- local_clock[monday]
+sunday_rows <- which(sunday)[match(local_hours, local_clock[sunday])]
+day_speeds <- do.call(cbind, lapply(trend, function(x) cbind(x$mean[monday], x$mean[sunday_rows])))
+colnames(day_speeds) <- NULL
+series_ids <- paste(rep(corridors, each = 2L), rep(c("Mon", "Sun"), length(corridors)))
+hour_seconds <- as.numeric(as.difftime(paste0(local_hours, ":00"),
+  format = "%H:%M:%S", units = "secs"))
+corridor_series <- bdynets::network_panel(day_speeds, hour_seconds, series_ids,
+  bdynets::network_data(data.frame(node_id = series_ids), directed = FALSE),
+  unit_type = "node", measure = "Mean of hourly road medians", unit = "km/h",
+  aggregation = "Unweighted mean of available hourly road medians by corridor")
+bdynets::network_trend(corridor_series, main = "Hourly speeds by Victoria Harbour corridor",
+  xlab = "Hong Kong local hour", xaxt = "n",
+  ylim = c(0, max(day_speeds, na.rm = TRUE) * 1.80))
+ticks <- seq.int(1L, length(local_hours), by = 3L)
+graphics::axis(1, at = hour_seconds[ticks], labels = local_hours[ticks])
 ```
 
 ## Export the results
@@ -312,13 +311,13 @@ plot(axis_trend, metric = "mean", index = match(monday_map$index, which(monday))
 Run this command from the case directory:
 
 ```sh
-Rscript run.R 08:00 --offline --export
+Rscript run.R 08:00 --offline --export --output-dir hong-kong-speed-export
 ```
 
-Choose another hourly start to update both maps and the trend marker. The
-default export directory is a new `output/`. Use `--output-dir NEW_DIRECTORY`
-to choose another destination. Exports include all three figures under
-`maps/` and all 48 hourly frames under `prepared-data/`.
+Choose another hourly start to update both maps. Use a new output directory
+for each export. The example command writes three figures to
+`hong-kong-speed-export/maps/` and all 48 hourly frames to
+`hong-kong-speed-export/prepared-data/`.
 
 ```{r export-results, include=FALSE}
 if (params$export) {

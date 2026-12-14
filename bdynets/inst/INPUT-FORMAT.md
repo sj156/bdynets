@@ -84,8 +84,7 @@ index. Choosing a frame for drawing leaves the full prepared series available.
 
 The blocks below start with values and geometry that are already prepared. Run
 them in an R session with the package installed, in a working directory where
-you want to save your RDS and map figures. The repository’s `examples/README.md`
-lists the source-to-figure reports and the steps to reproduce them.
+you want to save your RDS and map figures. Each example includes its own report and run instructions.
 
 The prepared road object also works with `traffic_report()` for a static HTML
 report. By default, each road map fits every road vertex and event location in
@@ -287,8 +286,7 @@ jsonlite::write_json(list(unname(extent)), "extents.json", digits = NA)
 ```
 
 **2. Prepare or reuse the cache in a terminal.** Change to the same directory
-you used in R. Replace the example paths below with the locations of your data
-directory and the package script in your copy of the repository. The
+you used in R. Locate the script through the installed R package. The
 [`acquire-osm.py`](scripts/acquire-osm.py) script serves all three map types.
 It chooses a tile zoom for each extent. It reuses a readable cache that covers that extent at the
 required detail and downloads only the extents without a usable cache. When
@@ -301,9 +299,9 @@ ending in `.geojson` or `.geojson.gz` as pointer paths. If preparation fails,
 an existing path file stays available.
 
 ```sh
-cd "/absolute/path/to/your/data"
 python3 -m pip install mapbox-vector-tile==2.2.0
-python3 "/absolute/path/to/repository/bdynets/inst/scripts/acquire-osm.py" extents.json basemap-cache --path-file background-path.txt
+script=$(Rscript -e 'cat(system.file("scripts", "acquire-osm.py", package = "bdynets", mustWork = TRUE))')
+python3 "$script" extents.json basemap-cache --path-file background-path.txt
 ```
 
 You can also prepare the same OpenFreeMap cache directly in R with the
@@ -397,7 +395,7 @@ coordinates.
 
 ## Case exports
 
-The repository’s `examples/README.md` links to each report and data setup.
-The traffic examples show how to generate the prepared series and export PNGs.
-The aviation, electricity and job-move reports show how the source CSVs
-become an edge panel and export figures into `maps/`.
+See [examples](../../examples/) for reports and figures.
+Aviation and job moves use `traffic_od_map()` with geographic endpoints.
+Electricity uses `network_layout()` and `plot()` for a schematic edge panel.
+Each example README describes the required inputs and export commands.

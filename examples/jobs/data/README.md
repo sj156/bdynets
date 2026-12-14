@@ -17,7 +17,7 @@ Publisher URLs and sample selection are recorded in the [source manifest](source
 
 | Field | Meaning |
 |---|---|
-| `time`, `year`, `quarter` | Quarter label and numeric year and quarter. The panel uses 1 July 2024 to represent 2024 Q3. |
+| `time`, `year`, `quarter` | Quarter label and numeric year and quarter. The OD frame runs from 1 July 2024 to the start of 1 October 2024 UTC. |
 | `edge_id`, `origin`, `destination` | Directed state pair ID and the former and new workplace state FIPS codes. Read FIPS codes as text to preserve leading zeroes. |
 | `EE`, `AQHire` | Published estimates for moves with continuous employment and hires after a brief period of nonemployment. |
 | `sEE`, `sAQHire` | Status flags for the two component estimates. |

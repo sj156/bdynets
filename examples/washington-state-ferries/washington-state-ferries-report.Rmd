@@ -1,0 +1,185 @@
+---
+title: "Washington State Ferries Quarterly Ridership"
+output:
+  html_document:
+    self_contained: true
+    md_extensions: "-tex_math_dollars"
+    toc: true
+    toc_depth: 3
+    number_sections: true
+    mathjax: null
+---
+
+<style>
+body{font-size:16px;line-height:1.72;color:#25364a}.main-container{max-width:1040px}
+h1,h2,h3{color:#17324d}pre{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+table{font-size:14px;display:block;overflow-x:auto}th,td{padding:7px 10px!important}
+img{max-width:100%;height:auto}.figure{margin:24px 0 36px}
+.caption{color:#42566b;margin:12px 0 0}
+</style>
+
+```{r presentation, include=FALSE}
+knitr::opts_chunk$set(out.width = "100%", fig.align = "center", echo = TRUE,
+  message = FALSE, cache = FALSE, fig.retina = 1,
+  fig.process = function(path) {
+    name <- paste0(knitr::opts_current$get("label"), ".png")
+    file.copy(path, file.path("maps", name), overwrite = TRUE)
+    path
+  })
+dir.create("maps", showWarnings = FALSE)
+knitr::read_chunk("prepare.R")
+```
+
+This example compares **January–March** and **July–September 2026** over the
+same terminal-pair network in Puget Sound and the San Juan Islands. It uses
+the Washington State Department of Transportation (WSDOT) reported
+`Total Riders` and shows a three-quarter comparison for major routes.
+
+## Start in the example directory
+
+From the project root, run `R CMD INSTALL bdynets`. Place the files listed in the [data guide](data/README.md) under this example’s `data/` directory.
+Run the R blocks below in order from `examples/washington-state-ferries`.
+Rendering with `Rscript run.R` executes the same blocks from [prepare.R](prepare.R)
+and saves the figures in `maps/`. See the [file dictionary](data/README.md)
+and [drawing inputs](../../bdynets/inst/INPUT-FORMAT.md).
+
+```{r setup}
+library(bdynets)
+```
+
+## Read the quarterly counts and ferry paths
+
+The three WSDOT Rider Segment PDFs in `data/raw/` supply the rows in
+`wsdot-quarterly-riders.csv`. [The extraction script](scripts/extract-ridership.py)
+reads the first three pages of each report and records the quarter,
+segment, page, Total Riders and its vehicle and passenger subtotals.
+Use Total Riders once per terminal pair, combining both directions.
+
+The BTS GeoJSON supplies 42 line features from 2019. The supplied
+`segment-crosswalk.csv` pairs each of 13 WSDOT segment names with one
+BTS segment ID and its two terminal IDs. Seattle–Bainbridge Island uses
+segment 1543, terminals 591 and 558. The source page identifies its Q3 row.
+
+```{r read-ferry}
+
+```
+
+
+
+```{r read-ferry-example}
+example <- "Seattle–Bainbridge Island"
+subset(counts, quarter == "2026 Q3" & segment == example)
+subset(crosswalk, segment == example)
+```
+
+## Build the Flow input
+
+### Assign geometry
+
+Match the crosswalk to BTS by segment ID. Use the WSDOT name as the
+shared column key and convert each path to a longitude–latitude matrix.
+
+```{r segments}
+
+```
+
+
+
+```{r segments-example}
+j <- match(example, roads$road_id)
+roads[j, 1:3]
+head(roads$geometry[[j]], 2)
+```
+
+### Place each total in its quarter and segment
+
+Only individual terminal pairs have geometry. Subtotals overlap the
+individual rows. The grouped InterIsland total spans several paths
+and is shown separately in the coverage table.
+
+```{r quarterly}
+
+```
+
+
+
+```{r quarterly-example}
+values["2026 Q3", example]
+coverage
+```
+
+### Save the three quarterly frames
+
+Successive local quarter boundaries give the start and exact duration
+of each frame. October 1 closes Q3.
+
+```{r ferry-input}
+
+```
+
+
+
+```{r ferry-input-example}
+frames_path <- "data/washington-ferry-flow-frames.rds"
+saveRDS(read_traffic(flow), frames_path)
+dim(values)
+```
+
+## Draw the first and third quarters
+
+The local OpenStreetMap background contains roads, water and place names
+from OpenFreeMap vector tiles. Pass its local GeoJSON path directly to the
+map function for offline drawing.
+
+```{r background}
+base <- "data/basemap-cache/puget-sound.geojson.gz"
+```
+
+Use the same quarterly rider thresholds for both maps.
+
+```{r scale}
+styles <- list(breaks = c(50000, 150000, 350000, 600000, 1000000, 1400000))
+```
+
+
+
+```{r washington-ferries-2026-q1, fig.width=9.2, fig.height=9, dpi=170}
+traffic_flow_map(frames_path, index = 1L, basemap = base,
+  title = "Washington State Ferries", subtitle = "2026 Q1",
+  caption = "Combined terminal-pair totals from WSDOT. Route geometry from BTS.",
+  flow_style = styles, padding = 0.07)
+```
+
+
+
+```{r washington-ferries-2026-q3, fig.width=9.2, fig.height=9, dpi=170}
+traffic_flow_map(frames_path, index = 3L, basemap = base,
+  title = "Washington State Ferries", subtitle = "2026 Q3",
+  caption = "Combined terminal-pair totals from WSDOT. Route geometry from BTS.",
+  flow_style = styles, padding = 0.07)
+```
+
+## Compare the three largest Q3 segments
+
+The terminal IDs define undirected edges. Use the same counts in a panel
+indexed by quarter number, then follow the three largest Q3 totals across
+all three quarters.
+
+```{r ferry-panel}
+
+```
+
+
+
+```{r ferry-panel-example}
+trend_ids <- head(names(sort(values[3, ], decreasing = TRUE)), 3)
+values[, trend_ids]
+```
+
+
+
+```{r washington-ferries-quarterly-trend, fig.width=10, fig.height=4.8, dpi=170}
+network_trend(trend, unit_ids = trend_ids,
+  main = "Quarterly riders on three ferry segments", xlab = "2026 quarter",
+  ylab = "Reported total riders", xaxp = c(1, 3, 2), ylim = c(0, max(values) * 1.12))
+```

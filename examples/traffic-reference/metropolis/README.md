@@ -7,7 +7,7 @@ Original-city numerical reproduction remains pending restoration of that file.
 From the repository root, with bdynets/jsonlite installed:
 
 ```sh
-Rscript examples/metropolis/run.R "data/Metropolis-Scale Road Network Datasets/processed/metropolis-simulated.json.gz" /tmp/new-metropolis-figures
+Rscript examples/metropolis/run.R "data/Metropolis-Scale Road Network Datasets/processed/metropolis-simulated.json.gz" new-metropolis-figures
 Rscript -e 'rmarkdown::render("examples/metropolis/metropolis-traffic-maps.Rmd")'
 ```
 

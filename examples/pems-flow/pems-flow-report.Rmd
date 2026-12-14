@@ -102,7 +102,7 @@ knitr::kable(data.frame(
 
 ### Inspect the case register and station links
 
-The supplied [case register](data/case-register.rds) preserves the link selections and travel-order decisions for the 16 June 2026 case from the 21 November handover. This register is a supplied case reference created before the report runs. The report reads the recorded choices from it. For another date or study area, choose the links, event scope and frame starts for that dataset during preparation. The [input inventory](data/README.md) lists the other references. The register stores the LA links whose endpoint order and geometry need to be reversed together, the selected D04 directed endpoint pairs, the event coordinate bounds and category lookup, and the 24 hour starts.
+The [case register](data/case-register.rds) for 16 June 2026 stores the LA links whose endpoint order and geometry need to be reversed together, the selected D04 directed endpoint pairs, the event coordinate bounds and category lookup, and the 24 hour starts.
 
 LA road geometry comes from the project volume HTML configuration. D04 road geometry connects the two endpoint coordinates from the dated Caltrans metadata, with the two detectors on the same freeway and direction. The D04 station-map CSV identifies the stations selected for the Bay Area. Match its `station_id` and the register’s endpoint IDs to `ID` in the station metadata.
 

@@ -3,7 +3,7 @@
 Open the [08:00 map](maps/beijing-flow.png).
 
 From the repository root, install `bdynets` with `R CMD INSTALL bdynets`.
-Restore the case’s `data/` files from the [example-data bundle](../DATA-SOURCES.md#restore-the-example-data) before running the commands.
+Place the inputs listed in the [data guide](data/README.md) under `data/` before running the example.
 Run the commands and report blocks from this example directory. `prepare.R` converts this case’s source data. `scripts/prepare-input.R` aligns the road and time tables and writes the prepared RDS files. `run.R` builds the report and handles exports.
 
 The [report](beijing-traffic-report.html) follows the supplied simulator CSV and network HTML through to a Flow map. The CSV has 378,000 observations for 2,100 directed road pairs on simulation day 10. It includes the original 22 fields and covers 08:00–08:59, 14:00–14:59 and 18:00–18:59. The simulator records the all-lane entry rate for each directed road in vehicles/hour, once per minute. The time column counts minutes since simulation midnight.
@@ -44,7 +44,7 @@ Edit `plot_time` in `beijing-traffic-report.Rmd` to change the default from
 08:00. A clock argument overrides it for that run. Choose a five-minute
 start in 08:00–08:55, 14:00–14:55 or 18:00–18:55. Rendering uses the installed
 package, rmarkdown, knitr and Pandoc. It reads the OpenStreetMap
-background from the local data bundle by default. Use `--no-basemap` to omit it.
+background from `data/basemap-cache/` by default. Use `--no-basemap` to omit it.
 
 `run.R` rebuilds `beijing-traffic-report.html`. The report draws the selected
 time once using the network’s original geographic extent and a narrow margin. With

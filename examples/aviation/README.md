@@ -5,7 +5,7 @@ The [data guide](data/README.md) documents the local inputs and fields.
 Figures include [JFK departures](maps/bts-t100-jfk.png).
 
 From the repository root, install `bdynets` with `R CMD INSTALL bdynets`.
-Restore the case’s `data/` files from the [example-data bundle](../DATA-SOURCES.md#restore-the-example-data) before running the commands.
+Place the inputs listed in the [data guide](data/README.md) under `data/` before running the example.
 With R Markdown, knitr and Pandoc installed, run these commands here.
 
 ```sh
@@ -37,14 +37,13 @@ python3 ../../bdynets/inst/scripts/acquire-osm.py extents.json basemap-cache --p
 ```
 
 Pass the path to the drawing step in R. It can be reused for different
-measurements on the same area. To use other boundaries, supply their lines
-or pass `boundary_lines = list()`.
+measurements on the same area. The report includes Census state lines in the basemap input.
 
 ```r
 basemap_file <- readLines("background-path.txt", n = 1L)
 background <- bdynets::traffic_map_base(basemap_file, extent)
 ```
 
-Use this `background` in the report's `draw_geographic_map()` call. For Flow,
+Pass `background` as `basemap` to `bdynets::traffic_od_map()`. For Flow,
 Speed or OD drawing objects, see the [standard input and basemap
 guide](../../bdynets/inst/INPUT-FORMAT.md#prepare-an-openstreetmap-background).
