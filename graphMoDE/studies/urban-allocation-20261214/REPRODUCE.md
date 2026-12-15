@@ -1,6 +1,6 @@
 # Reading and reproducing the comparison
 
-Run commands from the repository root. The [version I guide](../urban-lagged-20261213/REPRODUCE.md) remains independent. This comparison reuses its public synthetic inputs. The ten lag orders, starting states, graph settings, seeds and prior bounds are recorded in [config](config/). The [source register](provenance/runs.csv) gives research commits and hashes of the archived files. Site tables retain the numeric group identifiers. The version IV files use the prefix `v4-`. [The version III snapshot](https://github.com/sj156/bdynets/tree/d4a6e8ce22b8061b7a9321334f29986df7c11392/graphMoDE/studies/urban-allocation-20261214) preserves the preceding release.
+Run commands from the repository root. The [version I guide](../urban-lagged-20261213/REPRODUCE.md) remains independent. This comparison reuses its public synthetic inputs. The ten lag orders, starting states, graph settings, seeds and prior bounds are recorded in [config](config/). The [source register](provenance/runs.csv) gives research commits and hashes of the archived files. Site tables retain the numeric group identifiers. V0 files use `v0-`. The version IV files use the prefix `v4-`. [The version III snapshot](https://github.com/sj156/bdynets/tree/d4a6e8ce22b8061b7a9321334f29986df7c11392/graphMoDE/studies/urban-allocation-20261214) preserves the preceding release.
 
 ## Read-only checks
 
@@ -13,11 +13,12 @@ OUT=$(mktemp -d)
 (cd "$S" && shasum -a 256 -c SHA256SUMS)
 shasum -a 256 -c "$S/provenance/core-sha256.txt"
 Rscript --vanilla "$S/scripts/check-tables.R" "$S"
+Rscript --vanilla "$S/scripts/plot-original.R" "$S" "$OUT/figures"
 Rscript --vanilla "$S/scripts/plot-comparison.R" "$S" "$OUT/figures"
 Rscript --vanilla "$S/scripts/plot-orders.R" "$S" "$OUT/figures"
 ```
 
-The table check compares the eight pooled partitions and the 32 within-chain representatives with the saved traces. It reads the original diagnostics. Full latent states, local logs and checkpoints are excluded. The supplementary PDFs show all coefficients at the selected hours and Exp-W fields at the selected sites, using iterations 2,001 through 4,000. Scalar traces cover all 4,000 sweeps.
+The table check compares ten pooled partitions and 40 within-chain representatives with the saved traces. It reads the original diagnostics. Full latent states, local logs and checkpoints are excluded. The supplementary PDFs show all coefficients at the selected hours and Exp-W fields at the selected sites, using iterations 2,001 through 4,000. Scalar traces cover all 4,000 sweeps.
 
 ## Implementation checks on fixed inputs
 
@@ -41,7 +42,7 @@ The following commands launch long MCMC jobs and need a new external destination
 
 ```sh
 set -e
-for version in v2 v3 v4
+for version in v0 v2 v3 v4
 do
   for arm in graph mode
   do
@@ -57,5 +58,7 @@ do
   Rscript --vanilla "$S/scripts/parameter-pages.R" bdynets/R/gmde-urban-parameter-traces.R "$OUT/$version-view" "$version" "$OUT/$version-traces"
 done
 ```
+
+To reproduce only the original rule, use `for version in v0` in the loop. V0 uses the original graph and graph-free sweeps directly. Both read lag vectors from the incoming allocation. Self-proposals have no transition ratio. The site-move count records only accepted changes. The V0 and version I configurations share seeds and all model settings. Follow the separate version I guide above to reproduce that reference.
 
 The view directory links to the completed chain folders and contains copies of scalar tables and registration information. This adapter requires symbolic links. Version II selects the fixed-path branch of the shared sweep. Version III turns on the joint site update. Version IV also sets `order_mass=0.5`. Replay the accepted pair permutation in `order_moves` after each site scan before checking labels. Empty pairs leave the state unchanged. No generating labels enter fitting. Pooled representatives minimize squared distance to the empirical pairwise co-membership matrix, breaking ties in chain and iteration order.

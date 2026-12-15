@@ -1,6 +1,8 @@
 # Urban-study limitations
 
-[Versions I to IV](studies/urban-allocation-20261214/README.md) use the same synthetic week. Versions III and IV recover all five groups in every retained draw. For both gates the version IV likelihood still fails the original convergence criteria. No retained order change was accepted. Neither reliable lag-order probabilities nor a gate ranking follow from this experiment.
+[V0 and versions I to IV](studies/urban-allocation-20261214/README.md) use the same synthetic week. Versions III and IV recover all five groups in every retained draw. For both gates the version IV likelihood still fails the original convergence criteria. No retained order change was accepted. Neither reliable lag-order probabilities nor a gate ranking follow from this experiment.
+
+V0 and I condition on the lag vectors during each site scan. The matched comparison changes both the proposal score and whether the current label can be drawn. It cannot separate these two effects. Self-proposals in V0 are counted as visits only. The earlier December 11 fits used different settings.
 
 ## Earlier design
 

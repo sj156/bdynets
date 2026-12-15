@@ -9,7 +9,7 @@ stopifnot(!file.exists(out))
 source(file.path(study,"../../../bdynets/R/gmde-partition.R"))
 reg <- jsonlite::read_json(file.path(root,"registration.json"),simplifyVector=TRUE)
 stopifnot(reg$chains==4,reg$sweeps==4000,reg$config$warmup==2000,
-          reg$proposal %in% c("candidate_fixed","joint_path","joint_path_order"),reg$config$first_lag==1,reg$config$rho==5,
+          reg$proposal %in% c("original","candidate_fixed","joint_path","joint_path_order"),reg$config$first_lag==1,reg$config$rho==5,
           identical(reg$config$discount_bounds,c(.8,.999)))
 ids <- as.character(read.csv(file.path(study,"../urban-lagged-20261213/data/Y.csv"))$site_id)
 blocks <- lapply(1:4,function(ch) {
