@@ -3,14 +3,15 @@
 **Working comparison · 15 December 2026**
 One synthetic city, 100 sites, 168 hours, five generating types. Each model starts with ten occupied experts. The two gates are Exp-W graphMoDE and graph-free MoDE.
 
-[Original complete-score study](../urban-lagged-20261213/README.md) · [Implementation](../../../bdynets/R/README-urban-mh.md) · [Reproduction](REPRODUCE.md) · [All eight fits](results/comparison.csv) · [32 chain partitions](results/chain-partitions.csv)
+[Original complete-score study](../urban-lagged-20261213/README.md) · [Implementation](../../../bdynets/R/README-urban-mh.md) · [Reproduction](REPRODUCE.md) · [All ten fits](results/comparison.csv) · [40 chain partitions](results/chain-partitions.csv)
 
-[All studies](../../README.md) · [Version IV results](#whole-group-moves) · [Version IV traces](#version-iv-traces)
+[All studies](../../README.md) · [V0 results and traces](#original-allocation-rule) · [Version IV results](#whole-group-moves) · [Version IV traces](#version-iv-traces)
 
 ## What changed
 
 | Version | Allocation step | Design | Paths at a site move |
 | --- | --- | --- | --- |
+| [V0](../../../bdynets/R/README-urban-mh.md#v0--original-allocation-rule) | Emission and gate proposal with transition correction | Held for the sweep | Fixed |
 | [I](../urban-lagged-20261213/README.md) | Original complete-score MH | Held for the sweep | Fixed |
 | [II](../../../bdynets/R/gmde-urban-candidate.R) | Candidate-specific score | Rebuilt for each destination | Fixed |
 | [III](../../../bdynets/R/gmde-urban-transport.R) | Joint single-site MH | Rebuilt for each destination | Both affected paths change with the label |
@@ -20,10 +21,35 @@ Keep version I as an independent reference. Its [pinned source and results](http
 
 Versions II to IV are subsequent research updates for discussion. They share the candidate-dependent target, matched starts and seeds. Each successive version changes the allocation update. The additional random choices affect subsequent draws. Both gates use lag orders 1 through 10, a proposal multiplier of 5 and Beta(19, 1) discounts truncated to (0.8, 0.999). Initial discounts use (0.9, 0.999). There are four chains per model, with 2,000 warmup and 2,000 retained sweeps each.
 
+## Original allocation rule
+
+We fitted the Section 3.3 rule on 15 December under the conditions of Section 4.6. V0 and I use identical initial states and seeds for each gate and chain. Matching the seeds does not keep later draws synchronized once the proposals differ. V0 uses strictly past counts, a multiplier of 5 and discount support (0.8, 0.999). The earlier December 11 results use other settings.
+
+| Gate | Version | Moves in warmup | Self after warmup | Proposed changes | Rejected changes | Accepted changes |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Exp-W | V0 | 293 | 705,184 | 94,816 | 94,810 | 6 |
+| Exp-W | I | 847 | 0 | 800,000 | 800,000 | 0 |
+| MoDE | V0 | 311 | 692,680 | 107,320 | 107,311 | 9 |
+| MoDE | I | 813 | 0 | 800,000 | 799,992 | 8 |
+
+The last four columns cover 800,000 retained site visits per fit. The `proposed` column in the comparison CSV counts only proposals to change labels. At sweep 2,000, all eight version I chains had higher ARI than their V0 counterparts. V0 kept all ten experts occupied in every retained draw. The two pooled V0 partitions split 230 and 226 same-type pairs and mixed 8 and 6 different-type pairs for Exp-W and MoDE, respectively. Version I reduced splitting and eliminated mixing in these representatives. This change did not increase movement after warmup.
+
+[Initial states and seeds](provenance/five-version-pairing.csv) · [Movements by phase](results/five-version-movement.csv) · [All ten fits](results/five-version-model-comparison.csv) · [All forty chains](results/five-version-chain-comparison.csv) · [Type counts by expert](results/five-version-groups.csv)
+
+![Four chains for V0 under each gate. Shading shows warmup. The last row shows the centered retained log likelihood.](figures/v0-traces.png)
+
+![V0 and I likelihoods after subtracting one four-chain mean per panel, with common axes](figures/v0-likelihood.png)
+
+[Exp-W sites](results/v0-graph-sites.csv) · [MoDE sites](results/v0-mode-sites.csv) · [Exp-W diagnostics](results/v0-graph-diagnostics.csv) · [MoDE diagnostics](results/v0-mode-diagnostics.csv)
+
+[Exp-W scalars](figures/v0-graph-parameters.pdf) · [MoDE scalars](figures/v0-mode-parameters.pdf) · [Exp-W coefficients](figures/v0-graph-dynamic-coefficients.pdf) · [MoDE coefficients](figures/v0-mode-dynamic-coefficients.pdf) · [Exp-W fields](figures/v0-graph-spatial-field.pdf)
+
 ## Classifications
 
 | Version | Gate | Pooled Dahl ARI | Groups | Matched sites | Office group sizes | Exact draws |
 | --- | --- | ---: | ---: | ---: | --- | ---: |
+| V0 | Exp-W | 0.8298 | 10 | 87 | 18 + 1 + 1 | 0/8,000 |
+| V0 | MoDE | 0.8343 | 10 | 87 | 19 + 1 | 0/8,000 |
 | I | Exp-W | 0.9378 | 9 | 95 | 20 | 0/8,000 |
 | I | MoDE | 0.9179 | 10 | 93 | 20 | 0/8,000 |
 | II | Exp-W | 0.8452 | 10 | 84 | 18 + 1 + 1 | 0/8,000 |
@@ -32,6 +58,8 @@ Versions II to IV are subsequent research updates for discussion. They share the
 | III | MoDE | 1.0000 | 5 | 100 | 20 | 8,000/8,000 |
 | IV | Exp-W | 1.0000 | 5 | 100 | 20 | 8,000/8,000 |
 | IV | MoDE | 1.0000 | 5 | 100 | 20 | 8,000/8,000 |
+
+![V0 assignments by site](figures/v0-partitions.png)
 
 ![Colour gives generating type. Numbers give fitted lag order.](figures/partitions.png)
 
@@ -56,8 +84,10 @@ The denominators exclude draws of two empty experts. All eight chains stayed at 
 
 ## Mixing
 
-| Version | Gate | Site moves accepted out of 800,000 | Path acceptance | Log likelihood R-hat | Bulk ESS | Tail ESS | Checks passed |
+| Version | Gate | Moves per 800,000 visits | Path acceptance | Log likelihood R-hat | Bulk ESS | Tail ESS | Checks passed |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| V0 | Exp-W | 6 | 22.22% | 1.951 | 6.02 | 13.79 | 0/29 |
+| V0 | MoDE | 9 | 20.16% | 3.317 | 4.44 | 10.86 | 0/36 |
 | I | Exp-W | 0 | 27.87% | 3.051 | 4.54 | 14.63 | 0/29 |
 | I | MoDE | 8 | 29.66% | 3.025 | 4.53 | 11.83 | 0/36 |
 | II | Exp-W | 0 | 17.81% | 2.299 | 4.98 | 11.01 | 0/29 |

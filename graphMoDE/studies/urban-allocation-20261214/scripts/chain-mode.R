@@ -10,11 +10,13 @@ v4 <- identical(reg$version,"v4")
 joint <- v4 || identical(reg$version,"v3")
 mass <- if (v4) reg$order_mass else NULL
 stopifnot(if(v4) identical(mass,0.5) else is.null(reg$order_mass))
-stopifnot(reg$model=="mode",reg$version %in% c("v2","v3","v4"),
-          reg$proposal==switch(reg$version,v2="candidate_fixed",v3="joint_path",v4="joint_path_order"))
+stopifnot(reg$model=="mode",reg$version %in% c("v0","v2","v3","v4"),
+          reg$proposal==switch(reg$version,v0="original",v2="candidate_fixed",v3="joint_path",v4="joint_path_order"))
 for(f in names(reg$runtime_sha256))
     stopifnot(identical(digest::digest(file=file.path(study,"../../..",f),algo="sha256"),reg$runtime_sha256[[f]]))
 load_urban_core(study,dll,joint)
+v0 <- identical(reg$version,"v0")
+design <- if(v0) .gmde_urban_contexts else .gmde_urban_candidate_contexts
 folder <- file.path(root,paste0("chain-",ch))
 stopifnot(dir.create(folder))
 write_rds <- function(obj,name) {
@@ -37,8 +39,8 @@ Z0 <- .gmde_first_count_start(Y[,1],ids,cfg$K)
 stopifnot(all(tabulate(Z0,cfg$K)==10L))
 RNGkind("Mersenne-Twister","Inversion","Rejection")
 set.seed(reg$start_seeds[ch])
-initial_design <- .gmde_urban_candidate_contexts(input,Z0,cfg)
-stopifnot(reg$proposal %in% c("candidate_fixed","joint_path","joint_path_order"),cfg$first_lag==1L,cfg$rho==5,
+initial_design <- design(input,Z0,cfg)
+stopifnot(reg$proposal %in% c("original","candidate_fixed","joint_path","joint_path_order"),cfg$first_lag==1L,cfg$rho==5,
           identical(cfg$discount_bounds,c(.8,.999)),identical(reg$initial_discount_bounds,c(.9,.999)))
 # Match the original initialization interval. Sampling uses cfg from sweep one.
 init_cfg <- cfg
@@ -65,7 +67,7 @@ tryCatch({
         draws <- if (first>cfg$warmup) vector("list",length(block)) else NULL
         for (j in seq_along(block)) {
             it <- block[j]
-            contexts <- .gmde_urban_candidate_contexts(input,state$Z,cfg)
+            contexts <- design(input,state$Z,cfg)
             # Check all lag indices directly from the incoming membership.
             # Empty classes use zero for all non-intercept components.
             for (k in seq_len(cfg$K)) {
@@ -77,13 +79,25 @@ tryCatch({
                                         as.numeric(mean_curve[24L+seq_len(ncol(Y))-lag])))
                 }
             }
-            result <- .gmde_urban_candidate_sweep(input,state,contexts,"mode",joint=joint,order_mass=mass)
+            if (v0) {
+                # Section 3.3 retains the incoming design throughout the scan.
+                result <- .gmde_urban_mode_sweep(input,state,contexts)
+                result$contexts <- contexts
+                mv <- result$moves
+                nonself <- mv$proposal != mv$before
+                stopifnot(nrow(mv)==100L,all(mv$proposal %in% 1:10),
+                    all(is.na(mv$log_ratio[!nonself])),all(is.finite(mv$log_ratio[nonself])),
+                    !any(mv$moved & !nonself),!any(mv$log_ratio[nonself]>=0 & !mv$moved[nonself]),
+                    all(result$state$Z==ifelse(mv$moved,mv$proposal,mv$before)))
+            } else {
+                result <- .gmde_urban_candidate_sweep(input,state,contexts,"mode",joint=joint,order_mass=mass)
+                if(v4) order_moves[[j]] <- result$order_move
+                stopifnot(all(result$moves$proposal!=result$moves$before),
+                    max(abs(result$moves$log_target_delta+result$moves$log_q_reverse-result$moves$log_q_forward-result$moves$log_ratio))<1e-7,
+                    !any(result$moves$log_target_delta>1e-8 & !result$moves$moved))
+            }
             state <- result$state
             allocation[[j]] <- result$moves
-            if(v4) order_moves[[j]] <- result$order_move
-            stopifnot(all(result$moves$proposal!=result$moves$before),
-                max(abs(result$moves$log_target_delta+result$moves$log_q_reverse-result$moves$log_q_forward-result$moves$log_ratio))<1e-7,
-                !any(result$moves$log_target_delta>1e-8 & !result$moves$moved))
             suff <- .gmde_sufficient(Y,state$Z,cfg$K)
             stopifnot(all(suff$N==state$N), all(suff$S==state$S), all(state$d>cfg$discount_bounds[1] & state$d<cfg$discount_bounds[2]))
             eta <- .gmde_urban_eta(state$theta,result$contexts)

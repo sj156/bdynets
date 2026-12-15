@@ -1,6 +1,16 @@
 # Urban population MH modules
 
-[Simulation index](../../graphMoDE/README.md) · [Four-version comparison](../../graphMoDE/studies/urban-allocation-20261214/README.md) · [Loading and reproduction](../../graphMoDE/studies/urban-allocation-20261214/REPRODUCE.md)
+[Simulation index](../../graphMoDE/README.md) · [Five-version comparison](../../graphMoDE/studies/urban-allocation-20261214/README.md) · [Loading and reproduction](../../graphMoDE/studies/urban-allocation-20261214/REPRODUCE.md)
+
+## V0 · Original allocation rule
+
+The [Exp-W sweep](gmde-urban-sweep.R) and [MoDE sweep](gmde-urban-mode.R) implement Section 3.3. Both use the incoming memberships to build `.gmde_urban_contexts` once per sweep. For each site the proposal weights are the Poisson likelihood times the gate probabilities over all ten labels. A proposal of the current label leaves the site unchanged.
+
+For a move from a to b, these weights cancel in the Metropolis ratio. The shared [transition correction](gmde-selector-design.R) rebuilds both guides. The log acceptance ratio before truncation is the change in the sum of the two complete transition log densities. On acceptance the labels, totals, counts and guides change together. The state paths remain fixed during this scan.
+
+Version I moves the transition term into the proposal score and excludes the current label. Both rules condition on a fixed design within the sweep. The across-sweep refresh alone provides no proof of a common global target. Versions II to IV rebuild the affected designs for each candidate.
+
+[Matched configurations](../../graphMoDE/studies/urban-allocation-20261214/config/) · [Site movements](../../graphMoDE/studies/urban-allocation-20261214/results/five-version-movement.csv) · [Classifications and traces](../../graphMoDE/studies/urban-allocation-20261214/README.md#original-allocation-rule)
 
 ## Versions II to IV
 

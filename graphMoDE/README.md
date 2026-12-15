@@ -1,19 +1,22 @@
 # graphMoDE simulation results
 
-[Core functions](../bdynets/R/) · [All eight fits](studies/urban-allocation-20261214/results/comparison.csv) · [32 chain classifications](studies/urban-allocation-20261214/results/chain-partitions.csv) · [Configurations and seeds](studies/urban-allocation-20261214/config/) · [Reproduction](studies/urban-allocation-20261214/REPRODUCE.md)
+[Core functions](../bdynets/R/) · [All ten fits](studies/urban-allocation-20261214/results/comparison.csv) · [40 chain classifications](studies/urban-allocation-20261214/results/chain-partitions.csv) · [Configurations and seeds](studies/urban-allocation-20261214/config/) · [Reproduction](studies/urban-allocation-20261214/REPRODUCE.md)
 
-## Four updates on the same synthetic week
+## Five updates on the same synthetic week
 
 Exp-W and MoDE use the same 100 sites, 24 hours of history and 168 observation hours. Each fit has four chains with 2,000 warmup and 2,000 retained sweeps per chain. ARI compares a pooled representative with the five generating groups. The final columns report rank-normalized split R-hat for log likelihood.
 
 | Update | Exp-W ARI (groups) | MoDE ARI (groups) | Exp-W R-hat | MoDE R-hat | Four chains |
 | --- | ---: | ---: | ---: | ---: | --- |
+| [V0. Original allocation MH](studies/urban-allocation-20261214/README.md#original-allocation-rule) | 0.8298 (10) | 0.8343 (10) | 1.951 | 3.317 | [Plots](studies/urban-allocation-20261214/figures/v0-traces.png) |
 | [I. Original complete score](studies/urban-lagged-20261213/README.md) | 0.9378 (9) | 0.9179 (10) | 3.051 | 3.025 | [Plots](studies/urban-allocation-20261214/figures/v1-traces.png) |
 | II. Candidate design, fixed paths | 0.8452 (10) | 0.8109 (10) | 2.299 | 1.943 | [Plots](studies/urban-allocation-20261214/figures/v2-traces.png) |
 | III. One label and two paths | 1.0000 (5) | 1.0000 (5) | 1.934 | 2.307 | [Plots](studies/urban-allocation-20261214/figures/v3-traces.png) |
 | IV. III plus a group order move | 1.0000 (5) | 1.0000 (5) | 1.242 | 1.071 | [Plots](studies/urban-allocation-20261214/figures/v4-traces.png) |
 
-**None of the eight fits passed the convergence criteria.** In III and IV both models recovered all five groups in every retained draw. In IV, all eight chains also agreed on the order of each group. No order move was accepted after warmup. These results leave uncertainty about the orders unresolved.
+At the end of warmup, version I had a higher ARI than V0 in all eight matched chains. After warmup, accepted site changes fell from 6 to 0 for Exp-W and from 9 to 8 for MoDE. [Proposal counts](studies/urban-allocation-20261214/results/five-version-movement.csv) · [V0 and I likelihoods](studies/urban-allocation-20261214/figures/v0-likelihood.png) · [All five versions](studies/urban-allocation-20261214/results/five-version-model-comparison.csv)
+
+**None of the ten fits passed the convergence criteria.** In III and IV both models recovered all five groups in every retained draw. In IV, all eight chains also agreed on the order of each group. No order move was accepted after warmup. These results leave uncertainty about the orders unresolved.
 
 ![Log likelihood for versions III and IV, centered over the four chains in each panel](studies/urban-allocation-20261214/figures/v4-likelihood.png)
 
@@ -21,7 +24,9 @@ Each panel subtracts one overall mean. The axes use the same scale. [Group-speci
 
 ### Classification maps
 
-Colours indicate generating types. The numbers are the fitted expert identifiers and lag orders. Versions I to III appear first, followed by version IV.
+Colours indicate generating types. The numbers are the fitted expert identifiers and lag orders. V0 uses the original site proposal with the same lagged design as I.
+
+![V0 pooled classifications for Exp-W and MoDE](studies/urban-allocation-20261214/figures/v0-partitions.png)
 
 ![Pooled classifications for versions I to III](studies/urban-allocation-20261214/figures/partitions.png)
 
