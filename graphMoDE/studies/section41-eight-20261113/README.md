@@ -1,4 +1,6 @@
-# graphMoDE simulation results
+# November 2026 · D01 and D02, eight methods
+
+Historical comparison. The [original release](https://github.com/sj156/bdynets/tree/d4a6e8ce22b8061b7a9321334f29986df7c11392/graphMoDE/README-20261114.md) preserves the four drivers and input verification in their original locations. Use that revision for reproduction. [Current simulation index](../../README.md).
 
 On November 14, 2026 (Shanghai time), all eight methods completed fresh fits on the two synthetic road networks D01 and D02. **SE-W had the highest partition agreement on both datasets. None of the 12 Bayesian fits passed the registered convergence checks.** The leading 48-step forecasts were close, and the method with the lowest forecast error differed between datasets.
 
@@ -55,22 +57,22 @@ The table gives rank-normalized split R̂ and bulk and tail effective sample siz
 
 All 168 registered tasks completed, including training-prefix validation, final fits and integration checks. The 48 Bayesian chains are included in that total. The following files contain the reported values at full precision and the source and input identifiers.
 
-- [Comparison metrics](studies/section41-eight-20261113/results/comparison.csv) and [run manifest](studies/section41-eight-20261113/results/run-manifest.json)
-- [Chain summaries](studies/section41-eight-20261113/results/chains.csv), [scalar diagnostics](studies/section41-eight-20261113/results/diagnostics.csv) and [pairwise PSM differences](studies/section41-eight-20261113/results/pairs.csv)
-- [Status of all 168 tasks](studies/section41-eight-20261113/results/task-status.csv)
+- [Comparison metrics](results/comparison.csv) and [run manifest](results/run-manifest.json)
+- [Chain summaries](results/chains.csv), [scalar diagnostics](results/diagnostics.csv) and [pairwise PSM differences](results/pairs.csv)
+- [Status of all 168 tasks](results/task-status.csv)
 
 ## Package functions and study scripts
 
 | Package source | Role in this study |
 |:--|:--|
-| [gmde-discount.R](../bdynets/R/gmde-discount.R) | `gmde_discount_guide()` replays the Poisson discount guide. `gmde_transition_log_density()` evaluates Gaussian state transitions. |
-| [gmde-dynamic.R](../bdynets/R/gmde-dynamic.R) | `gmde_dynamic_fit()` fits one Bayesian chain using the selected allocation model. |
-| [gmde-dynamic-comparison.R](../bdynets/R/gmde-dynamic-comparison.R) | `gmde_dynamic_predict()` averages forecasts over simulated future histories. This file also contains the Euclidean and Potts helpers. |
-| [gmde-dynamic-diagnostics.R](../bdynets/R/gmde-dynamic-diagnostics.R) | `gmde_dynamic_diagnostics()` summarizes the retained chains and compares their posterior similarity matrices. |
-| [gmde-pnar-benchmark.R](../bdynets/R/gmde-pnar-benchmark.R) | Internal helpers fit the external PNAR model and compute recursive count forecasts. |
+| [gmde-discount.R](../../../bdynets/R/gmde-discount.R) | `gmde_discount_guide()` replays the Poisson discount guide. `gmde_transition_log_density()` evaluates Gaussian state transitions. |
+| [gmde-dynamic.R](../../../bdynets/R/gmde-dynamic.R) | `gmde_dynamic_fit()` fits one Bayesian chain using the selected allocation model. |
+| [gmde-dynamic-comparison.R](../../../bdynets/R/gmde-dynamic-comparison.R) | `gmde_dynamic_predict()` averages forecasts over simulated future histories. This file also contains the Euclidean and Potts helpers. |
+| [gmde-dynamic-diagnostics.R](../../../bdynets/R/gmde-dynamic-diagnostics.R) | `gmde_dynamic_diagnostics()` summarizes the retained chains and compares their posterior similarity matrices. |
+| [gmde-pnar-benchmark.R](../../../bdynets/R/gmde-pnar-benchmark.R) | Internal helpers fit the external PNAR model and compute recursive count forecasts. |
 
-The package calls the [discount kernels](../bdynets/src/gmde-discount.cpp) and [dynamic-model kernels](../bdynets/src/gmde-dynamic.cpp) in C++. The [study driver](scripts/run-section41-eight.py) orchestrates [input preparation](scripts/prepare-section41-eight.R), [registered fits](scripts/run-section41-eight.R) and [summaries](scripts/summarize-section41-eight.R). Reproducing the run requires the archived synthetic inputs, matching registrations and pinned external benchmark dependencies. Input hashes and the selected tuning values are in the run manifest above.
+The package calls the [discount kernels](../../../bdynets/src/gmde-discount.cpp) and [dynamic-model kernels](../../../bdynets/src/gmde-dynamic.cpp) in C++. The [study driver](https://github.com/sj156/bdynets/blob/d4a6e8ce22b8061b7a9321334f29986df7c11392/graphMoDE/scripts/run-section41-eight.py) orchestrates [input preparation](https://github.com/sj156/bdynets/blob/d4a6e8ce22b8061b7a9321334f29986df7c11392/graphMoDE/scripts/prepare-section41-eight.R), [registered fits](https://github.com/sj156/bdynets/blob/d4a6e8ce22b8061b7a9321334f29986df7c11392/graphMoDE/scripts/run-section41-eight.R) and [summaries](https://github.com/sj156/bdynets/blob/d4a6e8ce22b8061b7a9321334f29986df7c11392/graphMoDE/scripts/summarize-section41-eight.R). Reproducing the run requires the archived synthetic inputs, matching registrations and pinned external benchmark dependencies. Input hashes and the selected tuning values are in the run manifest above.
 
 ## Earlier implementation and frozen input provenance
 
-D01 and D02 were originally generated with the earlier road simulator. The November study reads the archived inputs and verifies their hashes before fitting. The earlier shared-innovation sampler, example, and run instructions are available together at the revision immediately before cleanup. [Input checksums](preparation/2026-11-13/data-verification.json) · [Original data generator](https://github.com/sj156/bdynets/blob/079e42ec58efe6c62cfab5a8b2d90cf5cb2bf58e/graphMoDE/R/api.R) · [Earlier code and instructions](https://github.com/sj156/bdynets/tree/079e42ec58efe6c62cfab5a8b2d90cf5cb2bf58e/graphMoDE#earlier-examples-and-custom-inputs)
+D01 and D02 were originally generated with the earlier road simulator. The November study reads the archived inputs and verifies their hashes before fitting. The earlier shared-innovation sampler, example, and run instructions are available together at the revision immediately before cleanup. [Input checksums](data-verification.json) · [Original data generator](https://github.com/sj156/bdynets/blob/079e42ec58efe6c62cfab5a8b2d90cf5cb2bf58e/graphMoDE/R/api.R) · [Earlier code and instructions](https://github.com/sj156/bdynets/tree/079e42ec58efe6c62cfab5a8b2d90cf5cb2bf58e/graphMoDE#earlier-examples-and-custom-inputs)

@@ -2,15 +2,17 @@
 root <- normalizePath(commandArgs(TRUE)[1])
 cmp <- read.csv(file.path(root,"results/comparison.csv"))
 chains <- read.csv(file.path(root,"results/chain-partitions.csv"))
-stopifnot(nrow(cmp)==6L,nrow(chains)==24L)
+stopifnot(nrow(cmp)==8L,nrow(chains)==32L)
 for(i in 1:nrow(cmp)){
     r <- cmp[i,]
     folder <- file.path(root,"results",r$version,if(r$model=="Exp-W")"graph" else "mode")
-    site <- read.csv(file.path(folder,"sites.csv"))
-    reps <- read.csv(file.path(folder,"representatives.csv"))
-    tr <- read.csv(gzfile(file.path(folder,"traces.csv.gz")))
-    checks <- read.csv(file.path(folder,"diagnostics.csv"))
-    p <- as.matrix(read.csv(file.path(folder,"co-membership.csv"),header=FALSE))
+    if (r$version=="v4") folder <- file.path(root,"results",paste0("v4-",basename(folder),"-"))
+    get_file <- function(f) if(r$version=="v4") paste0(folder,f) else file.path(folder,f)
+    site <- read.csv(get_file("sites.csv"))
+    reps <- read.csv(get_file("representatives.csv"))
+    tr <- read.csv(gzfile(get_file("traces.csv.gz")))
+    checks <- read.csv(get_file("diagnostics.csv"))
+    p <- as.matrix(read.csv(get_file("co-membership.csv"),header=FALSE))
     keep <- tr[tr$iteration>2000,]
     stopifnot(nrow(keep)==8000L,all(tr$chain==rep(1:4,each=4000)),all(tr$iteration==rep(1:4000,4)),
               nrow(site)==100,all(dim(p)==c(100,100)),all(diag(p)==1),all(p==t(p)),
@@ -19,11 +21,32 @@ for(i in 1:nrow(cmp)){
               r$proposed==sum(keep$label_proposals),r$path_accepted==sum(keep$paths_accepted),
               r$path_attempts==sum(keep$occupied),nrow(checks)==r$monitored,
               abs(checks$rhat[checks$variable=="loglik"]-r$rhat_loglik)<1e-10)
-    if(r$version=="v3") stopifnot(all(p==outer(site$group,site$group,"==")),all(keep$occupied==5))
+    if(r$version %in% c("v3","v4")) stopifnot(all(p==outer(site$group,site$group,"==")),all(keep$occupied==5))
     for(ch in 1:4){
         one <- chains[chains$model==r$model & chains$version==r$version & chains$chain==ch,]
         stopifnot(nrow(one)==1L,abs(one$ARI-reps$ARI[ch+2L])<1e-10,
                   one$occupied==length(unique(site[[paste0("Dahl_chain_",ch)]])))
     }
 }
-cat("Checked six fits, 24 chain partitions and 96,000 stored sweep records.\n")
+cat("Checked eight fits, 32 chain partitions and 128,000 stored sweep records.\n")
+
+perf <- read.csv(file.path(root,"results/v4-order-performance.csv"))
+grp <- read.csv(file.path(root,"results/v4-group-chains.csv"))
+for (m in unique(cmp$model)) {
+    for (phase in c("warmup","retained")) {
+        a <- perf[perf$model==m & perf$phase==phase,]
+        tot <- function(col,i) sum(a[[col]][a$kind %in% i])
+        stopifnot(nrow(a)==5,tot("attempts",c("empty","nonempty"))==8000,
+                  tot("attempts",c("relocate","swap"))==tot("attempts","nonempty"),
+                  tot("accepted",c("relocate","swap"))==tot("accepted","all"))
+    }
+    g <- grp[grp$version=="V4" & grp$model==m,]
+    id <- if(m=="Exp-W") "graph" else "mode"
+    z <- read.csv(file.path(root,"results",paste0("v4-",id,"-sites.csv")))
+    stopifnot(nrow(g)==20,all(g$fraction==1),all(g$order_switches==0))
+    for (ch in 1:4) {
+        v <- g[g$chain==ch,]
+        stopifnot(all(z[[paste0("Dahl_chain_",ch)]]==v$dominant_order[match(z$group,v$group)]))
+    }
+}
+cat("Verified order assignments and separate move counts for both gates.\n")

@@ -1,7 +1,7 @@
 # Plot saved scalar, dynamic and spatial parameters. Run from this study directory.
-# Arguments: source module, completed study root, v2 or v3, new output directory.
+# Arguments: source module, completed study root, v2, v3 or v4, new output directory.
 args <- commandArgs(TRUE)
-stopifnot(length(args)==4L,args[3] %in% c("v2","v3"))
+stopifnot(length(args)==4L,args[3] %in% c("v2","v3","v4"))
 source(args[1])
 before <- get0(".Random.seed",envir=.GlobalEnv,inherits=FALSE)
 s <- args[3]
@@ -14,7 +14,7 @@ for(m in c("graph","mode")) {
 data <- .gmde_urban_trace_extract(args[2])
 data$first_lag <- 1L
 stopifnot(all(data$sites==c(1,10,45,91,100)))
-label <- if(s=="v2") "II  /  Candidate design, fixed paths" else "III  /  Joint label and paths"
+label <- if(s=="v2") "II  /  Candidate design, fixed paths" else if(s=="v3") "III  /  Joint label and paths" else "IV  /  Whole-group lag order"
 open_pdf <- function(f,w=14,h=10) pdf(file.path(out,paste0(f,".pdf")),width=w,height=h,
     title=paste(label,f),useDingbats=FALSE)
 for(m in c("graph","mode")){

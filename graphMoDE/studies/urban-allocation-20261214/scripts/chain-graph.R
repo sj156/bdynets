@@ -6,8 +6,12 @@ study <- normalizePath(args[3]); dll <- normalizePath(args[4])
 reg <- jsonlite::read_json(file.path(root,"registration.json"),simplifyVector=TRUE)
 stopifnot(ch %in% seq_len(reg$chains),reg$sweeps==4000,reg$config$warmup==2000)
 source(file.path(study,"scripts/load-core.R"))
-joint <- identical(reg$version,"v3")
-stopifnot(reg$model=="graph",reg$version %in% c("v2","v3"),joint==(reg$proposal=="joint_path"))
+v4 <- identical(reg$version,"v4")
+joint <- v4 || identical(reg$version,"v3")
+mass <- if (v4) reg$order_mass else NULL
+stopifnot(if(v4) identical(mass,0.5) else is.null(reg$order_mass))
+stopifnot(reg$model=="graph",reg$version %in% c("v2","v3","v4"),
+          reg$proposal==switch(reg$version,v2="candidate_fixed",v3="joint_path",v4="joint_path_order"))
 for(f in names(reg$runtime_sha256))
     stopifnot(identical(digest::digest(file=file.path(study,"../../..",f),algo="sha256"),reg$runtime_sha256[[f]]))
 load_urban_core(study,dll,joint)
@@ -40,8 +44,8 @@ Z0 <- .gmde_first_count_start(Y[,1],ids,cfg$K)
 stopifnot(all(tabulate(Z0,cfg$K)==10L))
 RNGkind("Mersenne-Twister","Inversion","Rejection")
 set.seed(reg$start_seeds[ch])
-initial_design <- .gmde_urban_contexts(input,Z0,cfg)
-stopifnot(reg$proposal %in% c("candidate_fixed","joint_path"),cfg$first_lag==1L,cfg$rho==5,
+initial_design <- .gmde_urban_candidate_contexts(input,Z0,cfg)
+stopifnot(reg$proposal %in% c("candidate_fixed","joint_path","joint_path_order"),cfg$first_lag==1L,cfg$rho==5,
           identical(cfg$discount_bounds,c(.8,.999)),identical(reg$initial_discount_bounds,c(.9,.999)))
 # Match the original initialization interval. Sampling uses cfg from sweep one.
 init_cfg <- cfg
@@ -68,10 +72,11 @@ tryCatch({
         labels <- matrix(NA_integer_,length(block),length(ids))
         traces <- vector("list",length(block))
         allocation <- vector("list",length(block))
+        if(v4) order_moves <- vector("list",length(block))
         draws <- if (first>cfg$warmup) vector("list",length(block)) else NULL
         for (j in seq_along(block)) {
             it <- block[j]
-            contexts <- .gmde_urban_contexts(input,state$Z,cfg)
+            contexts <- .gmde_urban_candidate_contexts(input,state$Z,cfg)
             # Check all lag indices directly from the incoming membership.
             # Empty classes use zero for all non-intercept components.
             for (k in seq_len(cfg$K)) {
@@ -83,9 +88,10 @@ tryCatch({
                                         as.numeric(mean_curve[24L+seq_len(ncol(Y))-lag])))
                 }
             }
-            result <- .gmde_urban_fullscore_sweep(input,state,contexts,"graph",advance_graph,joint=joint)
+            result <- .gmde_urban_candidate_sweep(input,state,contexts,"graph",advance_graph,joint=joint,order_mass=mass)
             state <- result$state
             allocation[[j]] <- result$moves
+            if(v4) order_moves[[j]] <- result$order_move
             stopifnot(all(result$moves$proposal!=result$moves$before),
                 max(abs(result$moves$log_target_delta+result$moves$log_q_reverse-result$moves$log_q_forward-result$moves$log_ratio))<1e-7,
                 !any(result$moves$log_target_delta>1e-8 & !result$moves$moved))
@@ -111,14 +117,16 @@ tryCatch({
                 flush.console()
             }
         }
-        write_rds(list(iterations=block,labels=labels,trace=do.call(rbind,traces),draws=draws,allocation=allocation),
-                  sprintf("block-%04d.rds",finished))
+        record <- list(iterations=block,labels=labels,trace=do.call(rbind,traces),draws=draws,allocation=allocation)
+        if(v4) record$order_moves <- order_moves
+        write_rds(record,sprintf("block-%04d.rds",finished))
         write_rds(list(finished=finished,state=state,graph=graph,rng=.Random.seed),
                   "checkpoint.rds")
     }
     write_rds(list(completed=finished,chain=ch,seconds=as.numeric(difftime(Sys.time(),started,units="secs"))),"done.rds")
 },error=function(e) {
     write_rds(list(completed=finished,message=conditionMessage(e),state=state,rng=.Random.seed,
-                   block=block,labels=labels,traces=traces,draws=draws,allocation=allocation),"failure.rds")
+                   block=block,labels=labels,traces=traces,draws=draws,allocation=allocation,
+                   order_moves=if(v4 && exists("order_moves",inherits=FALSE)) order_moves else NULL),"failure.rds")
     stop(e)
 })

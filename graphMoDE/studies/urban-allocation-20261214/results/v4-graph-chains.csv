@@ -1,0 +1,5 @@
+"chain","ari_median","ari_q025","ari_q975","final_ARI","exact_draws","five_occupied_draws","occupied_min","occupied_max","label_proposals","label_moves","distinct_partitions","divergences","graph_acceptance","path_acceptance"
+1,1,1,1,1,2000,2000,5,5,2e+05,0,1,0,0.4275,0.1193
+2,1,1,1,1,2000,2000,5,5,2e+05,0,1,0,0.404999999999999,0.1007
+3,1,1,1,1,2000,2000,5,5,2e+05,0,1,0,0.3915,0.1158
+4,1,1,1,1,2000,2000,5,5,2e+05,0,1,0,0.356,0.0945

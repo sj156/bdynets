@@ -1,14 +1,32 @@
-# Conditional on paths, discounts and gate. For the lag-only model, every
-# assignment determines its own regressors, Poisson rates and innovations.
-.gmde_urban_fullscore_density <- function(sums,n,path,F,d,c) {
-    .Call("urban_fullscore_transition",as.numeric(sums),as.integer(n),path,F,d,c)
-}
-.gmde_urban_fullscore_lse <- function(x) {
-    stopifnot(length(x)>0L,all(is.finite(x)))
-    top <- max(x)
-    top + log(sum(exp(x-top)))
+# The same indexing is used at initialization and for each candidate group.
+.gmde_urban_design <- function(total, n, times, k, first_lag) {
+    lags <- seq_len(k) - 1L + first_lag
+    stopifnot(times[1L] > max(lags))
+    level <- if (n > 0L) log1p(total / n) else numeric(length(total))
+    cbind(1, matrix(level[outer(times, lags, "-")], nrow=length(times), ncol=k))
 }
 
+# Historical inputs omit first_lag. The lag-only model specifies first_lag=1.
+.gmde_urban_candidate_contexts <- function(input, labels, cfg) {
+    K <- cfg$K
+    history <- input$history
+    times <- ncol(history) + seq_len(ncol(input$Y))
+    first_lag <- if (is.null(cfg$first_lag)) 0L else cfg$first_lag
+    stopifnot(length(first_lag) == 1L, first_lag %in% 0:1,
+              ncol(history) >= K - 1L + first_lag)
+    totals <- .gmde_sufficient(cbind(history, input$Y), labels, K)
+    lapply(seq_len(K), function(k) {
+        F <- .gmde_urban_design(totals$S[k, ], totals$N[k], times, k, first_lag)
+        p <- k + 1L
+        cfg$initial_mean <- c(log(mean(input$Y)), numeric(k))
+        cfg$initial_covariance <- diag(c(1, rep(.5, k)))
+        list(Y=input$Y, F=F, p=p, n=nrow(input$Y), T=ncol(input$Y),
+             G=diag(p), config=cfg)
+    })
+}
+
+# Versions II to IV share the density and log-sum-exp helpers with version I.
+# A separate entry point keeps the original fixed-design sweep available.
 .gmde_urban_fullscore_group <- function(total, n, path, d, ctx) {
     times <- length(total) - ctx$T + seq_len(ctx$T)
     S <- total[times]
@@ -104,7 +122,7 @@
     list(scan=scan, move=move, parts=parts)
 }
 
-.gmde_urban_fullscore_allocation <- function(input, state, contexts, gate) {
+.gmde_urban_candidate_allocation <- function(input, state, contexts, gate) {
     stopifnot(identical(dim(gate), c(nrow(input$Y), length(contexts))))
     scan <- .gmde_urban_fullscore_start(input, state, contexts)
     parts <- array(0, c(nrow(input$Y),length(contexts),5L),
@@ -122,7 +140,12 @@
     list(state=scan$state, contexts=scan$contexts, moves=moves)
 }
 
-.gmde_urban_fullscore_sweep <- function(input,state,contexts,model,graph_step=NULL,joint=FALSE) {
+.gmde_urban_candidate_sweep <- function(input,state,contexts,model,graph_step=NULL,joint=FALSE,
+                                        order_mass=NULL) {
+    if (!is.null(order_mass)) {
+        stopifnot(isTRUE(joint))
+        .gmde_order_pairs(length(contexts), order_mass) # validate before consuming RNG
+    }
     stopifnot(model %in% c("graph","mode"))
     cfg <- contexts[[1]]$config;K <- cfg$K
     stopifnot(K==10L,all(vapply(seq_len(K),function(k)
@@ -136,8 +159,8 @@
         gate <- matrix(rep(log(state$pi),each=nrow(input$Y)),nrow(input$Y),K)
     }
     allocation <- if (joint) {
-        .gmde_transport_allocation(input,state,contexts,model,sample.int,runif,"block")
-    } else .gmde_urban_fullscore_allocation(input,state,contexts,gate)
+        .gmde_transport_allocation(input,state,contexts,model,sample.int,runif,"block",order_mass=order_mass)
+    } else .gmde_urban_candidate_allocation(input,state,contexts,gate)
     state <- allocation$state
     contexts <- allocation$contexts
     occupied <- which(state$N > 0L)
@@ -172,9 +195,11 @@
         state$theta[[k]] <- path$theta
         theta_accepted[k] <- as.logical(path$accepted)
     }
-    list(state=state, contexts=contexts, moves=allocation$moves,
+    result <- list(state=state, contexts=contexts, moves=allocation$moves,
          field_evaluations=if(model=="graph") field$evaluations else NULL,
          graph_diagnostic=if(model=="graph") graph$diagnostic else NULL,
          graph_accepted=if(model=="graph") graph$accepted else NULL,
          discount_accepted=d_accepted, path_accepted=theta_accepted)
+    if (!is.null(order_mass)) result$order_move <- allocation$order_move
+    result
 }

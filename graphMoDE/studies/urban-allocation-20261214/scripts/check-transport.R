@@ -57,7 +57,7 @@ paths <- lapply(seq_len(K),function(k)
     cbind(log(3)+.03*sin((0:TT)+k),outer(0:TT,seq_len(k),function(i,j) .02*cos(i+j))))
 start <- function(z,theta,cfg) {
     s <- c(.gmde_sufficient(Y,z,K),list(Z=z,d=d,theta=theta,pi=pi0,field=field))
-    .gmde_transport_start(input,s,.gmde_urban_contexts(input,z,cfg),engine)
+    .gmde_transport_start(input,s,.gmde_urban_candidate_contexts(input,z,cfg),engine)
 }
 
 # Expand the native blocks for testing only. Production-sized paths stay sparse.
