@@ -1,0 +1,3 @@
+"model","chains","iterations","warmup","thin","predictive_draws","seed","seconds_fit","intensity_floor_2014","intensity_floor_2015","intensity_ceiling_2014","intensity_ceiling_2015"
+"gls",10,12000,6000,5,2000,20261212,2497.38817501068,30,20,0,0
+"adaptive_gls",10,12000,6000,5,2000,20261212,1111.38597297668,0,0,0,0

@@ -28,7 +28,8 @@ chicago_arm_cli <- function(arm, entry, args) {
     cat("552 blocks. Training 2011–2013, validation 2014, evaluation 2015. One-month-ahead forecasts.\n")
     if (arm == "gls") {
       cat("Package setup from the checkout: Rscript GLS-paper/setup_environment.R\n",
-          "Fits: vanilla GLS and adaptive GLS, sequentially.\n",
+          "Fits: vanilla GLS and hierarchical adaptive GLS, sequentially.\n",
+          "The archived shared-slope pilot uses an earlier baseline. See GLS-paper/manuscript.\n",
           "Each fit: 10 chains, 12,000 iterations per chain, 6,000 warmup, thinning 5.\n",
           "2,000 predictive draws per model, seed 20261212. Maximum chain workers per fit: ",
           workers, ".\n", sep = "")

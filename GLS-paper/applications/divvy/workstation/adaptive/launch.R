@@ -64,7 +64,10 @@ divvy_adaptive <- function(root, args, published_archive=FALSE) {
     }
     message("Pending adaptive ",task," fit: 10 chains in parallel; ",dir)
     if (action == "report") stop("Adaptive fit has not completed: ",dir)
-    if (action == "plan") next
+    if (action == "plan") {
+      if (cores < 10L) message("Run requires --cores=10 or greater for this pending adaptive fit.")
+      next
+    }
     if (cores < 10L) stop("Adaptive Divvy fits require --cores=10 or greater for ten concurrent chains.")
     dir.create(dir,recursive=TRUE,showWarnings=FALSE)
     lock <- filelock::lock(file.path(dir,"stage.lock"),timeout=0)
