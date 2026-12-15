@@ -1,5 +1,7 @@
 # Orange County PeMS · Adaptive GLS
 
+[Read the 12-detector pilot results](pilot-results/README.md), including held-out forecast scores and chain diagnostics.
+
 The two drivers follow the [Study 1 workflow](../../study1-README.md). Run them from the repository root. Use the main bdynets package from this checkout with the hybrid sampler and lag_counts API. Install posterior for diagnostics. The neural jobs use Python with NumPy, pandas and CUDA PyTorch on a GPU supporting bfloat16. Set BDYNETS_PYTHON or supply --python=/path/to/python to the competitor driver.
 
 ## Reproduce the 12-detector pilot
