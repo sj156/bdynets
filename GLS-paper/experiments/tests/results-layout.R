@@ -40,7 +40,16 @@ verify <- function() {
   log <- readLines(file.path(root,"study2-directed-grid","workers","competitors","paired-rep-001","worker.log"))
   stopifnot(any(grepl("Frozen inputs changed",log)))
   cli(4,"report","report",expect_success=FALSE)
-  stopifnot(file.exists(file.path(root,"study4-sign-reversal","reports","rep-001-001","failures.csv")))
+  reports <- file.path(root,"study4-sign-reversal","reports","rep-001-001")
+  # Default reports compare both priors first. The external comparison
+  # still lives one level above the GLS family report.
+  missing <- read.csv(file.path(reports,"gls-family","failures.csv"))
+  stopifnot(setequal(missing$method,c("gls","adaptive-gls")),
+            nrow(missing)==8L,all(missing$status=="missing"))
+  cli(4,"report","report","--model=vanilla",expect_success=FALSE)
+  vanilla <- read.csv(file.path(reports,"failures.csv"))
+  stopifnot(nrow(vanilla)==28L,all(vanilla$status=="missing"),
+            !any(vanilla$method=="adaptive-gls"))
 }
 verify()
 cat("Four-study output layout and cache checks passed.\n")

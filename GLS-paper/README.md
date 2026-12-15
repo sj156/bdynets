@@ -1,4 +1,6 @@
-# GLSS for dynamic count networks
+# Structured global–local shrinkage for dynamic count networks
+
+[Manuscript workflow](manuscript/README.md) covers the four experiments and three applications in presentation order. Use it to rebuild the December tables or check which comparisons still need new fits.
 
 GLSS is the sparse summary of the GLS model in the R package `bdynets`. GLS estimates how counts on one link help predict later counts on another and how those relationships vary over time. Decoupled shrinkage and selection (DSS) projects the fitted model onto a smaller set of lagged predictors.
 

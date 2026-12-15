@@ -5,6 +5,10 @@ The shell examples use Linux or macOS paths. Use an absolute path with an existi
 parent, outside the checkout, for every output directory. Choose a new directory
 for each fit and use the same directory to rebuild its reports.
 
+## Manuscript tables and new runs
+
+Run `Rscript --vanilla GLS-paper/manuscript/build.R /absolute/path/to/new-output` to rebuild the supported tables from frozen inputs. The [study and application index](manuscript/README.md) identifies the cohort, outstanding comparisons and executable checks. The older single-panel examples below are separate from the replicated studies.
+
 ## Environment
 
 Use R 4.1 or later with C and C++17 build tools. On a Debian or Ubuntu machine
