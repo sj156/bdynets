@@ -1,10 +1,14 @@
-# Current urban-study limitations
+# Urban-study limitations
+
+[Versions I to IV](studies/urban-allocation-20261214/README.md) use the same synthetic week. Versions III and IV recover all five groups in every retained draw. For both gates the version IV likelihood still fails the original convergence criteria. No retained order change was accepted. Neither reliable lag-order probabilities nor a gate ranking follow from this experiment.
+
+## Earlier design
 
 The [December 11 study](studies/urban-mh-20261211/README.md#results-and-limitations) improves partition recovery but has no retained allocation moves in the improved fits, no five-class retained draws, failed convergence checks, and an unresolved posterior interpretation for the inter-sweep design refresh. The figure summaries must not be treated as converged posterior inference.
 
 # Historical pilot limitations
 
-> **Historical record.** The numerical and resource notes below describe the earlier shared-innovation pilot. The scripts are available in the [archived revision](https://github.com/sj156/bdynets/tree/079e42ec58efe6c62cfab5a8b2d90cf5cb2bf58e/graphMoDE). See the [historical November study](README-20261114.md#what-the-chains-explored) for its results.
+> **Historical record.** The numerical and resource notes below describe the earlier shared-innovation pilot. The scripts are available in the [archived revision](https://github.com/sj156/bdynets/tree/079e42ec58efe6c62cfab5a8b2d90cf5cb2bf58e/graphMoDE). See the [historical November study](studies/section41-eight-20261113/README.md#what-the-chains-explored) for its results.
 
 The initial 2026-10-15 core pilot stopped before 4000 iterations at an SE-W bandwidth proposal whose two normalized positive weights were about 2.24e-344 and 1.51e-379. The old guard and its original trajectories remain retained. This release implements an explicitly approved controlled binary64 approximation: retain logical support and all finite log weights, and allow only genuinely unrepresentable matrix entries to round to zero. There is no larger numerical cutoff, changed bandwidth prior, or NN edge deletion.
 

@@ -213,9 +213,85 @@
     list(scan=scan,move=move,H=H,delta=proposal$delta)
 }
 
-# Explicit callbacks only. Both models use the same path kernel. This
-# function has no chain driver and never updates the gate or discounts.
-.gmde_transport_allocation <- function(input,state,contexts,model,choose,uniform,engine="sparse") {
+# One state-independent, unordered pair. Every pair has positive probability.
+# Empty-empty selections remain self loops, with no resampling of the pair.
+.gmde_order_pairs <- function(K, adjacent_mass) {
+    stopifnot(K >= 2L, is.numeric(adjacent_mass), length(adjacent_mass)==1L,
+              is.finite(adjacent_mass), adjacent_mass>=0, adjacent_mass<1)
+    pairs <- utils::combn(seq_len(K), 2L)
+    q <- (1-adjacent_mass)/ncol(pairs) +
+        adjacent_mass * (pairs[2L,]-pairs[1L,]==1L)/(K-1L)
+    data.frame(a=pairs[1L,], b=pairs[2L,], q=q)
+}
+
+# Applies only to the urban models with exchangeable gate columns / weights
+# and common independent discount priors. The group brings its members, gate
+# and d. The slot keeps its order, dimension and standardized coordinate u.
+.gmde_order_step <- function(scan, model, adjacent_mass, choose, uniform) {
+    s <- scan$state
+    K <- length(scan$groups)
+    pairs <- .gmde_order_pairs(K, adjacent_mass)
+    stopifnot(model %in% c("graph","mode"))
+    if (model=="graph") {
+        stopifnot(identical(dim(s$field), c(length(s$Z),K)), all(is.finite(s$field)))
+    } else {
+        stopifnot(length(s$pi)==K, all(s$pi>0), abs(sum(s$pi)-1)<1e-12)
+    }
+    j <- choose(nrow(pairs), 1L, prob=pairs$q)
+    stopifnot(length(j)==1L, j %in% seq_len(nrow(pairs)))
+    a <- pairs$a[j]
+    b <- pairs$b[j]
+    keys <- c(a,b)
+    log_q <- log(pairs$q[j])
+    move <- list(a=a, b=b, n_a=s$N[a], n_b=s$N[b], moved=FALSE,
+                 kind=if (all(s$N[keys]>0)) "swap" else "relocate",
+                 log_q_forward=log_q, log_q_reverse=log_q)
+    if (all(s$N[keys]==0L)) {
+        move$kind <- "empty"
+        return(list(scan=scan, move=c(move, list(log_joint_delta=0, log_J=0,
+                    log_target_delta=0, log_ratio=0, log_u=NA_real_))))
+    }
+
+    rebuild <- function(to, from) {
+        src <- scan$groups[[from]]
+        .gmde_transport_group(src$total, src$N, s$d[from], scan$contexts[[to]],
+                              u=scan$groups[[to]]$u, engine=scan$engine)
+    }
+    ga <- rebuild(a,b)
+    gb <- rebuild(b,a)
+    old_a <- scan$groups[[a]]
+    old_b <- scan$groups[[b]]
+    change <- (ga$score-old_a$score) + (gb$score-old_b$score)
+    raw <- change[["ell"]] + change[["log_g"]]
+    log_J <- (ga$map$log_det_L-old_a$map$log_det_L) +
+             (gb$map$log_det_L-old_b$map$log_det_L)
+    # C already contains the Jacobian. The reverse uses the very same pair.
+    H <- change[["C"]]
+    stopifnot(is.finite(H), abs(H-raw-log_J)<1e-7)
+    v <- uniform(1L)
+    stopifnot(length(v)==1L, is.finite(v), v>=0, v<1)
+    move <- c(move, list(log_joint_delta=raw, log_J=log_J, log_target_delta=H,
+                         log_ratio=H, log_u=log(v)))
+    move$moved <- log(v) < min(0,H)
+    if (move$moved) {
+        # Mutate only after accepting. Both maps used the pre-move caches.
+        from_a <- s$Z==a
+        s$Z[s$Z==b] <- a
+        s$Z[from_a] <- b
+        s$d[keys] <- s$d[rev(keys)]
+        if (model=="graph") s$field[,keys] <- s$field[,rev(keys),drop=FALSE]
+        else s$pi[keys] <- s$pi[rev(keys)]
+        scan$state <- s
+        scan <- .gmde_transport_write(scan,a,ga)
+        scan <- .gmde_transport_write(scan,b,gb)
+    }
+    list(scan=scan, move=move)
+}
+
+# Keep the original site table intact. The optional final pair move has
+# its own record and reuses the updated scan before any d or path refresh.
+.gmde_transport_allocation <- function(input,state,contexts,model,choose,uniform,engine="sparse",
+                                       order_mass=NULL) {
     K <- length(contexts)
     n <- nrow(input$Y)
     stopifnot(length(model)==1L, model %in% c("graph","mode"))
@@ -250,5 +326,8 @@
     stopifnot(identical(tab$before,as.integer(state$Z)),
               max(abs(tab$log_joint_delta+tab$log_J-tab$log_target_delta))<1e-7)
     attr(tab,"score_changes") <- parts
-    list(state=scan$state,contexts=scan$contexts,moves=tab)
+    if (is.null(order_mass))
+        return(list(state=scan$state,contexts=scan$contexts,moves=tab))
+    order <- .gmde_order_step(scan, model, order_mass, choose, uniform)
+    list(state=order$scan$state, contexts=order$scan$contexts, moves=tab, order_move=order$move)
 }

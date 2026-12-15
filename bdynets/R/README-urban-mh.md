@@ -1,6 +1,34 @@
 # Urban population MH modules
 
-The [versioned implementation](urban-allocation/README.md) adds the two candidate-specific allocation steps. [All three classifications and trace plots](../../graphMoDE/studies/urban-allocation-20261214/README.md) are available side by side. The later code uses its own loader. Keep the original code below and its archive intact for independent reproduction.
+[Simulation index](../../graphMoDE/README.md) · [Four-version comparison](../../graphMoDE/studies/urban-allocation-20261214/README.md) · [Loading and reproduction](../../graphMoDE/studies/urban-allocation-20261214/REPRODUCE.md)
+
+## Versions II to IV
+
+All functions are in this directory. Use the [study loader](../../graphMoDE/studies/urban-allocation-20261214/scripts/load-core.R) in a fresh R process. The original `.gmde_urban_fullscore_sweep` remains the version I entry point. Later versions use `.gmde_urban_candidate_sweep`. Shared density, log-sum-exp and initialization helpers keep their original definitions.
+
+- [Lag design](gmde-urban-candidate.R) uses strictly past counts, including recorded prehistory, and zeros for empty-group lag entries.
+- [Version II and the shared sweep](gmde-urban-candidate.R) rebuild the two candidate designs and innovation covariances. The score includes the change in every affected member's Poisson log likelihood, the two path densities and the gate log ratio.
+- [Version III](gmde-urban-transport.R) also reconstructs both paths at fixed standardized coordinates. The [block solver](gmde_urban_transport.cpp) uses RcppEigen. The sparse implementation provides a reference.
+
+Let $x_k=m_k+L_ku_k$ include time zero. The local Gaussian has mean at the conditional mode and precision $R_k^T R_k$, with $L_k=R_k^{-1}$. For an affected expert the Jacobian contributes the change in $\log|\det L_k|$. Thus the transformed score is the sum of the gate change and the two changes in $C_k=\ell_k+\log g_k-\log r_k$, where $g_k$ is the Gaussian path density and $r_k$ the working density. Empty experts have $C_k=0$. Standardized coordinates stay in their own expert. The dimensions may differ across experts.
+
+Write $s_j$ for the candidate target weight, at fixed physical paths in II or fixed standardized coordinates in III. At current site label $a$, use $B_a=\sum_{j\ne a}s_j$ and propose $b$ with probability $s_b/B_a$. The reverse weight is $s_a/B_b$. Acceptance is $\min(1,B_a/B_b)$. The two directed flows equal $s_a s_b/\max(B_a,B_b)$ up to a common factor. Discounts and gates stay fixed during this scan. On rejection retain the full state. After the scan update discounts and other parameters using the accepted designs.
+
+## Version IV · Whole-group order MH
+
+After the version III site scan and before updating discounts, `.gmde_order_step` in [gmde-urban-transport.R](gmde-urban-transport.R) selects one unordered pair. For $a<b$ the probability is
+
+$$q_{ab}=\frac{1}{2\binom K2}+\frac{\mathbf{1}\{b=a+1\}}{2(K-1)}.$$
+
+Membership sets, discounts and gate columns (or MoDE weights) move together. Each expert retains its own dimension and standardized path coordinate. Both new designs and path maps are built from the incoming groups. Two empty experts give a self-loop. A group can move to an empty expert or trade orders with a second occupied group. Pairwise co-membership stays fixed.
+
+Applying the same pair twice restores the state. The proposal is symmetric. The shared field covariance, symmetric Dirichlet weights and identical discount priors make the relevant prior and gate factors invariant. With $C_k$ evaluated at the discount assigned to expert $k$, use
+
+$$\log r_{ab} = (C'_a-C_a)+(C'_b-C_b).$$
+
+Accept with probability $\min(1,\exp(\log r_{ab}))$. The two changes in log determinant are already included in these scores. A rejection preserves both paths and their cached quantities. Keep `result$order_move` separate from `result$moves`. To reconstruct the final allocation, apply the accepted pair permutation after all site decisions.
+
+[Fixed-pair checks](../../graphMoDE/studies/urban-allocation-20261214/scripts/check-order.R) cover the inverse map, probability flow, determinant, gate symmetries, pairwise membership, rejection and empty pairs for both models. The [pre-IV snapshot](https://github.com/sj156/bdynets/tree/d4a6e8ce22b8061b7a9321334f29986df7c11392/bdynets/R) retains the original publication layout.
 
 ## Version I · Original complete-score implementation
 

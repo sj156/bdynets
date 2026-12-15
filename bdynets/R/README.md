@@ -2,6 +2,22 @@
 
 ## Urban time-series clustering
 
+[Simulation results for all four versions](../../graphMoDE/README.md) · [Algorithm and notation](README-urban-mh.md) · [Fixed-input tests](../../graphMoDE/studies/urban-allocation-20261214/REPRODUCE.md)
+
+Exp-W and MoDE share the following allocation updates. The graph gate uses spatial fields. MoDE uses one vector of mixture weights.
+
+| Version | Source in this directory | Update |
+| --- | --- | --- |
+| I | [Original complete score](gmde-urban-fullscore.R) and [sweep](gmde-urban-sweep.R) | Hold lag designs fixed within the scan |
+| II | [Candidate designs](gmde-urban-candidate.R) | Rebuild the designs for each proposed membership |
+| III | [Joint label and path update](gmde-urban-transport.R) and [block solver](gmde_urban_transport.cpp) | Transform both affected paths with the label |
+| IV | [Whole-group order move](gmde-urban-transport.R) and [shared sweep](gmde-urban-candidate.R) | Attempt one lag-order change after the version III scan |
+
+Use `.gmde_urban_candidate_sweep` with `joint=TRUE, order_mass=0.5` for IV. Omitting `order_mass` retains the version III scan when `joint=TRUE`. Study scripts, configurations and figures live under [graphMoDE](../../graphMoDE/).
+
+## Original lagged implementation
+
+
 The [implementation guide](README-urban-mh.md) connects the Exp-W and MoDE functions to the [lagged simulation, results and traces](../../graphMoDE/studies/urban-lagged-20261213/README.md). The study uses past counts at lags 1 through k, complete-score non-self MH, a path proposal multiplier of 5 and baseline discounts in (0.8, 0.999).
 
 | Operation | Source |

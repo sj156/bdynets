@@ -1,6 +1,6 @@
 # Validation record
 
-> **Historical record.** The tests and validation records below apply to the earlier research scripts. The scripts are available in the [archived revision](https://github.com/sj156/bdynets/tree/079e42ec58efe6c62cfab5a8b2d90cf5cb2bf58e/graphMoDE). See the [current study and convergence diagnostics](README.md#what-the-chains-explored) for the November results.
+> **Historical record.** The tests and validation records below apply to the earlier research scripts. The scripts are available in the [archived revision](https://github.com/sj156/bdynets/tree/079e42ec58efe6c62cfab5a8b2d90cf5cb2bf58e/graphMoDE). See the [November study and convergence diagnostics](studies/section41-eight-20261113/README.md#what-the-chains-explored) for the November results.
 
 2026-10-15 preparation validation:
 

@@ -21,7 +21,7 @@ for (model in c("graph","mode")) {
         build <- function(a) {
             z <- c(a,rest)
             state <- c(.gmde_sufficient(Y,z,K),list(Z=z,d=d,theta=paths))
-            ctx <- .gmde_urban_contexts(input,z,cfg)
+            ctx <- .gmde_urban_candidate_contexts(input,z,cfg)
             .gmde_urban_fullscore_start(input,state,ctx)
         }
         scans <- lapply(1:K,build)

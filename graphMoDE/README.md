@@ -1,18 +1,33 @@
 # graphMoDE simulation results
 
-## Three allocation updates on the same synthetic week
+[Core functions](../bdynets/R/) · [All eight fits](studies/urban-allocation-20261214/results/comparison.csv) · [32 chain classifications](studies/urban-allocation-20261214/results/chain-partitions.csv) · [Configurations and seeds](studies/urban-allocation-20261214/config/) · [Reproduction](studies/urban-allocation-20261214/REPRODUCE.md)
 
-[Read the full comparison](studies/urban-allocation-20261214/README.md) · [Classifications for all 24 chains](studies/urban-allocation-20261214/results/chain-partitions.csv) · [Trace plots](studies/urban-allocation-20261214/README.md#trace-plots)
+## Four updates on the same synthetic week
 
-| Allocation step | Exp-W ARI (groups) | MoDE ARI (groups) | Four-chain traces |
-| --- | --- | --- | --- |
-| I. [Original complete-score MH](studies/urban-lagged-20261213/README.md) | 0.9378 (9) | 0.9179 (10) | [Version I](studies/urban-allocation-20261214/figures/v1-traces.png) |
-| II. Candidate designs at fixed paths | 0.8452 (10) | 0.8109 (10) | [Version II](studies/urban-allocation-20261214/figures/v2-traces.png) |
-| III. Joint update of one label and two paths | 1.0000 (5) | 1.0000 (5) | [Version III](studies/urban-allocation-20261214/figures/v3-traces.png) |
+Exp-W and MoDE use the same 100 sites, 24 hours of history and 168 observation hours. Each fit has four chains with 2,000 warmup and 2,000 retained sweeps per chain. ARI compares a pooled representative with the five generating groups. The final columns report rank-normalized split R-hat for log likelihood.
 
-Versions II and III are follow-up research results for discussion. They use paired starts and the same candidate-dependent target. Version III recovered all five generating groups in every retained draw. Both models accepted zero post-warmup site moves in III. Log-likelihood R-hat was 1.934 for Exp-W and 2.307 for MoDE. **Convergence remains unresolved for all three versions.**
+| Update | Exp-W ARI (groups) | MoDE ARI (groups) | Exp-W R-hat | MoDE R-hat | Four chains |
+| --- | ---: | ---: | ---: | ---: | --- |
+| [I. Original complete score](studies/urban-lagged-20261213/README.md) | 0.9378 (9) | 0.9179 (10) | 3.051 | 3.025 | [Plots](studies/urban-allocation-20261214/figures/v1-traces.png) |
+| II. Candidate design, fixed paths | 0.8452 (10) | 0.8109 (10) | 2.299 | 1.943 | [Plots](studies/urban-allocation-20261214/figures/v2-traces.png) |
+| III. One label and two paths | 1.0000 (5) | 1.0000 (5) | 1.934 | 2.307 | [Plots](studies/urban-allocation-20261214/figures/v3-traces.png) |
+| IV. III plus a group order move | 1.0000 (5) | 1.0000 (5) | 1.242 | 1.071 | [Plots](studies/urban-allocation-20261214/figures/v4-traces.png) |
 
-![Generating type in colour and fitted lag order in each cell](studies/urban-allocation-20261214/figures/partitions.png)
+**None of the eight fits passed the convergence criteria.** In III and IV both models recovered all five groups in every retained draw. In IV, all eight chains also agreed on the order of each group. No order move was accepted after warmup. These results leave uncertainty about the orders unresolved.
+
+![Log likelihood for versions III and IV, centered over the four chains in each panel](studies/urban-allocation-20261214/figures/v4-likelihood.png)
+
+Each panel subtracts one overall mean. The axes use the same scale. [Group-specific traces](studies/urban-allocation-20261214/figures/v4-groups.png) show long intervals without a change in the commuting path for Exp-W and the office path for MoDE.
+
+### Classification maps
+
+Colours indicate generating types. The numbers are the fitted expert identifiers and lag orders. Versions I to III appear first, followed by version IV.
+
+![Pooled classifications for versions I to III](studies/urban-allocation-20261214/figures/partitions.png)
+
+![Version IV classifications for Exp-W and MoDE](studies/urban-allocation-20261214/figures/v4-partitions.png)
+
+[Detailed comparison and parameter plots](studies/urban-allocation-20261214/README.md) · [Group diagnostics](studies/urban-allocation-20261214/results/v4-group-diagnostics.csv) · [Order proposals](studies/urban-allocation-20261214/results/v4-order-performance.csv) · [Limitations](KNOWN_ISSUES.md)
 
 ## Version I · Original complete-score MH
 
@@ -39,4 +54,4 @@ Each model used four chains of 4,000 sweeps, retaining the last 2,000 per chain.
 
 The [December 11 proposal comparison](studies/urban-mh-20261211/README.md) uses the original observation vectors including the current hour. It compares original and complete-score MH for both models. The lagged study reuses the same simulated counts.
 
-The [November 14 eight-method study](README-20261114.md) and its D01/D02 results remain historical evidence. They use a different design and are not relabeled as the current urban experiment. Earlier pilot limitations remain in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+The [November 14 eight-method study](studies/section41-eight-20261113/README.md) and its D01/D02 results remain historical evidence. They use a different design and are not relabeled as the current urban experiment. Earlier pilot limitations remain in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
