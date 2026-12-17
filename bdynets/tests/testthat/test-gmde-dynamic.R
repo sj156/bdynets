@@ -104,3 +104,24 @@ test_that("label replay and logit-discount ratios equal complete target ratios",
   full_d<-function(x,g)density(theta[[1]],g)+dbeta(x,49,1,log=TRUE)+log(x)+log1p(-x)
   expect_equal(dd$ratio,full_d(.97,dd$guide)-full_d(d[1],guides[[1]]),tolerance=1e-10)
 })
+
+test_that("high-precision and zero-information observations retain their variance", {
+  draw <- function(w, noise, variance=1) {
+    .gmde_information_ffbs_cpp(matrix(0,2,1),matrix(1),w,0,matrix(1),
+      0,matrix(variance),array(1,c(1,1,1)),1L,1L,matrix(c(0,noise),2,1))
+  }
+  for (w in c(0,1e4,1e18)) {
+    expected <- 1/(.5+w)
+    expect_equal(draw(w,1)[2,1]^2/expected, 1, tolerance=1e-10)
+  }
+  expect_error(draw(1,0,-1), "positive definite")
+})
+
+test_that("urban and general guides agree on identity-transition density", {
+  F <- cbind(1,sin(1:10),cos(1:10))
+  sums <- c(0,1:9)
+  theta <- matrix(sin(1:33),11,3)
+  guide <- gmde_discount_guide(sums,2,F,diag(3),c(0,0,0),diag(c(1,.5,.5)),.9,.7)
+  expect_equal(.gmde_urban_fullscore_density(sums,2,theta,F,.9,.7),
+    gmde_transition_log_density(theta,diag(3),guide$innovation_covariance), tolerance=1e-10)
+})

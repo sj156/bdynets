@@ -11,48 +11,10 @@
 #include <stdexcept>
 #include <vector>
 
+#include "../inst/include/bdynets/trigamma.h"
 namespace {
-struct Trigamma {
-    double value;
-    double slope;
-};
-
-// Positive-argument recurrence followed by the Euler-Maclaurin expansion.
-// At x >= 12 the first omitted term is below double-precision roundoff.
-Trigamma trigamma_with_slope(double x) {
-    double value = 0, slope = 0;
-    while (x < 12) {
-        double inv = 1 / x;
-        value += inv * inv;
-        slope -= 2 * inv * inv * inv;
-        ++x;
-    }
-    const double u = 1 / x, z = u * u;
-    const double coefficients[] = {1./6, -1./30, 1./42, -1./30,
-                                   5./66, -691./2730, 7./6};
-    double series = 0, deriv = 0;
-    for (int j = 6; j >= 0; --j) {
-        series = series * z + coefficients[j];
-        deriv = deriv * z + (2*j + 3) * coefficients[j];
-    }
-    return {value + u + .5*z + u*z*series,
-            slope - z*(1 + u + z*deriv)};
-}
-
-double inverse_trigamma(double v) {
-    if (!(v > 0) || !std::isfinite(v)) throw std::runtime_error("Invalid predictor variance");
-    double lo = std::max(1/v, 1/std::sqrt(v)), hi = 1/v + 1/std::sqrt(v);
-    double x = std::min(hi,std::max(lo,1/v + .5));
-    for (int j = 0; j < 40; ++j) {
-        const auto at = trigamma_with_slope(x);
-        const double residual = at.value - v;
-        if (std::abs(residual) <= 5e-14*v) return x;
-        if (residual > 0) lo = x; else hi = x;
-        const double next = x - residual / at.slope;
-        x = next > lo && next < hi ? next : (lo + hi)/2;
-    }
-    throw std::runtime_error("Inverse trigamma did not converge");
-}
+using mcmc_kernels::trigamma_with_slope;
+using mcmc_kernels::inverse_trigamma;
 
 template<int P>
 double score(const double *totals, int times, int n,

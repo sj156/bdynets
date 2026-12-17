@@ -1,14 +1,24 @@
+# Fixed over all groups and sweeps. Keep the public expert object unchanged.
+.gmde_cache_design <- function(expert) {
+  expert$gram <- .gram(expert$white_design)
+  expert$prior_fit <- as.vector(expert$design %*% expert$prior$m0)
+  expert
+}
+
 # Work in prior-white coordinates: beta = m0 + root %*% z.
 # This is the exact static precision update, without forming C0^-1 or jitter.
 .gmde_gaussian_conditional <- function(expert, N, S, sigma2) {
-  B <- expert$design
+  if (is.null(expert$gram)) expert <- .gmde_cache_design(expert)
   A <- expert$white_design
-  p <- ncol(B)
-  weighted_A <- sqrt(N / sigma2) * A
-  precision <- diag(p) + crossprod(weighted_A)
+  precision <- (N / sigma2) * expert$gram
+  if (any(!is.finite(precision))) {
+    # Scaling the design first may avoid overflow for extreme magnitudes.
+    precision <- .gram(sqrt(N / sigma2) * A)
+  }
+  diag(precision) <- diag(precision) + 1
   R <- .gmde_chol(precision, "Static posterior precision")
-  h <- crossprod(A, (S - N * as.vector(B %*% expert$prior$m0)) / sigma2)
-  white_mean <- backsolve(R, forwardsolve(t(R), h))
+  h <- crossprod(A, (S - N * expert$prior_fit) / sigma2)
+  white_mean <- backsolve(R, backsolve(R, h, transpose = TRUE))
   mean <- as.vector(expert$prior$m0 + expert$root %*% white_mean)
   if (any(!is.finite(mean))) stop("Static posterior mean overflow.")
   list(mean = mean, precision_chol = R, root = expert$root)
@@ -38,8 +48,7 @@
     } else {
       beta[k, ] <- .gmde_gaussian_draw(.gmde_gaussian_conditional(
         expert, N, sufficient$S[k, ], sigma2[k]))
-      residual <- sweep(Y[Z == k, , drop = FALSE], 2L,
-                        as.vector(expert$design %*% beta[k, ]), "-")
+      residual <- t(Y[Z == k, , drop = FALSE]) - as.vector(expert$design %*% beta[k, ])
       sigma2[k] <- .gmde_variance_draw(expert$prior$variance$shape + N * ncol(Y) / 2,
                                   expert$prior$variance$scale + sum(residual^2) / 2)
     }

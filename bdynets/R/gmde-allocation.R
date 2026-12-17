@@ -18,10 +18,11 @@
 
 .gmde_gaussian_loglik <- function(Y, eta, sigma2) {
   out <- matrix(0, nrow(Y), nrow(eta))
+  series <- t(Y)
   for (k in seq_len(nrow(eta))) {
-    residual <- sweep(Y, 2L, eta[k, ], "-")
+    residual <- series - eta[k, ]
     out[, k] <- -ncol(Y) / 2 * log(2 * pi * sigma2[k]) -
-      rowSums(residual^2) / (2 * sigma2[k])
+      colSums(residual^2) / (2 * sigma2[k])
   }
   if (any(!is.finite(out))) stop("Gaussian log likelihood overflow.")
   out

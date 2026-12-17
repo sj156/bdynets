@@ -50,6 +50,7 @@ gmde_fit <- function(Y, graph, K, expert, gate = gmde_gate(), mcmc = gmde_mcmc()
   # Revalidate specifications to catch unsupported fields and edited objects.
   expert <- gmde_expert(expert$family, expert$design, expert$mode,
                         expert$prior, expert$state)
+  cached <- .gmde_cache_design(expert)
   gate <- do.call(gmde_gate, .gmde_options(unclass(gate), as.list(formals(gmde_gate)), "gate"))
   gate <- .gmde_resolve_gate(gate, K)
   mcmc <- do.call(gmde_mcmc, .gmde_options(unclass(mcmc), as.list(formals(gmde_mcmc)), "mcmc"))
@@ -100,7 +101,7 @@ gmde_fit <- function(Y, graph, K, expert, gate = gmde_gate(), mcmc = gmde_mcmc()
   store_index <- 0L
   for (iteration in seq_len(mcmc$iterations)) {
     tryCatch({
-      updated <- .gmde_expert_update(Y, Z, sufficient, sigma2, expert, K)
+      updated <- .gmde_expert_update(Y, Z, sufficient, sigma2, cached, K)
       sigma2 <- updated$sigma2
       if (K > 1L) {
         ess <- .gmde_ess_update(x, F, Z, graph, H, gate, pair$a, pair$independent,

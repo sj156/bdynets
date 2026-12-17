@@ -1,15 +1,16 @@
 # Accessing bdynets shared kernels from graphMoDE
 
-The graphMoDE research scripts can call the shared kernels from the same
-installed `bdynets` package. From the repository root:
+Install the checkout from the repository root with `R CMD INSTALL bdynets`.
 
-```sh
-R CMD INSTALL bdynets
-```
+- Static Gaussian experts reuse a single design Gram matrix across classes and sweeps.
+- Dynamic experts use the multivariate Gaussian updates in `gaussian.h`.
+  Each observation contributes one direction of information. Backward sampling
+  retains the block boundary conditions and uses the supplied standard normals.
+- The urban scorer and discount guide share the inverse trigamma solver.
+  The guide also checks the residual against R's trigamma function.
 
-Use `bdynets::gaussian_ffbs()` and `bdynets::poisson_discount_filter()` in R;
-no separate kernel package or source copy is needed. See the
-[full numerical interface](../bdynets/CPP-KERNELS.md).
+The public [scalar routines](../bdynets/CPP-KERNELS.md) remain available for
+single-state models.
 
 ## Compatible scalar example
 
@@ -35,16 +36,9 @@ draw$state
 draw$initial
 ```
 
-The shared Gaussian function supports **one latent scalar**, possibly observed
-by several series. The current graphMoDE research driver defaults to three
-latent coordinates; its existing FFBS, numerical diagnostics and scientific
-transitions remain unchanged. Several observed series do not turn the shared
-function into a multivariate-state smoother. This guide establishes access and
-a compatible usage example, not a migration of that sampler.
-
-The separate `bdynets::poisson_discount_filter()` is a deterministic Laplace
-reference approximation. It does not replace graphMoDE's Poisson likelihood
-or Metropolis correction.
+The example has one latent coordinate. Use the multivariate sampler for
+multiple latent coordinates. The Poisson likelihood and Metropolis correction
+remain part of the graphMoDE model.
 
 ## C++ access
 

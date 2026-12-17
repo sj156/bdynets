@@ -3,6 +3,8 @@
 // [[Rcpp::plugins(cpp17)]]
 #include <Rcpp.h>
 #include "../inst/include/bdynets/scalar_state_space.h"
+#include "../inst/include/bdynets/trigamma.h"
+#include "../inst/include/bdynets/linalg.h"
 
 namespace {
 using Vec = std::vector<double>;
@@ -14,39 +16,21 @@ void finite_vector(const NumericVector& x, const char* name) {
         Rcpp::stop("%s must be finite.", name);
 }
 
-// Column-major lower Cholesky. Never add jitter or clip eigenvalues.
-Vec lower_chol(const Vec& a, int p) {
-    Vec l(p*p, 0.0);
-    for (int j=0; j<p; ++j) for (int i=j; i<p; ++i) {
-        double x=a[i+p*j];
-        if (!std::isfinite(x)) Rcpp::stop("Covariance is not finite.");
-        for (int k=0; k<j; ++k) x-=l[i+p*k]*l[j+p*k];
-        if (i==j) {
-            if (!(x>0) || !std::isfinite(x))
-                Rcpp::stop("Covariance is not numerically positive definite; no jitter was added.");
-            l[i+p*j]=std::sqrt(x);
-        } else l[i+p*j]=x/l[j+p*j];
-    }
-    return l;
-}
+// Symmetric covariances have identical storage in either order. The
+// shared lower factor itself is row-major.
+using mcmc_kernels::small::lower;
 
 double inverse_trigamma(double v, double tolerance, int max_iterations) {
     if (!(v>0) || !std::isfinite(v))
         Rcpp::stop("Inverse trigamma requires a finite positive variance.");
     if (!(tolerance>=1e-14 && tolerance<=1e-6) || max_iterations<1)
         Rcpp::stop("Use tolerance in [1e-14, 1e-6] and a positive iteration limit.");
-    // 1/x < trigamma(x) < 1/x + 1/x^2 gives this positive bracket.
-    double lo=1/v, hi=lo+1/std::sqrt(v), log_v=std::log(v);
-    if (!(lo>0) || !std::isfinite(hi))
-        Rcpp::stop("Inverse-trigamma bracket is not representable.");
-    auto score=[log_v](double z) { return std::log(R::trigamma(std::exp(z)))-log_v; };
-    double a=std::log(lo), b=std::log(hi), root;
-    if (std::abs(score(a))<=tolerance) root=a;
-    else if (std::abs(score(b))<=tolerance) root=b;
-    else root=mcmc_kernels::detail::reference_root(score,a,b,tolerance,max_iterations);
-    double out=std::exp(root);
+    // Use the urban scorer's safeguarded Newton iteration. Independently
+    // verify the requested log residual with R's special function.
+    const double out = mcmc_kernels::inverse_trigamma(v, std::min(tolerance,5e-14),
+                                                       max_iterations);
     if (!(out>0) || !std::isfinite(out) ||
-        std::abs(std::log(R::trigamma(out))-log_v)>20*tolerance)
+        std::abs(std::log(R::trigamma(out))-std::log(v))>20*tolerance)
         Rcpp::stop("Inverse-trigamma residual exceeds the declared tolerance.");
     return out;
 }
@@ -95,22 +79,32 @@ Rcpp::List gmde_discount_guide_cpp(NumericVector sums, double exposure,
     Vec m(initial_mean.begin(),initial_mean.end()),C(initial_covariance.begin(),initial_covariance.end());
     for (int j=0;j<p;++j) for (int i=0;i<p;++i)
         if (C[i+p*j]!=C[j+p*i]) Rcpp::stop("Initial covariance must be symmetric.");
-    lower_chol(C,p);
+    lower(C,p);
     NumericMatrix means(T,p),predicted_means(T,p);
     NumericVector W=cube(p,T),R=cube(p,T),filtered=cube(p,T),P_all=cube(p,T);
     NumericVector information(T),discount(T),predicted_variance(T),updated_variance(T),
         predicted_predictor(T),updated_predictor(T),shapes(T),log_rates(T);
+    bool identity = true;
+    for (int j=0; j<p; ++j) for (int i=0; i<p; ++i)
+        if (transition(i,j)!=(i==j)) identity = false;
+    Vec a(p), P(p*p), GC(p*p), RF(p);
     for (int t=0;t<T;++t) {
         Rcpp::checkUserInterrupt();
-        Vec a(p,0.0),P(p*p,0.0),GC(p*p,0.0),RF(p,0.0);
-        for(int i=0;i<p;++i) for(int j=0;j<p;++j) a[i]+=transition(i,j)*m[j];
-        for(int j=0;j<p;++j) for(int i=0;i<p;++i) for(int q=0;q<p;++q)
-            GC[i+p*j]+=transition(i,q)*C[q+p*j];
-        for(int j=0;j<p;++j) for(int i=j;i<p;++i) {
-            double x=0;for(int q=0;q<p;++q)x+=GC[i+p*q]*transition(j,q);
-            P[i+p*j]=P[j+p*i]=x;
+        std::fill(RF.begin(), RF.end(), 0.0);
+        if (identity) {
+            a=m; P=C;  // already factored and checked at the preceding update
+        } else {
+            std::fill(a.begin(), a.end(), 0.0);
+            std::fill(GC.begin(), GC.end(), 0.0);
+            for(int i=0;i<p;++i) for(int j=0;j<p;++j) a[i]+=transition(i,j)*m[j];
+            for(int j=0;j<p;++j) for(int i=0;i<p;++i) for(int q=0;q<p;++q)
+                GC[i+p*j]+=transition(i,q)*C[q+p*j];
+            for(int j=0;j<p;++j) for(int i=j;i<p;++i) {
+                double x=0;for(int q=0;q<p;++q)x+=GC[i+p*q]*transition(j,q);
+                P[i+p*j]=P[j+p*i]=x;
+            }
+            lower(P,p);
         }
-        lower_chol(P,p);
         double vbar=0,f=0;
         for(int i=0;i<p;++i) {
             f+=design(t,i)*a[i];
@@ -140,7 +134,7 @@ Rcpp::List gmde_discount_guide_cpp(NumericVector sums, double exposure,
             double x=P[i+p*j]/delta+(RF[i]/v)*RF[j]*(vplus/v-1);
             C[i+p*j]=C[j+p*i]=x;
         }
-        lower_chol(C,p);
+        lower(C,p);
         for(int i=0;i<p;++i) {
             m[i]=a[i]+RF[i]*(g-f)/v;
             if(!std::isfinite(m[i]))Rcpp::stop("Guide mean is not finite.");
@@ -181,11 +175,11 @@ double gmde_transition_log_density_cpp(NumericMatrix state, NumericMatrix transi
         Vec W(begin,begin+p*p),e(p),z(p);
         for(int j=0;j<p;++j)for(int i=0;i<p;++i)
             if(W[i+p*j]!=W[j+p*i])Rcpp::stop("Innovation covariance must be symmetric.");
-        Vec L=lower_chol(W,p);
+        Vec L=lower(W,p);
         for(int i=0;i<p;++i) {
             e[i]=state(t+1,i);
             for(int j=0;j<p;++j)e[i]-=transition(i,j)*state(t,j);
-            z[i]=e[i];for(int j=0;j<i;++j)z[i]-=L[i+p*j]*z[j];
+            z[i]=e[i];for(int j=0;j<i;++j)z[i]-=L[i*p+j]*z[j];
             z[i]/=L[i+p*i];out-=std::log(L[i+p*i])+0.5*z[i]*z[i];
         }
     }
@@ -209,7 +203,7 @@ NumericVector gmde_discount_forecast_cpp(NumericVector terminal_state,NumericVec
     NumericVector average(H);
     for(int h=0;h<histories;++h) {
         Vec theta(terminal_state.begin(),terminal_state.end()),m(terminal_mean.begin(),terminal_mean.end()),
-            C(terminal_covariance.begin(),terminal_covariance.end());lower_chol(C,p);
+            C(terminal_covariance.begin(),terminal_covariance.end());lower(C,p);
         for(int t=0;t<H;++t) {
             Rcpp::checkUserInterrupt();
             Vec a(p,0),state_a(p,0),GC(p*p,0),P(p*p,0),RF(p,0);
@@ -225,9 +219,9 @@ NumericVector gmde_discount_forecast_cpp(NumericVector terminal_state,NumericVec
             double expected=std::exp(eta_a+.5*wfactor*vbar);
             if(!std::isfinite(expected))Rcpp::stop("Predictive mean overflow; no clipping.");
             average[t]+=expected/histories;
-            Vec W=P;for(double&x:W)x*=wfactor;Vec L=lower_chol(W,p),z(p);
+            Vec W=P;for(double&x:W)x*=wfactor;Vec L=lower(W,p),z(p);
             for(int j=0;j<p;++j)z[j]=R::rnorm(0,1);
-            double eta=0;for(int i=0;i<p;++i){theta[i]=state_a[i];for(int j=0;j<=i;++j)theta[i]+=L[i+p*j]*z[j];eta+=design(t,i)*theta[i];}
+            double eta=0;for(int i=0;i<p;++i){theta[i]=state_a[i];for(int j=0;j<=i;++j)theta[i]+=L[i*p+j]*z[j];eta+=design(t,i)*theta[i];}
             double total_mean=exposure==0?0:exposure*std::exp(eta);
             if(!std::isfinite(total_mean))Rcpp::stop("Predictive count mean overflow; no clipping.");
             double count=exposure==0?0:R::rpois(total_mean);
@@ -238,7 +232,7 @@ NumericVector gmde_discount_forecast_cpp(NumericVector terminal_state,NumericVec
               g=R::digamma(alpha+count)-log_beta_plus;vplus=count==0?v:R::trigamma(alpha+count);}
             for(int i=0;i<p;++i)for(int j=0;j<p;++j)RF[i]+=P[i+p*j]*design(t,j)/delta;
             for(int j=0;j<p;++j)for(int i=j;i<p;++i){double x=P[i+p*j]/delta+(RF[i]/v)*RF[j]*(vplus/v-1);C[i+p*j]=C[j+p*i]=x;}
-            lower_chol(C,p);
+            lower(C,p);
             for(int i=0;i<p;++i){m[i]=a[i]+RF[i]*(g-f)/v;if(!std::isfinite(m[i]))Rcpp::stop("Nonfinite predictive guide.");}
         }
     }
