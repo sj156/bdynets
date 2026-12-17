@@ -43,22 +43,27 @@ static void reference_one(const double *y, const double *h, const double *offset
         h2[j] = h[j] * h[j];
     }
     double width = fmax(1.0, sqrt(R)), lower = *m - width, upper = *m + width;
-    double derivative, fl = 0, fu = 0;
-    int bracketed = 0;
-    for (int i = 0; i <= 100; ++i) {
-        fl = score_at(lower, *m, R, h, offset, h2, k, hy, eta, &derivative);
-        fu = score_at(upper, *m, R, h, offset, h2, k, hy, eta, &derivative);
-        if (fl <= 0 && fu >= 0) { bracketed = 1; break; }
-        width *= 2;
-        lower = *m - width; upper = *m + width;
+    /* The unscaled score is strictly increasing. Its sign at the initial
+       mean already certifies one side, which the first Newton step would
+       replace by the mean. Search only for the opposite endpoint. */
+    double b = *m, derivative;
+    double f = score_at(b, *m, R, h, offset, h2, k, hy, eta, &derivative);
+    int converged = (f == 0);
+    if (!converged) {
+        double endpoint_derivative;
+        for (int i = 0; ; ++i) {
+            double endpoint = (f < 0) ? upper : lower;
+            double other = score_at(endpoint, *m, R, h, offset, h2, k, hy,
+                                    eta, &endpoint_derivative);
+            if (other == 0) { b = endpoint; converged = 1; break; }
+            if (f < 0 ? other > 0 : other < 0) break;
+            if (i == 100) Rf_error("Could not bracket reference-filter mode.");
+            width *= 2;
+            lower = *m - width; upper = *m + width;
+        }
     }
-    if (!bracketed) Rf_error("Could not bracket reference-filter mode.");
-    double b = *m;
-    int converged = 0;
-    if (fl == 0) { b = lower; converged = 1; }
-    if (fu == 0) { b = upper; converged = 1; }
     for (int i = 0; i < 1024 && !converged; ++i) {
-        double f = score_at(b, *m, R, h, offset, h2, k, hy, eta, &derivative);
+        if (i) f = score_at(b, *m, R, h, offset, h2, k, hy, eta, &derivative);
         if (f == 0) { converged = 1; break; }
         if (f < 0) lower = b; else upper = b;
         double step = f / derivative;
@@ -119,16 +124,22 @@ SEXP gls_reference_path(SEXP Y, SEXP H, SEXP offset, SEXP discount,
     double *o = (double *) R_alloc(k, sizeof(double));
     double *h2 = (double *) R_alloc(k, sizeof(double));
     double *eta = (double *) R_alloc(k, sizeof(double));
+    /* Resolve R data pointers once per path, outside the time/series loop. */
+    const double *yr = Rf_isReal(Y) ? REAL(Y) : NULL;
+    const int *yi = yr ? NULL : INTEGER(Y);
+    const double *loadings = REAL(H), *base = REAL(offset);
+    double *W = REAL(VECTOR_ELT(ans, 0));
+    double *means = keep ? REAL(VECTOR_ELT(ans, 3)) : NULL;
     for (int t = 0; t < TT; ++t) {
         if (t % 32 == 0) R_CheckUserInterrupt();
-        REAL(VECTOR_ELT(ans, 0))[t] = (1 / d - 1) * C;
+        W[t] = (1 / d - 1) * C;
         for (int j = 0; j < k; ++j) {
             R_xlen_t pos = t + (R_xlen_t)TT * j;
-            y[j] = Rf_isReal(Y) ? REAL(Y)[pos] : INTEGER(Y)[pos];
-            h[j] = REAL(H)[pos]; o[j] = REAL(offset)[pos];
+            y[j] = yr ? yr[pos] : yi[pos];
+            h[j] = loadings[pos]; o[j] = base[pos];
         }
         reference_one(y, h, o, k, d, &m, &C, h2, eta);
-        if (keep) REAL(VECTOR_ELT(ans, 3))[t] = m;
+        if (keep) means[t] = m;
     }
     SET_VECTOR_ELT(ans, 1, Rf_ScalarReal(m));
     SET_VECTOR_ELT(ans, 2, Rf_ScalarReal(C));

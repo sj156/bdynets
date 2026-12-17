@@ -23,7 +23,7 @@ test_that("rank-one native FFBS reproduces R draws, jitter and RNG order", {
         expected <- bdynets:::ffbs_factor_identified_r(response, H, omega, W)
         seed_r <- .Random.seed
         set.seed(812)
-        actual <- bdynets:::.gls_ffbs_rank1_cpp(response, H, omega, W)
+        actual <- bdynets:::.gls_ffbs(response, H, omega, W)
         expect_identical(.Random.seed, seed_r)
         expect_identical(dim(actual), c(nt, 1L))
         expect_length(attr(actual, "initial"), 1L)
@@ -38,7 +38,7 @@ test_that("rank-one adapters validate inputs and honor explicit dispatch", {
   y <- matrix(2, 3L, 2L)
   h <- array(.2, c(3L, 2L, 1L))
   omega <- matrix(1, 3L, 2L)
-  native <- bdynets:::.gls_ffbs_rank1_cpp
+  native <- bdynets:::.gls_ffbs
   expect_error(native(y, as.vector(h), omega))
   expect_error(native(y, array(.2, c(3L, 2L, 2L)), omega))
   expect_error(native(y, h, omega[1:2, , drop = FALSE]))
@@ -57,7 +57,7 @@ test_that("rank-one adapters validate inputs and honor explicit dispatch", {
     bdynets:::ffbs_factor_identified(y, h, omega, backend = "R")
     expect_identical(calls, 1L)
     expect_error(bdynets:::ffbs_factor_identified(y, h, omega, backend = "bad"), "backend")
-  }, .gls_ffbs_rank1_cpp = function(response, H, omega, W = NULL) {
+  }, .gls_ffbs = function(response, H, omega, W = NULL) {
     calls <<- calls + 1L
     bdynets:::ffbs_factor_identified_r(response, H, omega, W)
   }, .package = "bdynets")
@@ -86,10 +86,10 @@ test_that("both GLS samplers reproduce paired R chains with native reference unc
       }
       expected <- fit_with(cfg_r)
       seed_r <- .Random.seed
-      native <- bdynets:::.gls_ffbs_rank1_cpp
+      native <- bdynets:::.gls_ffbs
       calls <- 0L
       actual <- with_mocked_bindings(fit_with(cfg_cpp),
-        .gls_ffbs_rank1_cpp = function(response, H, omega, W = NULL) {
+        .gls_ffbs = function(response, H, omega, W = NULL) {
           calls <<- calls + 1L
           native(response, H, omega, W)
         }, .package = "bdynets")
@@ -133,7 +133,7 @@ test_that("study FFBS retains its distinct multidimensional path and controls", 
   set.seed(399)
   actual <- with_mocked_bindings(
     bdynets:::.gls_study_ffbs_factor_discount(ystar, omega, offset, H, W),
-    .gls_ffbs_rank1_cpp = function(...) stop("Unexpected scalar GLS FFBS call"),
+    .gls_ffbs = function(...) stop("Unexpected scalar GLS FFBS call"),
     .ffbs_scalar_cpp = function(...) stop("Unexpected scalar generic FFBS call"),
     ffbs_factor_identified = function(...) stop("Unexpected main GLS FFBS call"),
     .package = "bdynets")

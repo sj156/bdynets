@@ -45,8 +45,7 @@
   r <- ncol(L); pQ <- ncol(Q)
   if (is.null(ids)) ids <- split(seq_len(nrow(pairs)), pairs$target)
   proposal <- list(alpha = alpha, gamma = gamma, theta_bar = theta_bar, L = L)
-  beta_obs <- beta[-1L, , drop = FALSE]
-  if (is.null(design)) design <- .gls_target_design_cache(X, Q, beta_obs,
+  if (is.null(design)) design <- .gls_target_design_cache(X, Q, beta[-1L, , drop = FALSE],
     pairs, ids, static = TRUE)
   for (a in targets) {
     ii <- ids[[as.character(a)]]; src <- pairs$source[ii]; m <- length(ii)
@@ -60,11 +59,11 @@
       precision_prior[baseline] <- cfg$baseline_conditional$precision[a, ]
       mean_prior[baseline] <- cfg$baseline_conditional$mean
     }
-    Pmat <- .gls_weighted_precision(Z, omega[, a], precision_prior)
-    rhs <- crossprod(Z, omega[, a] * ystar[, a]) + precision_prior * mean_prior
+    w <- omega[, a]
+    rhs <- crossprod(Z, w * ystar[, a]) + precision_prior * mean_prior
     current <- c(alpha[a], if (pQ) gamma[a, ] else numeric(0),
-                 theta_bar[ii], as.vector(t(L[ii, , drop = FALSE])))
-    draw <- .gls_pcn_precision(Pmat, rhs, current, pcn_step)
+                 theta_bar[ii], if (r == 1L) L[ii, 1L] else as.vector(t(L[ii, , drop = FALSE])))
+    draw <- .gls_weighted_pcn(Z, w, precision_prior, rhs, current, pcn_step)
     cursor <- 1L
     proposal$alpha[a] <- draw[cursor]; cursor <- cursor + 1L
     if (pQ) {
@@ -73,8 +72,8 @@
     }
     proposal$theta_bar[ii] <- draw[cursor + seq_len(m) - 1L]
     cursor <- cursor + m
-    proposal$L[ii, ] <- matrix(draw[cursor + seq_len(m * r) - 1L],
-                               nrow = m, ncol = r, byrow = TRUE)
+    loadings <- draw[cursor + seq_len(m * r) - 1L]
+    proposal$L[ii, ] <- if (r == 1L) loadings else matrix(loadings, m, r, byrow = TRUE)
   }
   proposal
 }
@@ -104,11 +103,12 @@
     candidate_H <- current_ref$H; candidate_offset <- current_ref$offset
     for (a in targets) {
       ii <- ids[[as.character(a)]]; src <- pairs$source[ii]
-      candidate_H[, a, ] <- X[, src, drop = FALSE] %*% candidate$L[ii, , drop = FALSE]
+      predictors <- .gls_target_predictors(design, src)
+      candidate_H[, a, ] <- predictors %*% candidate$L[ii, , drop = FALSE]
       candidate_offset[, a] <- candidate$alpha[a] +
         if (ncol(Q)) as.numeric(Q %*% candidate$gamma[a, ]) else 0
       candidate_offset[, a] <- candidate_offset[, a] +
-        as.numeric(X[, src, drop = FALSE] %*% candidate$theta_bar[ii])
+        as.numeric(predictors %*% candidate$theta_bar[ii])
     }
     candidate_ref <- .gls_study_reference_filter(Y, X, Q, pairs, candidate$alpha,
       candidate$gamma, candidate$theta_bar, candidate$L, discount, cfg,

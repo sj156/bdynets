@@ -72,11 +72,11 @@ update_general_block <- function(ystar, X, Q, beta, omega, pairs, prior_var, mea
             prec[baseline] <- cfg$baseline_conditional$precision[a, ]
             pm[baseline] <- cfg$baseline_conditional$mean
         }
-        P <- .gls_weighted_precision(Z, omega[, a], prec)
-        rhs <- crossprod(Z, omega[, a] * ystar[, a]) + prec * pm
+        w <- omega[, a]
+        rhs <- crossprod(Z, w * ystar[, a]) + prec * pm
         previous <- c(alpha[a], if (pQ) gamma[a, ] else numeric(),
                       as.vector(t(L[ii, , drop = FALSE])))
-        draw <- .gls_pcn_precision(P, rhs, previous, pcn_step)
+        draw <- .gls_weighted_pcn(Z, w, prec, rhs, previous, pcn_step)
         alpha[a] <- draw[1L]
         if (pQ)
             gamma[a, ] <- draw[1L + seq_len(pQ)]
@@ -112,11 +112,12 @@ update_general_targets_with_reference <- function(ystar, X, Q, Y, beta, omega,
         candidate_H <- H; candidate_offset <- offset
         for (a in targets) {
             ii <- ids[[as.character(a)]]; src <- pairs$source[ii]
-            candidate_H[, a, ] <- X[, src, drop = FALSE] %*% candidate$L[ii, , drop = FALSE]
+            predictors <- .gls_target_predictors(design, src)
+            candidate_H[, a, ] <- predictors %*% candidate$L[ii, , drop = FALSE]
             candidate_offset[, a] <- candidate$alpha[a] +
                 if (ncol(Q)) as.numeric(Q %*% candidate$gamma[a, ]) else 0
             if (cfg$static_network) candidate_offset[, a] <- candidate_offset[, a] +
-                as.numeric(X[, src, drop = FALSE] %*% candidate$B[ii])
+                as.numeric(predictors %*% candidate$B[ii])
         }
         correction <- accept_reference(Y, candidate_H, candidate_offset, beta, discount, ref, cfg)
         proposed <- proposed + 1L

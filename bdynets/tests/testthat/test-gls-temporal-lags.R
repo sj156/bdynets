@@ -137,6 +137,6 @@ test_that("rectangular products retain the highest lag in both implementations",
   want <- cbind(2 * x[, 1], 4 * x[, 12], 0)
   expect_equal(.gls_pair_product(x, p, c(1, 2, 3), 3L), want)
   expect_equal(.gls_pair_product(x, rbind(p, p), rep(c(1, 2, 3)/2, 2), 3L), want)
-  expect_error(.gls_pair_product_cpp(x, 13L, 1L, 1, 3L), "dimensions")
-  expect_error(.gls_pair_product_cpp(x, 12L, 4L, 1, 3L), "dimensions")
+  expect_error(.gls_multiply(x, 13L, 1L, 1, 3L), "dimensions")
+  expect_error(.gls_multiply(x, 12L, 4L, 1, 3L), "dimensions")
 })

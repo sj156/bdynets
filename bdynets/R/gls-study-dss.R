@@ -53,7 +53,7 @@
 
 .gls_study_nnlasso_path <- function(G, cvec, penalties, tolerance = 1e-9,
                          max_iterations = 5000L) {
-  gls_nnlasso_path_cpp(G, cvec, penalties, tolerance, max_iterations, FALSE)
+  .gls_nnlasso(G, cvec, penalties, tolerance, max_iterations, FALSE)
 }
 
 .gls_study_build_dss_path <- function(fit, Xtrain, Qtrain, Ytrain, signal, cfg) {

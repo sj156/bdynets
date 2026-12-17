@@ -99,7 +99,12 @@ The fast implementation retains the model, priors, full candidate dictionary,
 block size, iteration counts and MH covariance correction. Gaussian target
 proposals share one design per sweep, form symmetric weighted Gram matrices,
 and reuse one Cholesky factor for both the conditional mean and innovation;
-they do not form a matrix inverse. General-data reference filtering uses a
+they do not form a matrix inverse. The compiled weighted solve calls R's
+LAPACK and BLAS directly, retaining diagonal jitter retries. The collapsed
+discount update runs the forward and backward recursions in C++ with the
+same time-zero convention. These kernels launch no workers. For single-core
+timings, set the BLAS thread limit to one before starting R and use
+`n_chains = 1L, parallel_chains = FALSE`. General-data reference filtering uses a
 bracketed, safeguarded scalar solver in C with a tighter root tolerance than
 the retained R implementation. `gls_control(reference_backend = "R")` selects
 the original R reference solver for numerical comparisons. Simulation 1 keeps

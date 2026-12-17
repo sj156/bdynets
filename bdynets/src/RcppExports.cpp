@@ -79,6 +79,46 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// gls_weighted_solve_cpp
+Rcpp::NumericMatrix gls_weighted_solve_cpp(const Rcpp::NumericMatrix& Z, const Rcpp::NumericVector& weights, const Rcpp::NumericVector& prior, const Rcpp::NumericVector& rhs);
+RcppExport SEXP _bdynets_gls_weighted_solve_cpp(SEXP ZSEXP, SEXP weightsSEXP, SEXP priorSEXP, SEXP rhsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Rcpp::NumericMatrix& >::type Z(ZSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type weights(weightsSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type prior(priorSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type rhs(rhsSEXP);
+    rcpp_result_gen = Rcpp::wrap(gls_weighted_solve_cpp(Z, weights, prior, rhs));
+    return rcpp_result_gen;
+END_RCPP
+}
+// gls_discount_filter_cpp
+Rcpp::List gls_discount_filter_cpp(const Rcpp::NumericVector& h, const Rcpp::NumericVector& z, const Rcpp::NumericMatrix& W);
+RcppExport SEXP _bdynets_gls_discount_filter_cpp(SEXP hSEXP, SEXP zSEXP, SEXP WSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type h(hSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type z(zSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericMatrix& >::type W(WSEXP);
+    rcpp_result_gen = Rcpp::wrap(gls_discount_filter_cpp(h, z, W));
+    return rcpp_result_gen;
+END_RCPP
+}
+// gls_discount_backward_cpp
+Rcpp::NumericVector gls_discount_backward_cpp(const Rcpp::NumericVector& mean, const Rcpp::NumericVector& gain, const Rcpp::NumericVector& sd, const Rcpp::NumericVector& noise, double last);
+RcppExport SEXP _bdynets_gls_discount_backward_cpp(SEXP meanSEXP, SEXP gainSEXP, SEXP sdSEXP, SEXP noiseSEXP, SEXP lastSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type mean(meanSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type gain(gainSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type sd(sdSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type noise(noiseSEXP);
+    Rcpp::traits::input_parameter< double >::type last(lastSEXP);
+    rcpp_result_gen = Rcpp::wrap(gls_discount_backward_cpp(mean, gain, sd, noise, last));
+    return rcpp_result_gen;
+END_RCPP
+}
 // gmde_inverse_trigamma_cpp
 NumericVector gmde_inverse_trigamma_cpp(NumericVector variance, double tolerance, int max_iterations);
 RcppExport SEXP _bdynets_gmde_inverse_trigamma_cpp(SEXP varianceSEXP, SEXP toleranceSEXP, SEXP max_iterationsSEXP) {
@@ -282,6 +322,9 @@ static const R_CallMethodDef CallEntries[] = {
     {"_bdynets_gls_pair_product_cpp", (DL_FUNC) &_bdynets_gls_pair_product_cpp, 5},
     {"_bdynets_gls_nnlasso_path_cpp", (DL_FUNC) &_bdynets_gls_nnlasso_path_cpp, 6},
     {"_bdynets_gls_serial_gram_cpp", (DL_FUNC) &_bdynets_gls_serial_gram_cpp, 1},
+    {"_bdynets_gls_weighted_solve_cpp", (DL_FUNC) &_bdynets_gls_weighted_solve_cpp, 4},
+    {"_bdynets_gls_discount_filter_cpp", (DL_FUNC) &_bdynets_gls_discount_filter_cpp, 3},
+    {"_bdynets_gls_discount_backward_cpp", (DL_FUNC) &_bdynets_gls_discount_backward_cpp, 5},
     {"_bdynets_gmde_inverse_trigamma_cpp", (DL_FUNC) &_bdynets_gmde_inverse_trigamma_cpp, 3},
     {"_bdynets_gmde_discount_guide_cpp", (DL_FUNC) &_bdynets_gmde_discount_guide_cpp, 10},
     {"_bdynets_gmde_transition_log_density_cpp", (DL_FUNC) &_bdynets_gmde_transition_log_density_cpp, 3},
