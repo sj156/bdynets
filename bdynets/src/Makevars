@@ -1,1 +1,6 @@
 CXX_STD = CXX17
+PKG_LIBS = $(LAPACK_LIBS) $(BLAS_LIBS)
+# Apple's R framework ships prelinked shared LAPACK and BLAS libraries.
+ifeq (,$(findstring darwin,$(R_PLATFORM)))
+PKG_LIBS += $(FLIBS)
+endif

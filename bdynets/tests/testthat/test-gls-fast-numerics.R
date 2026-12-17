@@ -144,3 +144,36 @@ test_that("scalar study evolution vectorization preserves the original jitter", 
   }
   expect_equal(bdynets:::.gls_study_log_factor_evolution(beta,W),old,tolerance=1e-12)
 })
+
+test_that("native weighted proposals preserve jitter, seeded draws and RNG consumption", {
+  set.seed(788)
+  for (p in c(1L, 7L, 67L)) {
+    Z <- matrix(rnorm(19L*p), 19L, p)
+    w <- c(0, runif(18L))
+    prior <- runif(p, .1, 1)
+    if (p == 1L) {
+      Z[] <- 0
+      prior[] <- -5e-10  # force one failed factorization and retry
+    }
+    rhs <- matrix(rnorm(p), p, 1L)
+    current <- rnorm(p)
+    P <- bdynets:::.gls_weighted_precision(Z, w, prior)
+    set.seed(89)
+    ref <- bdynets:::.gls_pcn_precision(P, rhs, current, .62)
+    next_random <- runif(1)
+    set.seed(89)
+    got <- bdynets:::.gls_weighted_pcn(Z, w, prior, rhs, current, .62)
+    expect_equal(got, ref, tolerance = 1e-12)
+    expect_identical(runif(1), next_random)
+  }
+  expect_error(bdynets:::.gls_solve(Z, w[-1], prior, rhs), "dimensions")
+})
+
+test_that("shared lag predictors keep repeated columns and fall back for different sources", {
+  X <- matrix(seq_len(20), 5, 4)
+  pairs <- data.frame(target = rep(1:2, each = 3), source = rep(c(4L, 2L, 4L), 2))
+  cache <- bdynets:::.gls_target_design_cache(X, X[, FALSE], matrix(1, 5, 1), pairs,
+    split(seq_len(nrow(pairs)), pairs$target))
+  for (s in list(c(4L, 2L, 4L), 1:3, integer()))
+    expect_identical(bdynets:::.gls_target_predictors(cache, s), X[, s, drop = FALSE])
+})

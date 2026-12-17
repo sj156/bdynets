@@ -142,6 +142,33 @@ The external workspace's `scripts/` directory contains the projection, DSS,
 scoring and benchmark scripts. The [one-day DivvyBike example](../examples/DivvyBike/README.md)
 illustrates how to prepare station trips.
 
+## Single-worker benchmark on Linux and macOS
+
+Use the same R calls on both systems. The package links its Cholesky
+factorization and triangular solves to the LAPACK and BLAS libraries configured
+for R. The default weighted Gram matrix uses the package's own serial loop.
+Linux alone does not select OpenBLAS or change the algorithm.
+
+From the repository root, with the package dependencies installed, run
+
+```sh
+Rscript GLS-paper/tools/benchmark-gls-cpu.R
+```
+
+The script prints R's library information and builds two temporary copies of
+the checkout. It compares the default loop with BLAS `DSYRK` using the same
+linear algebra libraries. Both use a single chain with common thread limits
+set to one. Each row gives median wall time over three synthetic 60-iteration
+fits at 240 time points, the default time divided by the DSYRK time, and the
+largest absolute difference in saved static coefficients for the first pair.
+Values above one in the speedup column favor DSYRK. The script also compares
+a fixed-input Gaussian solve. These short fits measure speed, not convergence.
+Different floating-point summation orders can lead to different MCMC paths.
+
+Use a separate R environment to compare another BLAS provider. The benchmark
+leaves installed packages, system libraries and study checkpoints untouched.
+Keep the same build and libraries when resuming an existing run.
+
 ## Workers and saved draws
 
 The historical grid uses the [launcher helpers](R/launcher_helpers.R) for

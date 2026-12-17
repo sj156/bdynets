@@ -26,7 +26,7 @@ test_that("GLS and reusable state-space APIs belong to the bdynets module namesp
   expect_identical(cfg$reference_backend, "native")
   Y <- matrix(c(2, 3, 1, 4, 2, 2), 3L, 2L)
   H <- array(.2, c(3L, 2L, 1L))
-  reference <- bdynets:::.gls_reference_path_native(Y, H,
+  reference <- bdynets:::.gls_reference(Y, H,
     matrix(log(2), 3L, 2L), .95, c(0, 1), TRUE)
   expect_true(all(is.finite(unlist(reference))))
   expect_length(reference$mean_path, nrow(Y))
@@ -41,4 +41,20 @@ test_that("GLS and reusable state-space APIs belong to the bdynets module namesp
                                      initial_mean = .3, initial_variance = .7)
   expect_length(filter$filtered_mean, 3L)
   expect_true(all(is.finite(unlist(filter))))
+})
+
+test_that("short GLS kernel names stay private and support the directed-grid launcher", {
+  ns <- asNamespace("bdynets")
+  helpers <- paste0(".gls_", c("gram", "solve", "multiply", "reference",
+                              "filter", "backward", "ffbs", "nnlasso"))
+  expect_true(all(vapply(helpers, exists, logical(1), envir = ns, mode = "function",
+                         inherits = FALSE)))
+  expect_false(any(helpers %in% getNamespaceExports("bdynets")))
+  response <- matrix(1:6, 3, 2)
+  h <- array(.1, c(3, 2, 1))
+  w <- matrix(1, 3, 2)
+  set.seed(87)
+  draw <- bdynets:::.gls_ffbs(response, h, w)
+  set.seed(87)
+  expect_identical(bdynets:::.gls_ffbs_rank1_cpp(response, h, w), draw)
 })

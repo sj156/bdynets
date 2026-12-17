@@ -66,6 +66,6 @@ test_that("dense products and nonfinite inputs retain dense semantics", {
     factored <- data.frame(source = factor(c(1, 3)), target = c(2, 7))
     expect_identical(suppressWarnings(.gls_pair_product(X, factored, c(1, 2))),
         suppressWarnings(X %*% pair_coefficient_matrix(c(1, 2), factored, k)))
-    expect_error(.gls_pair_product_cpp(X, 0L, 1L, 1, k), "indices")
-    expect_error(.gls_pair_product_cpp(X, 1L, 1L, numeric(), k), "match")
+    expect_error(.gls_multiply(X, 0L, 1L, 1, k), "indices")
+    expect_error(.gls_multiply(X, 1L, 1L, numeric(), k), "match")
 })

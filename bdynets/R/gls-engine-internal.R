@@ -2,6 +2,10 @@
 # Mechanically migrated from TrafficFlowNTS_section6_grid_long_range.R.
 # The package API and validation live in api.R; these functions are not exported.
 
+# Older directed-grid launchers resolve this private name in our namespace.
+.gls_ffbs_rank1_cpp <- function(...) .gls_ffbs(...)
+.gls_gram <- function(design) .gram(design)
+
 clamp <- function(x, lo, hi) pmin(pmax(x, lo), hi)
 
 symmetrize <- function(A) (A + t(A))/2
@@ -44,9 +48,15 @@ rmvn_precision <- function(P, rhs) {
 .gls_weighted_precision <- function(Z, weights, prior_precision) {
     # A symmetric rank-k product uses only one weighted design matrix.
     weighted <- Z * sqrt(weights)
-    P <- gls_serial_gram_cpp(weighted)
+    P <- .gram(weighted)
     diag(P) <- diag(P) + prior_precision
     P
+}
+
+.gls_weighted_pcn <- function(Z, weights, prior, rhs, current, step) {
+    parts <- .gls_solve(Z, weights, prior, rhs)
+    mu <- parts[, 1L]
+    mu + sqrt(max(0, 1 - step^2)) * (current - mu) + step * parts[, 2L]
 }
 
 # beta is fixed during a complete target sweep. All-pairs targets share the
@@ -62,8 +72,19 @@ rmvn_precision <- function(P, rhs) {
     out <- list(common = cbind(Intercept = 1, Q), X = X,
         dynamic = dynamic, r = r, static = static, shared = NULL,
         shared_sources = if (same) sources[[1L]] else NULL)
-    if (same) out$shared <- .gls_target_design(out, sources[[1L]])
+    if (same) {
+        # The reference correction needs these same columns twice per target.
+        src <- sources[[1L]]
+        out$predictors <- if (identical(src, seq_len(k))) X else X[, src, drop = FALSE]
+        out$shared <- .gls_target_design(out, src)
+    }
     out
+}
+
+.gls_target_predictors <- function(cache, sources) {
+    if (!is.null(cache$predictors) && identical(sources, cache$shared_sources))
+        return(cache$predictors)
+    cache$X[, sources, drop = FALSE]
 }
 
 .gls_target_design <- function(cache, sources) {
@@ -72,7 +93,7 @@ rmvn_precision <- function(P, rhs) {
     columns <- if (cache$r == 1L) sources else
         as.vector(t(outer(sources - 1L, seq_len(cache$r),
             function(s, j) s * cache$r + j)))
-    cbind(cache$common, if (cache$static) cache$X[, sources, drop = FALSE],
+    cbind(cache$common, if (cache$static) .gls_target_predictors(cache, sources),
         cache$dynamic[, columns, drop = FALSE])
 }
 
@@ -432,7 +453,7 @@ pair_coefficient_matrix <- function(value, pairs, k, n_sources = k) {
         nrow(pairs) <= 0.1 * ncol(X) * as.double(k)
     if (!sparse || !all(is.finite(X)) || !all(is.finite(value)))
         return(X %*% pair_coefficient_matrix(value, pairs, k, ncol(X)))
-    product <- .gls_pair_product_cpp(X, as.integer(pairs$source),
+    product <- .gls_multiply(X, as.integer(pairs$source),
         as.integer(pairs$target), as.numeric(value), as.integer(k))
     if (!is.null(rownames(X))) dimnames(product) <- list(rownames(X), NULL)
     product
@@ -453,7 +474,7 @@ network_contribution <- function(H, beta) {
 }
 
 ffbs_factor_identified <- function(response, H, omega, W = NULL, backend = "cpp") {
-    if (identical(backend, "cpp")) return(.gls_ffbs_rank1_cpp(response, H, omega, W))
+    if (identical(backend, "cpp")) return(.gls_ffbs(response, H, omega, W))
     if (!identical(backend, "R")) stop("backend must be 'cpp' or 'R'.")
     ffbs_factor_identified_r(response, H, omega, W)
 }
@@ -914,7 +935,7 @@ convergence_summary <- function(diagnostics, cfg = CFG) {
 }
 
 nnlasso_path <- function(G, cvec, lambdas) {
-    gls_nnlasso_path_cpp(G, cvec, lambdas, 1e-8, 2000L, TRUE)
+    .gls_nnlasso(G, cvec, lambdas, 1e-8, 2000L, TRUE)
 }
 
 validation_gls_loss <- function(fit, X, WX, time_covariate, season_covariate, Y, rows, d, draw_ids, seed, cfg = CFG, criterion = "mean_neg_log_prob") {
