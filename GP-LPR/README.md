@@ -11,7 +11,8 @@ is deferred. Work is local and uncommitted; no GitHub push has been made.
 bdynets/                       # repository root
   bdynets/                     # existing installable R package
     R/lpr-helpers.R            # data, centering, alignment, storage
-    R/lpr-mcmc.R               # inference and exact checkpoint continuation
+    R/lpr-mcmc.R               # tuning, storage and continuation
+    src/lpr-kernels.cpp        # position, endpoint and intercept updates
     R/lpr-reporting.R          # diagnostics, simulations, figures and tables
     tests/testthat/test-lpr.R
   GP-LPR/
@@ -25,8 +26,7 @@ bdynets/                       # repository root
 
 From the repository root, install the package with `R CMD INSTALL bdynets`.
 The report additionally needs `rmarkdown` and `knitr`; chain diagnostics need
-`posterior`. The sampler itself uses base/recommended R packages. R 4.6.0 was
-used for this port. Use an isolated library if preferred:
+`posterior`. Build with Rcpp and a C++17 compiler. To use an isolated library,
 
 ```sh
 mkdir -p /tmp/bdynets-library
@@ -53,7 +53,7 @@ specified file; it neither fits models nor silently substitutes another run.
 The PDF in `reports/` is the intended Overleaf asset. `recovery.html` is a
 self-contained, readable record, including session information.
 
-## Run the R implementation
+## Run the sampler
 
 ```sh
 # Execution check: n=8, two chains, 60 warmup + 60 sampling sweeps.
@@ -67,8 +67,10 @@ A result file must not already exist. The pilot profile uses n=30, four chains,
 are different from historical Python draws, even with the same integer seeds.
 Quick results are execution checks, not convergence evidence. R fits preserve
 chain boundaries, state, RNG, tuning counters, target identity and implementation
-identity for continuation. Use `lpr_continue(fit, sweeps=...)`; it refuses changed
-targets or inference code. Use `lpr_save()`/`lpr_read()` for complete round trips.
+identity for continuation. Use `lpr_continue(fit, sweeps=...)` and
+`lpr_save()`/`lpr_read()` for complete round trips. The new native sampler
+can read archived fits. To resume an older R-only chain, use its original
+package build. The checkpoint guard rejects changes to the target or code.
 `lpr_diagnostics(fits)` returns rank/folded Rhat and bulk/tail ESS; these ESS values
 are not identical to the historical Python original-scale ESS estimator.
 

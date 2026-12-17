@@ -46,3 +46,52 @@ test_that('input checks reject invalid support and exposure', {
   expect_error(lpr_data(1,matrix(c(1,2),1,2),2,0),'exposures')
   expect_error(lpr_data(2,matrix(c(1,2),1,2),2,family='bernoulli'),'binary')
 })
+
+test_that("native sweeps match full likelihood recomputation and R draw order", {
+  # Repeated edge and isolated node. Centering changes nonincident edges.
+  edges <- rbind(c(1L,2L), c(2L,3L), c(1L,2L), c(1L,4L))
+  state <- list(raw=matrix(seq(-.4,.4,length.out=15),5), b=seq(-.2,.2,.1), mu=-.5)
+  steps <- c(.4,.1,.25)
+  reference <- function(data, state) {
+    score <- function(s) .lpr_loglik(data, .lpr_eta(data,s)) -
+      sum(s$b^2)/(2*.5^2) - s$mu^2/(2*3^2)
+    accept <- function(x) if (log(runif(1)) < score(x)-score(state)) x else state
+    for (i in sample.int(data$n)) {
+      x <- state
+      x$raw[i,] <- x$raw[i,] + rnorm(3, sd=steps[1])
+      if (sum(x$raw[i,]^2) <= 1) state <- accept(x)
+    }
+    for (i in sample.int(data$n)) {
+      x <- state
+      x$b[i] <- x$b[i] + rnorm(1, sd=steps[2])
+      state <- accept(x)
+    }
+    x <- state
+    x$mu <- x$mu + rnorm(1, sd=steps[3])
+    accept(x)
+  }
+  for (data in list(lpr_data(c(2,0,3,1),edges,5,c(1,3,.1,2)),
+                    lpr_data(c(1,0,0,1),edges,5,family="bernoulli"))) {
+    set.seed(91)
+    expected <- reference(data,state)
+    seed <- .Random.seed
+    set.seed(91)
+    got <- .lpr_sweep(state,edges,data$y,log(data$exposure),data$family=="poisson",steps,1,.5,3)
+    expect_identical(.Random.seed, seed)
+    expect_equal(got$state, expected, tolerance=1e-13)
+    eta <- .lpr_eta(data,expected)
+    expect_equal(got$eta, eta, tolerance=1e-12)
+    expect_equal(got$ll, .lpr_loglik(data,eta), tolerance=1e-12)
+  }
+})
+
+test_that("native checkpoints restart exactly across thinning gaps", {
+  data <- lpr_data(c(1,0,1),t(combn(3,2)),3,family="bernoulli")
+  whole <- lpr_fit(data, 45, 10, 4, seed=77)
+  part <- lpr_fit(data, 11, 10, 4, seed=77)
+  part <- lpr_continue(lpr_continue(part, 2), 32)
+  expect_identical(part$draws, whole$draws)
+  expect_identical(part$checkpoint, whole$checkpoint)
+  part$checkpoint$code_id <- "other"
+  expect_error(lpr_continue(part, 1), "inference code changed")
+})

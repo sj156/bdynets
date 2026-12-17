@@ -277,6 +277,25 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// lpr_sweep
+Rcpp::List lpr_sweep(const Rcpp::List& state, const Rcpp::IntegerMatrix& edges, const Rcpp::NumericVector& y, const Rcpp::NumericVector& offset, bool poisson, const Rcpp::NumericVector& steps, double radius, double sd_b, double sd_mu);
+RcppExport SEXP _bdynets_lpr_sweep(SEXP stateSEXP, SEXP edgesSEXP, SEXP ySEXP, SEXP offsetSEXP, SEXP poissonSEXP, SEXP stepsSEXP, SEXP radiusSEXP, SEXP sd_bSEXP, SEXP sd_muSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type state(stateSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerMatrix& >::type edges(edgesSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type y(ySEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type offset(offsetSEXP);
+    Rcpp::traits::input_parameter< bool >::type poisson(poissonSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type steps(stepsSEXP);
+    Rcpp::traits::input_parameter< double >::type radius(radiusSEXP);
+    Rcpp::traits::input_parameter< double >::type sd_b(sd_bSEXP);
+    Rcpp::traits::input_parameter< double >::type sd_mu(sd_muSEXP);
+    rcpp_result_gen = Rcpp::wrap(lpr_sweep(state, edges, y, offset, poisson, steps, radius, sd_b, sd_mu));
+    return rcpp_result_gen;
+END_RCPP
+}
 // poisson_reference_cpp
 Rcpp::List poisson_reference_cpp(Rcpp::NumericMatrix counts, Rcpp::NumericMatrix loadings, Rcpp::NumericMatrix offset, double discount, double initial_mean, double initial_variance, double tolerance, int max_iterations);
 RcppExport SEXP _bdynets_poisson_reference_cpp(SEXP countsSEXP, SEXP loadingsSEXP, SEXP offsetSEXP, SEXP discountSEXP, SEXP initial_meanSEXP, SEXP initial_varianceSEXP, SEXP toleranceSEXP, SEXP max_iterationsSEXP) {
@@ -335,6 +354,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_bdynets_gmde_raw_laplacian_cpp", (DL_FUNC) &_bdynets_gmde_raw_laplacian_cpp, 4},
     {"_bdynets_gmde_matern_covariance_cpp", (DL_FUNC) &_bdynets_gmde_matern_covariance_cpp, 4},
     {"_bdynets_gmde_potts_scores_cpp", (DL_FUNC) &_bdynets_gmde_potts_scores_cpp, 5},
+    {"_bdynets_lpr_sweep", (DL_FUNC) &_bdynets_lpr_sweep, 9},
     {"_bdynets_poisson_reference_cpp", (DL_FUNC) &_bdynets_poisson_reference_cpp, 8},
     {"_bdynets_ffbs_scalar_cpp", (DL_FUNC) &_bdynets_ffbs_scalar_cpp, 8},
     {"urban_fullscore_transition", (DL_FUNC) &urban_fullscore_transition, 6},

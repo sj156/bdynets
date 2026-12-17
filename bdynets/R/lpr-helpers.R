@@ -79,7 +79,9 @@ lpr_read <- function(path) readRDS(path)
   unname(tools::md5sum(path))
 }
 .lpr_code_id <- function() {
-  names<-c('.lpr_run','.lpr_center','.lpr_eta','.lpr_inner','.lpr_loglik',
-           '.lpr_z_change','.lpr_b_change','.lpr_ball','lpr_fit','lpr_continue')
-  .lpr_identity(lapply(names,function(n) list(name=n,formals=formals(get(n)),body=deparse(body(get(n))))))
+  functions <- list(.lpr_run, .lpr_sweep, .lpr_with_rng, .lpr_draws, .lpr_eta,
+                    .lpr_center, .lpr_inner, .lpr_ball, lpr_fit, lpr_continue)
+  # Bump when changing the native transition or its RNG order.
+  code <- lapply(functions, function(f) list(formals(f), deparse(body(f))))
+  .lpr_identity(list(native_revision=1L, code=code))
 }
