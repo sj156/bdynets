@@ -1,12 +1,16 @@
 # Shared C++ kernels in bdynets
 
-Shared numerical routines developed in GLS, separated from the model so other
-R and C++ projects can use them. GLS is one method module in bdynets; these numerical routines are shared package infrastructure.
+GLS, graphMoDE and LPR share C++17 routines in [inst/include/bdynets](inst/include/bdynets).
+The model adapters handle priors, sampling order and acceptance rules.
 
-The current kernels support **one scalar latent state observed by one or more
-series**. They provide Gaussian FFBS and a Poisson Laplace discount-reference
-filter. They do not implement a complete MCMC algorithm or a multivariate
-latent-state smoother.
+| Header | Purpose |
+| --- | --- |
+| `linalg.h` | Serial Gram products for GLS and static graphMoDE, small positive-definite factors for dynamic graphMoDE |
+| `gaussian.h` | Multivariate rank-one updates and backward Gaussian draws |
+| `scalar_state_space.h` | Scalar Gaussian FFBS and Poisson reference filtering |
+| `trigamma.h` | Inverse trigamma for graphMoDE discount guides and urban scores |
+| `likelihood.h` | Poisson terms for graphMoDE and LPR, logistic Bernoulli terms for LPR |
+| `network.h` | Edge inner products and centered position changes for LPR |
 
 ## Install and call from R
 
