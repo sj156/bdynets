@@ -127,6 +127,10 @@ coordinates, including both boundaries of a partial block. The small state
 matrices use row-major storage. Gram products use R's column-major storage.
 GraphMoDE rejects nonpositive factors without adding jitter.
 
+LPR runs a complete sweep in C++ using R's RNG. It rebuilds centered positions
+and predictors at sweep boundaries, so continuation starts from the same
+state as an uninterrupted chain. R handles adaptation, storage and restart
+checks. See the [pilot guide](../GP-LPR/README.md).
 
 ## Validation
 

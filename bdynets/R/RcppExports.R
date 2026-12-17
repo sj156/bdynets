@@ -77,6 +77,10 @@
     .Call(`_bdynets_gmde_potts_scores_cpp`, W, Z, site, K, beta)
 }
 
+.lpr_sweep <- function(state, edges, y, offset, poisson, steps, radius, sd_b, sd_mu) {
+    .Call(`_bdynets_lpr_sweep`, state, edges, y, offset, poisson, steps, radius, sd_b, sd_mu)
+}
+
 .poisson_reference_cpp <- function(counts, loadings, offset, discount, initial_mean, initial_variance, tolerance, max_iterations) {
     .Call(`_bdynets_poisson_reference_cpp`, counts, loadings, offset, discount, initial_mean, initial_variance, tolerance, max_iterations)
 }
