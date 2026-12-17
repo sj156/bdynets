@@ -1,7 +1,7 @@
 # Label/path MH for the lag-only urban experts. No sourcing side effects.
 .gmde_transport_native <- function(path, symbol) {
     info <- getNativeSymbolInfo(symbol, PACKAGE=dyn.load(path))
-    function(F,S,N,m0,C0,W,values,encode) .Call(info,F,S,N,m0,C0,W,values,encode)
+    function(F,S,N,m0,C0,W,values,encode) .Call(info$address,F,S,N,m0,C0,W,values,encode)
 }
 
 # Each group has its own fixed dimension. Stack the path by time, including

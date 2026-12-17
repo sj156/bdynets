@@ -124,13 +124,17 @@
   list(theta=theta,accepted=accepted,attempted=attempted,jump=jump)
 }
 
+.gmde_transition_change <- function(theta, G, old, new) {
+  gmde_transition_log_density(theta, G, new$innovation_covariance) -
+    gmde_transition_log_density(theta, G, old$innovation_covariance)
+}
+
 .gmde_dynamic_discount_candidate <- function(theta,S,N,d,candidate,guide,ctx) {
   next_guide <- .gmde_dynamic_guide(S,N,candidate,ctx)
-  before <- gmde_transition_log_density(theta,ctx$G,guide$innovation_covariance)
-  after <- gmde_transition_log_density(theta,ctx$G,next_guide$innovation_covariance)
+  change <- .gmde_transition_change(theta, ctx$G, guide, next_guide)
   ab <- ctx$config$discount_prior
   # Beta density plus the logit Jacobian: a log(d) + b log(1-d).
-  ratio <- after-before+ab[1]*(log(candidate)-log(d))+ab[2]*(log1p(-candidate)-log1p(-d))
+  ratio <- change+ab[1]*(log(candidate)-log(d))+ab[2]*(log1p(-candidate)-log1p(-d))
   list(guide=next_guide,ratio=ratio)
 }
 
@@ -138,10 +142,8 @@
   Sa <- S[a,]-Y[i,]; Sb <- S[b,]+Y[i,]
   ga <- .gmde_dynamic_guide(Sa,N[a]-1L,d[a],ctx)
   gb <- .gmde_dynamic_guide(Sb,N[b]+1L,d[b],ctx)
-  ratio <- gmde_transition_log_density(theta[[a]],ctx$G,ga$innovation_covariance)+
-    gmde_transition_log_density(theta[[b]],ctx$G,gb$innovation_covariance)-
-    gmde_transition_log_density(theta[[a]],ctx$G,guides[[a]]$innovation_covariance)-
-    gmde_transition_log_density(theta[[b]],ctx$G,guides[[b]]$innovation_covariance)
+  ratio <- .gmde_transition_change(theta[[a]], ctx$G, guides[[a]], ga) +
+    .gmde_transition_change(theta[[b]], ctx$G, guides[[b]], gb)
   list(Sa=Sa,Sb=Sb,ga=ga,gb=gb,ratio=ratio)
 }
 

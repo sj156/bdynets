@@ -1,7 +1,7 @@
 .gmde_ess_update <- function(x, F, Z, graph, H, gate, a, independent, max_steps) {
   direction <- .gmde_white_draw(nrow(graph$Phi), ncol(graph$Phi), ncol(H))
   F_direction <- .gmde_utilities(direction, graph, H, gate, a, independent)
-  threshold <- .gmde_allocation_loglik(F, Z) + log(stats::runif(1L))
+  threshold <- .gmde_softmax_loglik_cpp(F, Z) + log(stats::runif(1L))
   angle <- stats::runif(1L, 0, 2 * pi)
   lo <- angle - 2 * pi
   hi <- angle
@@ -9,7 +9,7 @@
   repeat {
     steps <- steps + 1L
     candidate <- F * cos(angle) + F_direction * sin(angle)
-    if (.gmde_allocation_loglik(candidate, Z) >= threshold) {
+    if (.gmde_softmax_loglik_cpp(candidate, Z) >= threshold) {
       rotated <- Map(function(current, prior) current * cos(angle) +
                        prior * sin(angle), x, direction)
       return(list(x = rotated, F = candidate, evaluations = steps))
@@ -46,7 +46,7 @@
     pair <- .gmde_weight_pair(candidate_v, nrow(H), gate$shared)
     candidate <- .gmde_utilities(x, graph, H, gate, pair$a, pair$independent,
                             graph_product)
-    log_ratio <- .gmde_allocation_loglik(candidate, Z) - .gmde_allocation_loglik(F, Z) +
+    log_ratio <- .gmde_softmax_loglik_cpp(candidate, Z) - .gmde_softmax_loglik_cpp(F, Z) +
       .gmde_logit_prior(candidate_v[h], gate) - .gmde_logit_prior(v[h], gate)
     if (!is.finite(log_ratio)) stop("Nonfinite guidance MH ratio.")
     if (log(stats::runif(1L)) < log_ratio) {

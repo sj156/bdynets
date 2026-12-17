@@ -120,10 +120,13 @@ settings, covariance Metropolis correction, priors and shrinkage updates.
 `backend = "cpp"` selects shared FFBS; `reference_backend = "native"` selects
 the existing C reference filter. Their R comparisons are selected separately.
 
-Other bdynets modules can consume the same R functions or include the same
-header in compatible samplers. Its existing multivariate-state FFBS routine has not been
-replaced by this scalar-state implementation. A multivariate-state kernel
-requires a separate implementation and validation.
+The static graphMoDE sampler caches the whitened design Gram matrix once
+per fit. Its dynamic sampler updates the multivariate state with one scalar
+observation at a time. Backward draws use triangular solves in whitened
+coordinates, including both boundaries of a partial block. The small state
+matrices use row-major storage. Gram products use R's column-major storage.
+GraphMoDE rejects nonpositive factors without adding jitter.
+
 
 ## Validation
 

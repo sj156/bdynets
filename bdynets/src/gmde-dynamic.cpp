@@ -5,25 +5,19 @@
 #include <vector>
 #include <cmath>
 #include <limits>
+#include "../inst/include/bdynets/gaussian.h"
+#include "../inst/include/bdynets/likelihood.h"
 namespace {
 using V=std::vector<double>;
 using Rcpp::NumericMatrix; using Rcpp::NumericVector;
 V mat(const NumericMatrix& a) { V x(a.nrow()*a.ncol()); for(int i=0;i<a.nrow();++i)for(int j=0;j<a.ncol();++j)x[i*a.ncol()+j]=a(i,j); return x; }
 V tr(const V&a,int p){V b(p*p);for(int i=0;i<p;++i)for(int j=0;j<p;++j)b[i*p+j]=a[j*p+i];return b;}
 V mm(const V&a,const V&b,int p){V c(p*p,0);for(int i=0;i<p;++i)for(int j=0;j<p;++j)for(int k=0;k<p;++k)c[i*p+j]+=a[i*p+k]*b[k*p+j];return c;}
-V mv(const V&a,const V&b,int p){V c(p,0);for(int i=0;i<p;++i)for(int j=0;j<p;++j)c[i]+=a[i*p+j]*b[j];return c;}
-V chol(const V&a,int p){V l(p*p,0);for(int i=0;i<p;++i)for(int j=0;j<=i;++j){double v=(a[i*p+j]+a[j*p+i])/2;for(int k=0;k<j;++k)v-=l[i*p+k]*l[j*p+k];if(i==j){if(!(v>0)||!std::isfinite(v))Rcpp::stop("Non-positive Gaussian factor; no jitter applied.");l[i*p+j]=std::sqrt(v);}else l[i*p+j]=v/l[j*p+j];}return l;}
-V solve_chol(const V&l,V b,int p){for(int i=0;i<p;++i){for(int j=0;j<i;++j)b[i]-=l[i*p+j]*b[j];b[i]/=l[i*p+i];}for(int i=p-1;i>=0;--i){for(int j=i+1;j<p;++j)b[i]-=l[j*p+i]*b[j];b[i]/=l[i*p+i];}return b;}
-V inv(const V&a,int p){V l=chol(a,p),b(p*p);for(int j=0;j<p;++j){V e(p,0);e[j]=1;e=solve_chol(l,e,p);for(int i=0;i<p;++i)b[i*p+j]=e[i];}for(int i=0;i<p;++i)for(int j=0;j<i;++j)b[i*p+j]=b[j*p+i]=(b[i*p+j]+b[j*p+i])/2;return b;}
+using mcmc_kernels::small::lower;
+using mcmc_kernels::small::product;
 void finite(const NumericVector& x){for(double v:x)if(!std::isfinite(v))Rcpp::stop("Kernel inputs must be finite.");}
 V getW(const NumericVector&w,int t,int p){V b(p*p);for(int i=0;i<p;++i)for(int j=0;j<p;++j)b[i*p+j]=w[(t-1)*p*p+i+p*j];return b;}
 V row(const NumericMatrix&a,int t){V v(a.ncol());for(int j=0;j<a.ncol();++j)v[j]=a(t,j);return v;}
-void condition(V& m,V& C,const V&G,const V&W,const V&next,int p){
-  V ci=inv(C,p),wi=inv(W,p),gt=tr(G,p),prec=mm(mm(gt,wi,p),G,p);
-  V b=mv(ci,m,p),r=mv(mm(gt,wi,p),next,p);
-  for(int j=0;j<p*p;++j)prec[j]+=ci[j];for(int j=0;j<p;++j)b[j]+=r[j];
-  C=inv(prec,p);m=mv(C,b,p);
-}
 }
 // [[Rcpp::export(name = ".gmde_information_ffbs_cpp", rng = false)]]
 NumericMatrix gmde_information_ffbs_cpp(NumericMatrix state,NumericMatrix design,
@@ -40,22 +34,44 @@ NumericMatrix gmde_information_ffbs_cpp(NumericMatrix state,NumericMatrix design
     Rcpp::stop("Incompatible FFBS dimensions or block boundaries.");
   for(double x:precision)if(x<0)Rcpp::stop("Negative observation precision.");
   V G=mat(transition),GT=tr(G,p),C=mat(initial_covariance),m(initial_mean.begin(),initial_mean.end());
-  int left=start==1?0:start;std::vector<V> ms(T+1),cs(T+1);
-  if(start==1){chol(C,p);ms[0]=m;cs[0]=C;}
-  for(int t=start;t<=end;++t){
-    Rcpp::checkUserInterrupt();
-    if(t==start && start>1){m=mv(G,row(state,t-1),p);C=getW(W,t,p);}
-    else {m=mv(G,m,p);C=mm(mm(G,C,p),GT,p);V w=getW(W,t,p);for(int j=0;j<p*p;++j)C[j]+=w[j];}
-    V pr=inv(C,p),b=mv(pr,m,p);
-    for(int i=0;i<p;++i){b[i]+=natural[t-1]*design(t-1,i);for(int j=0;j<p;++j)pr[i*p+j]+=precision[t-1]*design(t-1,i)*design(t-1,j);}
-    C=inv(pr,p);m=mv(C,b,p);ms[t]=m;cs[t]=C;
+  const int left = start == 1 ? 0 : start;
+  const int size = end-left+1;
+  std::vector<V> means(size), roots(size);
+  bool identity = true;
+  for (int i=0; i<p; ++i) for (int j=0; j<p; ++j)
+    if (G[i*p+j] != (i==j)) identity = false;
+  if (start==1) {
+    means[0] = m;
+    roots[0] = lower(C,p);
   }
-  NumericMatrix out=Rcpp::clone(state);
-  for(int t=end;t>=left;--t){
-    m=ms[t];C=cs[t];
-    if(t<T)condition(m,C,G,getW(W,t+1,p),row(out,t+1),p);
-    V l=chol(C,p),z=mv(l,row(normals,t),p);
-    for(int j=0;j<p;++j){out(t,j)=m[j]+z[j];if(!std::isfinite(out(t,j)))Rcpp::stop("Nonfinite Gaussian proposal.");}
+  for (int t=start; t<=end; ++t) {
+    Rcpp::checkUserInterrupt();
+    if (t==start && start>1) {
+      m = product(G,row(state,t-1),p);
+      C = getW(W,t,p);
+    } else {
+      if (!identity) {
+        m = product(G,m,p);
+        C = mm(mm(G,C,p),GT,p);
+      }
+      const V w = getW(W,t,p);
+      for (int j=0; j<p*p; ++j) C[j] += w[j];
+    }
+    mcmc_kernels::small::observe(m,C,row(design,t-1),precision[t-1],natural[t-1],p);
+    means[t-left] = m;
+    roots[t-left] = lower(C,p);
+  }
+  NumericMatrix out = Rcpp::clone(state);
+  for (int t=end; t>=left; --t) {
+    const V& mean = means[t-left];
+    const V& root = roots[t-left];
+    const V z = t==T ? product(root,row(normals,t),p) :
+      mcmc_kernels::small::backward(mean,root,G,lower(getW(W,t+1,p),p),
+                                    row(out,t+1),row(normals,t),p);
+    for (int j=0; j<p; ++j) {
+      out(t,j) = mean[j]+z[j];
+      if (!std::isfinite(out(t,j))) Rcpp::stop("Nonfinite Gaussian proposal.");
+    }
   }
   return out;
 }
@@ -77,7 +93,7 @@ double gmde_poisson_block_ratio_cpp(NumericVector sums,double N,NumericVector r,
 NumericMatrix gmde_poisson_emission_cpp(NumericMatrix Y,NumericMatrix eta){
   finite(Y);finite(eta);if(Y.ncol()!=eta.nrow())Rcpp::stop("Incompatible emission dimensions.");
   NumericMatrix out(Y.nrow(),eta.ncol());
-  for(int k=0;k<eta.ncol();++k)for(int i=0;i<Y.nrow();++i){long double x=0;for(int t=0;t<Y.ncol();++t){if(Y(i,t)<0)Rcpp::stop("Negative count.");x+=(long double)Y(i,t)*eta(t,k)-std::exp((long double)eta(t,k));}out(i,k)=(double)x;if(!std::isfinite(out(i,k)))Rcpp::stop("Nonfinite Poisson emission.");}return out;
+  for(int k=0;k<eta.ncol();++k)for(int i=0;i<Y.nrow();++i){long double x=0;for(int t=0;t<Y.ncol();++t){if(Y(i,t)<0)Rcpp::stop("Negative count.");x+=mcmc_kernels::poisson_term<long double>(Y(i,t),eta(t,k));}out(i,k)=(double)x;if(!std::isfinite(out(i,k)))Rcpp::stop("Nonfinite Poisson emission.");}return out;
 }
 // [[Rcpp::export(name = ".gmde_softmax_loglik_cpp", rng = false)]]
 double gmde_softmax_loglik_cpp(NumericMatrix field,Rcpp::IntegerVector labels){

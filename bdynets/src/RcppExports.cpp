@@ -313,10 +313,9 @@ BEGIN_RCPP
 END_RCPP
 }
 
-extern "C" SEXP urban_fullscore_transition(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+RcppExport SEXP urban_fullscore_transition(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 
 static const R_CallMethodDef CallEntries[] = {
-    {"urban_fullscore_transition", (DL_FUNC) &urban_fullscore_transition, 6},
     {"_bdynets_gls_reference_path_native", (DL_FUNC) &_bdynets_gls_reference_path_native, 6},
     {"_bdynets_gls_ffbs_rank1_cpp", (DL_FUNC) &_bdynets_gls_ffbs_rank1_cpp, 4},
     {"_bdynets_gls_pair_product_cpp", (DL_FUNC) &_bdynets_gls_pair_product_cpp, 5},
@@ -338,6 +337,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_bdynets_gmde_potts_scores_cpp", (DL_FUNC) &_bdynets_gmde_potts_scores_cpp, 5},
     {"_bdynets_poisson_reference_cpp", (DL_FUNC) &_bdynets_poisson_reference_cpp, 8},
     {"_bdynets_ffbs_scalar_cpp", (DL_FUNC) &_bdynets_ffbs_scalar_cpp, 8},
+    {"urban_fullscore_transition", (DL_FUNC) &urban_fullscore_transition, 6},
     {NULL, NULL, 0}
 };
 

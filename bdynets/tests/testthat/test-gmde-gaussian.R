@@ -67,3 +67,14 @@ test_that("allocation probabilities match complete-series likelihoods", {
   expect_equal(exp(bdynets:::.gmde_log_softmax(matrix(c(1e200, 1e200), 1))),
                matrix(c(0.5, 0.5), 1))
 })
+
+test_that("one design cache supports different class sizes and variances", {
+  expert <- gmde_test_small_expert()
+  fixed <- .gmde_cache_design(expert)
+  expect_equal(fixed$gram,unname(crossprod(expert$white_design)),tolerance=1e-12)
+  for (n in 1:3) {
+    args <- list(N=n,S=c(1,.1,3,1),sigma2=.5+n)
+    direct <- do.call(.gmde_gaussian_conditional,c(list(expert),args))
+    expect_equal(do.call(.gmde_gaussian_conditional,c(list(fixed),args)),direct)
+  }
+})
