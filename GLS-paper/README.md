@@ -10,19 +10,25 @@ See [running adaptive GLS on a second machine](remote-README.md) for the frozen 
 
 <a id="linux-installation"></a>
 
-Use R 4.1 or later and build tools for C and C++17. Install `bdynets` once, then load it in R to use GLS and GLSS.
+Use R 4.1 or later and C/C++17 build tools. For paper replication start from a checkout and run the shared setup once on each machine. Run these commands from the repository root. Skip the first two lines if the checkout already exists.
 
-```r
-if (!requireNamespace("pak", quietly = TRUE)) install.packages("pak")
-pak::pak("sj156/bdynets/bdynets")
-library(bdynets)
+```sh
+git clone https://github.com/sj156/bdynets.git
+cd bdynets
+Rscript --vanilla GLS-paper/setup_environment.R
+Rscript --vanilla GLS-paper/setup_environment.R --check
 ```
+
+The setup installs missing dependencies and builds `bdynets` in the R user library. Repeating setup checks the source, R runtime, Rcpp version and installed files before compiling. An unverified manual installation may need one build even if it has the same version number. `--check` only verifies. Use `--rebuild` to force a new build, for example after changing compiler flags.
+
+The Divvy study shares this installation across result directories. Its `--action=setup` is an alternative first setup for that application. Use `--library=/path/to/library` for an isolated installation and pass it to the Divvy driver on subsequent calls. Other paper drivers use the standard R library search path. Set `R_LIBS` to include a custom library before starting those drivers. Private libraries for older studies and standalone transfer bundles preserve their historical environments.
 
 ## Select lagged relationships and forecast counts
 
 This example simulates eight directed links around a square. It fits GLS, uses a validation window to select relationships for GLSS, and scores rolling forecasts on held-out counts.
 
 ```r
+library(bdynets)
 demo <- gls_run_multihop_example("smoke", side = 2L)
 sum(demo$dss$d > 0)  # Number of retained lagged relationships
 demo$scores[, c("Model", "MAECount", "Coverage95")]
@@ -32,13 +38,9 @@ The first line after fitting counts the retained lagged relationships. The table
 
 ## Reproduce the experiments
 
-Clone the repository for the data and launchers. From an existing checkout, start with the setup command. The paper setup installs the local package build and checks the interfaces used by the studies. The neural competitors use native R torch.
+Once the shared environment is ready, plan the intended study. Add `--neural` to setup only for studies requiring R torch and LibTorch.
 
 ```sh
-git clone https://github.com/sj156/bdynets.git
-cd bdynets
-Rscript GLS-paper/setup_environment.R --neural
-Rscript GLS-paper/setup_environment.R --check
 RESULTS="$PWD/results"
 Rscript GLS-paper/tools/study1-gls.R --action=plan --cores=12 --results-dir="$RESULTS"
 ```
@@ -76,7 +78,12 @@ Use `--action=run` for sampling and `--action=report` for the paired summaries. 
 
 ## Reproduce the application case studies
 
-**Chicago Divvy.** The retrospective fit uses all 260 workdays of a year to smooth lag effects on 24 origin–destination routes. Separate summer fits compare GLSS and seven competitors at one-step and 24-hour horizons. Both horizons run by default. The full checkout includes the aggregate data and lag history.
+**Chicago Divvy, three-method study.** The [replication guide](applications/divvy/study/README.md) covers GLS, adaptive GLS and GLSS on 24 routes. Start with `Rscript --vanilla GLS-paper/tools/divvy-study.R --action=plan --profile=publication`. The [study design](applications/divvy/study/DESIGN.md) separates annual smoothing, three-hour forecasts and direct 24-hour forecasts. The launcher also supports a small pilot and a read-only reconstruction of the archived scores.
+
+<details>
+<summary>Historical Divvy benchmark with external competitors</summary>
+
+**Earlier comparison.** The retrospective fit uses all 260 workdays of a year to smooth lag effects on 24 origin–destination routes. Separate summer fits compare GLSS and seven competitors at one-step and 24-hour horizons. Both horizons run by default. The full checkout includes the aggregate data and lag history.
 
 From the repository root, run the following in the same terminal. Choose core budgets for your machine. The commands below fit the two groups sequentially; each launcher parallelizes its own jobs.
 
@@ -91,6 +98,8 @@ Rscript GLS-paper/tools/divvy-case-study.R --action=report --results-dir="$RESUL
 ```
 
 Open `$RESULTS/divvy-summer/reports/both-horizons-comparison.csv` for the five forecast metrics and `$RESULTS/divvy-summer/annual-gls/` for the smoothed coefficients and neighbor map. The workstation guide includes concurrent launch commands, checkpoint reuse, and the paired comparison by route and workday. [Divvy workstation guide](applications/divvy/workstation/README.md)
+
+</details>
 
 **Chicago burglary.** Vanilla GLS and adaptive GLS each use ten chains to forecast monthly counts on 552 blocks. The competitor driver fits six PNAR specifications. From the repository root, use the same results parent for both drivers. [Chicago workstation guide](applications/chicago-crime/formal/README.md)
 

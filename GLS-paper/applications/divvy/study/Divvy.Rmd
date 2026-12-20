@@ -1,0 +1,183 @@
+---
+title: "Chicago Divvy · Incoming routes and weekday forecasts"
+output:
+  html_document:
+    self_contained: true
+    theme: null
+    mathjax: null
+    highlight: null
+params:
+  path: "."
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo=FALSE, warning=FALSE, message=FALSE, fig.width=9,
+                      dpi=155, fig.align="center", out.width="100%")
+library(ggplot2)
+read_table <- function(key) {
+  f <- file.path(params$path,paste0(key,".csv"))
+  if(!file.exists(f)) return(data.frame())
+  read.csv(f,stringsAsFactors=FALSE)
+}
+models <- c("dynamic-graph"="GLS","adaptive"="Adaptive GLS","GLSS"="GLSS",
+            "GLS"="GLS","Adaptive GLS"="Adaptive GLS")
+label <- function(x) unname(models[x])
+jobs <- read_table("jobs")
+jobs <- jobs[jobs$model %in% names(models),]
+stopifnot(nrow(jobs)>0L, length(unique(jobs$profile))==1L)
+profile <- jobs$profile[1L]
+ok <- sum(jobs$status=="verified")
+fmt <- function(x,n=3) ifelse(is.finite(x),formatC(x,format="f",digits=n),"\u2014")
+pct <- function(x) paste0(fmt(x,1),"%")
+show_table <- function(x) {
+  cat("\n\n",knitr::kable(x,format="html",row.names=FALSE,escape=TRUE),"\n\n")
+}
+subset_models <- function(x) x[x$model %in% names(models),,drop=FALSE]
+raw <- subset_models(read_table("by_chain"))
+gap_names <- c(Clark_minus_Fairbanks_DJF="Winter",Clark_minus_Fairbanks_JJA="Summer",
+               Clark_minus_Fairbanks_DJF_minus_JJA="Winter minus summer")
+gap <- raw[raw$quantity %in% names(gap_names)[1:2],]
+height <- if(nrow(gap)) 1.6 + .46 * length(unique(gap$chain)) else 3
+```
+
+<style>
+body{color:#152f42;background:#fff;max-width:960px;margin:2em auto 4em;padding:0 4%;font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+h1,h2,h3{line-height:1.18;letter-spacing:-.025em}
+h1{font-size:2em;max-width:24em}h2{margin:1.8em 0 .55em;padding-top:.65em;border-top:2px solid #bad3d0}
+strong{color:#005f61}h3{font-size:1.1em}
+table{font-size:.89em;border-collapse:collapse;display:block;overflow:auto;margin:1em 0;font-variant-numeric:tabular-nums}
+td,th{padding:7px 12px;white-space:nowrap;border-bottom:1px solid #dce6e8}
+th{background:#e5efee;color:#005857}tr:nth-child(even){background:#f6f9fa}
+th:not(:first-child),td:not(:first-child){text-align:right!important}
+blockquote{margin:1em 0;padding:.2em 1em;background:#eef6f6;border-left:4px solid #087677}
+pre{overflow:auto;font-size:.8em;padding:1em;background:#f6f9fa}
+@media print{h2,h3{break-after:avoid}table,img{break-inside:avoid}}
+</style>
+
+> **`r toupper(profile)` · `r ok` of `r nrow(jobs)` requested fits verified.** `r if(profile=="pilot") "These short chains check computation and expose uncertainty. They cannot establish a method ranking." else "Verification checks the saved results. Inspect chain agreement before interpreting estimates."`
+
+Do trips from Clark and Fairbanks predict later departures from Desplaines differently across seasons? A separate August evaluation asks how accurately GLS, its sparse summary GLSS and Adaptive GLS forecast departures. Adaptive GLS partially pools calendar coefficients across routes. The annual analysis uses the entire year for smoothing and cannot measure forecast performance.
+
+The panel includes 770,335 departures on 24 directed routes across 260 weekdays from November 2025 through October 2026. Each trip enters one three-hour departure slot. A route can use its own history and histories of routes ending at its origin. The map gives 106 ordered pairs at each of six lags.
+
+## Which source has the stronger three-hour association?
+
+The target is Desplaines to Fairbanks. The gap subtracts the coefficient for Fairbanks to Desplaines from the coefficient for Clark to Desplaines. Each coefficient measures the change in log expected departures per standard deviation of the corresponding lagged log count, conditional on the other histories and calendar terms.
+
+```{r seasonal, fig.height=height, results='asis', fig.alt="By chain, the winter and summer differences between Clark and Fairbanks lag coefficients, with a zero reference line."}
+if(nrow(gap)) {
+  gap$term <- factor(gap_names[gap$quantity],levels=c("Winter","Summer"))
+  gap$fit <- factor(label(gap$model),levels=c("GLS","Adaptive GLS"))
+  gap$y <- -gap$chain+ifelse(gap$term=="Winter",.15,-.15)
+  ids <- sort(unique(gap$chain))
+  print(ggplot(gap,aes(mean,y,color=term))+
+    geom_vline(xintercept=0,colour="#66788a",linetype="dashed")+
+    geom_segment(aes(x=lower,xend=upper,yend=y),linewidth=1.1)+
+    geom_point(aes(shape=term),size=2.6)+facet_wrap(~fit,nrow=1)+
+    scale_color_manual(values=c("#006b73","#b54d20"))+
+    scale_y_continuous(breaks=-ids,labels=paste("Chain",ids),expand=expansion(add=.5))+
+    labs(x="Clark minus Fairbanks",y=NULL,color=NULL,shape=NULL)+
+    theme_minimal(base_size=12)+theme(legend.position="top",panel.grid.minor=element_blank(),
+      panel.grid.major.y=element_line(color="#edf1f1"),strip.text=element_text(face="bold")))
+  cat("\n\nEach point is a chain mean. Lines span the middle 95% of draws within that chain. Winter covers December–February and summer covers June–August. A reversal requires a positive winter gap and a negative summer gap in the same draw.\n\n")
+} else cat("Annual chain summaries are pending.\n")
+cn <- subset_models(read_table("contrasts"))
+cn <- cn[cn$quantity %in% names(gap_names),]
+if(nrow(cn)) show_table(data.frame(Model=label(cn$model),Gap=unname(gap_names[cn$quantity]),
+    "R-hat"=fmt(cn$rhat),"Bulk ESS"=fmt(cn$ess_bulk,0),"Tail ESS"=fmt(cn$ess_tail,0),check.names=FALSE))
+```
+
+The single factor imposes one common temporal curve with a separate loading for each association. A large winter gap alone does not establish a reversal, a recurring seasonal mechanism or the movement of individual bicycles.
+
+## How many terms reproduce the annual fit?
+
+```{r support, results='asis'}
+path <- read_table("dss_path")
+s <- read_table("dss_support")
+terms <- read_table("dss_terms")
+ch <- read_table("dss_chain")
+if(nrow(path) && nrow(s) && nrow(terms)) {
+  choice <- path[path$chosen,]
+  active <- terms[terms$retained & terms$source!=terms$target,]
+  cross <- nrow(unique(active[c("source","target")]))
+  stopifnot(nrow(choice)==1, sum(s$retained)==choice$n_selected)
+  cat(sprintf("The annual DSS projection retained **%d of 636 route–lag terms** and **%d of 82 distinct incoming pairs** across all lags. The smallest eligible support reproduced the fitted lagged log contribution with %.2f%% relative squared error against a 5%% tolerance.\n\n",
+              choice$n_selected,cross,100*choice$relative_squared_error))
+  incoming <- vapply(s$lag_hours,function(h) sum(active$lag_hours==h),integer(1))
+  show_table(data.frame("Lag (hours)"=s$lag_hours,Candidates=s$candidate,
+              "Own retained"=s$retained-incoming,"Incoming retained"=incoming,
+              "Total retained"=s$retained,check.names=FALSE))
+  if(nrow(ch)) cat(sprintf("Across chains, relative squared error for this same projection ranged from %.2f%% to %.2f%%. ",100*min(ch$relative_squared_error),100*max(ch$relative_squared_error)))
+  cat("The tolerance concerns reconstruction of the fitted network contribution. It gives no guarantee of recovering true links or improving forecasts.\n")
+} else cat("Annual DSS summaries are pending.\n")
+```
+
+### Sensitivity to the reconstruction tolerance
+
+The path uses intensity weights. The annual selection rule measures unweighted squared error for the lagged part of the log intensity, divided by its squared magnitude. The weighted column applies the same fitted-intensity weights as the path. The 5% row is the original rule. The other cutoffs show how much its choice matters.
+
+```{r tolerance, results='asis'}
+sens <- read_table("dss_sensitivity")
+if(nrow(sens)) show_table(data.frame(Tolerance=pct(100*sens$tolerance),
+       Terms=sens$terms, "Incoming pairs"=sens$incoming,
+       "Unweighted error"=pct(100*sens$unweighted),
+       "Weighted error"=pct(100*sens$weighted),check.names=FALSE))
+```
+
+## August forecasts
+
+The two horizons use separate regressions fitted on June–July weekdays. Both forecast the same 4,032 counts. Lags use the full calendar, including weekends. The 24-hour fit uses only histories available at issuance. The archived late-July decision retained all 636 terms, so GLSS and GLS share identical forecasts at both horizons.
+
+```{r scores, results='asis'}
+sc <- subset_models(read_table("scores"))
+sc <- sc[sc$scope=="all" & sc$window=="aug",]
+if(nrow(sc)) {
+  sc <- sc[order(sc$horizon,match(label(sc$model),c("GLS","GLSS","Adaptive GLS"))),]
+  show_table(data.frame(Model=label(sc$model),Hours=sc$horizon,Counts=sc$n,
+     MAE=fmt(sc$mae),RMSE=fmt(sc$rmse),NLPD=fmt(sc$nlpd),
+     "95% coverage"=pct(sc$coverage95),Width=fmt(sc$width,2),check.names=FALSE))
+} else cat("August forecasts are pending.\n")
+```
+
+MAE, RMSE and interval width are trips per route and slot. Lower negative log predictive density (NLPD) is better. Read the coverage of marginal count intervals alongside their width.
+
+### Adaptive GLS minus GLS
+
+```{r paired, results='asis'}
+d <- read_table("paired")
+d <- d[d$window=="aug" & d$scope=="all" & label(d$left) %in% "Adaptive GLS" &
+       label(d$right) %in% "GLS",]
+if(nrow(d)) {
+  show_table(data.frame(Hours=d$horizon,Metric=d$metric,Difference=fmt(d$delta),
+      "95% block range"=paste0("[",fmt(d$lower),", ",fmt(d$upper),"]"),
+      "Days lower"=paste(d$days_lower,d$days,sep="/"),check.names=FALSE))
+  cat("Negative differences favor Adaptive GLS. Five-weekday circular blocks keep all routes and slots together. The 2,000 paired resamples measure sensitivity to the observed days and exclude simulation error.\n")
+} else cat("Paired differences require both fitted models at the same horizon.\n")
+```
+
+## Computation and reuse
+
+The Mac pilot uses four chains of 240 iterations with 120 warm-up iterations per chain. The proposed publication budget is ten chains of 50,000 with 25,000 warm-up iterations per chain. A longer run still needs diagnostics for each quantity being interpreted.
+
+```{r diagnostics, results='asis'}
+dg <- subset_models(read_table("diagnostics"))
+dg <- dg[dg$quantity=="network_rms",]
+if(nrow(dg)) show_table(data.frame(Model=label(dg$model),
+      Analysis=ifelse(dg$window=="annual","Annual",paste("August",dg$horizon,"h")),
+      "Network RMS R-hat"=fmt(dg$rhat),"Bulk ESS"=fmt(dg$ess_bulk,0),"Tail ESS"=fmt(dg$ess_tail,0),check.names=FALSE))
+hist <- read_table("history/forecast")
+hist <- hist[hist$method %in% c("GLS / GLSS","Adaptive GLS"),]
+if(nrow(hist)) {
+  cat("\n\n### Frozen August results from the draft and slides\n\nThese historical rows use the 4,500-draw GLS replay and an earlier exploratory adaptive pilot that reused August outcomes. Dashes mark unavailable intervals. External benchmarks remain in the historical CSV only.\n\n")
+  show_table(data.frame(Method=hist$method,Hours=hist$horizon_hours,MAE=fmt(hist$mae),
+       RMSE=fmt(hist$rmse),NLPD=fmt(hist$nlpd),"95% coverage"=ifelse(is.na(hist$coverage_pct),"\u2014",pct(hist$coverage_pct)),
+       Width=fmt(hist$mean_width,2),check.names=FALSE))
+}
+```
+
+To rebuild this page from the saved CSVs, run the following from the study directory with `report` set to the report folder. Rendering starts no fits.
+
+```r
+rmarkdown::render("Divvy.Rmd", output_dir = report,
+                  params = list(path = normalizePath(report)))
+```

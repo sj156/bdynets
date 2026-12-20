@@ -13,3 +13,9 @@ graphMoDE_*.tar.gz
 /_bookdown_files/
 /results/chicago-crime/
 /bdynets/tests/testthat/Rplots.pdf
+
+# GLS study outputs and machine-local R libraries
+/results/divvy-study/
+/results/divvy-summer/
+/results/divvy-summer-24h/
+/results-divvy-full-*/

@@ -2,7 +2,12 @@
 # From R, source this file and call setup_gls_environment() at the repository root.
 setup_gls_environment <- function(repo_root = ".", check = FALSE,
                                   repos = getOption("repos"), directed_grid = FALSE,
-                                  sign_reversal = FALSE, neural = FALSE) {
+                                  sign_reversal = FALSE, neural = FALSE,
+                                  lib = NULL, rebuild = FALSE, install_deps = TRUE,
+                                  divvy = FALSE) {
+  if (check && rebuild) stop("Choose --check or --rebuild.")
+  source(file.path(repo_root, "GLS-paper", "R", "package-library.R"), local = TRUE)
+  lib <- gls_activate_library(lib, create = !check)
   pkg <- normalizePath(file.path(repo_root, "bdynets"), winslash = "/", mustWork = TRUE)
   description <- read.dcf(file.path(pkg, "DESCRIPTION"))
   stopifnot(description[1L, "Package"] == "bdynets")
@@ -11,7 +16,8 @@ setup_gls_environment <- function(repo_root = ".", check = FALSE,
   fields <- intersect(c("Depends", "Imports", "LinkingTo"), colnames(description))
   entries <- strsplit(paste(description[1L, fields], collapse = ","), ",", fixed = TRUE)[[1L]]
   deps <- setdiff(trimws(sub("[(].*$", "", entries)), c("R", ""))
-  deps <- union(deps, c("processx", "parallelly", "posterior", "knitr", "rmarkdown"))
+  deps <- union(deps, c("posterior", "knitr", "rmarkdown"))
+  if (!divvy) deps <- union(deps, c("processx", "parallelly"))
   if (directed_grid) deps <- union(deps, "glmnet")
   if (neural) deps <- union(deps, "torch")
   has_glmnet_52 <- function() {
@@ -28,21 +34,12 @@ setup_gls_environment <- function(repo_root = ".", check = FALSE,
     Sys.setenv(TORCH_VERIFY_LOAD = "FALSE")
   }
   if (!check) {
-    if ("bdynets" %in% loadedNamespaces())
-      stop("Restart R before reinstalling the loaded bdynets package.", call. = FALSE)
-    # R adds this directory to its search path on startup once it exists.
-    user_libs <- strsplit(Sys.getenv("R_LIBS_USER"), .Platform$path.sep, fixed = TRUE)[[1L]]
-    user_libs <- user_libs[nzchar(user_libs) & user_libs != "NULL"]
-    lib <- if (length(user_libs)) path.expand(user_libs[1L]) else .libPaths()[1L]
-    if (!dir.exists(lib) && !dir.create(lib, recursive = TRUE))
-      stop("Cannot create R library: ", lib, call. = FALSE)
-    lib <- normalizePath(lib, winslash = "/")
-    .libPaths(c(lib, .libPaths()))
-
     if (!length(repos)) repos <- c(CRAN = "https://cloud.r-project.org")
     repos[repos == "@CRAN@"] <- "https://cloud.r-project.org"
     if (sign_reversal && !has_glmnet_52()) deps <- union(setdiff(deps, "glmnet"), "remotes")
     missing <- deps[!vapply(deps, requireNamespace, logical(1), quietly = TRUE)]
+    if (length(missing) && !install_deps)
+      stop("Missing R packages: ", paste(missing, collapse = ", "), ". Retry with --install-deps=yes.")
     if (length(missing)) {
       utils::install.packages(missing, lib = lib, repos = repos, dependencies = NA)
       missing <- missing[!vapply(missing, requireNamespace, logical(1), quietly = TRUE)]
@@ -54,23 +51,12 @@ setup_gls_environment <- function(repo_root = ".", check = FALSE,
       remotes::install_version("glmnet", version = "5.2", lib = lib, repos = repos, upgrade = "never")
     if (neural && !torch::torch_is_installed()) torch::install_torch()
 
-    # R CMD INSTALL runs in a child process. Pass along libraries added in R.
-    old_libs <- Sys.getenv("R_LIBS", unset = NA_character_)
-    on.exit(if (is.na(old_libs)) Sys.unsetenv("R_LIBS") else Sys.setenv(R_LIBS = old_libs), add = TRUE)
-    Sys.setenv(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))
-    r <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "R.exe" else "R")
-    message("Installing ", pkg, " into ", lib)
-    status <- system2(r, c("CMD", "INSTALL", "--preclean", "--clean",
-                            shQuote(paste0("--library=", lib)), shQuote(pkg)))
-    if (status != 0L) stop("bdynets source installation failed. See the compiler or dependency error above.",
-                           call. = FALSE)
   }
-
-  if (!requireNamespace("processx", quietly = TRUE) || !requireNamespace("parallelly", quietly = TRUE))
-    stop("Run GLS-paper/setup_environment.R to install the Study 1 scheduling dependencies.", call. = FALSE)
-  if (!requireNamespace("bdynets", quietly = TRUE))
-    stop("Cannot load bdynets. Run GLS-paper/setup_environment.R without --check to install it.",
-         call. = FALSE)
+  if (check) {
+    missing <- setdiff(deps, rownames(installed.packages()))
+    if (length(missing)) stop("Missing packages: ", paste(missing, collapse = ", "), ". Run setup first.")
+  }
+  gls_checkout_package(pkg, lib, check = check, rebuild = rebuild)
   installed <- getNamespaceVersion("bdynets")
   if (neural && (!requireNamespace("torch", quietly = TRUE) || !torch::torch_is_installed()))
     stop("Run GLS-paper/setup_environment.R --neural to install R torch and LibTorch.")
@@ -102,7 +88,7 @@ setup_gls_environment <- function(repo_root = ".", check = FALSE,
          call. = FALSE)
   }
   control <- bdynets::gls_control("smoke")
-  if (!all(c("discount_update", "local_prior_refresh") %in% names(control)))
+  if (!all(c("discount_update", "local_prior_refresh", "factor_shift", "local_scale_transport") %in% names(control)))
     stop("The loaded bdynets build lacks the Study 1 sampler. ",
          "Run Rscript GLS-paper/setup_environment.R from this checkout to reinstall it.",
          call. = FALSE)
@@ -116,11 +102,15 @@ setup_gls_environment <- function(repo_root = ".", check = FALSE,
 
 if (sys.nframe() == 0L) {
   args <- commandArgs(trailingOnly = TRUE)
-  if (any(!args %in% c("--check", "--directed-grid", "--sign-reversal", "--neural")))
-    stop("Usage: Rscript GLS-paper/setup_environment.R [--check] [--directed-grid] [--sign-reversal] [--neural]", call. = FALSE)
+  option <- args[startsWith(args, "--library=")]
+  if (length(option) > 1L || any(option == "--library=")) stop("Specify one --library=PATH")
+  lib <- if (length(option)) sub("^--library=", "", option) else NULL
+  args <- setdiff(args, option)
+  if (any(!args %in% c("--check", "--rebuild", "--directed-grid", "--sign-reversal", "--neural")))
+    stop("Usage: Rscript GLS-paper/setup_environment.R [--check|--rebuild] [--library=PATH] [--directed-grid] [--sign-reversal] [--neural]", call. = FALSE)
   script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
   root <- dirname(dirname(normalizePath(gsub("~+~", " ", script, fixed = TRUE), mustWork = TRUE)))
-  setup_gls_environment(root, check = "--check" %in% args, directed_grid = "--directed-grid" %in% args,
+  setup_gls_environment(root, lib = lib, rebuild = "--rebuild" %in% args, check = "--check" %in% args, directed_grid = "--directed-grid" %in% args,
                         sign_reversal = "--sign-reversal" %in% args, neural = "--neural" %in% args)
 }
 
