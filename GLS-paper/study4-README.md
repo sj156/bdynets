@@ -7,6 +7,21 @@ drive 58 cross-series effects and two self effects; their signs reverse at
 response 151. Counts used in the generating lag are capped at six. Training,
 validation and testing contain 300, 75 and 75 observations.
 
+## Matched reversal experiment
+
+For the [publication run](experiments/04-sign-reversal/publication/README.md), compare a common reversal with a partial reversal at strength 0.25. This needs 50 matched pairs, one adaptive fit per panel and no separate GLSS fits. A fresh run works with an empty output directory. The plan checks all strengths. By default only the 100 matched fits are required.
+
+```sh
+Rscript --vanilla GLS-paper/setup_environment.R
+RESULTS="$PWD/results"
+Rscript --vanilla GLS-paper/tools/study4-publication.R --action=data --results-dir="$RESULTS" --cores=1
+Rscript --vanilla GLS-paper/tools/study4-publication.R --action=plan --results-dir="$RESULTS" --cores=12
+Rscript --vanilla GLS-paper/tools/study4-publication.R --action=run --results-dir="$RESULTS" --cores=12
+Rscript --vanilla GLS-paper/tools/study4-publication.R --action=report --results-dir="$RESULTS" --cores=1
+```
+
+The sections below describe the original four-strength benchmark and its competitors.
+
 ## Output layout
 
 `--results-dir` takes the parent of the four study directories. For example, `--results-dir="$PWD/results"` writes `results/study4-sign-reversal/rho-015/rep-001/data.rds`. Each strength contains replicate directories, with `data.rds`, `truth.rds`, and a directory per fitted method. Continuous GLS and GLSS share the `gls/` fit. The `replicates/` directory holds manifests and evaluations shared across the four strengths. Reports are collected under `reports/`.
@@ -32,7 +47,7 @@ Study 1's [native R torch code](experiments/01-graph-error/neural-training.R),
 12 observed lags, training-only standardization and validation MAE epoch selection.
 It supplies point forecasts; no predictive coverage is added.
 
-## Run the study
+## Run Study 4
 
 Use the [paper environment](README.md#linux-installation) and run from the
 repository root. Install native R neural libraries and the pinned glmnet
@@ -42,24 +57,27 @@ version needed by PDP once:
 Rscript GLS-paper/setup_environment.R --sign-reversal --neural
 ~~~
 
-Print tasks, completion counts and the division of cores:
+Run the following commands in the same terminal. Adjust each core budget to your allocation.
 
 ~~~sh
 RESULTS="$PWD/results"
-Rscript GLS-paper/tools/study4-gls.R --action=plan --cores=12 --results-dir="$RESULTS"
-Rscript GLS-paper/tools/study4-competitors.R --action=plan --cores=12 --results-dir="$RESULTS"
+
+# 1. Generate shared data
+Rscript GLS-paper/tools/study4-gls.R --action=data --results-dir="$RESULTS" --cores=1
+
+# 2. Print the plans for both arms
+Rscript GLS-paper/tools/study4-gls.R --action=plan --results-dir="$RESULTS" --cores=12
+Rscript GLS-paper/tools/study4-competitors.R --action=plan --results-dir="$RESULTS" --cores=40
+
+# 3. Fit both arms
+Rscript GLS-paper/tools/study4-gls.R --action=run --results-dir="$RESULTS" --cores=12
+Rscript GLS-paper/tools/study4-competitors.R --action=run --results-dir="$RESULTS" --cores=40
+
+# 4. Build the joint report
+Rscript GLS-paper/tools/study4-gls.R --action=report --results-dir="$RESULTS" --cores=1
 ~~~
 
-Replace `plan` with `run` to execute each group. Both groups generate or verify identical fixed-seed inputs.
-Use the same results root for data generation, both fitting commands and the joint report.
-
-~~~sh
-Rscript GLS-paper/tools/study4-gls.R --action=data --cores=12 --results-dir="$RESULTS"
-Rscript GLS-paper/tools/study4-gls.R --action=run --cores=12 --results-dir="$RESULTS"
-Rscript GLS-paper/tools/study4-competitors.R --action=run --cores=12 --results-dir="$RESULTS"
-Rscript GLS-paper/tools/study4-report.R --results-dir="$RESULTS"
-~~~
-
+Planning prints tasks, completion counts and the division of cores.
 The data-only step is optional because run also prepares missing inputs.
 First-time generation and PDP compilation fetch checksum-verified reference
 sources. R plus a C++17 toolchain are required; use `--cxx=/path/to/g++` if
@@ -71,8 +89,8 @@ forecast scores per GLS fit. The four GLS/GLSS forecasts and six competitors
 give 2,000 panel–method scores. Each GLS fit uses **four chains, 15,000 iterations, 5,000 warm-up and
 thin=1**, retaining **10,000 draws per chain and 40,000 per fit**. The 400 GLS fits therefore run 1,600 chains.
 
-With 12 available cores, GLS runs up to three panels with four chain workers
-each; competitors runs up to 12 panels with one compute worker each. Methods
+With the budgets above, GLS runs up to three panels with four chain workers
+each. The competitor driver runs up to 40 panels with one worker each. Methods
 within a panel run sequentially. sa-PGSS and PDP do not open nested worker pools.
 BLAS, OpenMP and torch use one thread per compute worker. The parent processes
 coordinate and may add small overhead. Budgets apply per command, so split the
@@ -94,14 +112,10 @@ neural results must be kept separate from historical Python-trained results.
 
 ## Read the results
 
-After both groups finish, run the report script. It verifies inputs, method
+After both groups finish, run the report step above. It verifies inputs, method
 versions and artifact hashes, writes missing/failed jobs explicitly and stops
 before averaging an incomplete study. Reporting needs all four strengths and
 a contiguous selected replicate range.
-
-~~~sh
-Rscript GLS-paper/tools/study4-report.R --results-dir="$RESULTS"
-~~~
 
 Outputs are under `$RESULTS/study4-sign-reversal/reports/rep-001-050/` for the default selection:
 
@@ -123,7 +137,9 @@ and does not estimate variation across repeated panels.
 
 ## Code layout
 
-The public scripts select GLS, competitors or reporting.
+Use `tools/study4-gls.R` for shared data, GLS and the joint report, and
+`tools/study4-competitors.R` for competitors. The standalone
+`tools/study4-report.R` is a compatibility alias for the GLS report action.
 `experiments/04-sign-reversal/driver-options.R`, `driver-schedule.R`,
 `driver-data.R`, `driver-io.R`, `driver-gls.R`, `driver-competitors.R`
 and `driver-report.R` separate planning, inputs, scheduling, fitting and summaries.
