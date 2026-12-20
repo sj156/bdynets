@@ -62,12 +62,20 @@ Use the simulation guides for experiment-specific commands, competitor jobs and 
 | [Study 3 · Upstream surges](study3-README.md) | Compare full-network and own-history forecasts on 200 panels. | 400 |
 | [Study 4 · Sign reversal](study4-README.md) | Track a change in sign across four signal strengths. | 200 |
 
-Study 1 planning can generate missing panels. From the repository root after setup, preview its GLS workload with the following command.
+All four standard studies follow the Study 1 syntax. Set `N` to one study number, then use the same results parent throughout. The following commands show the full workflow. For the focused analyses see the [Study 1 map comparison](study1-README.md#does-knowing-the-map-improve-gls), [Study 2 demo](experiments/study2-pilot/demo.md), [Study 3 surge comparison](experiments/03-surges/publication/README.md) and [Study 4 matched reversals](experiments/04-sign-reversal/publication/README.md).
 
 ```sh
+N=1
 RESULTS="$PWD/results"
-Rscript --vanilla GLS-paper/tools/study1-gls.R --action=plan --results-dir="$RESULTS" --cores=12
+Rscript GLS-paper/tools/study${N}-gls.R --action=data --results-dir="$RESULTS" --cores=1
+Rscript GLS-paper/tools/study${N}-gls.R --action=plan --results-dir="$RESULTS" --cores=12
+Rscript GLS-paper/tools/study${N}-competitors.R --action=plan --results-dir="$RESULTS" --cores=40
+Rscript GLS-paper/tools/study${N}-gls.R --action=run --results-dir="$RESULTS" --cores=12
+Rscript GLS-paper/tools/study${N}-competitors.R --action=run --results-dir="$RESULTS" --cores=40
+Rscript GLS-paper/tools/study${N}-gls.R --action=report --results-dir="$RESULTS" --cores=1
 ```
+
+Adjust the budgets to the available cores. Study 1 planning can generate missing panels. Studies 2–4 print the plan without fitting or generating panels. The GLS driver handles joint reporting. Standalone report scripts remain available for older workflows.
 
 Use the same results parent for the GLS and competitor drivers. Add `--directed-grid` to setup for Study 2, `--sign-reversal` for Study 4, and `--neural` when a study requires R torch and LibTorch. See the [experiment index](experiments/README.md) and [report templates](reports/).
 
