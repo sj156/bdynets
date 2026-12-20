@@ -8,22 +8,31 @@ coverage and mean width, and mean negative log predictive probability on the
 same held-out cells. The Study 2 guide defines the predictive distributions,
 paired comparisons and structural recovery diagnostics.
 
-## Run the experiment
+## Run Study 2
 
-Follow the [Study 2 guide](../../study2-README.md). From the repository root:
-
-~~~sh
-Rscript GLS-paper/tools/study2-gls.R --action=plan --cores=12
-Rscript GLS-paper/tools/study2-competitors.R --action=plan --cores=12
-~~~
-
-Replace `plan` with `run` to execute the separate groups. Both use shared
-fixed-seed inputs and default to ten replicates. Generation, fitting, scheduling
-and summaries are native R. After both runs:
+Follow the [Study 2 guide](../../study2-README.md) for setup, then run the
+following commands from the repository root in the same terminal.
 
 ~~~sh
-Rscript GLS-paper/tools/study2-report.R
+RESULTS="$PWD/results"
+
+# 1. Generate shared data
+Rscript GLS-paper/tools/study2-gls.R --action=data --results-dir="$RESULTS" --cores=1
+
+# 2. Print the plans for both arms
+Rscript GLS-paper/tools/study2-gls.R --action=plan --results-dir="$RESULTS" --cores=12
+Rscript GLS-paper/tools/study2-competitors.R --action=plan --results-dir="$RESULTS" --cores=40
+
+# 3. Fit both arms
+Rscript GLS-paper/tools/study2-gls.R --action=run --results-dir="$RESULTS" --cores=12
+Rscript GLS-paper/tools/study2-competitors.R --action=run --results-dir="$RESULTS" --cores=40
+
+# 4. Build the joint report
+Rscript GLS-paper/tools/study2-gls.R --action=report --results-dir="$RESULTS" --cores=1
 ~~~
+
+Both arms use shared fixed-seed inputs and default to ten replicates.
+Generation, fitting, scheduling and summaries are native R.
 
 Full GLS fits use four chains of 15,000 iterations, discard the first 5,000,
 and retain every subsequent draw (`thin=1`): 10,000 draws per chain. With
