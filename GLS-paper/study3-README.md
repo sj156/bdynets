@@ -84,14 +84,12 @@ fitting for a selected panel. Ranges and lists are accepted, for example
 `--replicate=1:5` or `--replicate=1,3`. The default core cap is four.
 Use `--profile=smoke` throughout, with fresh data/output roots, for a small
 workflow check. Smoke uses four chains of 16 iterations with eight warm-up.
-Use `--profile=pilot --replicate=1` for the manuscript-sized four-condition
-pilot. On a fresh results root it uses an independent seed stream and the full MCMC length.
 
 On a fresh results root the default GLS commands run and compare both priors. Use `--model=vanilla` or `--model=adaptive` for one prior, or `--method=gls` for the full dictionary alone. The shared core budget applies to one prior at a time. Adaptive checkpoints and draws are under `$RESULTS/adaptive/study3-upstream-surges`. Its `reports/` folder gives the raw panel scores and matched adaptive-minus-vanilla differences for each GLS and GLSS specification. The joint HTML includes these comparisons.
 
 For frozen inputs in the earlier `03-surges` layout, pass `--data-root=/absolute/path/to/data-parent --output=/absolute/path/to/results-parent` to plan, run and report. Use the same profile and seed as the input manifest. The full design contains 200 panels. The four manuscript pilot panels use a different seed stream. Raw retained-draw arrays for the full four-way comparison require about 437 GiB before compression and filesystem overhead (200 panels, two priors and two dictionaries).
 
-On the existing MCMC comparison SSD, repeat the normal command with `--results-dir=/Volumes/MCMC/GLS`. Markers in `study3/` and `study3-published-pilot/` select adaptive additions automatically. The default full profile fits both adaptive lag dictionaries to 200 frozen panels. The published pilot (`--profile=pilot --replicate=1`) fits them to its four separately verified panel replays, using four chains of 5,000 iterations including 4,000 warm-up. Its report joins completed adaptive forecast scores to the published three-chain vanilla scores. The full report describes the full cohort. On either marked root, `--action=data` verifies the frozen inputs. Use `--model=vanilla` or `--model=both` explicitly when new vanilla fits are intended. Fresh results directories retain the standard family protocol above.
+For a results parent with the original `study3/study3-comparison.dcf` marker, `--action=data` verifies all 200 frozen panels. The default run adds both adaptive lag dictionaries. Use `--model=vanilla` or `--model=both` only if those additional fits are intended.
 
 Repeat the same run command to resume committed MCMC checkpoints or reuse
 completed verified jobs. Settings, seeds, frozen inputs, code identities and
@@ -106,16 +104,6 @@ remain in [fit-workflow.R](experiments/fit-workflow.R). The
 [Study 3 neural adapter](experiments/study3-benchmarks.R) reuses Study 1's R torch
 architectures and training without adding predictive intervals to point forecasts.
 
-## Archived manuscript-size pilot results
-
-These pilot values retain the historical neural implementation and are not results from a new R torch training run.
-
-The archived pilot used three chains per GLS fit. Replicate 1 contributes 40 first-post-onset target counts across eight targets in each condition. With transmission on and independent local surges off, first-step MAE was 15.33 for own-history GLS, 7.43 for full GLS and 7.49 for its primary DSS fit. The corresponding improvements adjusted for transmission-off conditions were 7.84 and 7.76 counts. When the targets also had local surges, first-step MAE was 26.36 for own-history GLS, 26.71 for full GLS and 26.26 for DSS. The adjusted improvements were 1.05 and 0.11 counts.
-
-Graph WaveNet had the lowest first-step MAE in both conditions with local target surges, scoring 9.73 with transmission off and 14.22 with transmission on. Full GLS had the lowest first-step MAE with transmission alone (7.43), and sa-PGSS had the lowest when both effects were off (7.16). [Pilot report](experiments/03-surges/reference/pilot-001/report.html) · [All timing windows](experiments/03-surges/reference/pilot-001/timing-mae.csv) · [Complete metric table](experiments/03-surges/reference/pilot-001/comparison.csv)
-
-The validation-selected DSS recovered all eight designated directions in both transmission-on conditions and selected zero of the eight reverse directions. It also selected one other cross-link with local surges off and six with local surges on. None of the eight dynamic fits reached 400 effective draws for network RMS. Between-panel uncertainty cannot be estimated from this pilot. [Paired gains](experiments/03-surges/reference/pilot-001/paired-improvement.csv) · [Selection by direction](experiments/03-surges/reference/pilot-001/directional-selection.csv) · [Chain diagnostics](experiments/03-surges/reference/pilot-001/diagnostics.csv)
-
 ## Read the results
 
 Open `$RESULTS/study3-upstream-surges/reports/03-surges.html` for the joint report. The [R Markdown source](reports/03-surges.Rmd) and [archived one-replicate HTML](reports/archive/03-surges.html) are available in the repository. The default panel manifest under `$RESULTS/study3-upstream-surges/panels.csv` identifies each panel by condition, replicate, seed and checksum. The following exports are under `$RESULTS/study3-upstream-surges/reports/`.
@@ -125,3 +113,7 @@ Start with downstream count MAE in the `first` window, one bin after each source
 Inspect offsets 1–3 (`early`), 4–8 (`late`) and `quiet` periods to see how long any gain lasts. The event masks in `comparison.csv` also distinguish source-only and local-only events. `pairs-planted`, `pairs-reverse` and `pairs-unaffected` show whether selected directions agree with the generator. The number of eligible target–time cells can vary by window, and the independent sampling unit for paired uncertainty is the panel.
 
 Check `jobs.csv` and `failures.csv` for incomplete fits. In `paired.csv`, read `paired_n`, `finite_n` and `nonfinite_n` with each difference and its Monte Carlo standard error. Retain split R-hat and effective-sample-size flags from the dynamic GLS fits' `diagnostics.csv` files when presenting comparisons. The default monitoring thresholds are split R-hat ≤ 1.01 and ESS ≥ 400. These diagnostics describe within-fit sampling accuracy. The paired standard error describes variability across independent replicates.
+
+## Historical reference
+
+The [archived four-panel report](experiments/03-surges/reference/pilot-001/report.html) and [diagnostics](experiments/03-surges/reference/pilot-001/diagnostics.csv) document an earlier three-chain pilot. Its scores are separate from the 50-replicate publication comparison.

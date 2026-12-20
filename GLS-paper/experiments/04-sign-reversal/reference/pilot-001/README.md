@@ -11,13 +11,11 @@ This archive (about 2 MiB) contains the four observed pilot panels and the input
 | `paper-evaluation/` | Panel-level scores for 28 panel/method combinations, their 2,100 method/time scores and the LaTeX table rows |
 | `figures/` | The two paper figures in vector PDF format |
 
-Run the following from the study directory. The first command verifies the frozen data and recomputes scores from the retained predictions. The remaining commands regenerate the figures and the single-replicate summary.
+The archived PDFs show [edge recovery](figures/GLS-sign-reversal-pilot.pdf) and [forecast comparisons](figures/GLS-sign-reversal-forecasts.pdf). To verify the data, recompute the retained forecast scores and regenerate the single-replicate summary, run these commands from the study directory.
 
 ```sh
 mkdir -p results/reference-check
 Rscript --vanilla score_paper_forecasts.R reference/pilot-001 results/reference-check/scores
-Rscript --vanilla plot_paper_pilot.R reference/pilot-001 results/reference-check/GLS-sign-reversal-pilot.pdf
-Rscript --vanilla plot_forecast_benchmarks.R results/reference-check/scores/by-time.csv results/reference-check/GLS-sign-reversal-forecasts.pdf
 Rscript --vanilla summarize_replicates.R reference/pilot-001 1 1 results/reference-check
 ```
 

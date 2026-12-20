@@ -35,6 +35,8 @@ source(file.path(dirname(study_file), "gls-panel-family.R"), local = TRUE)
 study_scheduler <- study_arm_cli
 study_arm_cli <- function(study, arm, entry, args) {
   if (!study %in% c(1L,3L)) return(study_scheduler(study, arm, entry, args))
+  if (!panel_family_flag(args,"profile","full") %in% c("full","smoke"))
+    stop("Choose --profile=full for the study or --profile=smoke for a short test.", call. = FALSE)
   model_flag <- startsWith(args, "--model=")
   if (sum(model_flag) > 1L || (any(model_flag) && arm != "gls"))
     stop("Supply --model once to a GLS launcher.", call. = FALSE)
@@ -44,32 +46,22 @@ study_arm_cli <- function(study, arm, entry, args) {
   model <- if (any(model_flag)) sub("^--model=", "", args[model_flag]) else default
   if (!model %in% c("both", "vanilla", "adaptive")) stop("Choose --model=both, vanilla or adaptive.", call. = FALSE)
   opts <- args[!model_flag]
-  if (study == 3L && arm == "gls") {
+  if (study == 3L && arm == "gls" && !queued) {
     shared <- file.path(dirname(dirname(entry)),"experiments")
     source(file.path(shared,"03-surges","comparison-archive.R"), local=TRUE)
-    archive <- if (!queued) surge_comparison_archive(opts)
-    published <- if (queued) identical(Sys.getenv("BDYNETS_STUDY3_PILOT_SCHEDULE"),"published") else identical(archive$profile,"pilot")
-    old_options <- options(bdynets.study3.published_pilot=published)
-    on.exit(options(old_options),add=TRUE)
+    archive <- surge_comparison_archive(opts)
     if (!is.null(archive)) {
       action <- panel_family_flag(opts,"action","plan")
       opts <- archive$args
-      if (archive$profile=="pilot") surge_published_scores(entry)
       if (!action %in% c("data","plan","run","report")) stop("Choose plan, data, run or report.")
       if (action=="data") {
         message("Verified frozen Study 3 ",archive$profile," inputs; existing panels are ready.")
         return(invisible(NULL))
       }
-      if (!any(model_flag) && (arm=="gls" || reporting)) {
+      if (!any(model_flag)) {
         model <- "adaptive"
-        message(if (archive$profile=="pilot") "Reusing the published pilot vanilla scores. Scheduling adaptive additions."
-                else "Full simulation archive: adaptive additions only; the published pilot is a different cohort.")
+        message("Using the frozen Study 3 panels for adaptive fits.")
         if (reporting) return(surge_archive_report(archive,entry))
-      }
-      if (archive$profile=="pilot") {
-        old <- Sys.getenv("BDYNETS_STUDY3_PILOT_SCHEDULE",unset=NA_character_)
-        on.exit(if(is.na(old)) Sys.unsetenv("BDYNETS_STUDY3_PILOT_SCHEDULE") else Sys.setenv(BDYNETS_STUDY3_PILOT_SCHEDULE=old),add=TRUE)
-        Sys.setenv(BDYNETS_STUDY3_PILOT_SCHEDULE="published")
       }
     }
   }

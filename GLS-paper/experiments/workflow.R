@@ -82,19 +82,3 @@ run_experiment <- function(case, action, ...) {
 source(file.path(dirname(workflow_file), "01-graph-error", "design.R"), local = TRUE)
 source(file.path(study1_dir, "strong-signal.R"), local = TRUE)
 source(file.path(dirname(workflow_file), "study3-benchmarks.R"), local = TRUE)
-
-# Only the marked original Study 3 pilot uses its published per-chain length.
-# The terminal fit identity includes this schedule, and workers inherit it.
-if (isTRUE(getOption("bdynets.study3.published_pilot"))) {
-  experiment_chain_schedule <- local({
-    regular <- experiment_chain_schedule
-    function(case, profile) {
-      schedule <- regular(case,profile)
-      if (case=="03-surges" && profile=="pilot") {
-        schedule$n_iter <- 5000L
-        schedule$burn_mcmc <- 4000L
-      }
-      schedule
-    }
-  })
-}

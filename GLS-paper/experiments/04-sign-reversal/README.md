@@ -55,23 +55,6 @@ forecast figures and structural-recovery tables under
 chain diagnostics. Use matching data/output and replicate options for custom runs.
 The report checks for missing fits before publishing averages.
 
-## Archived pilot results
-
-These values retain their original training implementations, including the pilot's three GLS chains with 5,000 iterations, 4,000 warmup iterations and `thin=1`. They are not results of the current four-chain schedule or new native R neural training.
-
-Full-edge GLS retains all 870 directed cross-series edges and 30 self-lags. On the four archived panels, GLSS retained all 58 true cross-series edges and estimated their signs correctly in both regimes. It also retained 40 to 429 inactive cross-series edges. Self-lags are counted separately below. [Edge recovery figure](reference/pilot-001/figures/GLS-sign-reversal-pilot.pdf) · [Structural scores](reference/pilot-001/evaluation/structure.csv)
-
-| Strength (ρ) | GLSS cross-series edges | GLSS self-lags | GLS MAE | GLSS MAE | GLS Poisson deviance | GLSS Poisson deviance |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 0.15 | 98 | 3 | 1.0546 | 1.0538 | 1.1762 | 1.1761 |
-| 0.20 | 146 | 5 | 1.1273 | 1.1245 | 1.1761 | 1.1742 |
-| 0.25 | 212 | 9 | 1.3379 | 1.3307 | 1.3385 | 1.3254 |
-| 0.30 | 487 | 17 | 1.7383 | 1.7267 | 1.4237 | 1.4030 |
-
-Across the seven forecasting methods, GLSS had the lowest pilot Poisson deviance at all four strengths and the lowest MAE at the first three. Graph WaveNet had the lowest MAE at ρ = 0.30 (1.6533). Chain mixing was weakest at that strength for `network_RMS` (split R-hat 1.269, ESS 27). The pilot has one panel per strength, so it cannot estimate variation across independent panels at a given strength. [All seven forecasts](reference/pilot-001/paper-evaluation/forecasts.csv) · [Chain diagnostics](reference/pilot-001/evaluation/diagnostics.csv)
-
-The pilot forecast figure compares each method with full-edge GLS at the same test time. Points and bars give the median and interquartile range of 75 loss ratios. A ratio below one favors the comparison method. Each strength has its own axis range. [Pilot forecast figure](reference/pilot-001/figures/GLS-sign-reversal-forecasts.pdf) · [Time-level scores](reference/pilot-001/paper-evaluation/by-time.csv)
-
 ## Four-metric forecast report
 
 The four-metric forecast report uses count MAE, count RMSE, 90% predictive
@@ -106,17 +89,6 @@ standard deviations, an MAE/RMSE boxplot figure and a four-metric LaTeX table.
 The R entry point was also checked by replaying the first replicate with
 two workers.
 
-## Redraw archived pilot figures
+## Historical reference
 
-The archive retains its original single-panel scores and provenance.
-These commands use R and do not refit models:
-
-~~~sh
-STUDY=GLS-paper/experiments/04-sign-reversal
-PILOT="$STUDY/reference/pilot-001"
-FIGS="$HOME/bdynets-results/study4-pilot-figures"
-mkdir -p "$FIGS"
-Rscript "$STUDY/plot_paper_pilot.R" "$PILOT" "$FIGS/GLS-sign-reversal-pilot.pdf"
-Rscript "$STUDY/plot_forecast_benchmarks.R" "$PILOT/paper-evaluation/by-time.csv" "$FIGS/GLS-sign-reversal-forecasts.pdf"
-Rscript "$STUDY/summarize_replicates.R" "$PILOT" 1 1 "$FIGS/summary"
-~~~
+The [first-replicate archive](reference/pilot-001/README.md) contains the original panels, scores and figures. Keep its counts, truth, random-number streams and manifest for the publication workflow. The archived three-chain estimates are separate from the new four-chain comparison.

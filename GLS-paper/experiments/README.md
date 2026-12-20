@@ -13,6 +13,8 @@ Use [the six Study 1 commands](../README.md#reproduce-the-experiments) for all f
 
 The focused [Study 1 map comparison](../study1-README.md#does-knowing-the-map-improve-gls), [Study 2 demonstration](study2-pilot/demo.md), [Study 3 surge comparison](03-surges/publication/README.md) and [Study 4 matched reversals](04-sign-reversal/publication/README.md) have their own drivers with the same named options.
 
+The standard drivers for Studies 1, 3 and 4 use the full schedule by default. Add `--profile=smoke` on a separate results root for a short test. Study 2 keeps the [six-model driver](study2-pilot/README.md) and its transfer tools for the ongoing comparison.
+
 ## Study 2 — the two manuscript subsections
 
 Study 2 uses separate native R entry points for GLS and competitors, shared
@@ -64,4 +66,4 @@ Check the number of matched panels and nonfinite differences before interpreting
 
 Dynamic GLS reports continuous forecasts and two sparse selections. DSS takes the smallest graph within one paired block standard error of the validation minimum. The tolerance rule takes the smallest graph within 0.7% of continuous validation deviance. Forecasts are sequential and one step ahead. Study 2 saves its forecast and recovery tables by replicate under `study2-directed-grid/reports/` as described in its run guide.
 
-Legacy checkpoint checks use the source digests from revision `dda9994` for the exact storage-only revisions listed in [layout-source-ids.csv](layout-source-ids.csv). Further source edits receive their own fingerprints.
+Legacy checkpoint checks use the source digests from revision `dda9994` for the exact storage-only revisions listed in [layout-source-ids.csv](layout-source-ids.csv). The two Study 4 script-set entries cover the removal of the archived single-panel plotters in the flat and split layouts. Only those exact script sets are interchangeable. Saved job records retain their original hashes.

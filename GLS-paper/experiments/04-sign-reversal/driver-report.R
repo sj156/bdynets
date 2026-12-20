@@ -47,7 +47,7 @@ s4_report <- function(config) {
           scores[[length(scores)+1L]] <- data.frame(replicate=rep,case=id,values)
         }
         key <- job$identity[setdiff(names(job$identity),c("inputs","replicate","seed"))]
-        versions[[method]] <- c(versions[[method]],digest::digest(key,algo="sha256"))
+        versions[[method]] <- c(versions[[method]],digest::digest(s4_identity_key(key,config$here),algo="sha256"))
       }
       rows[[length(rows)+1L]]<-data.frame(replicate=rep,case=id,method=method,status=status,
         error=if(!is.null(job$error)) job$error else "")
