@@ -80,7 +80,15 @@ grid_study_chain_kernel <- function() {
       }
       draws
     }
-    for (iter in seq_len(cfg$n_iter)) {
+    resume <- if (is.null(draw_store$checkpoint_dir)) list(iteration = 0L, elapsed = 0) else
+      .gls_study_restart(draw_store, chain_id, environment())
+    if (!is.null(resume$lock)) on.exit(filelock::unlock(resume$lock), add = TRUE)
+    if (!is.null(resume$result)) return(resume$result)
+    state_names <- c("coef", "theta",
+      "u_local", "u_tau", "nu_local", "nu_tau", "g", "chi", "chi_log_sd",
+      "chi_accept", "chi_propose", "scale_log_sd", "scale_accept", "scale_propose",
+      "scale_total_jump", if (adaptive) "pooling")
+    for (iter in seq.int(resume$iteration + 1L, cfg$n_iter)) {
       zeta <- as.numeric(Z %*% coef - log_shape)
       omega <- matrix(pmax(BayesLogit::rpg(length(zeta), h, zeta), 1e-10), TT, k)
       gram <- crossprod(products, omega)
@@ -171,6 +179,14 @@ grid_study_chain_kernel <- function() {
           slot <- 0L
         }
       }
+      if (!is.null(resume$path) && iter < cfg$n_iter &&
+          iter %% draw_store$checkpoint_every == 0L) {
+        if (slot > 0L) {
+          buffer <- .gls_write_draw_chunk(buffer, arrays(), slot, iter - (iter - cfg$burn_mcmc) %% cfg$thin)
+          slot <- 0L
+        }
+        .gls_study_checkpoint(resume, iter, state_names, environment())
+      }
       if (iter == 1L || iter %% cfg$progress_every == 0L || iter == cfg$n_iter)
         progress_with_eta(sprintf("Static GLS chain=%d", chain_id), iter, cfg$n_iter, start)
     }
@@ -181,8 +197,11 @@ grid_study_chain_kernel <- function() {
       scale_mean_abs_log_jump = if (fixed) NA_real_ else scale_total_jump/max(scale_accept, 1L),
       interweave_acceptance = NA_real_, interweave_mean_abs_log_jump = NA_real_,
       interweave_final_sd = NA_real_, initial_theta_bar = init$theta_bar,
-      elapsed = as.numeric(difftime(Sys.time(), start, units = "secs")))
-    .gls_study_merge_chain_draws(draws, metadata)
+      elapsed = resume$elapsed + as.numeric(difftime(Sys.time(), start, units = "secs")))
+    result <- .gls_study_merge_chain_draws(draws, metadata)
+    if (!is.null(resume$path))
+      .gls_study_checkpoint(resume, cfg$n_iter, state_names, environment(), result)
+    result
   }
   environment(kernel) <- asNamespace("bdynets")
   kernel

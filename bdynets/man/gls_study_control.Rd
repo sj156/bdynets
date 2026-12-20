@@ -16,7 +16,10 @@ gls_study_control(
 \item{sensitivity}{Optional named sensitivity preset. Use
 \code{\link[=gls_study_sensitivity_presets]{gls_study_sensitivity_presets()}} to list the available presets.}
 
-\item{...}{Named replacements for study settings. Set
+\item{...}{Named replacements for study settings. For rank one, set
+\code{local_scale_mode = "independent"} to give the persistent coefficient and
+the loading separate local half-Cauchy scales. They retain a common global
+scale and affinity. The default \code{"shared"} uses one local scale per pair. Set
 \code{baseline_pooling = "adaptive"} to shrink the series intercepts and hierarchically pool the Fourier
 coefficients for each series. Rank-one adaptive fits integrate the factor path when sampling the discount. The hierarchical default uses a normal mean and inverse-gamma variance (shape 2, scale season_prior_sd squared divided by 16). Explicit seasonal_pooling values "shared" and "independent" are for sensitivity analyses only. See \code{\link[=gls_control]{gls_control()}} for the baseline prior.}
 }

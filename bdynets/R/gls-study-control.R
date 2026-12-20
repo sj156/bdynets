@@ -187,6 +187,10 @@
 }
 
 .gls_study_validate_control <- function(cfg) {
+  if (identical(cfg$local_scale_mode, "shared")) cfg$local_scale_mode <- NULL
+  if (!is.null(cfg$local_scale_mode) &&
+      (!identical(cfg$local_scale_mode, "independent") || cfg$factor_dim != 1L))
+    stop("local_scale_mode must be shared or, for rank one, independent.")
   if (!is.null(cfg$seasonal_pooling) && (!identical(cfg$baseline_pooling, "adaptive") ||
       !any(vapply(c("hierarchical", "independent", "shared"),
           function(mode) identical(cfg$seasonal_pooling, mode), logical(1)))))
