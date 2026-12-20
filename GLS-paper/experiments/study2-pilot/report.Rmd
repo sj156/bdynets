@@ -1,0 +1,160 @@
+---
+title: "Graph information, shared shrinkage and network dynamics"
+output:
+  html_document:
+    self_contained: true
+    toc: true
+params:
+  report_dir: "."
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, fig.width = 8.2, fig.height = 3.8, dpi = 120)
+read_table <- function(name)
+  read.csv(file.path(params$report_dir, paste0(name, ".csv")), check.names = FALSE)
+jobs <- read_table("jobs")
+coverage <- read_table("coverage")
+s <- read_table("paired_summary")
+means <- read_table("model_summary")
+profile <- unique(jobs$profile)
+stopifnot(length(profile) == 1L)
+total <- sum(coverage$completed)
+scope <- if (profile == "smoke") "Smoke check only" else if (!total) "Plan only" else
+  if (total < 240) "Incomplete pilot" else "Pilot"
+cases <- c("static", "complete", "partial", "disjoint")
+s$contrast <- paste(s$model, s$reference, sep = " minus ")
+s <- s[order(match(s$case_id, cases), s$contrast), ]
+table_view <- function(x) knitr::kable(x, digits = 5, row.names = FALSE)
+```
+
+**`r scope`.** Verified `r total` of `r sum(coverage$planned)` fits for the selected
+panels. The full pilot has 240 fits across ten replicates, four cases and six models.
+Treat incomplete comparisons as provisional. Smoke checks assess execution only.
+
+## What does each component contribute?
+
+The graph comparison holds the prior distinction between self-lags and cross-links fixed.
+The dynamics comparison adds a common factor with independent local scales.
+The sharing comparison then ties the two scales for each pair. Each entry gives
+the first model minus the second. Negative errors and positive changes in average
+precision favor the first model.
+
+```{r component-table}
+main <- subset(s, comparison %in% c("graph","sharing","dynamics") &
+                 metric %in% c("trajectory_RMSE_active","active_AP","count_MAE"))
+if (nrow(main)) {
+  main$value <- ifelse(!is.finite(main$mean), "—",
+    ifelse(is.finite(main$se), sprintf("%+.4f (%.4f)", main$mean, main$se),
+      sprintf("%+.4f", main$mean)))
+  tab <- reshape(main[c("case_id","comparison","contrast","metric","value")],
+                 timevar="metric", idvar=c("case_id","comparison","contrast"), direction="wide")
+  names(tab) <- sub("^value[.]", "", names(tab))
+  table_view(tab)
+}
+```
+
+Parentheses give one paired standard error when at least two finite differences are available.
+Check the metric denominators in `paired_summary.csv`.
+
+## Sharing a local scale
+
+M6 minus M4 compares shared and independent local scales with graph information.
+M5 minus M3 repeats that comparison with a common graph score across cross-links.
+Lower trajectory errors favor the shared scale when the difference is negative.
+Higher average precision favors it when the difference is positive.
+The standard error is the sample SD of the within-panel differences divided
+by the square root of the number of finite pairs. It is undefined with fewer
+than two pairs. The same replicate contributes to several cases.
+
+```{r paired-figure, fig.alt="Differences in training trajectory error for shared versus independent local scales, with one paired standard error."}
+p <- subset(s, comparison == "sharing" & metric == "trajectory_RMSE_active" &
+              is.finite(mean))
+if (nrow(p)) {
+  err <- ifelse(is.finite(p$se), p$se, 0)
+  y <- rev(seq_len(nrow(p)))
+  col <- ifelse(p$model == "M6", "#006860", "#974A10")
+  par(mar = c(4, 13, 2, 1), las = 1, bty = "n")
+  plot(p$mean, y, type = "n", yaxt = "n", ylab = "", xlim = range(0, p$mean + err, p$mean - err),
+       xlab = "Difference in active cross-link trajectory RMSE",
+       main = "Shared minus independent scales, mean and one SE")
+  axis(2, y, labels = paste(p$case_id, p$contrast), tick = FALSE, cex.axis = .83)
+  abline(v = 0, col = "grey55", lty = 2)
+  segments(p$mean - err, y, p$mean + err, y, col = col, lwd = 2)
+  points(p$mean, y, col = col, pch = 19)
+}
+```
+
+```{r paired-table}
+primary <- subset(s, model == "M6" & reference == "M4" &
+    metric %in% c("trajectory_RMSE_active", "dynamic_active_AP", "active_AP",
+                  "false_variation_static", "comovement_RMSE", "count_MAE"))
+if (nrow(primary)) {
+  table_view(primary[c("case_id", "metric", "planned", "completed", "finite_n", "mean", "se", "status")])
+} else cat("No scored panels available.")
+```
+
+The table reports M6 minus M4. Link scores exclude self-lags. Training
+trajectory errors use the true coefficient paths on each panel's fitted lag
+scale. Average precision (AP) evaluates ranking. Dynamic AP among active links
+requires both changing and constant active links. Variation on persistent-only
+links requires at least one such link. Co-movement error compares temporal
+covariances between active links. Count MAE evaluates rolling one-step forecasts.
+
+## Design and controls
+
+Each replicate uses a seasonal Poisson model on a directed grid of 24 segments.
+All four panels share the map, 20 active cross-links, 24 constant self-lags,
+calendar effects and innovation uniforms. Each active cross-link has training
+RMS 0.15 on the generating scale. A common sinusoidal factor governs changes.
+The split has 720 training, 180 validation and 900 test times.
+
+| Case | Persistent only | Changing only | Both |
+|---|---:|---:|---:|
+| Static | 20 | 0 | 0 |
+| Complete overlap | 0 | 0 | 20 |
+| Partial overlap | 5 | 5 | 10 |
+| Disjoint | 10 | 10 | 0 |
+
+M1 and M2 are static. M3 and M4 use separate local scales for persistent
+coefficients and factor loadings. M5 and M6 share a scale within each link.
+Odd-numbered models replace off-diagonal graph scores by their mean.
+Even-numbered models use the individual graph scores. All six models see
+the same counts within a panel. The sparse DSS decision uses validation data.
+
+## Completion and diagnostics
+
+```{r completion}
+table_view(coverage[order(match(coverage$case_id, cases), coverage$model),
+                    setdiff(names(coverage), "profile")])
+```
+
+```{r diagnostics}
+checks <- subset(means, metric %in% c("diagnostic_failures", "elapsed_seconds"))
+if (nrow(checks)) {
+  table_view(reshape(checks[c("case_id","model","metric","mean")], direction = "wide",
+                     timevar = "metric", idvar = c("case_id","model")))
+}
+```
+
+Elapsed seconds sum chain runtimes, so parallel chains contribute separately.
+Diagnostic failures count monitored quantities with failed or unavailable checks.
+`r sum(jobs$status == "complete" & jobs$diagnostic_rows == 0)` completed fits lack
+diagnostic rows. Fits with diagnostic warnings remain in the averages.
+Check `diagnostics_by_replicate.csv` and `jobs.csv` before interpreting estimates.
+Neither successful execution nor between-panel standard errors establish
+posterior convergence. Ten replicates provide pilot evidence only.
+
+## Reproduce the report
+
+Use `GLS-paper/tools/study2-pilot.R` in report mode on the saved results.
+The CSV exports include model means and nine paired comparisons in
+`model_summary.csv` and `paired_summary.csv`. Each mean uses available
+finite scores, with infinite losses suppressing the reported mean.
+The corresponding replicate files retain model status and panel hashes.
+From the repository root, set `output` to the CSV directory and run
+
+```r
+rmarkdown::render("GLS-paper/experiments/study2-pilot/report.Rmd",
+  params = list(report_dir = normalizePath(output)),
+  output_dir = normalizePath(output))
+```

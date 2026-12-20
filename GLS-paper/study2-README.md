@@ -1,5 +1,23 @@
 # Study 2 — Directed-grid forecasting and relationship recovery
 
+## Optional four-fit demonstration
+
+Start with [one simulated network](experiments/study2-pilot/demo.md) and four fits.
+With the current package installed, run the following from the repository root.
+
+~~~sh
+RESULTS="$PWD/results"
+Rscript --vanilla GLS-paper/tools/study2-demo.R --action=run --results-dir="$RESULTS" --cores=4
+~~~
+
+This produces the coefficient figure and a small score table.
+
+## Optional overlap pilot
+
+For the **240-fit pilot**, see the [overlap experiment](experiments/study2-pilot/README.md). Its six models share 40 frozen panels. Use `tools/study2-pilot.R` for this design.
+
+## Directed-grid replication study
+
 How do signal strength, propagation distance and changing coefficients affect GLS?
 Sections 5.1 and 5.2 use a bidirectional 3 × 3 road grid: 24 directed segments,
 576 ordered lag pairs and chronological windows of 720 training, 180 validation
@@ -19,7 +37,7 @@ Repeat the original fit command to resume. Existing split-root runs accept their
 
 For the full paired GLS run, use `Rscript GLS-paper/tools/resume-study2.R plan --results-dir="$PWD/results"` to inspect progress. Replace `plan` with `run` to continue pending replicates. The helper also recognizes a parent containing the original `study2-gls/` and `study2-data/` directories. The external-drive invocation still accepts `STUDY2_ROOT`.
 
-## Run the experiment
+## Run Study 2
 
 Use the [paper environment](README.md#install-from-github) and run from the
 repository root. Install lasso and native R neural dependencies once:
@@ -28,22 +46,27 @@ repository root. Install lasso and native R neural dependencies once:
 Rscript GLS-paper/setup_environment.R --directed-grid --neural
 ~~~
 
-Set the results parent once and preview the workload for both groups from the same terminal.
+Run the following commands in the same terminal. Adjust each core budget to your allocation.
 
 ~~~sh
 RESULTS="$PWD/results"
-Rscript GLS-paper/tools/study2-gls.R --action=plan --cores=12 --results-dir="$RESULTS"
-Rscript GLS-paper/tools/study2-competitors.R --action=plan --cores=12 --results-dir="$RESULTS"
+
+# 1. Generate shared data
+Rscript GLS-paper/tools/study2-gls.R --action=data --results-dir="$RESULTS" --cores=1
+
+# 2. Print the plans for both arms
+Rscript GLS-paper/tools/study2-gls.R --action=plan --results-dir="$RESULTS" --cores=12
+Rscript GLS-paper/tools/study2-competitors.R --action=plan --results-dir="$RESULTS" --cores=40
+
+# 3. Fit both arms
+Rscript GLS-paper/tools/study2-gls.R --action=run --results-dir="$RESULTS" --cores=12
+Rscript GLS-paper/tools/study2-competitors.R --action=run --results-dir="$RESULTS" --cores=40
+
+# 4. Build the joint report
+Rscript GLS-paper/tools/study2-gls.R --action=report --results-dir="$RESULTS" --cores=1
 ~~~
 
-Run both groups with the same results parent.
-
-~~~sh
-Rscript GLS-paper/tools/study2-gls.R --action=run --cores=12 --results-dir="$RESULTS"
-Rscript GLS-paper/tools/study2-competitors.R --action=run --cores=12 --results-dir="$RESULTS"
-~~~
-
-Both commands create or
+Planning only prints the workload. Both fitting commands create or
 reuse the same fixed-seed inputs and can run on separate machines with the same
 R/package environment. New runs write under `study2-directed-grid/` in the selected results root.
 
@@ -61,9 +84,9 @@ R/package environment. New runs write under `study2-directed-grid/` in the selec
 
 For 10 replicates, plan prints **110 condition panels**, **270 vanilla and 270 adaptive GLS fits** and
 **770 competitor fits**. Each GLSS decision reuses its corresponding GLS fit. Each group has
-20 scheduling tasks, one replicate and subsection per task. With 12 available
-cores, GLS runs up to three tasks, each with four chain workers; competitors
-runs up to 12 tasks with one compute worker each. Methods within each task run
+20 scheduling tasks, one replicate and subsection per task. With the budgets
+above, GLS runs up to three tasks with four chain workers each. The competitor
+driver can run all 20 tasks with one worker each. Methods within each task run
 sequentially. BLAS, OpenMP and torch use one thread per compute worker. Parent
 processes coordinate and can add small transient overhead. Budgets apply to
 each command independently: give each six cores when sharing 12 cores.
@@ -75,7 +98,7 @@ tasks. Competitors also accepts `--method=pnar1,pnar2` for a selected check;
 a complete joint report requires every method.
 
 For a small Section 5.1 execution check, add `--profile=smoke --study=signal`
-to both commands and use separate smoke data/output roots. Smoke is not an
+to each step and use a separate results root. Smoke is not an
 inferential run. Section 5.1 smoke uses one chain with 14 iterations and 7 warm-up
 iterations. Section 5.2 smoke keeps all eight full-size inputs but uses three
 chains with 40 iterations and 20 warm-up iterations.
@@ -91,11 +114,7 @@ a new data root under the native driver's frozen-input identity checks; the
 fixed-seed scientific design remains unchanged. Do not mix previous Python-driver result
 directories with the new native R records.
 
-The optional data-only action needs no neural installation:
-
-~~~sh
-Rscript GLS-paper/tools/study2-gls.R --action=data --cores=12 --results-dir="$RESULTS"
-~~~
+The data-only action needs no neural installation. You can skip it when fitting from scratch.
 
 Unstable panels follow a deterministic reserved redraw sequence. Attempts and
 accepted seeds are recorded in the generation metadata and exported by the report. Only recognized simulation-instability
@@ -104,12 +123,7 @@ replicates without replacement. Installation, fitting and I/O failures stop.
 
 ## Read the results
 
-After both groups finish, collect matching replicates:
-
-~~~sh
-Rscript GLS-paper/tools/study2-report.R --results-dir="$RESULTS"
-~~~
-
+Run the report step after both groups finish to collect matching replicates.
 Open `study2-directed-grid/reports/` under the same results root. Use the same study, profile and replicate selection as the fit.
 
 | Output | Contents |
@@ -136,7 +150,7 @@ measures between-panel variation; retain within-fit MCMC diagnostics separately.
 | File | Role |
 | --- | --- |
 | `tools/study2-gls.R`, `tools/study2-competitors.R` | Public R entry points. |
-| `tools/study2-report.R` | Joint summary entry point. |
+| `tools/study2-report.R` | Compatibility alias for the GLS report action. |
 | `experiments/study2/cli.R`, `schedule.R` | Options, plan printing and bounded process scheduling. |
 | `experiments/study2/data.R`, `io.R` | Inputs, seeds, locks and durable records. |
 | `experiments/study2/gls.R`, `signal-fit.R` | GLS fitters and parallel chain workers. |
@@ -176,4 +190,4 @@ Rscript GLS-paper/tools/study2-gls.R --action=run --results-dir=/Volumes/MCMC/GL
 Rscript GLS-paper/tools/study2-gls.R --action=report --results-dir=/Volumes/MCMC/GLS --cores=1
 ~~~
 
-The `gls-family/` report contains the forecasts for both decisions and both models plus paired adaptive-minus-vanilla differences. In the split layout it is written under `study2-gls/mean_neg_log_prob/`. The standalone report also collects the existing competitor and recovery summaries when complete. Use `--model=vanilla` or `--model=adaptive` for one model. Reinstall this checkout before the first adaptive run.
+The `gls-family/` report contains the forecasts for both decisions and both models plus paired adaptive-minus-vanilla differences. In the split layout it is written under `study2-gls/mean_neg_log_prob/`. The report action also collects the existing competitor and recovery summaries when complete. Use `--model=vanilla` or `--model=adaptive` for one model. Reinstall this checkout before the first adaptive run.
