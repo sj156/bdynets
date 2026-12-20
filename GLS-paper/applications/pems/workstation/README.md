@@ -27,7 +27,9 @@ The source is [Caltrans PeMS](https://pems.dot.ca.gov/). A count measures passag
 
 ## 2. Install and run
 
-Install R (4.1 or later) and a C/C++17 toolchain compatible with R. Setup installs the bundled PeMS build of `bdynets` under the workstation's `library/`. The two-lag API, quality-mask handling and workday transitions match those used to fit this case. Graph WaveNet also requires Python with NumPy, pandas and CUDA-enabled PyTorch on an NVIDIA GPU with bfloat16 support. Pass `--python=/path/to/python` to the competitors action to select an interpreter.
+Install R (4.1 or later) and a C/C++17 toolchain compatible with R. Setup installs the bundled PeMS build of `bdynets` under the workstation's `library/`. The two-lag API, quality-mask handling and workday transitions match those used to fit this case. Graph WaveNet also requires Python 3.11 or later with NumPy, pandas and PyTorch. Pass `--python=/path/to/python` to the competitors action to select an interpreter.
+
+Graph WaveNet automatically uses CUDA when available and otherwise runs on the CPU. It uses up to four CPU threads within the `--cores` budget. CPU training uses float32 and can yield different scores from the archived mixed-precision run. Use a fresh results directory for a new run on a different device or with a different trainer version.
 
 ```bash
 Rscript GLS-paper/tools/pems-case-study.R --action=setup

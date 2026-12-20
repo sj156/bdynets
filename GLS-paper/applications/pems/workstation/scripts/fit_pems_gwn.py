@@ -1,4 +1,4 @@
-"""PeMS Graph WaveNet: frozen Divvy design, masked target losses and scoring."""
+"""PeMS Graph WaveNet and STGCN with masked losses and automatic CUDA or CPU selection."""
 from __future__ import annotations
 
 import argparse
@@ -89,6 +89,18 @@ def last_skip(layer, values):
     return (values[0][..., -1:],)
 
 
+def training_device():
+    if not torch.cuda.is_available():
+        return torch.device("cpu"), False
+    # Some PyTorch versions count emulated bfloat16 as supported.
+    native_bf16 = torch.cuda.get_device_capability()[0] >= 8 and torch.cuda.is_bf16_supported()
+    if native_bf16:
+        torch.set_float32_matmul_precision("high")
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
+    return torch.device("cuda"), native_bf16
+
+
 def make_model(engine, key, adjacency, weights, channels, device):
     cfg = engine.Config()
     if key == "stgcn":
@@ -120,10 +132,8 @@ def run(args):
         cfg = replace(cfg, max_epochs=2, patience=2)
     engine.set_seed(seed)
     torch.set_num_threads(args.threads)
-    torch.set_float32_matmul_precision("high")
-    torch.backends.cuda.matmul.allow_tf32 = True
-    torch.backends.cudnn.allow_tf32 = True
-    device = torch.device("cuda")
+    device, use_bf16 = training_device()
+    use_cuda = device.type == "cuda"
     times, names, splits, counts, mean, sd, A, W, channels, batch, quality = read_inputs(
         root / "input", device, 51544 if args.schedule == "full" else 3455)
     model = make_model(engine, args.model, A, W, channels, device)
@@ -136,8 +146,10 @@ def run(args):
     epochs = []
     best_loss = float("inf")
     best_epoch = 0
-    plan = dict(method=method, seed=seed, device=torch.cuda.get_device_name(), torch=torch.__version__,
-                train_mixed_precision="bfloat16", forecast_precision="float32 with TF32 matrix multiplication",
+    plan = dict(method=method, seed=seed, device=device.type, torch=torch.__version__,
+                device_name=torch.cuda.get_device_name() if use_cuda else "CPU",
+                train_mixed_precision="bfloat16" if use_bf16 else None,
+                forecast_precision="float32 with TF32 matrix multiplication" if use_bf16 else "float32",
                 batch_size=args.batch_size, max_epochs=cfg.max_epochs, patience=cfg.patience,
                 history=cfg.history, train_targets=len(training), validation_targets=len(splits["validation"]),
                 test_targets=len(splits["test"]), nodes=len(names), input_channels=channels,
@@ -150,16 +162,18 @@ def run(args):
                 target_loss="Valid observations only; raw-count masked validation MAE",
                 clock="12 retained-record lags; weekends omitted, same one-record timeline as GLS latent states",
                 divvy_source_sha256="bd943d7274f5ae95e62a5b07a595fbcd7e82d3fcfb05dd41d014889acea12827")
-    torch.cuda.reset_peak_memory_stats()
+    if use_cuda:
+        torch.cuda.reset_peak_memory_stats()
     checkpoint = out / "latest.pt"
     if not args.profile and checkpoint.exists():
         state = torch.load(checkpoint, map_location="cpu", weights_only=False)
         if state["plan"] != plan:
-            raise RuntimeError("Existing training checkpoint has a different configuration.")
+            raise RuntimeError("Checkpoint device or configuration changed. Use a fresh results directory.")
         optimizer.load_state_dict(state["optimizer"])
         model.load_state_dict(state["model"])
         gen.set_state(state["generator"])
-        torch.cuda.set_rng_state(state["cuda_rng"], device=device)
+        if use_cuda:
+            torch.cuda.set_rng_state(state["cuda_rng"], device=device)
         torch.set_rng_state(state["cpu_rng"])
         epochs, best_epoch, best_loss = state["epochs"], state["best_epoch"], state["best_loss"]
     if not args.profile:
@@ -185,7 +199,7 @@ def run(args):
         for i, ids in enumerate(batches):
             x, y = batch(ids)
             optimizer.zero_grad(set_to_none=True)
-            with torch.autocast("cuda", dtype=torch.bfloat16):
+            with torch.autocast(device.type, dtype=torch.bfloat16, enabled=use_bf16):
                 pred = model(x)[:, 0, :, -1]
                 valid = torch.as_tensor(quality[ids.numpy()], device=device)
                 if not valid.any():
@@ -199,7 +213,8 @@ def run(args):
                 prof_start = time.perf_counter()
             if args.profile and i == 3:
                 print(json.dumps(dict(seconds_per_batch=(time.perf_counter()-prof_start)/3,
-                    batches_per_epoch=len(batches), peak_gib=torch.cuda.max_memory_allocated()/2**30)), flush=True)
+                    batches_per_epoch=len(batches),
+                    peak_gib=torch.cuda.max_memory_allocated()/2**30 if use_cuda else None)), flush=True)
                 return
         val = predict(splits["validation"])
         val_loss = np.abs(val - counts[splits["validation"]])[quality[splits["validation"]]].mean(dtype=np.float64)
@@ -214,7 +229,7 @@ def run(args):
         atomic_save(dict(plan=plan, model=model.state_dict(), optimizer=optimizer.state_dict(),
                          epochs=epochs, best_epoch=best_epoch, best_loss=best_loss,
                          generator=gen.get_state(), cpu_rng=torch.get_rng_state(),
-                         cuda_rng=torch.cuda.get_rng_state()), checkpoint)
+                         cuda_rng=torch.cuda.get_rng_state() if use_cuda else None), checkpoint)
         pd.DataFrame(epochs).to_csv(out / "training.csv", index=False)
         print(f"{method} epoch {epoch} validation MAE {val_loss:.6f}, best {best_epoch}; "
               f"{epochs[-1]['seconds']:.1f} s", flush=True)

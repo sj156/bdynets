@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 # From the repository root: Rscript GLS-paper/applications/pems/check-launchers.R
-# Supply --neural to check the CUDA benchmark arm as well.
+# Supply --neural to check all competitors on CUDA or CPU.
 local({
   root <- normalizePath("GLS-paper",mustWork=TRUE)
   parent <- tempfile("PeMS smoke ")
@@ -59,7 +59,18 @@ local({
     stopifnot(readRDS(file.path(out,model,"fit.rds"))$control$n_chains==3L)
   invoke("gls","run","--model=adaptive_gls")
   neural <- "--neural" %in% commandArgs(TRUE)
-  if (neural) invoke("competitors","run")
+  if (neural) {
+    invoke("competitors","run")
+    for (job in c("gwn","stgcn")) {
+      meta <- jsonlite::read_json(file.path(out,job,"complete.json"),simplifyVector=TRUE)
+      stopifnot(meta$device %in% c("cpu","cuda"), meta$valid_test_cells==3455L)
+      if (Sys.getenv("CUDA_VISIBLE_DEVICES",unset="auto") %in% c("","-1"))
+        stopifnot(meta$device=="cpu")
+      if (meta$device=="cpu")
+        stopifnot(is.null(meta$train_mixed_precision),meta$forecast_precision=="float32")
+    }
+    invoke("competitors","run")
+  }
   invoke("gls","report")
   stopifnot(identical(rates,read.csv(file.path(out,"reports","acceptance.csv"))))
   s <- read.csv(file.path(out,"reports","comparison95.csv"))
