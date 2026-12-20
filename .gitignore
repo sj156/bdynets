@@ -15,6 +15,11 @@ graphMoDE_*.tar.gz
 /bdynets/tests/testthat/Rplots.pdf
 
 # GLS study outputs and machine-local R libraries
+/results/study[1-4]-*/
+/results/adaptive/
+/results/remote.lock
+/map-results/
+/R-library/
 /results/divvy-study/
 /results/divvy-summer/
 /results/divvy-summer-24h/

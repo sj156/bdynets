@@ -7,27 +7,23 @@
 | 3. Upstream surges | [Compare forecasts after surge onset](../study3-README.md) |
 | 4. Sign reversal | [Separate GLS and competitors R drivers](../study4-README.md) |
 
-## Study 1 example
+## Shared command syntax
 
-1. Generate the paired panels.
-2. Plan the GLS and competitor arms.
-3. Run each arm on the shared panels.
-4. Render the joint report. The same command previews the EDA immediately after generation.
+Use [the six Study 1 commands](../README.md#reproduce-the-experiments) for all four studies. Change only the study number in the two filenames. Start with `--action=data`, then `--action=plan` and `--action=run` for each arm. Use the GLS entry point with `--action=report` for the joint results. Every command takes `--results-dir` and `--cores`. Study 1 can also preview the EDA immediately after generation.
 
-The [Study 1 commands](../study1-README.md#run-study-1) give the task, directories, and cores explicitly. The [experiment setup](../setup-experiment.r) supplies the default profile and seed.
+The focused [Study 1 map comparison](../study1-README.md#does-knowing-the-map-improve-gls), [Study 2 demonstration](study2-pilot/demo.md), [Study 3 surge comparison](03-surges/publication/README.md) and [Study 4 matched reversals](04-sign-reversal/publication/README.md) have their own drivers with the same named options.
 
 ## Study 2 — the two manuscript subsections
 
 Study 2 uses separate native R entry points for GLS and competitors, shared
-fixed-seed inputs, bounded parallel workers and a separate joint summary script.
+fixed-seed inputs, bounded parallel workers and a joint summary.
 Plan prints task counts and CPU allocation; run executes. Use
 --study=both|signal|paired to select subsections. Follow the
 [Study 2 guide](../study2-README.md) for the ten-replicate design and commands.
 
 ## Study 4 — sign reversal
 
-Study 4 now uses `tools/study4-gls.R`, `tools/study4-competitors.R` and
-`tools/study4-report.R`, with planning, inputs, scheduling, fitting and summaries
+Study 4 uses `tools/study4-gls.R` and `tools/study4-competitors.R`, with planning, inputs, scheduling, fitting and summaries
 in separate R files. The [run guide](../study4-README.md) preserves the four
 strengths, 50-replicate default, four-chain GLS and the native C++ PDP benchmark.
 
