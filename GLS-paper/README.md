@@ -1,27 +1,79 @@
 # Structured global–local shrinkage for dynamic count networks
 
-[Manuscript workflow](manuscript/README.md) covers the four experiments and three applications in presentation order. Use it to rebuild the December tables or check which comparisons still need new fits.
+GLS estimates how past counts at one site help predict later counts at another. Adaptive GLS partially pools baseline coefficients across sites. GLSS uses decoupled shrinkage and selection (DSS) to summarize a fitted network with a subset of its lagged predictors. Selection can retain the entire network.
 
-GLSS is the sparse summary of the GLS model in the R package `bdynets`. GLS estimates how counts on one link help predict later counts on another and how those relationships vary over time. Decoupled shrinkage and selection (DSS) projects the fitted model onto a smaller set of lagged predictors.
-
-See [running adaptive GLS on a second machine](remote-README.md) for the frozen Study 2–4 transfer and the PeMS command.
+| Task | Start here |
+| --- | --- |
+| Fit the three applications | [Divvy](applications/divvy/study/README.md) · [Chicago burglaries](applications/chicago-crime/study/README.md) · [PeMS](applications/pems/study/README.md) |
+| Run a simulation study | [Experiments](#reproduce-the-experiments) |
+| Rebuild tables from saved results | [Manuscript workflow](manuscript/README.md) |
+| Run on another machine | [Setup and job transfer](remote-README.md) |
+| Fit your own panel | [Prepared inputs](REPLICATION.md#prepared-data-application) · [Package API](../bdynets/GLS.md) |
 
 ## Install from GitHub
 
 <a id="linux-installation"></a>
 
-Use R 4.1 or later and C/C++17 build tools. For paper replication start from a checkout and run the shared setup once on each machine. Run these commands from the repository root. Skip the first two lines if the checkout already exists.
+Use R 4.1 or later, C and C++17 build tools, and Pandoc for HTML reports. Run the commands from the **repository root**, the directory containing both `GLS-paper/` and `bdynets/`. If you already have the checkout, skip the first two lines.
 
 ```sh
-git clone https://github.com/sj156/bdynets.git
+git -c core.autocrlf=false clone https://github.com/sj156/bdynets.git
 cd bdynets
 Rscript --vanilla GLS-paper/setup_environment.R
 Rscript --vanilla GLS-paper/setup_environment.R --check
 ```
 
-The setup installs missing dependencies and builds `bdynets` in the R user library. Repeating setup checks the source, R runtime, Rcpp version and installed files before compiling. An unverified manual installation may need one build even if it has the same version number. `--check` only verifies. Use `--rebuild` to force a new build, for example after changing compiler flags.
+Run setup once per machine. It installs missing R dependencies and builds the local package in the R user library. The three applications share that build across result directories. Repeating setup reuses a matching build. The `--check` flag only verifies it. After changing the checkout or R runtime, rerun setup if verification fails. Use `--rebuild` to force recompilation after changing compiler settings.
 
-The Divvy study shares this installation across result directories. Its `--action=setup` is an alternative first setup for that application. Use `--library=/path/to/library` for an isolated installation and pass it to the Divvy driver on subsequent calls. Other paper drivers use the standard R library search path. Set `R_LIBS` to include a custom library before starting those drivers. Private libraries for older studies and standalone transfer bundles preserve their historical environments.
+For a custom library, pass the same `--library=/absolute/path` to setup and each application command. For simulation scripts that use the R search path, include that directory in `R_LIBS`. [Platform prerequisites](REPLICATION.md#environment)
+
+## Reproduce the application case studies
+
+All three drivers default to a pilot plan. The following commands preview the **full schedules** without fitting models. They use the checked-in inputs directly. No manual archive transfer, competitor jobs or GPU is required.
+
+```sh
+Rscript --vanilla GLS-paper/tools/divvy-study.R --action=plan --profile=publication --results-dir="$PWD/results/divvy-study" --cores=10
+Rscript --vanilla GLS-paper/tools/chicago-study.R --action=plan --profile=full --results-dir="$PWD/results" --cores=10
+Rscript --vanilla GLS-paper/tools/pems-study.R --action=plan --profile=full --results-dir="$PWD/results/pems/full" --cores=10
+```
+
+| Application and commands | What runs | Full report under the repository root |
+| --- | --- | --- |
+| [Divvy](applications/divvy/study/README.md) | Annual smoothing, then three-hour and direct 24-hour forecasts on 24 routes. Use `--jobs=all` with `--action=run`. | `results/divvy-study/publication/report/Divvy.html` |
+| [Chicago burglaries](applications/chicago-crime/study/README.md) | Monthly forecasts for 552 census block groups. Select on 2014 and evaluate on 2015. | `results/chicago-crime/full/reports/Chicago.html` |
+| [PeMS](applications/pems/study/README.md) | Quarter-hour forecasts on the Orange County freeway network. The pilot uses 12 detectors and the full study fits 184. | `results/pems/full/pems/study/PeMS.html` |
+
+Each task fits GLS and adaptive GLS. GLSS uses the vanilla GLS draws, giving six MCMC fits for Divvy and two each for Chicago and PeMS. The Divvy forecast tasks use a previously selected full network, so GLS and GLSS give identical forecasts at both horizons.
+
+For a first run, follow the pilot commands for [Divvy](applications/divvy/study/README.md#run-the-pilot), [Chicago](applications/chicago-crime/study/README.md#run-the-pilot) or [PeMS](applications/pems/study/README.md#run-the-pilot). Divvy checks its fixed inputs with `--action=check`. Chicago and PeMS use `--action=data`. A Divvy plan can write a schedule, a Chicago plan only prints it, and a PeMS plan also prepares the panel and audit tables. Give each PeMS profile and seed a separate results parent.
+
+Use `--action=run` to fit and `--action=report` to render. Repeat the original run command to resume. Keep the revision, installation and results paths fixed. The core budget limits concurrent workers. Review chain diagnostics and predictive coverage before interpreting the results.
+
+The [Chicago data and EDA archive](applications/chicago-crime/README.md) documents the source data and smaller exploratory panels. The earlier [Divvy workstation](applications/divvy/workstation/README.md), [Chicago comparison](applications/chicago-crime/formal/README.md) and [PeMS benchmark](applications/pems/README.md) retain their own launchers and outputs.
+
+## Reproduce the experiments
+
+Use the simulation guides for experiment-specific commands, competitor jobs and reports. Each study shares its simulated panels across methods.
+
+| Experiment | Design | Additional adaptive fits in the full schedule |
+| --- | --- | ---: |
+| [Study 1 · Graph error](study1-README.md) | Compare correct and displaced maps on 50 panels. | 100 |
+| [Study 2 · Directed grid](study2-README.md) | Vary signal strength, propagation distance and coefficient dynamics. | 30 + 240 |
+| [Study 3 · Upstream surges](study3-README.md) | Compare full-network and own-history forecasts on 200 panels. | 400 |
+| [Study 4 · Sign reversal](study4-README.md) | Track a change in sign across four signal strengths. | 200 |
+
+Study 1 planning can generate missing panels. From the repository root after setup, preview its GLS workload with the following command.
+
+```sh
+RESULTS="$PWD/results"
+Rscript --vanilla GLS-paper/tools/study1-gls.R --action=plan --results-dir="$RESULTS" --cores=12
+```
+
+Use the same results parent for the GLS and competitor drivers. Add `--directed-grid` to setup for Study 2, `--sign-reversal` for Study 4, and `--neural` when a study requires R torch and LibTorch. See the [experiment index](experiments/README.md) and [report templates](reports/).
+
+### Fit the GLS family
+
+The GLS simulation drivers accept `--model=vanilla` or `--model=adaptive` to select one model. For the historical comparisons, the launchers can use saved vanilla fits or summaries alongside new adaptive fits. The original Study 1 vanilla fits used an earlier sampler. Preserve that installation when resuming old checkpoints. See [Studies 2–4 on Linux](remote-README.md) for the frozen transfer workflow.
 
 ## Select lagged relationships and forecast counts
 
@@ -36,88 +88,7 @@ demo$scores[, c("Model", "MAECount", "Coverage95")]
 
 The first line after fitting counts the retained lagged relationships. The table shows mean absolute error in counts and empirical coverage of the 95% predictive interval. This example uses short chains. For posterior inference, check mixing and effective sample size. [GLS fitting guide](../bdynets/GLS.md)
 
-## Reproduce the experiments
-
-Once the shared environment is ready, plan the intended study. Add `--neural` to setup only for studies requiring R torch and LibTorch.
-
-```sh
-RESULTS="$PWD/results"
-Rscript GLS-paper/tools/study1-gls.R --action=plan --cores=12 --results-dir="$RESULTS"
-```
-
-Study 1 planning can generate missing simulated data. Each guide gives the separate GLS and competitor commands, how to resume, and how to produce its report. Use the same results parent for both groups. Study 2 adds `--directed-grid` to setup and Study 4 adds `--sign-reversal`. Rendering HTML reports requires Pandoc, rmarkdown and knitr.
-
-| Experiment | Design and question |
-| --- | --- |
-| [Study 1 · Graph error](study1-README.md) | The same signed-parent counts are analyzed under correct and displaced links. How does graph error affect prediction and neighbor recovery? |
-| [Study 2 · Directed grid](study2-README.md) | Vary signal strength, propagation distance and time variation on a road network. When can GLSS recover the active relationships? |
-| [Study 3 · Upstream surges](study3-README.md) | Compare matched surge conditions. When does an upstream count improve the next downstream forecast? |
-| [Study 4 · Sign reversal](study4-README.md) | Reverse a lag coefficient during the series. Can the model recover the change and retain forecast accuracy after selection? |
-
-### Fit the GLS family
-
-The GLS family compares vanilla and adaptive models on the same panels. For the existing MCMC archive, the comparison uses saved vanilla fits or published summaries and runs the adaptive model. Each posterior supplies both a continuous GLS forecast and its GLSS projection. A fresh replication can fit both models. Adaptive GLS shrinks the series intercepts toward an estimated common level. Each calendar coefficient has a common mean and an estimated between-series variance. Adaptive rank-one fits sample the discount with the factor path integrated out. The intercept slab and global prior scale are both 0.5. Lag predictors, graph priors and forecast windows follow the original study designs.
-
-| Launcher | Additional adaptive fits in the full profile |
-| --- | --- |
-| [Study 1](study1-README.md) | 100 fits on the original 50 replicates under two maps |
-| [Study 2](study2-README.md) | 30 signal-strength fits and 240 paired-grid fits with the static physical and both dynamic specifications |
-| [Study 3](study3-README.md) | 400 full-network and own-history fits on 200 panels |
-| [Study 4](study4-README.md) | 200 fits across four sign-reversal strengths |
-
-Use the same commands as before. Each synthetic model uses four independent chains. The Divvy workstation command uses ten concurrent chains per adaptive fit. For example, from the repository root:
-
-```sh
-ROOT=/Volumes/MCMC/GLS
-Rscript GLS-paper/tools/study1-gls.R --action=plan --cores=12 --results-dir="$ROOT"
-Rscript GLS-paper/tools/study2-gls.R --action=plan --cores=12 --results-dir="$ROOT"
-Rscript GLS-paper/tools/divvy-gls.R --action=plan --cores=10 --results-dir="$ROOT"
-```
-
-Use `--action=run` for sampling and `--action=report` for the paired summaries. The study drivers also accept `--model=vanilla` or `--model=adaptive` for a single arm. They keep each arm’s MCMC files separately and recognize the original split data and result directories on the MCMC volume for Studies 1 and 2. The archived vanilla Study 1 fit used an earlier sampler. The paired comparison records this difference. Use separate package installations to preserve the sampler environment for in-progress checkpoints.
-
-## Reproduce the application case studies
-
-**Chicago Divvy, three-method study.** The [replication guide](applications/divvy/study/README.md) covers GLS, adaptive GLS and GLSS on 24 routes. Start with `Rscript --vanilla GLS-paper/tools/divvy-study.R --action=plan --profile=publication`. The [study design](applications/divvy/study/DESIGN.md) separates annual smoothing, three-hour forecasts and direct 24-hour forecasts. The launcher also supports a small pilot and a read-only reconstruction of the archived scores.
-
-<details>
-<summary>Historical Divvy benchmark with external competitors</summary>
-
-**Earlier comparison.** The retrospective fit uses all 260 workdays of a year to smooth lag effects on 24 origin–destination routes. Separate summer fits compare GLSS and seven competitors at one-step and 24-hour horizons. Both horizons run by default. The full checkout includes the aggregate data and lag history.
-
-From the repository root, run the following in the same terminal. Choose core budgets for your machine. The commands below fit the two groups sequentially; each launcher parallelizes its own jobs.
-
-```sh
-RESULTS="$PWD/results"
-Rscript GLS-paper/tools/divvy-case-study.R --action=data
-Rscript GLS-paper/tools/divvy-gls.R --action=plan --cores=20 --results-dir="$RESULTS"
-Rscript GLS-paper/tools/divvy-competitors.R --action=plan --cores=38 --results-dir="$RESULTS"
-Rscript GLS-paper/tools/divvy-gls.R --action=run --cores=20 --results-dir="$RESULTS"
-Rscript GLS-paper/tools/divvy-competitors.R --action=run --cores=38 --results-dir="$RESULTS"
-Rscript GLS-paper/tools/divvy-case-study.R --action=report --results-dir="$RESULTS"
-```
-
-Open `$RESULTS/divvy-summer/reports/both-horizons-comparison.csv` for the five forecast metrics and `$RESULTS/divvy-summer/annual-gls/` for the smoothed coefficients and neighbor map. The workstation guide includes concurrent launch commands, checkpoint reuse, and the paired comparison by route and workday. [Divvy workstation guide](applications/divvy/workstation/README.md)
-
-</details>
-
-**Chicago burglary.** Vanilla GLS and adaptive GLS each use ten chains to forecast monthly counts on 552 blocks. The competitor driver fits six PNAR specifications. From the repository root, use the same results parent for both drivers. [Chicago workstation guide](applications/chicago-crime/formal/README.md)
-
-```sh
-RESULTS="$PWD/results"
-Rscript GLS-paper/tools/chicago-gls.R --action=run --results-dir="$RESULTS" --cores=10
-Rscript GLS-paper/tools/chicago-competitors.R --action=run --results-dir="$RESULTS" --cores=6
-Rscript GLS-paper/tools/chicago-gls.R --action=report --results-dir="$RESULTS" --cores=1
-```
-
-**Orange County PeMS.** [PeMS launcher guide](applications/pems/README.md) · [Archived GLSS comparison](applications/pems/workstation/README.md). The pilot fits adaptive and vanilla GLS on 12 detectors. Only adaptive GLS receives the five-workday same-slot average. The competitor driver runs standard PNAR(1), PNAR(2), sa-PGSS, Graph WaveNet and STGCN. PeMS neural jobs use CUDA PyTorch.
-
-```sh
-RESULTS="$PWD/results-pilot"
-Rscript GLS-paper/tools/pems-gls.R --action=run --profile=pilot --results-dir="$RESULTS" --cores=3
-Rscript GLS-paper/tools/pems-competitors.R --action=run --profile=pilot --results-dir="$RESULTS" --cores=6
-Rscript GLS-paper/tools/pems-gls.R --action=report --profile=pilot --results-dir="$RESULTS" --cores=1
-```
+## Earlier examples and archives
 
 <a id="cases-for-collaborator-review"></a>
 

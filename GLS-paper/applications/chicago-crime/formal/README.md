@@ -1,6 +1,8 @@
-# Chicago burglary forecasts
+# Chicago burglaries with PNAR benchmarks
 
-Vanilla GLS and adaptive GLS forecast monthly burglaries on 552 blocks. Each specification uses ten MCMC chains. Six PNAR specifications provide the comparison forecasts.
+For the current three-method comparison, use the [552-group study](../study/README.md) and [chicago-study.R](../../../tools/chicago-study.R). It reports GLS, adaptive GLS and GLSS.
+
+The instructions below reproduce the separate benchmark workflow. It compares two GLS fits with six PNAR specifications. Its joint report needs both sets of results. Keep these files separate from the [earlier shared-slope pilot](../../../manuscript/README.md).
 
 ## Run Chicago
 

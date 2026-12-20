@@ -1,15 +1,21 @@
 # Monthly Chicago burglaries
 
-Use the repository root that contains `GLS-paper/` and `bdynets/`. This workflow reports GLS, adaptive GLS and GLSS. Two MCMC fits supply all three. The third is a validation-selected projection of vanilla GLS. The scripts read the three tracked CSVs under `../data/full/` and share the paper's R installation. No archive transfer or external MCMC drive is needed.
+The [Chicago driver](../../../tools/chicago-study.R) compares one-month-ahead forecasts on 552 census block groups. It fits GLS and hierarchical adaptive GLS. GLSS projects the vanilla draws onto a set of predictors selected using 2014 forecasts. The three [input CSVs](../data/full/) ship with the checkout.
 
-## Run the pilot
+## Setup
 
-Use R 4.1 or later, a compatible C++17 toolchain, and Pandoc for the HTML report. On a new machine run the shared setup once. An existing verified build is reused. If using a custom library, pass the same absolute `--library=...` option to setup and each driver command.
+Run from the repository root, which contains `GLS-paper/` and `bdynets/`. Complete the [shared setup](../../../README.md#install-from-github) once per machine. It uses R 4.1 or later and C/C++17 build tools. HTML reports also need Pandoc.
 
 ```sh
 Rscript --vanilla GLS-paper/setup_environment.R
-RESULTS="$PWD/results"
+```
 
+Skip this step if the current checkout already has a verified build. For an isolated installation, pass the same absolute `--library=...` to setup and each driver command.
+
+## Run the pilot
+
+```sh
+RESULTS="$PWD/results"
 Rscript --vanilla GLS-paper/tools/chicago-study.R --action=data --profile=pilot --results-dir="$RESULTS" --cores=1
 Rscript --vanilla GLS-paper/tools/chicago-study.R --action=plan --profile=pilot --results-dir="$RESULTS" --cores=4
 Rscript --vanilla GLS-paper/tools/chicago-study.R --action=run --profile=pilot --results-dir="$RESULTS" --cores=4
@@ -18,13 +24,7 @@ Rscript --vanilla GLS-paper/tools/chicago-study.R --action=report --profile=pilo
 
 Open `$RESULTS/chicago-crime/pilot/reports/Chicago.html`. The plan is read-only. Data preparation checks SHA-256 fingerprints, graph alignment, lag transformations and the timing of predictors under perturbed outcomes. Run and report repeat those inexpensive checks. The pilot and smoke profiles check execution and sensitivity. Their short chains cannot establish convergence.
 
-| Profile | Chains per fit | Sweeps | Warmup | Thin | Prediction draws | Path draws | Validation draws | Penalties |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| smoke | 2 | 20 | 10 | 1 | 8 | 8 | 8 | 4 |
-| pilot, default | 4 | 400 | 200 | 5 | 80 | 120 | 80 | 24 |
-| full | 10 | 12,000 | 6,000 | 5 | 2,000 | 1,000 | 1,000 | 100 |
-
-## Full schedule on the computing machine
+## Run the full study
 
 ```sh
 RESULTS="$PWD/results"
@@ -33,9 +33,25 @@ Rscript --vanilla GLS-paper/tools/chicago-study.R --action=run --profile=full --
 Rscript --vanilla GLS-paper/tools/chicago-study.R --action=report --profile=full --results-dir="$RESULTS" --cores=1
 ```
 
-The full schedule is a starting budget. Inspect the diagnostics before drawing conclusions. `--profile=publication` is an alias for `full`. The run order is GLS with GLSS postprocessing, then adaptive GLS. `--model=vanilla` runs GLS and its projection. `--model=adaptive` runs the other parent. Omit the model flag to run both or make the joint report. The worker limit applies to chains in one parent. The driver caps nested BLAS threads. When physical core detection is unavailable the engine runs serially. The Windows adaptive fit runs serially to preserve its custom calendar update.
+Open `$RESULTS/chicago-crime/full/reports/Chicago.html`. Use `--profile=full` or its alias `--profile=publication`. Each profile has a separate subdirectory under `$RESULTS/chicago-crime/`.
 
-Repeat the same command in place to resume. Each profile uses a separate directory. Keep the checkout, build, worker settings and results path fixed for incomplete fits. The parent scripts save completed chains and checkpoints every 500 sweeps, so the short profiles resume at completed chains. Each completed DSS validation candidate can be reused. The two compact results include the data, code and settings fingerprints and checksums of the saved records. To render on a matching checkout elsewhere, copy the two `compact/gls/` and `compact/adaptive_gls/` directories under the same profile and run the report command. Keep draw archives where they were created.
+## Profiles and restart
+
+| Profile | Chains per fit | Sweeps | Warmup | Thin | Prediction draws | Path draws | Validation draws | Penalties |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| smoke | 2 | 20 | 10 | 1 | 8 | 8 | 8 | 4 |
+| pilot, default | 4 | 400 | 200 | 5 | 80 | 120 | 80 | 24 |
+| full | 10 | 12,000 | 6,000 | 5 | 2,000 | 1,000 | 1,000 | 100 |
+
+Use `--model=vanilla` to fit GLS and derive GLSS, or `--model=adaptive` for adaptive GLS alone. Omit `--model` to run both parents or build the joint report. The default order is GLS, GLSS postprocessing, then adaptive GLS.
+
+Repeat the same run command to resume. Keep the checkout, package build, worker settings and absolute results path fixed for unfinished fits. Completed validation candidates can be reused. The worker budget limits concurrent chains. The sampler falls back to serial execution when it cannot detect physical cores. On Windows the adaptive fit runs serially to preserve the custom calendar update.
+
+Checkpoints are saved every 500 sweeps. Smoke and pilot runs can reuse completed chains. An interrupted short chain starts again from its beginning.
+
+### Report on another machine
+
+The two compact results include the data, code and settings fingerprints and checksums of the saved records. To render on a matching checkout elsewhere, copy the two `compact/gls/` and `compact/adaptive_gls/` directories under the same profile and run the report command. Keep draw archives where they were created.
 
 ## Analysis
 

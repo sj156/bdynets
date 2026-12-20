@@ -1,12 +1,15 @@
 # bdynets
 
-`bdynets` is an R package for Bayesian network analysis. GLS estimates how counts
-propagate between links, graphMODE groups series observed on a graph, and LPR
-estimates latent node positions from counts observed on pairs of nodes.
+`bdynets` is an R package for Bayesian network analysis. GLS uses earlier
+counts to predict later counts across a network. graphMODE groups series
+observed on a graph. LPR estimates latent node positions from counts
+observed on pairs of nodes.
 
 <a id="install"></a>
 
 ## Install from GitHub
+
+To reproduce the GLS paper, start with the [paper setup](GLS-paper/README.md#install-from-github). It builds the package and installs the analysis dependencies in one step. For interactive use, follow the package installation below.
 
 Source installation requires R 4.1 or later and compilers for C and C++17.
 Run the following in R to install from GitHub. If you already have a checkout,
@@ -30,17 +33,15 @@ demo$scores[, c("Model", "MAECount", "Coverage95")]
 
 ## Reproduce the GLS experiments and applications
 
-The [GLSS reproduction guide](GLS-paper/README.md) walks through the paper environment, separate R launchers for GLS and its competitors, and the commands to generate reports.
+The [GLS replication guide](GLS-paper/README.md) covers setup, pilot runs and reports. The three applications compare GLS, adaptive GLS and GLSS. Each task fits two models and derives GLSS from the vanilla GLS draws.
 
-| Analysis | Data or design |
-| --- | --- |
-| [Study 1 · Graph error](GLS-paper/study1-README.md) | Correct and displaced links on the same simulated counts |
-| [Study 2 · Directed grid](GLS-paper/study2-README.md) | Signal strength, propagation distance and time-varying coefficients |
-| [Study 3 · Upstream surges](GLS-paper/study3-README.md) | Paired upstream and downstream surge conditions |
-| [Study 4 · Sign reversal](GLS-paper/study4-README.md) | Recovery after a lag coefficient changes sign |
-| [Chicago Divvy](GLS-paper/applications/divvy/workstation/README.md) | Annual smoothing on 24 OD routes and summer forecasts at one-step and 24-hour horizons |
-| [Chicago burglary](GLS-paper/applications/chicago-crime/README.md) | Full 552-block monthly counts, fixed pilot subsets, exploratory comparisons and EDA |
-| [One-day traffic walkthroughs](GLS-paper/README.md#cases-for-collaborator-review) | Bundled Chicago bike departures and California freeway counts |
+| Application | Forecast task | Driver |
+| --- | --- | --- |
+| [Chicago Divvy](GLS-paper/applications/divvy/study/README.md) | Smooth a year of counts on 24 bicycle routes and forecast three and 24 hours ahead | [divvy-study.R](GLS-paper/tools/divvy-study.R) |
+| [Chicago burglaries](GLS-paper/applications/chicago-crime/study/README.md) | Forecast monthly counts in 552 census block groups | [chicago-study.R](GLS-paper/tools/chicago-study.R) |
+| [Orange County PeMS](GLS-paper/applications/pems/study/README.md) | Forecast 15-minute traffic counts at 12 pilot detectors or across the full 184-detector network | [pems-study.R](GLS-paper/tools/pems-study.R) |
+
+For simulations, see [Study 1 · Graph error](GLS-paper/study1-README.md), [Study 2 · Directed grid](GLS-paper/study2-README.md), [Study 3 · Upstream surges](GLS-paper/study3-README.md) and [Study 4 · Sign reversal](GLS-paper/study4-README.md). The [one-day walkthroughs](GLS-paper/README.md#cases-for-collaborator-review) use smaller example datasets.
 
 ## graphMODE
 
