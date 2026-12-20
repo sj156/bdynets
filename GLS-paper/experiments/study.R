@@ -1,6 +1,6 @@
 study_file <- tail(Filter(Negate(is.null), lapply(sys.frames(), function(f) f$ofile)), 1L)[[1L]]
 source(file.path(dirname(study_file), "study-worker.R"), local = TRUE)
-source(file.path(dirname(study_file), "..", "setup-experiment.r"), local = TRUE)
+source(file.path(dirname(study_file), "01-graph-error", "defaults.R"), local = TRUE)
 serial_study_cli <- study_arm_cli
 
 study_arm_cli <- function(study, arm, entry, args) {
