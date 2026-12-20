@@ -1,0 +1,165 @@
+---
+title: "Orange County freeway counts"
+subtitle: "Caltrans PeMS · Rolling 15-minute forecasts for June 16–18, 2026"
+output:
+  html_document:
+    self_contained: true
+    theme: null
+    mathjax: null
+    highlight: null
+params:
+  path: "."
+---
+
+```{r setup, include=FALSE}
+source("report-setup.R",local=TRUE)
+```
+
+<style>
+body{max-width:930px;margin:0 auto;padding:3.4em 5% 4em;color:#193247;background:#fff;font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+#header{border-top:5px solid #00685f;padding-top:1.1em}
+h1,h2,h3{line-height:1.17;letter-spacing:-.025em;text-wrap:balance}
+h1{font-size:2.45em;margin:0 0 .1em}h2{font-size:1.47em;margin:1.9em 0 .65em;padding-top:.8em;border-top:1px solid #b5c8cd}
+h3{font-size:1.08em;margin:1.6em 0 .5em}
+.subtitle{font-size:1.18em;font-weight:400;color:#425d6d;margin:.15em 0 1.3em}
+strong{color:#005c56}.notice{padding:.85em 1.2em;background:#f8f3e9;border-left:4px solid #a54615}
+.notice p{margin:.3em 0}.notice strong{color:#85350e}
+.table-wrap{overflow-x:auto;margin:1.1em 0}
+table{width:100%;border-collapse:collapse;font-size:.89em;font-variant-numeric:tabular-nums}
+td,th{padding:.55em .72em;white-space:nowrap;border-bottom:1px solid #dde5ea}
+th{background:#e4efed;color:#114a48}td:first-child{font-weight:600}
+img{max-width:100%;height:auto}code{font-size:.92em}
+@media(max-width:650px){body{font-size:16px;padding-top:1.6em}h1{font-size:2em}}
+@media print{body{padding:0;font-size:11pt}.table-wrap{overflow:visible}table{font-size:9pt}h2,h3{break-after:avoid}table,img,.notice{break-inside:avoid}}
+</style>
+
+::: {.notice}
+**`r if (full) "Full network" else "Fixed 12-detector pilot"` · `r settings$profile` profile.** All three methods face the same three test days. Earlier analyses used these dates, so this evaluation remains exploratory. `r if (!full) "Use this subset to check the workflow and examine chain disagreement. The results cannot establish performance on the full network." else "More locations give little additional evidence about performance on other days."`
+:::
+
+## How accurately do the methods forecast traffic?
+
+The forecasts cover **`r fmt(n, 0)` valid counts at `r sum(valid)` detectors**. Each count measures vehicles passing a detector in 15 minutes. Relative to GLS, pooled root mean squared error (RMSE) changed by **`r signed(gap[1], 2)`** vehicles for Adaptive GLS and **`r signed(gap[2], 2)`** for GLSS. Negative changes indicate smaller errors.
+
+```{r scores, results='asis'}
+metrics_table(main)
+```
+
+Mean absolute error (MAE) and interval width are also in vehicles. NLPD is the mean negative log probability of the observed counts. The calculation averages probabilities across draws before taking logs. Lower values favor a method on each loss.
+
+**Interval calibration.** Marginal coverage ranged from `r percent(min(main$coverage95))` to `r percent(max(main$coverage95))` for nominal 95% predictive intervals. `r if (max(main$coverage95) < .95) "All three methods missed the nominal level. Compare point errors alongside interval width and the fraction of counts missed." else "Read coverage alongside width, since broader intervals can cover more counts."`
+
+**Forecast timing.** Eight workdays from June 1–10 supply the training counts. June 11, 12 and 15 supply validation. Each method predicts the next retained quarter-hour before updating its state with the new counts. Parameter draws remain fixed. Both parent models use lag one and the same slot five workdays earlier, or 480 retained intervals. Friday’s last slot directly precedes Monday’s first in this index.
+
+**What changes?** Adaptive GLS partially pools intercepts and eight calendar coefficients across detectors. It adds a shared slope on the log of one plus each detector’s mean count at the same time over the preceding five workdays. The comparison measures these changes together. GLSS compresses the fitted GLS predictor using its posterior draws.
+
+### What did the quality checks exclude?
+
+The panel contains `r settings$sites` detectors and 288 test intervals. The quality mask excluded **`r fmt(excluded, 0)` of `r fmt(test_size, 0)`** possible test counts. `r if (length(no_test)) paste0("Segments ", paste(no_test, collapse = ", "), " have no valid test counts and do not enter detector comparisons.") else "Each detector contributed at least one observation."` When a count fails the quality check, the filter uses the working count from the same slot five workdays earlier. Only valid raw observations enter the scores.
+
+## Did the results depend on the day or detector?
+
+```{r daily, results='asis'}
+show_table(Day = paste("June", substr(dates, 9, 10)), Counts = fmt(daily_n, 0),
+           "GLS RMSE" = fmt(rmse[1, ], 2), "Adaptive GLS RMSE" = fmt(rmse[2, ], 2),
+           "GLSS RMSE" = fmt(rmse[3, ], 2))
+```
+
+The pooled RMSE takes the square root after combining squared errors across valid counts. A day with more valid measurements receives proportionally more weight.
+
+```{r detector-comparison, results='asis'}
+paired_counts <- function(metric, x) {
+  do.call(rbind, lapply(2:3, function(j) {
+    delta <- sites[[j]][[metric]][valid] - sites[[1]][[metric]][valid]
+    daily_diff <- x[j, ] - x[1, ]
+    stopifnot(all(is.finite(delta)))
+    data.frame(model = models[j], metric = metric, days = sum(daily_diff < 0),
+               lower = sum(delta < 0), tied = sum(delta == 0), higher = sum(delta > 0),
+               median = median(delta))
+  }))
+}
+a <- rbind(paired_counts("RMSE", rmse), paired_counts("MAE", mae))
+show_table("Compared with GLS" = a$model, Loss = a$metric, "Days lower" = paste0(a$days, "/3"),
+           "Sites lower" = a$lower, "Tied" = a$tied, "Sites higher" = a$higher,
+           "Median change" = signed(a$median, 2))
+```
+
+Each detector contributes once to the median of its loss differences against GLS. The counts describe how widespread a difference was. Traffic flows at connected detectors can share vehicles and congestion, so these comparisons are dependent.
+
+### Morning traffic and data quality
+
+```{r subsets, results='asis'}
+show_table(Subset = other$scope, Method = other$model, Counts = fmt(other$cells, 0),
+           Sites = other$sites, RMSE = fmt(other$RMSE, 2), MAE = fmt(other$MAE, 2),
+           NLPD = fmt(other$NLPD), "95% coverage" = percent(other$coverage95),
+           "Mean width" = fmt(other$width95, 2))
+```
+
+**Morning** covers the twelve slots from 06:00 through 08:45 each day. **Clean history** requires valid observations for the outcome, the target’s previous slot and five prior same-time counts, and both incoming lags from each source. It scores a subset of the original forecasts without rerunning the filter. `r if (full) "**Pilot targets** restricts the full-network forecasts to the fixed twelve detectors. The full network still supplies their predictors." else ""`
+
+## How many neighbor terms did GLSS retain?
+
+Decoupled shrinkage and selection (DSS) preserves all `r 2 * settings$sites` own-history terms. It assigns nonnegative multipliers to the remaining lag terms using GLS training draws. A directed detector pair can contribute at either lag or both.
+
+**GLSS retained `r chosen$n_selected_neighbors` of `r cross` neighbor terms across `r chosen$n_pairs` directed pairs.** `r if (chosen$n_selected_neighbors == 0) "The projection still uses the jointly estimated state. This decision leaves open whether neighboring flows are related." else if (chosen$n_selected_neighbors == cross) "The full endpoint preserves the GLS predictor. The two rows give identical forecasts." else "The selected multipliers describe a forecasting decision. They do not estimate the probability of a physical link."`
+
+```{r candidates, results='asis'}
+show_table(Decision = path$decision, Candidate = path$candidate,
+           "Neighbor terms" = path$n_selected_neighbors, "Directed pairs" = path$n_pairs,
+           "Validation NLPD" = fmt(path$validation_loss, 5), "Paired SE" = fmt(path$paired_se, 5))
+```
+
+Selection uses pooled NLPD for `r fmt(validation_size, 0)` valid counts out of `r fmt(test_size, 0)` validation opportunities. The rule takes the sparsest candidate within one paired standard error of the minimum. Circular blocks of 96 consecutive slots account for dependence across validation times. Only three workdays inform the decision. Selection uncertainty can remain substantial even with many valid counts.
+
+```{r omission, results='asis'}
+omit <- paste0("omit_day_", 1:3)
+if (all(omit %in% names(dss))) {
+  omit_terms <- vapply(dss[omit], function(flag) {
+    stopifnot(sum(flag) == 1L)
+    dss$n_selected_neighbors[flag]
+  }, numeric(1))
+  cat("Omitting the validation losses for June 11, 12 and 15 in turn left **",
+      paste(omit_terms, collapse = ", "), "** neighbor terms, respectively. ",
+      "This sensitivity check changes the decision rule’s input only. ",
+      "It uses the same fitted draws and filtered forecasts.\n\n", sep = "")
+}
+```
+
+```{r path, fig.height=3.45, fig.alt="Validation NLPD by number of retained neighbor terms. A ring marks the selected candidate and a cross denotes the minimum loss."}
+plot_style()
+par(mar=c(2.4,6.1,2.1,0.8),mgp=c(4.3,.5,0))
+x <- dss$n_selected_neighbors
+y <- dss$validation_loss
+plot(x, y, type = "n", xlim = c(-.04, 1.04) * cross, xlab = "", ylab = "Validation NLPD", axes = FALSE)
+abline(h = axTicks(2), col = grid_col)
+axis(2, lwd = 0)
+ticks <- round(seq(0, cross, length.out = 6))
+axis(1, at = ticks, lwd = 0)
+points(x, y, pch = 16, col = "#637B8C", cex = .82)
+points(x[dss$minimum], y[dss$minimum], pch = 4, col = rust, cex = 1.4, lwd = 2)
+points(x[dss$one_se], y[dss$one_se], pch = 1, col = teal, cex = 2.2, lwd = 2.3)
+legend("top", inset = c(0, -.14), xpd = NA, horiz = TRUE, bty = "n", text.col = ink,
+       legend = c("Selected", "Minimum loss"), col = c(teal, rust), pch = c(1, 4), pt.lwd = 2)
+```
+
+The horizontal axis counts retained neighbor terms. The ring marks the selected projection and the cross marks the smallest validation loss. The selected weights stay fixed through all three test days.
+
+## How well did the chains mix?
+
+Each parent fit used `r settings$chains` chains of `r fmt(settings$iterations, 0)` iterations, including `r fmt(settings$warmup, 0)` warmup iterations. Forecasting used `r fmt(settings$draws, 0)` draws. The projection path used `r fmt(settings$path_draws, 0)` draws and validation used `r fmt(settings$validation_draws, 0)`. The run seed was `r sprintf("%.0f", settings$seed)`.
+
+**`r sum(review)` of `r nrow(diagnostics)` monitored quantities require review.** A flag marks R-hat above 1.01, bulk effective sample size (ESS) below 400, an unavailable diagnostic or a chain with no discernible variation. Dashes mark unavailable values. GLSS inherits the GLS posterior and its sampling uncertainty.
+
+```{r diagnostics, results='asis'}
+names_readable <- c(network_rms = "Network RMS", discount = "Discount", tau = "Global scale",
+                    graph = "Graph affinity", rho = "History slope")
+idx <- which(diagnostics$parameter %in% names(names_readable))
+idx <- idx[order(match(diagnostics$parameter[idx], names(names_readable)),
+                 match(diagnostics$model[idx], models))]
+d <- diagnostics[idx, ]
+show_table(Method = d$model, Quantity = unname(names_readable[d$parameter]), Mean = fmt(d$mean),
+           "R-hat" = fmt(d$rhat), "Bulk ESS" = fmt(d$ess, 1), "Frozen chains" = d$frozen_chains,
+           Review = ifelse(review[idx], "Check", ""))
+```
+
+The table highlights the network contribution, discount and shrinkage parameters. The file `diagnostics.csv` gives all monitored quantities. A discount that never moves can reflect concentration at the edge of the grid or poor exploration. Examine chain-specific forecasts and discount transitions before interpreting differences. Strong disagreement can arise from slow mixing or distinct local modes. The diagnostics alone cannot distinguish them.
