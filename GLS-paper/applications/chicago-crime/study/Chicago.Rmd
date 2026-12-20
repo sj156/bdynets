@@ -1,0 +1,261 @@
+---
+title: "Chicago burglaries"
+subtitle: "One-month-ahead forecasts for 552 census block groups"
+output:
+  html_document:
+    self_contained: true
+    theme: null
+    mathjax: null
+    highlight: null
+params:
+  path: "."
+---
+
+```{r setup, include=FALSE}
+source("report-setup.R",local=TRUE)
+```
+
+<style>
+body{max-width:930px;margin:0 auto;padding:3.4em 5% 4em;color:#193247;background:#fff;font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+#header{border-top:5px solid #00685f;padding-top:1.1em}
+h1,h2,h3{line-height:1.17;letter-spacing:-.025em;text-wrap:balance}
+h1{font-size:2.45em;margin:0 0 .1em}h2{font-size:1.47em;margin:1.9em 0 .65em;padding-top:.8em;border-top:1px solid #b5c8cd}
+h3{font-size:1.08em;margin:1.6em 0 .5em}
+.subtitle{font-size:1.18em;font-weight:400;color:#425d6d;margin:.15em 0 1.3em}
+strong{color:#005c56}.notice{padding:.85em 1.2em;background:#f8f3e9;border-left:4px solid #a54615}
+.notice p{margin:.3em 0}.notice strong{color:#85350e}
+.table-wrap{overflow-x:auto;margin:1.1em 0}
+table{width:100%;border-collapse:collapse;font-size:.89em;font-variant-numeric:tabular-nums}
+td,th{padding:.55em .72em;white-space:nowrap;border-bottom:1px solid #dde5ea}
+th{background:#e4efed;color:#114a48}td:first-child{font-weight:600}
+img{max-width:100%;height:auto}code{font-size:.92em}
+@media(max-width:650px){body{font-size:16px;padding-top:1.6em}h1{font-size:2em}}
+@media print{body{padding:0;font-size:11pt}.table-wrap{overflow:visible}table{font-size:9pt}h2,h3{break-after:avoid}table,img,.notice{break-inside:avoid}}
+</style>
+
+::: {.notice}
+**`r if (short) "Short-run pilot" else "Full run"` · Exploratory evaluation.** Earlier development used the 2015 outcomes. `r if (short) "Use this run to check forecasting, selection and sensitivity to individual chains. Short chains cannot establish convergence or reliable link selection." else "The longer run supports a closer examination of Monte Carlo uncertainty. The 2015 comparison remains exploratory."`
+:::
+
+## How accurate were the 2015 forecasts?
+
+The three methods forecast the same 6,624 group-months. The primary score is root mean squared error (RMSE) across those cells. Relative to GLS, RMSE changed by **`r signed(changes[1], 4)`** for Adaptive GLS and **`r signed(changes[2], 4)`** for GLSS. Negative changes indicate smaller errors.
+
+```{r accuracy, results='asis'}
+show_table(Method = annual$model, RMSE = fmt(annual$RMSE, 4), MAE = fmt(annual$MAE, 4),
+           NLPD = fmt(annual$NLPD, 4), "95% coverage" = percent(annual$coverage95),
+           "Mean width" = fmt(annual$width95, 2))
+```
+
+MAE measures mean absolute error in burglaries. NLPD is the mean negative log probability assigned to the observed counts, averaging probabilities across posterior draws before taking logs. Lower values favor better predictions for all three losses. Coverage and width refer to central predictive intervals for individual group-months.
+
+**Forecast timing.** Counts from 2010 supply the initial histories. Both models use 2011–2013 for estimation. During 2014, rolling forecasts determine the GLSS projection. Each forecast uses only earlier counts, then the filter takes in the observed month. The parameter draws stay fixed through December 2015.
+
+**What changes across methods?** GLS uses a separate intercept, trend and annual sine and cosine coefficients for each group. Adaptive GLS partially pools these coefficients and adds a common slope on the log of one plus each group’s mean count over the previous 12 months. The comparison measures these changes together. GLSS compresses the GLS predictor using the same posterior draws.
+
+### Group levels and monthly variation
+
+For each group, average the twelve signed forecast errors, then subtract that average from each monthly error. The two columns below give the root mean squares of the averages and the residuals. Their squares sum to the overall mean squared error.
+
+```{r levels, results='asis'}
+show_table(Method = annual$model, "Group mean RMSE" = fmt(annual$group_mean_RMSE, 4),
+           "Within-group RMSE" = fmt(annual$within_group_RMSE, 4),
+           "Predicted total" = fmt(annual$predicted, 1),
+           "Total bias" = signed(annual$predicted - annual$observed, 1),
+           "Months covered" = paste0(annual$total_months_covered, "/12"))
+```
+
+`r decomposition` Across all groups, the observed 2015 total was **`r fmt(annual$observed[1], 0)`**. Total bias is predicted minus observed. The last column counts monthly totals inside their 95% predictive intervals. Good coverage for individual groups can coexist with poor coverage for their sum.
+
+### Were the changes consistent across months?
+
+```{r monthly, fig.height=3.45, fig.alt="Monthly RMSE differences against GLS in 2015. Values below zero favor the method shown."}
+plot_style()
+span <- range(0, delta)
+pad <- max(.16 * diff(span), .001)
+plot(1:12, delta[, 1], type = "n", xlim = c(.65, 12.35),
+     ylim = span + c(-pad, pad), axes = FALSE, xlab = "", ylab = "RMSE difference")
+abline(h = axTicks(2), col = grid_col)
+abline(h = 0, col = ink, lwd = 1.3)
+axis(1, at = 1:12, labels = month.abb, lwd = 0)
+axis(2, lwd = 0)
+for (j in 1:2) lines(1:12, delta[, j], type = "o", lwd = 2, pch = c(16, 2)[j],
+                     lty = j, col = colors[j + 1L], cex = 1.05)
+legend("top", inset = c(0, -.14), xpd = NA, horiz = TRUE, bty = "n", text.col = ink,
+       legend = c("Adaptive GLS minus GLS    ", "GLSS minus GLS"), col = colors[-1], pch = c(16, 2),
+       lwd = 2, lty = 1:2)
+```
+
+Each monthly difference keeps all 552 groups together. A win means the first method had strictly lower loss that month. The annual RMSE difference uses all squared errors before taking roots, so it can differ from the mean monthly difference.
+
+```{r paired, results='asis'}
+span_label <- function(lo, hi) paste(signed(lo, 4), "to", signed(hi, 4))
+show_table(Comparison = paired$comparison, Loss = paired$metric, "Change" = signed(paired$delta, 4),
+           Wins = paste0(paired$months_won, "/12"), Ties = paired$months_tied,
+           "Omit one month" = span_label(paired$loo_min, paired$loo_max),
+           "Block resampling" = span_label(paired$block_lower, paired$block_upper))
+```
+
+The last two columns show sensitivity to dropping one month at a time and to recomputing losses in 10,000 paired resamples of four circular three-month blocks. The resampling column gives the central 95% range. With only twelve months, these ranges offer limited information about performance in another year.
+
+## How far could the GLS network be simplified?
+
+Each of the 1,328 shared boundaries permits prediction in either direction at lags one and two. Decoupled shrinkage and selection (DSS) keeps the 1,104 own-history terms at their original weights. It can reduce or remove each of 5,312 directed neighbor terms. A directed pair can survive at one or both lags.
+
+**GLSS retained `r fmt(chosen$n_selected_neighbors, 0)` neighbor terms across `r fmt(chosen$n_pairs, 0)` directed pairs.** `r if (chosen$n_selected_neighbors == 0) "The projection uses own histories and still inherits the jointly estimated latent state. This decision cannot rule out predictive relationships between groups." else if (chosen$n_selected_neighbors == 5312) "The full endpoint preserves the GLS predictor. Its GLSS row represents the same forecast." else "A retained term contributes to the compressed predictor. The multiplier measures how much of its contribution survives compression. It does not estimate the probability of a link."`
+
+```{r selection, results='asis'}
+show_table(Decision = path_summary$decision, Candidate = path_summary$candidate,
+           "Neighbor terms" = fmt(path_summary$n_selected_neighbors, 0),
+           "Directed pairs" = fmt(path_summary$n_pairs, 0),
+           "2014 NLPD" = fmt(path_summary$validation_loss, 5),
+           "Paired SE" = fmt(path_summary$paired_se, 5))
+```
+
+The training draws define an intensity-weighted path of nonnegative multipliers. The decision uses the sparsest candidate within one paired standard error of the minimum 2014 NLPD, using circular three-month blocks. Each candidate updates its state through validation. The selected multipliers stay fixed for 2015. Twelve validation months limit the precision of this choice.
+
+```{r path, fig.height=3.1, fig.alt="Rolling validation loss by number of neighbor terms. The circle marks the selected projection and the cross marks the empirical minimum."}
+plot_style()
+par(mar = c(2.2, 6.2, 2.15, .7), mgp = c(4.3, .5, 0))
+x <- dss$n_selected_neighbors
+y <- dss$validation_loss
+plot(x, y, type = "n", xlim = c(-190, 5510), xlab = "", ylab = "2014 NLPD", axes = FALSE)
+abline(h = axTicks(2), col = grid_col)
+axis(2, lwd = 0)
+axis(1, at = c(0, 1000, 2000, 3000, 4000, 5312), lwd = 0)
+points(x, y, pch = 16, col = "#637B8C", cex = .82)
+points(x[best], y[best], pch = 4, col = rust, cex = 1.4, lwd = 2)
+points(x[selected], y[selected], pch = 1, col = teal, cex = 2.2, lwd = 2.3)
+legend("top", inset = c(0, -.17), xpd = NA, horiz = TRUE, bty = "n", text.col = ink,
+       legend = c("Selected", "Minimum loss"), col = c(teal, rust), pch = c(1, 4), pt.lwd = 2)
+```
+
+The horizontal axis counts retained neighbor terms. Shared markers indicate that both rules chose the same candidate.
+
+```{r stability, results='asis'}
+st <- read_table("stability")
+cat("The primary weights stayed fixed for evaluation. Repeating selection with a second balanced subset of draws and a different validation seed retained **",
+    fmt(st$n_selected_neighbors[2],0),"** neighbor terms. The two selections share ",
+    fmt(st$common_terms[1],0)," of ",fmt(st$union_terms[1],0),
+    " neighbor terms selected at least once. The two subsets overlap in ",
+    fmt(st$common_validation_draws[1],0)," validation draws.\n\n",sep="")
+if (selected>1L) {
+  alt <- which.min(ifelse(dss$n_selected_neighbors<chosen$n_selected_neighbors,
+                         dss$validation_loss,Inf))
+  cat("The best smaller candidate retained ",fmt(dss$n_selected_neighbors[alt],0),
+      " neighbor terms. Its mean validation loss minus the selected loss was ",
+      signed(dss$validation_loss[alt]-chosen$validation_loss,6),".\n\n",sep="")
+}
+```
+
+```{r focal-intro, results='asis'}
+if (nrow(focal) || nrow(identity_effect)) {
+  cat("\n\n## Does it matter which neighbor supplied the count?\n\n",
+      "These comparisons alter one part of a fitted forecast while keeping the ",
+      "forecast-origin state fixed. They measure conditional predictive sensitivity. ",
+      "They cannot identify a causal effect or show what a separately fitted model would predict.\n\n",
+      sep = "")
+}
+if (nrow(focal)) {
+  fixed <- focal[focal$scenario == "1 vs 0", ]
+  swapped <- focal[focal$scenario == "observed", ]
+  fixed <- lapply(models, function(m) by_month(fixed, m))
+  swapped <- lapply(models, function(m) by_month(swapped, m))
+  cat("### A one-count swap at group 365\n\n",
+      "Groups 364 and 541 each recorded 47 burglaries in training. ",
+      "For each forecast of group 365, put one burglary in 364 and zero in 541 ",
+      "in the preceding month, then reverse that assignment. Both counts were observed ",
+      "at both sources. The comparison leaves the second lag, other histories, baseline ",
+      "and state unchanged. Positive differences mean higher expected counts for group 365 ",
+      "when the burglary is assigned to 364. Group numbers index the data columns.\n\n", sep = "")
+}
+```
+
+```{r focal-plot, eval=nrow(focal)>0, fig.height=4.4, fig.alt="Conditional change in expected burglaries for group 365 from exchanging one and zero between two neighbors, with posterior draw intervals each month."}
+plot_style()
+ylim <- range(0, unlist(lapply(fixed, function(x) c(x$lower, x$upper, x$mean_difference))))
+if (!diff(ylim)) ylim <- c(-.001, .001)
+plot(1:12, fixed[[1]]$mean_difference, type = "n", xlim = c(.48, 12.52), ylim = ylim,
+     xlab = "", ylab = "Difference in expected counts", axes = FALSE)
+axis(1, at = 1:12, labels = month.abb, lwd = 0)
+axis(2, lwd = 0)
+abline(h = axTicks(2), col = grid_col)
+abline(h = 0, col = ink, lwd = 1.25)
+for (j in seq_along(models)) {
+  x <- 1:12 + (j - 2) * .22
+  f <- fixed[[j]]
+  segments(x, f$lower, x, f$upper, col = colors[j], lwd = 1.4)
+  points(x, f$mean_difference, pch = c(16, 17, 15)[j], col = colors[j])
+}
+legend("top", inset = c(0, -.10), xpd = NA, horiz = TRUE, bty = "n", text.col = ink,
+       legend = models, col = colors, pch = c(16, 17, 15))
+```
+
+```{r focal-summary, results='asis'}
+if (nrow(focal)) {
+  cat("Points show the mean change in expected burglaries. Vertical lines span ",
+      "the central 95% of the paired draws. The table averages monthly mean changes. ",
+      "The last column subtracts the forecast with the two observed counts exchanged from ",
+      "the forecast using their actual assignment. Months with equal counts remain in the average.\n\n", sep = "")
+  avg <- function(x) mean(x$mean_difference)
+  show_table(Method = models,
+             "One-count swap" = signed(vapply(fixed, avg, 0), 5),
+             "Months with positive mean" = paste0(vapply(fixed, function(x) sum(x$mean_difference > 0), 0), "/12"),
+             "Observed swap" = signed(vapply(swapped, avg, 0), 5))
+}
+if (nrow(identity_effect)) {
+  cat("### Averaging neighbor coefficients across the panel\n\n",
+      "For each target and lag, replace the slopes on neighboring log counts by their ",
+      "average on the original log-count scale. The changes below subtract the loss ",
+      "with averaged slopes from the original loss. Negative values favor retaining ",
+      "the original neighbor-specific slopes. The second comparison excludes the three groups ",
+      "with only one neighbor.\n\n", sep = "")
+  x <- identity_effect[order(match(identity_effect$scope, c("All", "Degree >= 2")),
+                             match(identity_effect$model, models)), ]
+  show_table(Method = x$model,
+             Groups = ifelse(x$scope == "All", "All 552", "549 with ≥2 neighbors"),
+             "RMSE change" = signed(x$delta_RMSE, 5), "MAE change" = signed(x$delta_MAE, 5),
+             "NLPD change" = signed(x$delta_NLPD, 5))
+}
+```
+
+### Sensitivity to individual groups
+
+The table identifies the group with the largest absolute contribution to the change in squared error. The final column gives the RMSE change after leaving that group out. The main comparison retains all groups.
+
+```{r influence, results='asis'}
+infl <- read_table("influence")
+infl <- infl[match(models,infl$model),]
+show_table(Method = infl$model, "Group" = fmt(infl$group,0),
+           "Share of absolute changes" = percent(infl$fraction_abs_change),
+           "RMSE change when omitted" = signed(infl$omit_RMSE,5))
+```
+
+## How much do the chains agree?
+
+Each parent fit used **`r settings$chains` chains** of `r fmt(settings$iterations, 0)` iterations, including `r fmt(settings$warmup, 0)` warmup iterations. Thinning by `r settings$thin` leaves `r fmt((settings$iterations - settings$warmup) / settings$thin, 0)` draws per chain. The forecasts use `r fmt(settings$predictive_draws, 0)` draws. The DSS path and validation use `r fmt(settings$path_draws, 0)` and `r fmt(settings$validation_draws, 0)` draws, respectively. The run seed is `r sprintf("%.0f", settings$seed)`.
+
+```{r chain-table, results='asis'}
+show_table(Method = models, "Pooled RMSE" = fmt(annual$RMSE, 4),
+           "Individual chains" = vapply(models, chain_range, ""),
+           "Omit one chain" = vapply(models, function(m) paste(fmt(range(chains$omit_RMSE[chains$model==m])),collapse=" to "), ""))
+```
+
+The two ranges show RMSE for each chain alone and for each combination formed by omitting one chain. GLSS uses the GLS draws and the selected projection. Similar forecast errors across chains can mask unstable coefficients or changes in which terms survive selection.
+
+**`r flagged` of `r nrow(diagnostics)` monitored summaries require review.** A flag indicates rank-normalized split R-hat above 1.01, bulk or tail effective sample size (ESS) below 400, or an undefined diagnostic. A dash marks an unavailable value. Disagreement can arise from slow mixing or distinct local modes. These summaries alone cannot distinguish them.
+
+```{r parameters, results='asis'}
+d <- diagnostics
+names_readable <- c(tau = "Global scale", graph = "Graph affinity", network_rms = "Network RMS",
+  discount = "Discount", level = "Intercept", trend = "Trend", sin = "Annual sine",
+  cos = "Annual cosine", rho = "History slope", sd_level = "Intercept SD", sd_trend = "Trend SD",
+  sd_sin = "Sine SD", sd_cos = "Cosine SD")
+term <- unname(names_readable[d$what])
+term[is.na(term)] <- d$what[is.na(term)]
+show_table(Method = d$model, Quantity = term, "R-hat" = fmt(d$rhat, 3),
+           "Bulk ESS" = fmt(d$ess, 0), "Tail ESS" = fmt(d$ess_tail, 0),
+           Review = ifelse(flag(d), "Check", ""))
+```
+
+`r if (short) "Use the pilot to identify quantities that need longer runs. Recheck the forecast comparisons and selected terms with longer, independently initialized chains before interpreting individual links." else "Before interpreting individual links, check their direction and selection across chains and examine discount transitions. If forecasts or selected terms depend on the chains included, report that sensitivity alongside the pooled scores."`
