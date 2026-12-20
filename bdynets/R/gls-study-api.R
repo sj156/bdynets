@@ -12,7 +12,10 @@
 #' @param profile One of `"full"`, `"quick"`, or `"smoke"`.
 #' @param sensitivity Optional named sensitivity preset. Use
 #'   [gls_study_sensitivity_presets()] to list the available presets.
-#' @param ... Named replacements for study settings. Set
+#' @param ... Named replacements for study settings. For rank one, set
+#'   `local_scale_mode = "independent"` to give the persistent coefficient and
+#'   the loading separate local half-Cauchy scales. They retain a common global
+#'   scale and affinity. The default `"shared"` uses one local scale per pair. Set
 #'   `baseline_pooling = "adaptive"` to shrink the series intercepts and hierarchically pool the Fourier
 #'   coefficients for each series. Rank-one adaptive fits integrate the factor path when sampling the discount. The hierarchical default uses a normal mean and inverse-gamma variance (shape 2, scale season_prior_sd squared divided by 16). Explicit seasonal_pooling values "shared" and "independent" are for sensitivity analyses only. See [gls_control()] for the baseline prior.
 #' @return A validated `gls_study_control` object.
@@ -27,7 +30,7 @@ gls_study_control <- function(profile = c("full", "quick", "smoke"),
       (is.null(names(replacements)) || any(!nzchar(names(replacements))))) {
     stop("All replacement study settings must be named.", call. = FALSE)
   }
-  unknown <- setdiff(names(replacements), c(names(control), "baseline_pooling", "seasonal_pooling"))
+  unknown <- setdiff(names(replacements), c(names(control), "baseline_pooling", "seasonal_pooling", "local_scale_mode"))
   if (length(unknown)) {
     stop("Unknown study setting(s): ", paste(unknown, collapse = ", "),
          call. = FALSE)

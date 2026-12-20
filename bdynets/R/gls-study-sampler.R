@@ -44,6 +44,8 @@
                                 pcn_step, cfg, ids = NULL, design = NULL) {
   r <- ncol(L); pQ <- ncol(Q)
   if (is.null(ids)) ids <- split(seq_len(nrow(pairs)), pairs$target)
+  loading_var <- if (identical(cfg$local_scale_mode, "independent"))
+    lambda2[nrow(pairs) + seq_len(nrow(pairs))] else lambda2
   proposal <- list(alpha = alpha, gamma = gamma, theta_bar = theta_bar, L = L)
   if (is.null(design)) design <- .gls_target_design_cache(X, Q, beta[-1L, , drop = FALSE],
     pairs, ids, static = TRUE)
@@ -52,7 +54,7 @@
     Z <- .gls_target_design(design, src)
     precision_prior <- c(1 / cfg$alpha_prior_sd^2,
       rep(1 / cfg$season_prior_sd^2, pQ), 1 / lambda2[ii],
-      rep(1 / (cfg$c_ell^2 * lambda2[ii]), each = r))
+      rep(1 / (cfg$c_ell^2 * loading_var[ii]), each = r))
     mean_prior <- c(log(means[a]), rep(0, length(precision_prior) - 1L))
     if (!is.null(cfg$baseline_conditional)) {
       baseline <- seq_along(cfg$baseline_conditional$mean)
@@ -295,7 +297,16 @@
   # correction update practically absorbing. Start at the scale implied by
   # the prior while retaining chain-specific overdispersed signs.
   L <- matrix(rnorm(P * r, sd = cfg$initial_loading_sd), P, r)
-  u_local <- rep(1, P); nu_local <- rinvgamma(P, 0.5, 1)
+  # Rank one with independent scales has 2P scalar groups. Stack
+  # intercepts of the coefficient paths first, then loadings divided by c_ell.
+  # The number of coefficients (hence the global shape) stays at 2P.
+  separate <- identical(cfg$local_scale_mode, "independent")
+  if (separate && r != 1L) stop("Independent study scales require rank one.")
+  local_count <- if (separate) 2L * P else P
+  local_shape <- .gls_study_local_scale_shape(if (separate) 0L else r)
+  local_Fg <- if (separate) rbind(Fg, Fg) else Fg
+  if (separate) g <- c(g, g)
+  u_local <- rep(1, local_count); nu_local <- rinvgamma(local_count, 0.5, 1)
   fixed_tau_value <- if (identical(cfg$shrinkage_spec, "graph_laplace_tau1")) {
     1
   } else {
@@ -323,6 +334,7 @@
   L_save <- array(NA_real_, c(Ssave, P, r))
   beta_save <- array(NA_real_, c(Ssave, TT + 1L, r))
   amp_save <- mean_save <- lambda_save <- matrix(NA_real_, Ssave, P)
+  if (separate) loading_save <- matrix(NA_real_, Ssave, P)
   tau_save <- network_save <- numeric(Ssave)
   chi_save <- matrix(NA_real_, Ssave, M)
   discount_save <- numeric(Ssave); discount_prob_save <- matrix(NA_real_, Ssave,
@@ -342,6 +354,7 @@
       lambda_pair = lambda_save, tau = tau_save, chi = chi_save,
       discount = discount_save, discount_probability = discount_prob_save,
       network_rms = network_save, ref_m_T = ref_m_T_save, ref_C_T = ref_C_T_save)
+    if (separate) draws$lambda_loading <- loading_save
     if (adaptive) {
       draws$baseline_center <- centers
       draws$baseline_global_scale <- global_scales
@@ -357,7 +370,16 @@
   interweave_log_sd <- log(cfg$interweave_initial_sd)
   chi_log_sd <- log(cfg$chi_proposal_sd)
   static_log_step <- log(cfg$static_pcn_initial_step)
-  for (iter in seq_len(cfg$n_iter)) {
+  resume <- .gls_study_restart(draw_store, chain_id, environment())
+  if (!is.null(resume$lock)) on.exit(filelock::unlock(resume$lock), add = TRUE)
+  if (!is.null(resume$result)) return(resume$result)
+  state_names <- c("alpha", "gamma", "theta_bar", "L", "beta", "ref", "discount",
+    "static_log_step", "static_accept", "static_propose", "interweave_log_sd",
+    "interweave_accept", "interweave_propose", "interweave_total_jump",
+    "u_local", "u_tau", "nu_local", "nu_tau", "g", "chi", "chi_log_sd",
+    "chi_accept", "chi_propose", "scale_log_sd", "scale_accept", "scale_propose",
+    "scale_total_jump", if (adaptive) "pooling")
+  for (iter in seq.int(resume$iteration + 1L, cfg$n_iter)) {
     collapsed <- adaptive && r == 1L
     if (!collapsed) {
       grid <- .gls_study_discount_grid_probabilities(beta, Y, X, Q, pairs, alpha, gamma,
@@ -415,11 +437,12 @@
     static_accept <- static_accept + block$accepted
     static_propose <- static_propose + block$proposed
 
-    S_pair <- .gls_study_pair_scale_statistic(theta_bar, L, cfg$c_ell)
+    S_pair <- if (separate) c(theta_bar^2, L[, 1L]^2 / cfg$c_ell^2) else
+      .gls_study_pair_scale_statistic(theta_bar, L, cfg$c_ell)
     for (sub in seq_len(cfg$shrinkage_substeps)) {
-      u_local <- clamp(rinvgamma(P, .gls_study_local_scale_shape(r),
+      u_local <- clamp(rinvgamma(local_count, local_shape,
         1 / nu_local + S_pair / (2 * u_tau * g^2)), 1e-12, 1e12)
-      nu_local <- clamp(rinvgamma(P, 1, 1 + 1 / u_local), 1e-12, 1e12)
+      nu_local <- clamp(rinvgamma(local_count, 1, 1 + 1 / u_local), 1e-12, 1e12)
       if (!fixed_tau) {
         u_tau <- clamp(rinvgamma(1L, .gls_study_global_scale_shape(r, P),
           1 / nu_tau + 0.5 * sum(S_pair / (u_local * g^2))), 1e-12, 1e6)
@@ -436,20 +459,22 @@
       scale_propose <- scale_propose + cfg$scale_move_steps
       scale_total_jump <- scale_total_jump + move$total_jump
     }
-    nu_local <- clamp(rinvgamma(P, 1, 1 + 1 / u_local), 1e-12, 1e12)
+    nu_local <- clamp(rinvgamma(local_count, 1, 1 + 1 / u_local), 1e-12, 1e12)
     if (!fixed_tau)
       nu_tau <- clamp(rinvgamma(1L, 1,
         1 / cfg$tau_prior_scale^2 + 1 / u_tau), 1e-12, 1e12)
 
-    chi_move <- .gls_study_update_chi(chi, Fg, S_pair, u_local, u_tau,
-                           exp(chi_log_sd), cfg)
+    chi_move <- .gls_study_update_chi(chi, local_Fg, S_pair, u_local, u_tau,
+                           exp(chi_log_sd), cfg, qdim = if (separate) 1L else r + 1L)
     chi <- chi_move$chi; chi_accept <- chi_accept + chi_move$accepted
-    chi_propose <- chi_propose + chi_move$proposed; g <- .gls_study_affinity_from_chi(Fg, chi)
+    chi_propose <- chi_propose + chi_move$proposed
+    g <- .gls_study_affinity_from_chi(local_Fg, chi)
 
     # Interweave the centered loading/state representation with its rescaled
     # counterpart.  The dynamic predictor is unchanged, while the MH ratio
     # accounts for the identified state law, loading prior, and Jacobian.
     lambda2 <- pmax(u_tau * u_local * g^2, 1e-14)
+    if (separate) lambda2 <- lambda2[P + seq_len(P)]
     iter_interweave_accept <- 0L
     if (cfg$interweave_steps > 0L) for (ss in seq_len(cfg$interweave_steps)) {
       iw <- .gls_study_loading_factor_interweave_move(beta, L, lambda2, Y, X, Q, pairs,
@@ -511,7 +536,9 @@
       beta_save[save_id, , ] <- beta
       theta <- sweep(L %*% t(beta[-1L, , drop = FALSE]), 1L, theta_bar, "+")
       amp_save[save_id, ] <- sqrt(rowMeans(theta^2)); mean_save[save_id, ] <- rowMeans(theta)
-      lambda_save[save_id, ] <- sqrt(u_tau * u_local) * g
+      lambda <- sqrt(u_tau * u_local) * g
+      lambda_save[save_id, ] <- lambda[seq_len(P)]
+      if (separate) loading_save[save_id, ] <- lambda[P + seq_len(P)]
       tau_save[save_id] <- sqrt(u_tau); chi_save[save_id, ] <- chi
       discount_save[save_id] <- discount; discount_prob_save[save_id, ] <- grid$probability
       comp_now <- .gls_study_pair_components(X, pairs, theta_bar, L, k, r)
@@ -527,6 +554,14 @@
           save_id <- 0L
         }
       }
+    }
+    if (!is.null(resume$path) && iter < cfg$n_iter &&
+        iter %% draw_store$checkpoint_every == 0L) {
+      if (save_id > 0L) {
+        buffer <- .gls_write_draw_chunk(buffer, draw_arrays(), save_id, last_saved_iteration)
+        save_id <- 0L
+      }
+      .gls_study_checkpoint(resume, iter, state_names, environment())
     }
     if (iter == 1L || iter %% cfg$progress_every == 0L || iter == cfg$n_iter)
       progress_with_eta(sprintf("GLS q=%.2f chain=%d", signal, chain_id),
@@ -554,8 +589,10 @@
       max(interweave_accept, 1L),
     interweave_final_sd = exp(interweave_log_sd),
     initial_theta_bar = init$theta_bar,
-    elapsed = as.numeric(difftime(Sys.time(), start, units = "secs")))
-  .gls_study_merge_chain_draws(draws, metadata)
+    elapsed = resume$elapsed + as.numeric(difftime(Sys.time(), start, units = "secs")))
+  result <- .gls_study_merge_chain_draws(draws, metadata)
+  .gls_study_checkpoint(resume, cfg$n_iter, state_names, environment(), result)
+  result
 }
 
 .gls_study_bind_array_first <- function(items) {
@@ -632,6 +669,8 @@
                                             "interweave_mean_abs_log_jump"),
       interweave_final_sd = vapply(chains, `[[`, numeric(1),
                                    "interweave_final_sd")))
+  if (identical(cfg$local_scale_mode, "independent"))
+    out$lambda_loading <- do.call(rbind, lapply(chains, `[[`, "lambda_loading"))
   if (identical(cfg$baseline_pooling, "adaptive")) {
     for (field in c("baseline_center", "baseline_global_scale"))
       out[[field]] <- do.call(rbind, lapply(chains, `[[`, field))
