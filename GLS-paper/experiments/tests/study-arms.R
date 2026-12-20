@@ -53,6 +53,8 @@ check_study_arms <- function() {
     competitor <- file.path("..","tools",paste0("study",i,"-competitors.R"))
     for (entry in c(gls,competitor)) {
       plan_root <- file.path(tmp,paste0("plan-",i,"-",basename(entry)))
+      cli(entry,profile="pilot",output=plan_root,error="Choose --profile=full")
+      stopifnot(!dir.exists(plan_root))
       plan <- cli(entry,profile=NULL,output=plan_root)
       stopifnot(any(grepl("49, 50",plan)),any(grepl("Method jobs: ",plan)),
                 file.exists(plan_root) == (i == 1L))

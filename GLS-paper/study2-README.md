@@ -1,6 +1,6 @@
 # Study 2 — Directed-grid forecasting and relationship recovery
 
-## Optional four-fit demonstration
+## Four-fit demonstration
 
 Start with [one simulated network](experiments/study2-pilot/demo.md) and four fits.
 With the current package installed, run the following from the repository root.
@@ -12,9 +12,9 @@ Rscript --vanilla GLS-paper/tools/study2-demo.R --action=run --results-dir="$RES
 
 This produces the coefficient figure and a small score table.
 
-## Optional overlap pilot
+## Six-model comparison
 
-For the **240-fit pilot**, see the [overlap experiment](experiments/study2-pilot/README.md). Its six models share 40 frozen panels. Use `tools/study2-pilot.R` for this design.
+The [overlap experiment](experiments/study2-pilot/README.md) separates the effects of graph information, shared shrinkage and dynamics. Its 240 fits use 40 panels. The `study2-pilot.R` driver also supports smoke tests, checkpoint recovery and the existing multi-machine workflow.
 
 ## Directed-grid replication study
 

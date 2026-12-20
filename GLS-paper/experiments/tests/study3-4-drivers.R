@@ -47,6 +47,20 @@ bad <- function(expr) tryCatch({force(expr);""},error=function(e) conditionMessa
 stopifnot(nzchar(bad(s4_options("gls",entry,"--arm=gls"))),
   nzchar(bad(s4_options("gls",entry,"--replicate=101"))))
 tmp <- tempfile("study-driver-tests-");dir.create(tmp)
+# A retired plotting script can change the script set, never the fit or its inputs.
+local({
+  before <- list(runtime=list(scripts=c("sampler","plot","scores")),seed=1L)
+  after <- list(runtime=list(scripts=c("scores","sampler")),seed=1L)
+  key <- function(x) digest::digest(paste(sort(x$runtime$scripts,method="radix"),collapse=","),
+                                   algo="sha256",serialize=FALSE)
+  write.csv(data.frame(source="experiments/04-sign-reversal/script-set",
+                       previous=key(before),current=key(after)),
+            file.path(tmp,"layout-source-ids.csv"),row.names=FALSE)
+  match_job <- function(x) s4_same_identity(before,x,file.path(tmp,"study"))
+  stopifnot(match_job(after),!match_job(modifyList(after,list(seed=2L))))
+  after$runtime$scripts[2L] <- "changed-sampler"
+  stopifnot(!match_job(after))
+})
 cfg$output<-tmp;cfg$runtime<-list(implementation="test");cfg$profile<-"smoke";cfg$reps<-1L
 case <- file.path(s4_rep(tmp,1L),"rho-015");dir.create(case,recursive=TRUE)
 saveRDS("synthetic panel",file.path(case,"panel.rds"))

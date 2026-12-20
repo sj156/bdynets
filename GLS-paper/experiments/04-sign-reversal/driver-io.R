@@ -32,6 +32,25 @@ s4_runtime <- function(config) {
     package=as.character(utils::packageVersion("bdynets")),package_hashes=unname(s4_hash(pkg)),
     scripts=unname(code))
 }
+# Older records included two single-panel plotters in the script list.
+# Accept only the reviewed before/after sets for this cleanup. All other
+# identity fields (including the installed binary and mixed scorer) must match.
+s4_identity_key <- function(id,here) {
+  if (!is.list(id$runtime) || !is.character(id$runtime$scripts)) return(id)
+  ids <- read.csv(file.path(dirname(here),"layout-source-ids.csv"),colClasses="character")
+  sets <- ids[ids$source=="experiments/04-sign-reversal/script-set",]
+  # Normalize the order for different system collations. Only normalize these
+  # two known transitions (flat and split roots) when comparing records.
+  key <- digest::digest(paste(sort(id$runtime$scripts,method="radix"),collapse=","),
+                        algo="sha256",serialize=FALSE)
+  i <- match(key,sets$current)
+  if (!is.na(i)) key <- sets$previous[i]
+  if (key %in% sets$previous) id$runtime$scripts <- list(script_set=key)
+  id
+}
+s4_same_identity <- function(saved,current,here) {
+  identical(saved,current) || identical(s4_identity_key(saved,here),s4_identity_key(current,here))
+}
 s4_stage <- function(config,case,method,work) {
   folder <- file.path(s4_records(case),method); dir.create(folder,recursive=TRUE,showWarnings=FALSE)
   lock <- s4_lock(file.path(folder,"job.lock"));on.exit(filelock::unlock(lock))
@@ -50,7 +69,7 @@ s4_stage <- function(config,case,method,work) {
     check <- unique(c(names(old$identity),names(identity)))
     if (isTRUE(config$family) && method=="gls" && identical(old$status,"complete"))
       check <- setdiff(check,"runtime")
-    if(!identical(old$identity[check],identity[check])) stop("Saved scientific settings differ: ",folder,"; use a new output.")
+    if(!s4_same_identity(old$identity[check],identity[check],config$here)) stop("Saved scientific settings differ: ",folder,"; use a new output.")
     if(old$status=="complete") {
       if(!identical(old$hashes,s4_hash(setNames(file.path(case,names(old$hashes)),names(old$hashes)))))
         stop("Cached outputs changed: ",folder)

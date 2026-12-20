@@ -39,7 +39,9 @@ s4p_inspect <- function(ctx,row,inputs) {
     replicate=row$replicate,seed=927114L+(row$replicate-1L)*1009L,compiler=NULL,
     inputs=s4_hash(setNames(s4_inputs(case),c("data.rds","truth.rds"))),
     torch=NULL,glmnet=NULL,sampling=schedule,specification="adaptive-hierarchical-calendar-v3")
-  if (!identical(id,expected))
+  # The frozen Linux add-on still uses its original, strictly identical runtime.
+  if (!identical(id,expected) && !(exists("s4_same_identity",mode="function") &&
+                                   s4_same_identity(id,expected,config$here)))
     stop("Different inputs, runtime or settings. Use the original checkout and R library.")
   sha <- digest::digest(file=path,algo="sha256")
   if (identical(job$status,"complete")) {

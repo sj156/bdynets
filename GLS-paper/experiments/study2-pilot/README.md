@@ -1,4 +1,4 @@
-# Experiment 2 · 240-fit directed-grid pilot
+# Study 2 · Six-model overlap comparison
 
 The design estimates the effects of graph information, shared shrinkage and time variation on the same simulated panels. Each of ten replicates has four panels. All six models use each panel once. The previous Study 2 signal and paired-grid experiments keep their own launchers and results.
 
