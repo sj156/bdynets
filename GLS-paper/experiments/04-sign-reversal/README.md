@@ -1,5 +1,7 @@
 # Study 4 · Recovery after a sign reversal
 
+For the focused 100-fit comparison of common and mixed reversals, see the [publication workflow](publication/README.md).
+
 Can full-edge GLS recover interactions that reverse sign? How many edges can GLSS remove while preserving the reversal and one-step forecast accuracy? The formal design uses 50 independent panels at each of four strengths (0.15, 0.20, 0.25 and 0.30), for 200 panels. The pilot archive contains the first panel at each strength. An explicit upper bound of up to 100 replicates per strength is supported.
 
 ## Design and methods
@@ -10,19 +12,36 @@ We use Setting (a) from Wang et al. The generator produces 450 responses for 30 
 - **Forecast benchmarks.** Poisson lasso uses capped lags and a validation-selected penalty. The target-specific log-linear PNAR(1) and PNAR(2) fits use the target's own lag and the average lag across the other series. Series-wise sa-PGSS tunes its discount dynamics on validation. Graph WaveNet uses 12 observed lags and chooses its checkpoint by validation MAE. All seven methods forecast the same 75 test times after 300 training and 75 validation times. Each panel score averages count MAE or Poisson deviance over 2,250 time–series observations. [Forecast scoring](score_paper_forecasts.R)
 - **Change-point benchmark.** Penalized dynamic programming (PDP) uses the released `changepoints` 1.1.0 segment criterion with λ = 0.03, γ = 0.10 and minimum segment parameter 90. Its 300-observation training fit supplies the structural comparison. Its 450-observation retrospective fit estimates the break location. [PDP implementation and checks](pdp_benchmark.R) · [Pilot change-point results](reference/pilot-001/evaluation/changepoints.csv)
 
-## Run the study
+## Run Study 4
 
-Follow the [Study 4 run guide](../../study4-README.md), using the same structure
-as Study 1: separate GLS and competitors R scripts, a print-only plan and
-a run action. From the repository root:
+Follow the [Study 4 run guide](../../study4-README.md) and install dependencies
+once from the repository root.
 
 ~~~sh
 Rscript GLS-paper/setup_environment.R --sign-reversal --neural
-Rscript GLS-paper/tools/study4-gls.R --action=plan --cores=12
-Rscript GLS-paper/tools/study4-competitors.R --action=plan --cores=12
 ~~~
 
-Replace plan with run to execute. Both groups use fixed-seed inputs and
+Run the following commands in the same terminal.
+
+~~~sh
+RESULTS="$PWD/results"
+
+# 1. Generate shared data
+Rscript GLS-paper/tools/study4-gls.R --action=data --results-dir="$RESULTS" --cores=1
+
+# 2. Print the plans for both arms
+Rscript GLS-paper/tools/study4-gls.R --action=plan --results-dir="$RESULTS" --cores=12
+Rscript GLS-paper/tools/study4-competitors.R --action=plan --results-dir="$RESULTS" --cores=40
+
+# 3. Fit both arms
+Rscript GLS-paper/tools/study4-gls.R --action=run --results-dir="$RESULTS" --cores=12
+Rscript GLS-paper/tools/study4-competitors.R --action=run --results-dir="$RESULTS" --cores=40
+
+# 4. Build the joint report
+Rscript GLS-paper/tools/study4-gls.R --action=report --results-dir="$RESULTS" --cores=1
+~~~
+
+Both groups use fixed-seed inputs and
 different method directories in the same result store. The full guide covers
 shared data/output roots, core allocation, selected replicates, interrupted
 runs and summaries. All current orchestration and neural training use R;
@@ -30,13 +49,9 @@ the PDP solver remains native C++.
 
 ## Read the results
 
-~~~sh
-Rscript GLS-paper/tools/study4-report.R
-~~~
-
 For default 50-replicate runs, read panel-level scores, uncertainty summaries,
 forecast figures and structural-recovery tables under
-`~/bdynets-results/study4/summary/rep-001-050/`. Each fit retains its paths and
+`$RESULTS/study4-sign-reversal/reports/rep-001-050/`. Each fit retains its paths and
 chain diagnostics. Use matching data/output and replicate options for custom runs.
 The report checks for missing fits before publishing averages.
 
