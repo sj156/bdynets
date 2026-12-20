@@ -1,0 +1,11 @@
+"path","source","sha256","manuscript_manifest"
+"archive/calendar.csv","manuscript/inputs/calendar.csv","9cec7ac36263b82cb87aceace88e35e9fc5856c3f7684501ddfc1c0d43d0ba1d",TRUE
+"archive/divvy-competitors.csv","manuscript/inputs/divvy-competitors.csv","a76d213e1e1f2605eaa0d349068d3c9413aa060f19e96d3f4c3ac91f08184d3f",TRUE
+"archive/divvy-forecast-24h-4500.rds","manuscript/inputs/divvy-forecast-24h-4500.rds","e57648b933a2b73d997d9d5d111474feb151adef4dff3bd2fcd80231032e3c20",TRUE
+"archive/divvy-forecast-3h-4500.rds","applications/divvy/figures-6-7/inputs/divvy-forecast-3h-4500.rds","6beecbe45193c5a29e942dc7e9e932c881bbc7562c78df28d4ebaa7b5e912867",TRUE
+"archive/divvy-lag-coefficients.rds","manuscript/inputs/divvy-lag-coefficients.rds","46835c48b65007a40339ede949e2600785153ed199359dfb41377e04cf4ea993",TRUE
+"archive/divvy-scores-24h-4500.rds","manuscript/inputs/divvy-scores-24h-4500.rds","2af625316a650c89935abaafa72de089139822cb1604db9dd768c0e0363bfcce",TRUE
+"archive/divvy-scores-3h-4500.rds","manuscript/inputs/divvy-scores-3h-4500.rds","358ebc59df6300c6b3de0c960b9c0f5a0fe647e4baebea31a380302fc0ee4d86",TRUE
+"data/divvy-24-od-202511-202610-workdays.zip","applications/divvy/workstation/divvy-24-od-202511-202610-workdays.zip","d38f90439f49453754b331889eca06c14815569522cf1dc1dcdae1e25c4540c2",TRUE
+"data/divvy-summer-common-inputs.zip","applications/divvy/workstation/divvy-summer-common-inputs.zip","d23847094519556fa93f40bfea9c938c1be1bb63bc896ca8ba9c46d1bd217cb8",FALSE
+"data/october-lag-history.csv","applications/divvy/workstation/october-lag-history.csv","e9398748739ea5bca99a872f06593b367ede2a40466ff7a345ea84b43ef77ed7",FALSE

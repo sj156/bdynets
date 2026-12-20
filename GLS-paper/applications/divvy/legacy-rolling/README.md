@@ -1,8 +1,10 @@
-# Divvy rolling forecasts on the frozen 24-link panel
+# Historical Divvy rolling forecasts
 
-Run from the DynamicCountNetworks workspace. Supply the experiment revisions directory, a Python with NumPy and Torch, and the authors’ Graph WaveNet model.py matching the archived checksum. The runner creates a fresh output directory, refits both count models and all six neural networks, then writes weekday-mae.csv in its short-rolling subdirectory. Its revisions dependency includes the frozen count panel, package library and verified fitting scripts.
+The [current 24-route study](../study/README.md) uses different forecasts and evaluation dates. This earlier experiment compares GLSS with Graph WaveNet. Reproducing it requires the original external revisions archive, including the frozen count panel, package library and fitting scripts. That archive is separate from this repository.
 
-    python3 applications/divvy/run.py OUTPUT --revisions revisions --python PYTHON --model MODEL_PY
+Run from the repository root. Supply a new output directory, the revisions directory, a Python interpreter with NumPy and PyTorch, and the authors’ Graph WaveNet model.py matching the archived checksum. The runner refits both count models and all six neural networks, then writes weekday-mae.csv in its short-rolling subdirectory.
+
+    python3 GLS-paper/applications/divvy/legacy-rolling/run.py OUTPUT --revisions REVISIONS --python PYTHON --model MODEL_PY
 
 Each forecast covers the next three-hour slot. Parameters are estimated from January 8 through March 31. April weekday MAE selects the GLSS penalty and the WaveNet checkpoint for each lag set. Use all May and June weekdays for scoring, updating observations after each bin including weekends. Report both lag sets, each neural initialization, and paired five-weekday block intervals. The short specification preferred in April is the primary short-lag comparison. The two-lag restriction measures what each model can do with yesterday’s and last week’s same-slot counts. The three-lag model adds the immediately preceding count. GLSS’s filtered latent state also carries information forward.
 
