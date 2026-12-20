@@ -92,7 +92,8 @@ pems_arm_cli <- function(arm, entry, args) {
         "predictive draws, seed",seed,"with up to",workers,"chain workers.\n")
   } else {
     cat("Standard PNAR(1), PNAR(2), sa-PGSS, Graph WaveNet and STGCN.\n",
-        "No added history predictor. CPU budget",cores,". Neural jobs use CUDA.\n")
+        "No added history predictor. Neural jobs use CUDA when available, otherwise CPU.\n",
+        "CPU budget of",cores,"with up to",min(cores,4L),"threads per neural job.\n")
   }
   for (job in jobs) cat(job, if (file.exists(file.path(out,job,"complete.rds"))) "saved" else "pending","\n")
   if (opt$action=="plan") return(invisible(out))

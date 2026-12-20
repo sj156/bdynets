@@ -11,12 +11,14 @@ Use the [three-method study](study/README.md) to forecast 15-minute freeway coun
 
 ## Separate comparison with external benchmarks
 
-The remaining instructions use `pems-gls.R` and `pems-competitors.R` for the two GLS parent models and external benchmarks. This workflow has separate outputs and defaults to the full panel. The neural competitors require a compatible GPU.
+The remaining instructions use `pems-gls.R` and `pems-competitors.R` for the two GLS parent models and external benchmarks. This workflow has separate outputs and defaults to the full panel. Graph WaveNet and STGCN use CUDA when PyTorch detects it and otherwise run on the CPU. The same commands work on both.
 
 <details>
 <summary>Benchmark commands, model specification and checks</summary>
 
-The two drivers follow the [Study 1 workflow](../../study1-README.md). Run them from the repository root. Use the main bdynets package from this checkout with the hybrid sampler and lag_counts API. Install posterior for diagnostics. The neural jobs use Python with NumPy, pandas and CUDA PyTorch on a GPU supporting bfloat16. Set BDYNETS_PYTHON or supply --python=/path/to/python to the competitor driver.
+The two drivers follow the [Study 1 workflow](../../study1-README.md). Run them from the repository root. Use the main bdynets package from this checkout with the hybrid sampler and lag_counts API. Install posterior for diagnostics. The neural jobs use Python 3.11 or later with [NumPy, pandas and PyTorch](../../experiments/directed-grid/benchmarks/requirements.txt). Set `BDYNETS_PYTHON` or supply `--python=/path/to/python` to the competitor driver.
+
+Each network uses up to four CPU threads within the `--cores` budget. Training uses bfloat16 mixed precision on CUDA devices with native support and float32 otherwise. The split, seeds, training schedules and scoring rules are the same across devices. Scores can differ with numerical precision. Check `pems/gwn/complete.json` and `pems/stgcn/complete.json` for the device and precision used.
 
 ## Reproduce the 12-detector pilot
 
@@ -31,6 +33,8 @@ Rscript GLS-paper/tools/pems-gls.R --action=report --profile=pilot --results-dir
 ```
 
 Use --model=adaptive_gls for just the adaptive fit or --model=gls for vanilla GLS. The default runs both in sequence. Planning is the default action and prepares missing data. The results parent must be absolute. Use a separate parent per profile and seed. Both arms can run concurrently. Repeat the original run command to verify completed jobs and resume missing jobs from checkpoints. Keep the package, code and absolute paths stable.
+
+Resume interrupted neural fits on the same device. Use a fresh `--results-dir` when switching devices for a new comparison or upgrading from the CUDA-only competitor code. The launcher checks all competitor scripts together. A directory containing only the GLS fits can still be used.
 
 | Profile | Detectors | Valid test cells | Chains | Iterations per chain | Warmup | Predictive draws |
 |---|---:|---:|---:|---:|---:|---:|
@@ -93,7 +97,7 @@ The [archived GLSS workstation](workstation/README.md) uses a different package 
 
 ## Regression check
 
-From the repository root run `Rscript GLS-paper/applications/pems/check-launchers.R`. This checks CLI validation, time alignment, both short-chain fits, completed-job reuse and the joint report in a temporary results parent. To include the competitors, set BDYNETS_PYTHON to the PyTorch interpreter and append `--neural`.
+From the repository root run `Rscript GLS-paper/applications/pems/check-launchers.R`. This checks CLI validation, time alignment, both short-chain fits, completed-job reuse and the joint report in a temporary results parent. To include the competitors, set `BDYNETS_PYTHON` to the PyTorch interpreter and append `--neural`. To exercise the CPU fallback on a CUDA machine, run `CUDA_VISIBLE_DEVICES=-1 Rscript GLS-paper/applications/pems/check-launchers.R --neural`.
 
 Run `Rscript GLS-paper/applications/pems/check-sampler.R` to compare the joint draw with a dense Gaussian solve and verify exact checkpoint recovery after a simulated interruption.
 

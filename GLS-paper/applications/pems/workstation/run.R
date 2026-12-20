@@ -74,7 +74,7 @@ if (action == "plan") {
   input <- "data/benchmark-input.rds"
   step("export_pems_baseline_inputs.R",input,file.path(bench,"input"))
   step("run_pems_sa_pgss.R",input,"scripts/run_sa_pgss.R",file.path(bench,"sa_pgss"),as.character(cores))
-  job(flag("python", "python"),c("scripts/fit_pems_gwn.py",bench,"gwn"))
+  job(flag("python", "python"),c("scripts/fit_pems_gwn.py",bench,"gwn","--threads",min(cores,4L)))
 } else if (action == "score") {
   step("score.R","posterior")
   step("score.R","sa")

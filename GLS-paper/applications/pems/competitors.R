@@ -29,7 +29,7 @@ pems_competitor <- function(job, panel, out, scripts, cores, opt, step, call) {
               all(read.csv(file.path(dest,"selected_hyperparameters.csv"))$series==x$series_labels))
     z <- frame("sa-PGSS",sa$mean,sa$lower,sa$upper,sa$log_score)
   } else {
-    if (!nzchar(Sys.which(opt$python))) stop("Supply --python with the CUDA PyTorch interpreter.")
+    if (!nzchar(Sys.which(opt$python))) stop("Supply --python with a Python interpreter that has NumPy, pandas and PyTorch.")
     step(file.path(scripts,"export_pems_baseline_inputs.R"),input,file.path(out,"input"),panel$config$cells)
     call(opt$python,c(file.path(scripts,"fit_pems_gwn.py"),out,job,
                       "--threads",min(cores,4L),"--schedule",opt$profile))
