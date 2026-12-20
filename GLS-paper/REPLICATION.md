@@ -1,9 +1,8 @@
 # Reproduce the GLS analyses
 
-Run these commands from the repository root after [installing the checkout](README.md#install-from-github).
-The shell examples use Linux or macOS paths. Use an absolute path with an existing
-parent, outside the checkout, for every output directory. Choose a new directory
-for each fit and use the same directory to rebuild its reports.
+For the current paper applications, start with the [shared setup](README.md#install-from-github) and follow the [Divvy](applications/divvy/study/README.md), [Chicago burglary](applications/chicago-crime/study/README.md) or [PeMS](applications/pems/study/README.md) guide. One verified package installation serves all three.
+
+Run commands from the repository root. The examples use macOS or Linux paths. Keep the same absolute results path when resuming an unfinished job. The application guides specify which profiles can share a results parent.
 
 ## Manuscript tables and new runs
 
@@ -22,7 +21,7 @@ sudo apt-get install -y r-base r-base-dev build-essential pkg-config libcurl4-op
 Use Rtools matching your R release on Windows or the Xcode command line tools on
 macOS. On a managed cluster, load the site's R and compiler environment first.
 The [setup script](setup_environment.R) reads the package dependencies from
-[DESCRIPTION](../bdynets/DESCRIPTION). To call it from R, run the following from
+[DESCRIPTION](../bdynets/DESCRIPTION). To perform the same setup from R, run the following from
 the repository root.
 
 ```r
@@ -32,8 +31,7 @@ setup_gls_environment()
 
 For replicated comparisons, see the guides to [graph error](study1-README.md),
 [both directed-grid subsections](study2-README.md), [upstream surges](study3-README.md)
-and [sign reversal](study4-README.md). All use separate R GLS and competitors
-entry scripts: plan prints workload and CPU allocation, run fits the group.
+and [sign reversal](study4-README.md). Each simulation has separate GLS and competitor scripts. Use `--action=plan` to review the workload and `--action=run` to fit the selected models.
 Use setup_environment.R --neural for native R torch; Study 4 also requires
 --sign-reversal for its pinned glmnet and native C++ PDP benchmark.
 The manuscript's directed-grid simulation includes a signal-strength comparison and a paired distance-by-dynamics comparison. [Shared guide and result tables](experiments/directed-grid/README.md)
@@ -117,11 +115,11 @@ Rscript --vanilla GLS-paper/run_application.R --action=report --output="$HOME/gl
 ```
 
 The general application uses the package's default DSS candidate search.
-The manuscript used the archived expanded search described below.
+The earlier Divvy comparison used the expanded search described below.
 
 ## Divvy experiment archive
 
-The Divvy manuscript used three-hour counts on 1,427 projected directed links.
+This historical analysis used three-hour counts on 1,427 projected directed links. The [current Divvy study](applications/divvy/study/README.md) uses 24 routes and includes its inputs in the checkout.
 An expanded validation search selected 970 of 8,429 candidate relationships.
 The run used three parallel chains with 4,000 iterations per chain, 3,200
 warmup iterations, `thin = 1`, `fixed_tau = 0.02`,

@@ -2,6 +2,10 @@
 
 Snapshot of 15 December 2026, reviewed against sj156/bdynets at a3c6818. The two questions are which series predict each target and which lag effects change together. Forecasts, effect screening and sparse selection have different evaluation criteria.
 
+## New application runs
+
+The [Divvy](../applications/divvy/study/README.md), [Chicago burglary](../applications/chicago-crime/study/README.md) and [PeMS](../applications/pems/study/README.md) guides cover fresh comparisons of GLS, adaptive GLS and GLSS. Their reports are separate from the frozen tables below. Generating a new application report leaves the manuscript inputs unchanged.
+
 ## Rebuild the saved comparisons
 
 From the repository root with R and the digest package, choose a new output directory. Neither command starts MCMC or writes to the manuscript.
@@ -11,7 +15,7 @@ Rscript --vanilla GLS-paper/manuscript/build.R "$PWD/dec15-tables"
 Rscript --vanilla GLS-paper/manuscript/check.R "$PAPER"
 ~~~
 
-Set PAPER to the folder containing GLS-main.tex. The first command checks SHA-256 hashes, generates the TeX rows for paper/results and writes supporting CSVs. The second runs missing-panel, duplicate and pairing checks, rebuilds in a temporary directory, and compares every generated fragment to its inclusion in the paper. Omit the paper argument to test the code alone. A successful build establishes agreement with the saved evidence, not independent sampler convergence. Never update checksums just to bypass a mismatch.
+Set PAPER to the folder containing GLS-main.tex. The first command checks SHA-256 hashes, generates the TeX rows for paper/results and writes supporting CSVs. The second runs missing-panel, duplicate and pairing checks, rebuilds in a temporary directory, and compares every generated fragment to its inclusion in the paper. Omit the paper argument to test the code alone. A successful build establishes agreement with the saved evidence. Assess convergence separately from the chain diagnostics. Never update checksums just to bypass a mismatch.
 
 ## Coverage by research question
 
@@ -21,9 +25,9 @@ Set PAPER to the folder containing GLS-main.tex. The first command checks SHA-25
 | 2. Directed grid | signal.csv and study2-scores/recovery.csv give 10 replicates per setting. Compare continuous MAE with validation-selected DSS F1. The archived vanilla half of the pooling table is recomputed from 540 rows. | [Study 2](../study2-README.md). Keep signal strengths 0, .10, .15 separate from the older .20 pilot. Use the same graph affinity for the static/dynamic contrast. |
 | 3. Propagated and local surges | Three complete cells of 50 matched panels. Use the full 250-period test window, intensity RMSE, higher-is-better log score and network minus own-history MAE. The separate first-bin pilot uses 40 target observations per case. | [Study 3](../study3-README.md). The fourth cell is pending. Recompute all matched comparisons and diagnostics before replacing the interim snapshot. |
 | 4. Sign reversal | Published vanilla GLS and GLSS summaries across four strengths, 50 panels each. Only the first replicate per strength was checked against an original panel. The remaining panel identifiers describe regenerated inputs. | [Study 4](../study4-README.md). Aggregate recovery and forecast rows can be typeset. No individual historical fit records are supplied. Competitor rows and change-point results remain separate. Adaptive results are pending. |
-| Chicago | The frozen annual.csv, diagnostics.csv, computation.csv and report-inputs.csv came from the formal report rerun on saved forecasts for 552 groups. The 2015 test year informed development. | [Chicago](../applications/chicago-crime/formal/README.md). Shared calendar slopes in the pilot match baseline.R at 8271e4f. Current launches use hierarchical slopes. Use a fresh result root. |
-| Divvy | Recompute MAE, RMSE, interval widths, coverage and total point errors from both 4,500-draw summaries. Retain the saved log scores and aggregate intervals. The annual three-hour coefficient paths produce divvy-monthly.csv. | [Divvy](../applications/divvy/workstation/README.md). A full fit has 50,000 iterations per chain. The hierarchical pilot had 3,000. The annual 270-term reconstruction and the 636-term August forecast selection answer different questions. Pending adaptive fits require ten cores. |
-| PeMS | Reconcile the 12-detector GLS pilot against date and detector subtotals. Pooled RMSE uses weighted squared errors. | [PeMS](../applications/pems/README.md). Use --profile=pilot explicitly. The default 184-detector analysis and the older 90% interval report are separate. No benchmark rows from the larger network enter this pilot. |
+| Chicago | The frozen annual.csv, diagnostics.csv, computation.csv and report-inputs.csv came from the formal report rerun on saved forecasts for 552 groups. The 2015 test year informed development. | [Original comparison](../applications/chicago-crime/formal/README.md). Shared calendar slopes in the pilot match baseline.R at 8271e4f. Current launches use hierarchical slopes. Use a fresh result root. |
+| Divvy | Recompute MAE, RMSE, interval widths, coverage and total point errors from both 4,500-draw summaries. Retain the saved log scores and aggregate intervals. The annual three-hour coefficient paths produce divvy-monthly.csv. | [Workstation archive](../applications/divvy/workstation/README.md). A full fit has 50,000 iterations per chain. The hierarchical pilot had 3,000. The annual 270-term reconstruction and the 636-term August forecast selection answer different questions. The publication profile runs ten chains. A smaller worker budget runs them in batches. |
+| PeMS | Reconcile the 12-detector GLS pilot against date and detector subtotals. Pooled RMSE uses weighted squared errors. | [Saved pilot](../applications/pems/pilot-results/README.md). Keep the 12-detector results separate from the 184-detector analysis and the [older 90% interval comparison](../applications/pems/workstation/README.md). |
 
 ## Inputs and refreshes
 

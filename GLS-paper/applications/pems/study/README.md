@@ -1,13 +1,20 @@
-# PeMS freeway forecasts
+# Orange County PeMS freeway forecasts
 
-Use `GLS-paper/tools/pems-study.R` from the repository root for the three-method comparison. It runs only GLS, adaptive GLS and GLSS. The existing PeMS driver provides the two parent fits. This entry point adds a quality-masked projection of vanilla GLS and an independent report. The required CSVs and R data are inside the tracked Orange County archive, which the data reader opens automatically. No manual extraction, GPU or separate package installation is needed.
+The [PeMS driver](../../../tools/pems-study.R) compares GLS, adaptive GLS and GLSS at 15-minute forecast horizons. It fits two models and selects GLSS from vanilla GLS draws using valid observations only. The checked-in Orange County archive opens automatically. The three methods run on CPUs.
 
-## Reproduce the 12-detector pilot
+## Setup
 
-Use R 4.1+, a C++17 toolchain and Pandoc. The shared installer verifies an existing build before reusing it. If specifying a non-default library, give the same absolute `--library=...` argument to setup and the driver.
+Run from the repository root, which contains `GLS-paper/` and `bdynets/`. Complete the [shared setup](../../../README.md#install-from-github) once per machine. It uses R 4.1 or later and C/C++17 build tools. HTML reports also need Pandoc.
 
 ```sh
 Rscript --vanilla GLS-paper/setup_environment.R
+```
+
+Skip this step if the current checkout already has a verified build. For an isolated installation, pass the same absolute `--library=...` to setup and each driver command.
+
+## Run the pilot
+
+```sh
 RESULTS="$PWD/results/pems/pilot"
 Rscript --vanilla GLS-paper/tools/pems-study.R --action=data --profile=pilot --results-dir="$RESULTS" --cores=1
 Rscript --vanilla GLS-paper/tools/pems-study.R --action=plan --profile=pilot --results-dir="$RESULTS" --cores=3
@@ -15,11 +22,11 @@ Rscript --vanilla GLS-paper/tools/pems-study.R --action=run --profile=pilot --re
 Rscript --vanilla GLS-paper/tools/pems-study.R --action=report --profile=pilot --results-dir="$RESULTS" --cores=1
 ```
 
-Open `$RESULTS/pems/study/PeMS.html`. Both data and plan verify the panel and write data summaries without fitting. Pilot is the default. The existing 12-detector summary CSVs in `../pilot-results/` are historical checks for the two parents. The driver writes differences to `archive_check.csv` for the default pilot and seed. The old 184-detector workstation comparison used 90% intervals and a different sparse projection. It supplies no row in the new 95% table.
+Open `$RESULTS/pems/study/PeMS.html`. Both data and plan verify the panel and write data summaries without fitting. Pilot is the default. The [12-detector summary CSVs](../pilot-results/README.md) are historical checks for the two parents. The driver writes differences to `archive_check.csv` for the default pilot and seed. The old 184-detector workstation comparison used 90% intervals and a different sparse projection. It supplies no row in the new 95% table.
 
-## Full study
+## Run the full study
 
-Use a separate results parent on the computing machine. Keep the checkout, package build and absolute output paths fixed during a run. Use the same seed and profile for all actions. The default seed is 20260904. The full plan is suitable for inspecting inputs and the schedule before fitting.
+Use a separate results parent for every **profile and seed**. PeMS appends `pems/` to the directory you supply. The default seed is 20260904. The plan checks the 184-detector panel and schedule without fitting.
 
 ```sh
 RESULTS="$PWD/results/pems/full"
@@ -28,6 +35,10 @@ Rscript --vanilla GLS-paper/tools/pems-study.R --action=run --profile=full --res
 Rscript --vanilla GLS-paper/tools/pems-study.R --action=report --profile=full --results-dir="$RESULTS" --cores=1
 ```
 
+Open `$RESULTS/pems/study/PeMS.html`. Use `--profile=full` or its alias `--profile=publication`. The report uses the same relative path for every profile.
+
+## Profiles and restart
+
 | Profile | Sites | Chains | Sweeps | Warmup | Predictive draws | DSS path draws | DSS validation draws | Penalties |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | smoke | 12 | 3 | 24 | 12 | 12 | 12 | 12 | 4 |
@@ -35,7 +46,9 @@ Rscript --vanilla GLS-paper/tools/pems-study.R --action=report --profile=full --
 | pilot-long | 12 | 8 | 3,500 | 1,000 | 300 | 400 | 240 | 50 |
 | full | 184 | 10 | 20,000 | 15,000 | 800 | 1,000 | 400 | 100 |
 
-`--profile=publication` aliases `full`. The default schedule runs vanilla GLS with GLSS and then adaptive GLS. Add `--model=vanilla` or `--model=adaptive` to run a single parent. Omit the selector for the joint report. Repeat a run in place to resume its checkpoints and completed validation candidates. The sampler may use fewer workers than requested when physical core detection is unavailable. Adaptive fitting uses one worker on Windows to preserve the custom calendar update.
+Use `--model=vanilla` to fit GLS and derive GLSS, or `--model=adaptive` for adaptive GLS alone. Omit `--model` to run both parents or build the joint report. The default order is GLS, GLSS postprocessing, then adaptive GLS.
+
+Repeat the same run command to resume. Keep the checkout, package build, worker settings and absolute results path fixed for unfinished fits. Completed validation candidates can be reused. The worker budget limits concurrent chains. The sampler falls back to serial execution when it cannot detect physical cores. On Windows the adaptive fit runs serially to preserve the custom calendar update.
 
 ## What this application measures
 

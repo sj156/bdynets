@@ -1,10 +1,8 @@
 # Chicago Divvy
 
-Start with the [24-route study](study/README.md) for GLS, adaptive GLS and GLSS. The [design](study/DESIGN.md) covers annual smoothing and forecasts three and 24 hours ahead. Preview the publication schedule from the repository root without fitting any models.
+Use the [24-route study](study/README.md) for GLS, adaptive GLS and GLSS. It covers annual smoothing, three-hour forecasts and direct 24-hour forecasts. The [design](study/DESIGN.md) explains how forecast origins and route histories are constructed.
 
-```sh
-Rscript --vanilla GLS-paper/tools/divvy-study.R --action=plan --profile=publication
-```
+[Run the pilot](study/README.md#run-the-pilot) · [Run the full study](study/README.md#run-the-full-study) · [R driver](../../tools/divvy-study.R)
 
 ## Earlier analyses and examples
 

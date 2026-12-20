@@ -1,6 +1,20 @@
-# Orange County PeMS · Adaptive GLS
+# Orange County PeMS
 
-[Read the 12-detector pilot results](pilot-results/README.md), including held-out forecast scores and chain diagnostics.
+Use the [three-method study](study/README.md) to forecast 15-minute freeway counts with GLS, adaptive GLS and GLSS. The [R driver](../../tools/pems-study.R) runs on CPUs, selects GLSS using quality-checked observations from the validation days and reports 95% predictive intervals.
+
+| Task | Guide |
+| --- | --- |
+| Check the workflow on 12 detectors | [Pilot commands](study/README.md#run-the-pilot) |
+| Fit all 184 detectors | [Full study commands](study/README.md#run-the-full-study) |
+| Inspect the two original pilot fits | [Saved scores and chain diagnostics](pilot-results/README.md) |
+| Review the earlier 90% interval analysis | [Archived workstation](workstation/README.md) |
+
+## Separate comparison with external benchmarks
+
+The remaining instructions use `pems-gls.R` and `pems-competitors.R` for the two GLS parent models and external benchmarks. This workflow has separate outputs and defaults to the full panel. The neural competitors require a compatible GPU.
+
+<details>
+<summary>Benchmark commands, model specification and checks</summary>
 
 The two drivers follow the [Study 1 workflow](../../study1-README.md). Run them from the repository root. Use the main bdynets package from this checkout with the hybrid sampler and lag_counts API. Install posterior for diagnostics. The neural jobs use Python with NumPy, pandas and CUDA PyTorch on a GPU supporting bfloat16. Set BDYNETS_PYTHON or supply --python=/path/to/python to the competitor driver.
 
@@ -82,3 +96,5 @@ The [archived GLSS workstation](workstation/README.md) uses a different package 
 From the repository root run `Rscript GLS-paper/applications/pems/check-launchers.R`. This checks CLI validation, time alignment, both short-chain fits, completed-job reuse and the joint report in a temporary results parent. To include the competitors, set BDYNETS_PYTHON to the PyTorch interpreter and append `--neural`.
 
 Run `Rscript GLS-paper/applications/pems/check-sampler.R` to compare the joint draw with a dense Gaussian solve and verify exact checkpoint recovery after a simulated interruption.
+
+</details>

@@ -1,9 +1,33 @@
-# Running adaptive GLS on a second machine
+# Running GLS on another machine
 
-Use the same revision of the repository on both machines. From its root, run
-`Rscript GLS-paper/setup_environment.R` once on each destination. This builds the
-local package with R 4.1 or later and a C++17 toolchain. Keep that installation
-and the results directory unchanged when resuming.
+Use the same repository revision on each machine. From the repository root, follow the [shared setup](README.md#install-from-github) once on the destination. Check the installation before starting a long run.
+
+```sh
+Rscript --vanilla GLS-paper/setup_environment.R --check
+```
+
+## Applications on a Mac mini or Linux workstation
+
+The checkout contains the prepared inputs for all three studies. Use the application commands directly on the destination. The frozen simulation bundle described below is only for Studies 2–4.
+
+| Application | Full schedule | Splitting work |
+| --- | --- | --- |
+| [Divvy](applications/divvy/study/README.md#run-the-full-study) | `--profile=publication --jobs=all` on the run command | Assign disjoint job sets. The [transfer guide](applications/divvy/study/README.md#optional-transfer) explains how to combine compact results. |
+| [Chicago burglaries](applications/chicago-crime/study/README.md#run-the-full-study) | `--profile=full` | Run both parents together or use `--model=vanilla` and `--model=adaptive` separately. See [reporting on another machine](applications/chicago-crime/study/README.md#report-on-another-machine). |
+| [PeMS](applications/pems/study/README.md#run-the-full-study) | `--profile=full` | Give each profile and seed its own results parent. Both parent fits and GLSS must be available under it for the joint report. |
+
+Use `--action=plan` to inspect the schedule. Repeat the same `--action=run` command after an interruption. Keep the installation, checkout and absolute results path fixed until the run completes. Render the joint report with `--action=report`, omitting job and model selectors.
+
+### PeMS on the Mac mini
+
+For just the adaptive parent of the full study, run the following command. The ten chains run in batches when fewer workers are available.
+
+```sh
+RESULTS="$PWD/results/pems/full"
+Rscript --vanilla GLS-paper/tools/pems-study.R --action=run --profile=full --model=adaptive --results-dir="$RESULTS" --cores=10
+```
+
+To complete the comparison, run the [full study](applications/pems/study/README.md#run-the-full-study) with the same parent. The driver verifies and reuses the completed adaptive fit.
 
 ## Studies 2–4 on Linux
 
@@ -11,20 +35,19 @@ The transfer contains the frozen panels, completed grid scores and published
 references. It excludes posterior archives and machine-specific checkpoints.
 If you received an exported bundle, go directly to the plan command.
 
-On the source Mac, after stopping the grid workers, export to a **new** folder.
-This exporter expects the split Study 2 archive and unstarted full Studies 3
-and 4. It checks individual signal strengths even when the replicate is unfinished.
+On the source machine, set `ARCHIVE` to the absolute path of the split Study 2 archive. After stopping the grid workers, export to a **new** folder.
+The exporter assumes that the full runs of Studies 3 and 4 have yet to start. It checks individual signal strengths even when the replicate is unfinished.
 
 ```sh
-Rscript GLS-paper/tools/remote-gls.R --action=export --archive=/Volumes/MCMC/GLS --bundle=inputs
+Rscript --vanilla GLS-paper/tools/remote-gls.R --action=export --archive="$ARCHIVE" --bundle=inputs
 ```
 
 Copy the entire inputs directory to a writable disk with room for posterior draws.
 On Linux, from the repository root, run
 
 ```sh
-Rscript GLS-paper/tools/remote-gls.R --action=plan --bundle=inputs --cores=56
-Rscript GLS-paper/tools/remote-gls.R --action=run --bundle=inputs --cores=56
+Rscript --vanilla GLS-paper/tools/remote-gls.R --action=plan --bundle=inputs --cores=56
+Rscript --vanilla GLS-paper/tools/remote-gls.R --action=run --bundle=inputs --cores=56
 ```
 
 The launcher checks SHA-256 digests, then processes Studies 2, 3 and 4 in order.
@@ -41,19 +64,6 @@ study4-sign-reversal. Reports run after fitting and can be rebuilt with
 `--action=report`. The grid report combines the archived and Linux scores.
 The full surge study is separate from the published pilot. Sign reversal
 uses the published comparison for its 200 panels.
-
-## PeMS on the Mac mini
-
-The Orange County workday panel ships with the checkout. The adaptive fit
-uses ten chains with 20,000 iterations each and 15,000 warm-up. Fewer cores
-run the chains in batches. This command needs no CUDA or neural models.
-
-```sh
-Rscript GLS-paper/tools/pems-gls.R --action=run --profile=full --model=adaptive_gls --cores=10 --results-dir="$PWD/pems-results"
-```
-
-Keep pems-results for diagnostics and scoring. The separate [joint PeMS
-report](applications/pems/README.md) also requires the other models.
 
 ## Hierarchical calendar revision
 
