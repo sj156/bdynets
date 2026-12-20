@@ -2,6 +2,22 @@
 
 Can an unexpected increase in a source count improve its target's next forecast? The first downstream forecast after onset measures the value of the upstream observation before the forecaster has seen the target's own response.
 
+## Publication comparison on the existing Linux bundle
+
+For a fresh or interrupted Linux run use the [publication workflow](experiments/03-surges/publication/README.md). The results parent is the original `inputs` directory. The data action verifies 200 saved panels. Planning inventories the 400 adaptive fits. Running finishes missing jobs and exports the results. Reporting rebuilds the export without fitting.
+
+~~~sh
+RESULTS="$PWD/inputs"
+Rscript --vanilla GLS-paper/tools/study3-publication.R --action=data --results-dir="$RESULTS" --cores=1
+Rscript --vanilla GLS-paper/tools/study3-publication.R --action=plan --results-dir="$RESULTS" --cores=56
+Rscript --vanilla GLS-paper/tools/study3-publication.R --action=run --results-dir="$RESULTS" --cores=56
+Rscript --vanilla GLS-paper/tools/study3-publication.R --action=report --results-dir="$RESULTS" --cores=1
+~~~
+
+The first downstream count after source onset is the primary forecast. Early and quiet periods provide context. The table gives own-history minus network MAE and the change in this gain when transmission is switched on, separately with and without local surges. Each SE uses matched differences across 50 replicate IDs. Review diagnostic warnings in the compact export before using the estimates.
+
+The remaining sections cover the broader simulation with both priors and external competitors.
+
 ## Output layout
 
 `--results-dir` takes the parent of the four study directories. For example, `--results-dir="$PWD/results"` writes `results/study3-upstream-surges/local-off-transmit-on/rep-001/data.rds`. Each of the four surge conditions contains its own replicate and method folders. Equal replicate IDs identify paired simulations across conditions. Reports are collected under `reports/`.
@@ -19,7 +35,7 @@ Each full panel contains eight source–target pairs and eight unaffected series
 
 Four conditions × 50 replicate IDs give **200 panels** and 1,400 scheduled method jobs. Additional transmission strengths remain planned extensions. Current competitors use R, including the shared native R torch implementation of Graph WaveNet.
 
-## Run the study
+## Run Study 3
 
 Use the [paper environment](README.md#linux-installation) and run from the
 repository root. Install the package and native neural libraries once:
@@ -28,25 +44,27 @@ repository root. Install the package and native neural libraries once:
 Rscript GLS-paper/setup_environment.R --neural
 ~~~
 
-Preview the tasks, saved fits and CPU allocation:
+Run the following commands in the same terminal. Adjust each core budget to your allocation.
 
 ~~~sh
 RESULTS="$PWD/results"
-Rscript GLS-paper/tools/study3-gls.R --action=plan --cores=12 --results-dir="$RESULTS"
-Rscript GLS-paper/tools/study3-competitors.R --action=plan --cores=12 --results-dir="$RESULTS"
+
+# 1. Generate shared data
+Rscript GLS-paper/tools/study3-gls.R --action=data --results-dir="$RESULTS" --cores=1
+
+# 2. Print the plans for both arms
+Rscript GLS-paper/tools/study3-gls.R --action=plan --results-dir="$RESULTS" --cores=12
+Rscript GLS-paper/tools/study3-competitors.R --action=plan --results-dir="$RESULTS" --cores=40
+
+# 3. Fit both arms
+Rscript GLS-paper/tools/study3-gls.R --action=run --results-dir="$RESULTS" --cores=12
+Rscript GLS-paper/tools/study3-competitors.R --action=run --results-dir="$RESULTS" --cores=40
+
+# 4. Render the joint HTML report
+Rscript GLS-paper/tools/study3-gls.R --action=report --results-dir="$RESULTS" --cores=1
 ~~~
 
-Plan only prints. Run fits the selected group on frozen inputs. Like Study 1,
-generate shared inputs once, then run the two short entry scripts in either order:
-
-~~~sh
-Rscript GLS-paper/tools/study3-gls.R --action=data --cores=12 --results-dir="$RESULTS"
-Rscript GLS-paper/tools/study3-gls.R --action=run --cores=12 --results-dir="$RESULTS"
-Rscript GLS-paper/tools/study3-competitors.R --action=run --cores=12 --results-dir="$RESULTS"
-Rscript GLS-paper/tools/study3-report.R --results-dir="$RESULTS"
-~~~
-
-To inspect an existing run, set RESULTS to its original absolute results parent and repeat the plan commands.
+Planning only prints the schedule. To inspect an existing run, set `RESULTS` to its original absolute results parent and repeat the plan commands.
 Both groups use fixed-seed inputs and may run on machines sharing the result
 store. A fresh output directory is needed when replacing historical Python
 Graph WaveNet fits with R torch fits; their software identities are distinct.
@@ -56,7 +74,7 @@ The full profile keeps the existing design: **50 replicates × four conditions =
 has **four chains, 15,000 iterations, 5,000 warm-up and thin=1**: 10,000
 retained draws per chain and 40,000 per fit. With 12
 available cores, GLS processes up to three panels with four chain workers each;
-competitors processes up to 12 panels with one compute worker each. Methods
+the competitor driver processes up to 12 panels with one compute worker each. Methods
 within a panel run sequentially. BLAS, OpenMP and torch use one thread per
 compute worker. Budgets are per command: divide the available cores between
 commands if running both groups on the same machine.
@@ -100,7 +118,7 @@ The validation-selected DSS recovered all eight designated directions in both tr
 
 ## Read the results
 
-Open `$RESULTS/study3-upstream-surges/reports/03-surges.html` for the joint report. The [R Markdown source](reports/03-surges.Rmd) and [archived one-replicate HTML](reports/03-surges.html) are available in the repository. The default panel manifest under `$RESULTS/study3-upstream-surges/panels.csv` identifies each panel by condition, replicate, seed and checksum. The following exports are under `$RESULTS/study3-upstream-surges/reports/`.
+Open `$RESULTS/study3-upstream-surges/reports/03-surges.html` for the joint report. The [R Markdown source](reports/03-surges.Rmd) and [archived one-replicate HTML](reports/archive/03-surges.html) are available in the repository. The default panel manifest under `$RESULTS/study3-upstream-surges/panels.csv` identifies each panel by condition, replicate, seed and checksum. The following exports are under `$RESULTS/study3-upstream-surges/reports/`.
 
 Start with downstream count MAE in the `first` window, one bin after each source onset. The report gives each method minus own-history GLS. A negative value for full GLS means that the source history improved that forecast. For the paper's primary contrast, compute own-history minus full GLS at transmission on and off within the same replicate, then take their difference separately for local surges on and off.
 
