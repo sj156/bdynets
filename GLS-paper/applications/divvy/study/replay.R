@@ -154,7 +154,7 @@ summary_tables <- annual_summary(fit, pairs, times, static = FALSE)
 check <- merge(subset(trace_segments, segment == "full"), summary_tables$by_chain,
                by = c("chain", "quantity"))
 stopifnot(nrow(check) == 4L * length(chains), max(abs(check$mean.x - check$mean.y)) < 1e-10)
-files <- c(anchor, csvs, states, "scripts/annual.R", "scripts/design.R", "replay.R")
+files <- c(anchor, csvs, states, "../gls/annual.R", "../gls/design.R", "replay.R")
 inputs <- data.frame(file = files, sha256 = unname(vapply(files, sha, "")))
 tables <- c(summary_tables, list(historical_check = historical_check, trace_segments = trace_segments,
                                  diagnostics = diagnostics, inputs = inputs))

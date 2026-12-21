@@ -3,5 +3,5 @@
 script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
 if (!file.exists(script)) script <- gsub("~+~", " ", script, fixed = TRUE)
 script <- normalizePath(script, mustWork = TRUE)
-source(file.path(dirname(script), "..", "applications", "chicago-crime", "formal", "cli.R"))
+source(file.path(dirname(script), "..", "applications", "chicago-crime", "cli.R"))
 chicago_arm_cli("competitors", script, commandArgs(TRUE))

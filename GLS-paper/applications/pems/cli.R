@@ -3,8 +3,7 @@ pems_arm_cli <- function(arm, entry, args) {
   arm <- match.arg(arm,c("gls","competitors"))
   opt <- list(action="plan",profile="full",cores="1",seed="20260904",
               `results-dir`="~/bdynets-results")
-  if (arm=="gls") opt$model <- "both" else
-    opt$python <- Sys.getenv("BDYNETS_PYTHON",if (.Platform$OS.type=="windows") "python" else "python3")
+  if (arm=="gls") opt$model <- "both"
   keys <- sub("^--([^=]+)=.*$","\\1",args)
   if (any(!grepl("^--[a-z-]+=.+$",args)) || anyDuplicated(keys) || any(!keys %in% names(opt)))
     stop("Use unique --name=value options from ",paste(names(opt),collapse=", "))
@@ -100,7 +99,7 @@ pems_arm_cli <- function(arm, entry, args) {
   if (opt$action=="plan") return(invisible(out))
 
   Sys.setenv(OMP_NUM_THREADS="1",OPENBLAS_NUM_THREADS="1",MKL_NUM_THREADS="1",
-             VECLIB_MAXIMUM_THREADS="1",PYTHONDONTWRITEBYTECODE="1",
+             VECLIB_MAXIMUM_THREADS="1",
              R_LIBS=paste(.libPaths(),collapse=.Platform$path.sep))
   rscript <- file.path(R.home("bin"),if (.Platform$OS.type=="windows") "Rscript.exe" else "Rscript")
   call <- function(exe,argv) {
@@ -115,14 +114,14 @@ pems_arm_cli <- function(arm, entry, args) {
         !requireNamespace("posterior",quietly=TRUE))
       stop("Install the checkout's main bdynets package and posterior. See GLS-paper/setup_environment.R.")
     pkg <- find.package("bdynets")
-    files <- c(file.path(here,c("model.R","baseline.R")),file.path(pkg,"R/bdynets.rdb"),
+    files <- c(file.path(here,"gls",c("model.R","baseline.R")),file.path(pkg,"R/bdynets.rdb"),
                list.files(file.path(pkg,"libs"),"[.](dll|so|dylib)$",recursive=TRUE,full.names=TRUE))
   } else {
     opt$profile <- schedule
     source(file.path(here,"competitors.R"),local=TRUE)
-    files <- c(file.path(here,"competitors.R"),file.path(scripts,c("run_sa_pgss.R","run_pems_sa_pgss.R",
-      "fit_pems_gwn.py","run_deep_benchmarks.py","export_pems_baseline_inputs.R")),
-      file.path(dirname(dirname(entry)),"experiments/directed-grid/benchmarks/external/Graph-WaveNet/model.py"))
+    files <- c(file.path(here,"competitors.R"), file.path(here,"../neural.R"),
+               file.path(scripts,c("run_sa_pgss.R","run_pems_sa_pgss.R")),
+               file.path(here,"../../../bdynets/R/rolling-neural-models.R"))
   }
   run_job <- function(job) {
     handle <- lock(job)
@@ -142,8 +141,8 @@ pems_arm_cli <- function(arm, entry, args) {
       message("Verified saved ",job)
       return()
     }
-    if (arm=="gls") step(file.path(here,"model.R"),out,job,workers,here,chains) else
-      pems_competitor(job, panel, out, scripts, cores, opt, step, call)
+    if (arm=="gls") step(file.path(here,"gls/model.R"),out,job,workers,here,chains) else
+      pems_competitor(job, panel, out, scripts, cores, opt, step)
     publish(fingerprint(paths),done)
   }
   for (job in jobs) run_job(job)

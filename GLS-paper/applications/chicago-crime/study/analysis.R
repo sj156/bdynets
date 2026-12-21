@@ -13,7 +13,7 @@ chicago_draws <- function(fit) {
 chicago_key <- function(id,settings,data,app,study) {
   paper <- dirname(dirname(app))
   source(file.path(paper,"R","package-library.R"),local=TRUE)
-  scripts <- c(file.path(app,"formal",c("model.R","baseline.R","forecast.R")),
+  scripts <- c(file.path(app,"gls",c("model.R","baseline.R","forecast.R")),
                file.path(study,c("design.R","analysis.R","identity.R")))
   if (id=="gls") scripts <- c(scripts,file.path(study,"projection.R"))
   list(schema=1L,id=id,settings=settings,inputs=data$hashes,
@@ -23,7 +23,7 @@ chicago_key <- function(id,settings,data,app,study) {
 
 # A completed compact record is sufficient for reporting on another computer.
 chicago_read <- function(id,data,root,settings,app,study) {
-  path <- file.path(dirname(fit_path(root,id)),"compact")
+  path <- file.path(fit_path(root,id),"compact")
   if (!file.exists(file.path(path,"complete.rds")))
     stop("Missing verified ",id," result in ",path,". Finish --action=run first.")
   meta <- readRDS(file.path(path,"complete.rds"))
@@ -60,7 +60,7 @@ chicago_fit <- function(id,root,settings,workers,app) {
   # A Windows PSOCK worker would dispatch the generic package implementation.
   if (id=="adaptive_gls" && .Platform$OS.type=="windows") workers <- 1L
   rscript <- file.path(R.home("bin"),if (.Platform$OS.type=="windows") "Rscript.exe" else "Rscript")
-  args <- c("--vanilla",file.path(app,"formal","model.R"),paste0("--model=",id),
+  args <- c("--vanilla",file.path(app,"gls/model.R"),paste0("--model=",id),
     paste0("--data=",app),paste0("--out=",root),paste0("--chains=",settings$chains),
     paste0("--iterations=",settings$iterations),paste0("--burn=",settings$warmup),
     paste0("--thin=",settings$thin),paste0("--workers=",workers),
@@ -95,7 +95,7 @@ chicago_traces <- function(id,fit,z,folder,settings) {
 }
 
 chicago_run <- function(id,data,root,settings,workers,app,study) {
-  out <- file.path(dirname(fit_path(root,id)),"compact")
+  out <- file.path(fit_path(root,id),"compact")
   dir.create(out,recursive=TRUE,showWarnings=FALSE)
   lock <- bdynets:::.gls_checkpoint_lock(file.path(out,"run.lock"))
   on.exit(filelock::unlock(lock))
@@ -110,7 +110,7 @@ chicago_run <- function(id,data,root,settings,workers,app,study) {
   chicago_fit(id,root,settings,workers,app)
   folder <- fit_path(root,id)
   fit <- readRDS(file.path(folder,"fit.rds"))
-  z <- readRDS(file.path(dirname(folder),"forecasts.rds"))
+  z <- readRDS(file.path(folder,"forecasts.rds"))
   stopifnot(identical(z$manifest,readRDS(file.path(folder,"inputs.rds"))),
             identical(fit$control,z$manifest$config),identical(fit$train_rows,1:36),
             identical(z$model,id),identical(dim(fit$X),dim(data$X)),
@@ -129,7 +129,7 @@ chicago_run <- function(id,data,root,settings,workers,app,study) {
   fc <- setNames(list(z),label)
   decision <- secondary <- NULL
   if (id=="gls") {
-    dest <- file.path(root,"gls","projection")
+    dest <- file.path(root,"gls","glss")
     dir.create(dest,recursive=TRUE,showWarnings=FALSE)
     guard <- file.path(dest,"input.rds")
     signature <- list(key=key,parent=file_hash(file.path(folder,"fit.rds")))
@@ -148,7 +148,7 @@ chicago_run <- function(id,data,root,settings,workers,app,study) {
     stopifnot(!identical(decision$validation_ids,secondary$validation_ids))
     store_rds(secondary,file.path(dest,"sensitivity.rds"))
     fc$GLSS <- chicago_project(fit,z,decision)
-    store_rds(fc$GLSS,file.path(root,"gls","glss.rds"))
+    store_rds(fc$GLSS,file.path(root,"gls","glss","forecasts.rds"))
   }
   checks <- list()
   for (name in names(fc)) {

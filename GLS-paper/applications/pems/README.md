@@ -1,24 +1,26 @@
 # Orange County PeMS
 
+**Adaptive GLS** is recommended. See the [GLS family code](gls/) and [shared results guide](../RESULTS.md).
+
 Use the [three-method study](study/README.md) to forecast 15-minute freeway counts with GLS, adaptive GLS and GLSS. The [R driver](../../tools/pems-study.R) runs on CPUs, selects GLSS using quality-checked observations from the validation days and reports 95% predictive intervals.
 
 | Task | Guide |
 | --- | --- |
 | Check the workflow on 12 detectors | [Pilot commands](study/README.md#run-the-pilot) |
 | Fit all 184 detectors | [Full study commands](study/README.md#run-the-full-study) |
-| Inspect the two original pilot fits | [Saved scores and chain diagnostics](pilot-results/README.md) |
+
 | Review the earlier 90% interval analysis | [Archived workstation](workstation/README.md) |
 
 ## Separate comparison with external benchmarks
 
-The remaining instructions use `pems-gls.R` and `pems-competitors.R` for the two GLS parent models and external benchmarks. This workflow has separate outputs and defaults to the full panel. Graph WaveNet and STGCN use CUDA when PyTorch detects it and otherwise run on the CPU. The same commands work on both.
+The benchmark drivers fit both GLS variants and external competitors on the full panel by default.
 
 <details>
 <summary>Benchmark commands, model specification and checks</summary>
 
-The two drivers follow the [Study 1 workflow](../../study1-README.md). Run them from the repository root. Use the main bdynets package from this checkout with the hybrid sampler and lag_counts API. Install posterior for diagnostics. The neural jobs use Python 3.11 or later with [NumPy, pandas and PyTorch](../../experiments/directed-grid/benchmarks/requirements.txt). Set `BDYNETS_PYTHON` or supply `--python=/path/to/python` to the competitor driver.
+Run Rscript GLS-paper/setup_environment.R --neural from the repository root. Use the current bdynets checkout and install posterior for diagnostics.
 
-Each network uses up to four CPU threads within the `--cores` budget. Training uses bfloat16 mixed precision on CUDA devices with native support and float32 otherwise. The split, seeds, training schedules and scoring rules are the same across devices. Scores can differ with numerical precision. Check `pems/gwn/complete.json` and `pems/stgcn/complete.json` for the device and precision used.
+Graph WaveNet and STGCN use R torch with float32 on CUDA when available or on CPU. Each uses up to four threads within the core budget.
 
 ## Reproduce the 12-detector pilot
 
@@ -34,7 +36,7 @@ Rscript GLS-paper/tools/pems-gls.R --action=report --profile=pilot --results-dir
 
 Use --model=adaptive_gls for just the adaptive fit or --model=gls for vanilla GLS. The default runs both in sequence. Planning is the default action and prepares missing data. The results parent must be absolute. Use a separate parent per profile and seed. Both arms can run concurrently. Repeat the original run command to verify completed jobs and resume missing jobs from checkpoints. Keep the package, code and absolute paths stable.
 
-Resume interrupted neural fits on the same device. Use a fresh `--results-dir` when switching devices for a new comparison or upgrading from the CUDA-only competitor code. The launcher checks all competitor scripts together. A directory containing only the GLS fits can still be used.
+Resume with the same device, settings and code. Use a new results directory when switching trainers or devices.
 
 | Profile | Detectors | Valid test cells | Chains | Iterations per chain | Warmup | Predictive draws |
 |---|---:|---:|---:|---:|---:|---:|
@@ -85,9 +87,9 @@ Only the local detector blocks tune the pCN step during warmup. Each sweep group
 
 Adaptive GLS also enables `local_scale_transport`. This adds a Pólya–Gamma sweep. It integrates each target's static and loading coefficients out of the Gaussian likelihood, proposes local scales and maps the same standardized Gaussian draw back to the coefficients. A reference-density correction follows. Additional global and graph updates hold the total prior variance of each edge fixed. The package defaults for both `factor_shift` and `local_scale_transport` are off.
 
-Read `reports/acceptance.csv` alongside the chain diagnostics. The joint and detector acceptance columns cover retained iterations, and `shift_all` includes warmup. The optional discount check writes `adaptive-gls/fit/discount_weights.csv` using up to ten retained states per chain and fresh Pólya–Gamma weights. Concentration on a grid boundary can make the sampled discount constant. The conditional weights describe only the states visited.
+Read `reports/acceptance.csv` alongside the chain diagnostics. The joint and detector acceptance columns cover retained iterations, and `shift_all` includes warmup. The optional discount check writes `gls/adaptive/discount_weights.csv` using up to ten retained states per chain and fresh Pólya–Gamma weights. Concentration on a grid boundary can make the sampled discount constant. The conditional weights describe only the states visited.
 
-Before interpreting individual edges, check `adaptive-gls/fit/edge_diagnostics.csv` for the time-averaged coefficient, amplitude, static coefficient and raw loading by directed pair and lag. A stable network RMS can coexist with poor mixing for individual coefficients. Factor sign and scale can also affect raw loading comparisons.
+Before interpreting individual edges, check `gls/adaptive/edge_diagnostics.csv` for the time-averaged coefficient, amplitude, static coefficient and raw loading by directed pair and lag. A stable network RMS can coexist with poor mixing for individual coefficients. Factor sign and scale can also affect raw loading comparisons.
 
 ## Outputs
 
@@ -97,7 +99,7 @@ The [archived GLSS workstation](workstation/README.md) uses a different package 
 
 ## Regression check
 
-From the repository root run `Rscript GLS-paper/applications/pems/check-launchers.R`. This checks CLI validation, time alignment, both short-chain fits, completed-job reuse and the joint report in a temporary results parent. To include the competitors, set `BDYNETS_PYTHON` to the PyTorch interpreter and append `--neural`. To exercise the CPU fallback on a CUDA machine, run `CUDA_VISIBLE_DEVICES=-1 Rscript GLS-paper/applications/pems/check-launchers.R --neural`.
+From the repository root run `Rscript GLS-paper/applications/pems/check-launchers.R`. This checks CLI validation, time alignment, both short-chain fits, completed-job reuse and the joint report in a temporary results parent. To include the competitors, append `--neural`. To exercise the CPU fallback on a CUDA machine, run `CUDA_VISIBLE_DEVICES=-1 Rscript GLS-paper/applications/pems/check-launchers.R --neural`.
 
 Run `Rscript GLS-paper/applications/pems/check-sampler.R` to compare the joint draw with a dense Gaussian solve and verify exact checkpoint recovery after a simulated interruption.
 

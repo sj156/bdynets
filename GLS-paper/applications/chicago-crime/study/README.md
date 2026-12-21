@@ -1,6 +1,6 @@
 # Monthly Chicago burglaries
 
-The [Chicago driver](../../../tools/chicago-study.R) compares one-month-ahead forecasts on 552 census block groups. It fits GLS and hierarchical adaptive GLS. GLSS projects the vanilla draws onto a set of predictors selected using 2014 forecasts. The three [input CSVs](../data/full/) ship with the checkout.
+The [Chicago driver](../../../tools/chicago-study.R) compares one-month-ahead forecasts on 552 census block groups. It fits GLS and hierarchical adaptive GLS. GLSS projects the vanilla draws onto a set of predictors selected using 2014 forecasts. The three [input CSVs](../data/) ship with the checkout.
 
 ## Setup
 
@@ -51,13 +51,13 @@ Checkpoints are saved every 500 sweeps. Smoke and pilot runs can reuse completed
 
 ### Report on another machine
 
-The two compact results include the data, code and settings fingerprints and checksums of the saved records. To render on a matching checkout elsewhere, copy the two `gls/compact/` and `adaptive-gls/compact/` directories under the same profile and run the report command. Keep draw archives where they were created.
+The two compact results include the data, code and settings fingerprints and checksums of the saved records. To render on a matching checkout elsewhere, copy the two `gls/vanilla/compact/` and `gls/adaptive/compact/` directories under the same profile and run the report command. Keep draw archives where they were created.
 
 ## Analysis
 
 - Use 2010 for histories, 2011–2013 to estimate parameters, 2014 for validation and 2015 for evaluation. Forecast each month before assimilating its counts into the state. Earlier development examined 2015, so this comparison is exploratory.
 - Model 552 census block groups. Each of the 1,328 undirected boundaries permits both directions at both lags. Include own lags 1 and 2. Standardize each lagged log count using training data only and hold training-constant predictors at zero. The same graph prior and dynamic factor structure apply to both parent fits.
-- GLS gives each group its own intercept, trend, annual sine and cosine coefficients. Adaptive GLS partially pools the intercept and the three calendar slopes and adds a shared slope for the log of one plus the preceding 12-month local mean. Keep the custom time-index lookup in `../formal/baseline.R`. The two existing parent scripts `../formal/model.R` and `../formal/forecast.R` handle estimation and rolling forecasting. This driver uses its own projection, analysis and report.
+- GLS gives each group its own intercept, trend, annual sine and cosine coefficients. Adaptive GLS partially pools the intercept and the three calendar slopes and adds a shared slope for the log of one plus the preceding 12-month local mean. Keep the custom time-index lookup in `../gls/baseline.R`. The two existing parent scripts `../gls/model.R` and `../gls/forecast.R` handle estimation and rolling forecasting. This driver uses its own projection, analysis and report.
 - GLSS keeps all 1,104 own lag terms. It selects neighbors by the paired one-standard-error rule on monthly 2014 negative log predictive probabilities, using three-month circular blocks. The validation sweep uses nonnegative intensity-weighted DSS multipliers and explicit own-only and continuous endpoints. Full retention yields exactly the GLS forecast. A second balanced draw subset and validation seed check stability. Only the primary weights determine the 2015 forecasts.
 - Compare 6,624 group-months in 2015. Report RMSE, MAE, NLPD, central 95% predictive coverage and width, group mean and within-group error, and monthly totals. Paired summaries leave out one month at a time and resample four circular three-month blocks 10,000 times. These ranges are descriptive.
 - At the pre-assimilation state, compare group 365's expected rate when the previous counts of 364 and 541 are exchanged. Also compare source-specific slopes with their mean on the original log-count scale across the panel. This is a sensitivity calculation holding the state fixed. It cannot establish a causal effect or superiority to a separately fitted aggregate model.

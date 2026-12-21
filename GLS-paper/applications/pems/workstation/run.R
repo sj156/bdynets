@@ -72,9 +72,15 @@ if (action == "plan") {
   step("rank_diagnostics.R",full)
 } else if (action == "competitors") {
   input <- "data/benchmark-input.rds"
-  step("export_pems_baseline_inputs.R",input,file.path(bench,"input"))
   step("run_pems_sa_pgss.R",input,"scripts/run_sa_pgss.R",file.path(bench,"sa_pgss"),as.character(cores))
-  job(flag("python", "python"),c("scripts/fit_pems_gwn.py",bench,"gwn","--threads",min(cores,4L)))
+  source("../../neural.R")
+  source("../../../../bdynets/R/rolling-neural-models.R")
+  panel <- readRDS(input)
+  dest <- file.path(bench,"gwn")
+  mu <- pems_network(panel,"gwn",dest,"full",cores)
+  colnames(mu) <- panel$series_labels
+  write.csv(data.frame(row=panel$split$test,mu,check.names=FALSE),
+            gzfile(file.path(dest,"test_rates.csv.gz"),"wt"),row.names=FALSE)
 } else if (action == "score") {
   step("score.R","posterior")
   step("score.R","sa")

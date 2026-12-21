@@ -51,7 +51,7 @@ For a first run, follow the pilot commands for [Divvy](applications/divvy/study/
 
 Use `--action=run` to fit and `--action=report` to render. Repeat the original run command to resume. Keep the revision, installation and results paths fixed. The core budget limits concurrent workers. Review chain diagnostics and predictive coverage before interpreting the results.
 
-The [Chicago data and EDA archive](applications/chicago-crime/README.md) documents the source data and smaller exploratory panels. The earlier [Divvy workstation](applications/divvy/workstation/README.md), [Chicago comparison](applications/chicago-crime/formal/README.md) and [PeMS benchmark](applications/pems/README.md) retain their own launchers and outputs.
+Start with **Adaptive GLS**, the recommended member of the GLS family. The [application guide](applications/RESULTS.md) covers vanilla GLS, GLSS projections, competitors and the shared results layout for Divvy, Chicago crime and PeMS.
 
 ## Reproduce the experiments
 
@@ -129,7 +129,7 @@ Rscript GLS-paper/reports/render.R "$case_id" "$RESULTS/$case_id" "$RESULTS/repo
 
 Use `--action=plan` to inspect settings before fitting. To restart an interrupted application, repeat its fit command with `--action=resume` and the same inputs and settings. The application fits the training window, selects the DSS projection on validation, and compares sequential one-step forecasts on the test window. Compact outputs include cell-wise predictive summaries, diagnostics, selection and provenance. `--retention=draws` additionally saves predictive draws. The historical [application launcher](run_application.R) retains its original output convention.
 
-The legacy neural adapter requires Python with NumPy and PyTorch. Set `BDYNETS_PYTHON` to the appropriate executable.
+For Graph WaveNet, install R torch and LibTorch with `Rscript GLS-paper/setup_environment.R --neural`.
 
 </details>
 

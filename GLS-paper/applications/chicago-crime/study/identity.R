@@ -78,7 +78,7 @@ chicago_identity <- function(fit, forecast, model, d = NULL, raw) {
   Q <- fit$covariates[post, , drop = FALSE]
   X <- fit$X[post, , drop = FALSE]
   if (model == "Adaptive GLS") {
-    # Match formal/baseline.R including the trailing-year effect at issuance.
+    # Match baseline.R including the trailing-year effect at issuance.
     stopifnot(ncol(Q) == 4L, all(Q[, 4] == post))
     hist <- log1p(t(vapply(1:60, function(t) colMeans(raw[t:(t+11L), ]), numeric(k))))
     recent <- hist - mean(hist[1:36, ])

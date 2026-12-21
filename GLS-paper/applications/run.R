@@ -3,10 +3,11 @@
 application_identity <- function(input_md5, control, profile, retention, benchmarks,
                                  chunk_size, checkpoint_every, cores, script, paper, legacy) {
   files <- c(launcher = script)
-  if (any(benchmarks %in% c("sa-pgss", "graph-wavenet")))
+  if ("sa-pgss" %in% benchmarks)
     files["external"] <- file.path(paper, "experiments", "external.R")
   if ("graph-wavenet" %in% benchmarks)
-    files["network"] <- file.path(paper, "experiments", "graph_wavenet.py")
+    files[c("trainer","network")] <- c(file.path(paper,"applications/neural.R"),
+      file.path(dirname(paper),"bdynets/R/rolling-neural-models.R"))
   pkgs <- c("bdynets", "BayesLogit")
   for (pkg in pkgs) {
     root <- find.package(pkg)
@@ -15,19 +16,13 @@ application_identity <- function(input_md5, control, profile, retention, benchma
     if (!length(paths)) stop("Cannot fingerprint the installed ", pkg, " package.")
     files <- c(files, setNames(file.path(root, paths), paste(pkg, paths, sep = "/")))
   }
-  python <- NULL
-  if ("graph-wavenet" %in% benchmarks) {
-    exe <- Sys.getenv("BDYNETS_PYTHON", unset = "python3")
-    code <- "import sys,torch,numpy; print(sys.version,torch.__version__,numpy.__version__)"
-    python <- system2(exe, c("-c", shQuote(code)), stdout = TRUE)
-    if (!is.null(attr(python, "status"))) stop("Cannot fingerprint the Graph WaveNet Python environment.")
-  }
   hashes <- vapply(files, function(path) digest::digest(file = path, algo = "sha256"), character(1))
   list(format = 1L, input_md5 = input_md5, control = control, profile = profile,
        retention = retention, benchmarks = benchmarks, chunk_size = chunk_size,
        checkpoint_every = checkpoint_every, requested_cores = cores, legacy = legacy,
        source_sha256 = hashes, R = R.version.string, platform = R.version$platform,
-       math_libraries = extSoftVersion(), rng = RNGkind(), python = python)
+       math_libraries = extSoftVersion(), rng = RNGkind(),
+       torch = if ("graph-wavenet" %in% benchmarks) as.character(packageVersion("torch")))
 }
 
 application_verify_completion <- function(output, identity) {
@@ -247,7 +242,7 @@ main <- function() {
       if (retention == "draws") predictions[[model]] <- prediction
       rm(prediction)
     }
-    if (any(benchmarks %in% c("sa-pgss", "graph-wavenet")))
+    if ("sa-pgss" %in% benchmarks)
       source(file.path(paper, "experiments", "external.R"), local = TRUE)
     obs <- Y[split$test, , drop = FALSE]
     for (method in benchmarks) {
@@ -255,6 +250,13 @@ main <- function() {
         bdynets::gls_pnar_forecast(Y, input$graph, Q, split$train, split$test,
           order = if (method == "pnar1") 1L else 2L, standardize = TRUE,
           pre_history = input$pre_history)
+      } else if (method=="graph-wavenet") {
+        source(file.path(paper,"applications/neural.R"),local=TRUE)
+        source(file.path(dirname(paper),"bdynets/R/rolling-neural-models.R"),local=TRUE)
+        input$covariates <- Q
+        mu <- train_network(input,method,control$seed,file.path(output,"Graph_WaveNet"),
+                            if(profile=="quick") "pilot" else profile,min(cores,4L))
+        list(mean=mu,provenance=readRDS(file.path(output,"Graph_WaveNet/training.rds")))
       } else external_forecast(method, input, profile, control$seed, output)
       frames[[method]] <- data.frame(model = method, row = rep(split$test, ncol(Y)),
         series = rep(seq_len(ncol(Y)), each = nrow(obs)), observed = as.vector(obs),

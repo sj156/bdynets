@@ -22,7 +22,7 @@ Rscript --vanilla GLS-paper/tools/pems-study.R --action=run --profile=pilot --re
 Rscript --vanilla GLS-paper/tools/pems-study.R --action=report --profile=pilot --results-dir="$RESULTS" --cores=1
 ```
 
-Open `$RESULTS/pems/reports/study/PeMS.html`. Both data and plan verify the panel and write data summaries without fitting. Pilot is the default. The [12-detector summary CSVs](../pilot-results/README.md) are historical checks for the two parents. The driver writes differences to `archive_check.csv` for the default pilot and seed. The old 184-detector workstation comparison used 90% intervals and a different sparse projection. It supplies no row in the new 95% table.
+Open `$RESULTS/pems/reports/study/PeMS.html`. Both data and plan verify the panel and write data summaries without fitting. Pilot is the default. The old 184-detector workstation comparison used 90% intervals and a different sparse projection. It supplies no row in the new 95% table.
 
 ## Run the full study
 

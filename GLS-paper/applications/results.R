@@ -2,13 +2,14 @@
 # Keep internal job IDs independent of the on-disk spelling.
 fit_path <- function(root, model, annual = FALSE) {
   stopifnot(all(model %in% c("gls", "adaptive_gls")))
-  file.path(root, sub("_", "-", model), if (annual) "annual" else "fit")
+  dest <- file.path(root,"gls",ifelse(model=="adaptive_gls","adaptive","vanilla"))
+  if (annual) file.path(dest,"annual") else dest
 }
 
 competitor_path <- function(root, method) {
   group <- switch(method,
-    "Graph-WaveNet" = , gwn = "neural/Graph_WaveNet",
-    STGCN = , stgcn = "neural/STGCN",
+    "Graph-WaveNet" = , gwn = "Graph_WaveNet",
+    STGCN = , stgcn = "STGCN",
     "sa-PGSS" = , sa_pgss = "sa_pgss",
     "Threshold-NAR" = "threshold_nar",
     PNAR1 = , PNAR2 = , "Ridge-PNAR2" = , pnar = "pnar",
