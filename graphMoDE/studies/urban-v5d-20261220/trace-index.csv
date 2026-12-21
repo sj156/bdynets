@@ -1,0 +1,199 @@
+page,panel,model,key,label
+2,1,graphMoDE,k.1,Residential
+2,2,MoDE,k.1,Residential
+2,3,graphMoDE,k.2,Office
+2,4,MoDE,k.2,Office
+2,5,graphMoDE,k.3,Commuting
+2,6,MoDE,k.3,Commuting
+2,7,graphMoDE,k.4,Steady
+2,8,MoDE,k.4,Steady
+2,9,graphMoDE,k.5,Retail and leisure
+2,10,MoDE,k.5,Retail and leisure
+3,1,graphMoDE,gate.1,Residential
+3,2,MoDE,gate.1,Residential
+3,3,graphMoDE,gate.2,Office
+3,4,MoDE,gate.2,Office
+3,5,graphMoDE,gate.3,Commuting
+3,6,MoDE,gate.3,Commuting
+3,7,graphMoDE,gate.4,Steady
+3,8,MoDE,gate.4,Steady
+3,9,graphMoDE,gate.5,Retail and leisure
+3,10,MoDE,gate.5,Retail and leisure
+4,1,graphMoDE,d.1,Residential
+4,2,MoDE,d.1,Residential
+4,3,graphMoDE,d.2,Office
+4,4,MoDE,d.2,Office
+4,5,graphMoDE,d.3,Commuting
+4,6,MoDE,d.3,Commuting
+4,7,graphMoDE,d.4,Steady
+4,8,MoDE,d.4,Steady
+4,9,graphMoDE,d.5,Retail and leisure
+4,10,MoDE,d.5,Retail and leisure
+5,1,graphMoDE,effective.1,Residential
+5,2,MoDE,effective.1,Residential
+5,3,graphMoDE,effective.2,Office
+5,4,MoDE,effective.2,Office
+5,5,graphMoDE,effective.3,Commuting
+5,6,MoDE,effective.3,Commuting
+5,7,graphMoDE,effective.4,Steady
+5,8,MoDE,effective.4,Steady
+5,9,graphMoDE,effective.5,Retail and leisure
+5,10,MoDE,effective.5,Retail and leisure
+6,1,graphMoDE,r.1,Residential
+6,2,MoDE,r.1,Residential
+6,3,graphMoDE,r.2,Office
+6,4,MoDE,r.2,Office
+6,5,graphMoDE,r.3,Commuting
+6,6,MoDE,r.3,Commuting
+6,7,graphMoDE,r.4,Steady
+6,8,MoDE,r.4,Steady
+6,9,graphMoDE,r.5,Retail and leisure
+6,10,MoDE,r.5,Retail and leisure
+7,1,graphMoDE,alpha.1,Residential
+7,2,MoDE,alpha.1,Residential
+7,3,graphMoDE,alpha.2,Office
+7,4,MoDE,alpha.2,Office
+7,5,graphMoDE,alpha.3,Commuting
+7,6,MoDE,alpha.3,Commuting
+7,7,graphMoDE,alpha.4,Steady
+7,8,MoDE,alpha.4,Steady
+7,9,graphMoDE,alpha.5,Retail and leisure
+7,10,MoDE,alpha.5,Retail and leisure
+8,1,graphMoDE,beta.1,Residential
+8,2,MoDE,beta.1,Residential
+8,3,graphMoDE,beta.2,Office
+8,4,MoDE,beta.2,Office
+8,5,graphMoDE,beta.3,Commuting
+8,6,MoDE,beta.3,Commuting
+8,7,graphMoDE,beta.4,Steady
+8,8,MoDE,beta.4,Steady
+8,9,graphMoDE,beta.5,Retail and leisure
+8,10,MoDE,beta.5,Retail and leisure
+9,1,graphMoDE,sum.1,Residential
+9,2,MoDE,sum.1,Residential
+9,3,graphMoDE,sum.2,Office
+9,4,MoDE,sum.2,Office
+9,5,graphMoDE,sum.3,Commuting
+9,6,MoDE,sum.3,Commuting
+9,7,graphMoDE,sum.4,Steady
+9,8,MoDE,sum.4,Steady
+9,9,graphMoDE,sum.5,Retail and leisure
+9,10,MoDE,sum.5,Retail and leisure
+10,1,graphMoDE,eta.1,Residential
+10,2,MoDE,eta.1,Residential
+10,3,graphMoDE,eta.2,Office
+10,4,MoDE,eta.2,Office
+10,5,graphMoDE,eta.3,Commuting
+10,6,MoDE,eta.3,Commuting
+10,7,graphMoDE,eta.4,Steady
+10,8,MoDE,eta.4,Steady
+10,9,graphMoDE,eta.5,Retail and leisure
+10,10,MoDE,eta.5,Retail and leisure
+11,1,graphMoDE,ll.1,Residential
+11,2,MoDE,ll.1,Residential
+11,3,graphMoDE,ll.2,Office
+11,4,MoDE,ll.2,Office
+11,5,graphMoDE,ll.3,Commuting
+11,6,MoDE,ll.3,Commuting
+11,7,graphMoDE,ll.4,Steady
+11,8,MoDE,ll.4,Steady
+11,9,graphMoDE,ll.5,Retail and leisure
+11,10,MoDE,ll.5,Retail and leisure
+12,1,graphMoDE,cos1.1,Residential
+12,2,MoDE,cos1.1,Residential
+12,3,graphMoDE,cos1.2,Office
+12,4,MoDE,cos1.2,Office
+12,5,graphMoDE,cos1.3,Commuting
+12,6,MoDE,cos1.3,Commuting
+12,7,graphMoDE,cos1.4,Steady
+12,8,MoDE,cos1.4,Steady
+12,9,graphMoDE,cos1.5,Retail and leisure
+12,10,MoDE,cos1.5,Retail and leisure
+13,1,graphMoDE,sin1.1,Residential
+13,2,MoDE,sin1.1,Residential
+13,3,graphMoDE,sin1.2,Office
+13,4,MoDE,sin1.2,Office
+13,5,graphMoDE,sin1.3,Commuting
+13,6,MoDE,sin1.3,Commuting
+13,7,graphMoDE,sin1.4,Steady
+13,8,MoDE,sin1.4,Steady
+13,9,graphMoDE,sin1.5,Retail and leisure
+13,10,MoDE,sin1.5,Retail and leisure
+14,1,graphMoDE,cos2.1,Residential
+14,2,MoDE,cos2.1,Residential
+14,3,graphMoDE,cos2.2,Office
+14,4,MoDE,cos2.2,Office
+14,5,graphMoDE,cos2.3,Commuting
+14,6,MoDE,cos2.3,Commuting
+14,7,graphMoDE,cos2.4,Steady
+14,8,MoDE,cos2.4,Steady
+14,9,graphMoDE,cos2.5,Retail and leisure
+14,10,MoDE,cos2.5,Retail and leisure
+15,1,graphMoDE,sin2.1,Residential
+15,2,MoDE,sin2.1,Residential
+15,3,graphMoDE,sin2.2,Office
+15,4,MoDE,sin2.2,Office
+15,5,graphMoDE,sin2.3,Commuting
+15,6,MoDE,sin2.3,Commuting
+15,7,graphMoDE,sin2.4,Steady
+15,8,MoDE,sin2.4,Steady
+15,9,graphMoDE,sin2.5,Retail and leisure
+15,10,MoDE,sin2.5,Retail and leisure
+16,1,graphMoDE,cos3.1,Residential
+16,2,MoDE,cos3.1,Residential
+16,3,graphMoDE,cos3.2,Office
+16,4,MoDE,cos3.2,Office
+16,5,graphMoDE,cos3.3,Commuting
+16,6,MoDE,cos3.3,Commuting
+16,7,graphMoDE,cos3.4,Steady
+16,8,MoDE,cos3.4,Steady
+16,9,graphMoDE,cos3.5,Retail and leisure
+16,10,MoDE,cos3.5,Retail and leisure
+17,1,graphMoDE,sin3.1,Residential
+17,2,MoDE,sin3.1,Residential
+17,3,graphMoDE,sin3.2,Office
+17,4,MoDE,sin3.2,Office
+17,5,graphMoDE,sin3.3,Commuting
+17,6,MoDE,sin3.3,Commuting
+17,7,graphMoDE,sin3.4,Steady
+17,8,MoDE,sin3.4,Steady
+17,9,graphMoDE,sin3.5,Retail and leisure
+17,10,MoDE,sin3.5,Retail and leisure
+18,1,graphMoDE,rms.1,Residential
+18,2,MoDE,rms.1,Residential
+18,3,graphMoDE,rms.2,Office
+18,4,MoDE,rms.2,Office
+18,5,graphMoDE,rms.3,Commuting
+18,6,MoDE,rms.3,Commuting
+18,7,graphMoDE,rms.4,Steady
+18,8,MoDE,rms.4,Steady
+18,9,graphMoDE,rms.5,Retail and leisure
+18,10,MoDE,rms.5,Retail and leisure
+19,1,graphMoDE,loglik,Count log likelihood
+19,2,MoDE,loglik,Count log likelihood
+19,3,graphMoDE,field_loglik,Gate log likelihood
+19,4,MoDE,gate_ll,Gate log likelihood
+19,5,graphMoDE,prob_mean,Mean assigned weight
+19,6,MoDE,prob_mean,Mean assigned weight
+20,1,graphMoDE,log_kappa,Log range
+20,2,graphMoDE,field_rms,Score field RMS
+20,3,graphMoDE,rms_contrast,Centred field RMS
+20,4,graphMoDE,rms_active_contrast,Occupied centred RMS
+20,5,graphMoDE,prob_99,Fraction above 0.99
+20,6,graphMoDE,margin_median,Median score margin
+21,1,graphMoDE,softmax_null_share,Common shift energy share
+21,2,graphMoDE,inactive_share,Empty expert energy share
+21,3,graphMoDE,prior_sd,Graph prior scale
+21,4,graphMoDE,normalized_rms,Standardized RMS
+21,5,graphMoDE,log_edge_ratio,Log edge ratio
+21,6,graphMoDE,relative_roughness,Relative roughness
+22,1,MoDE,pi1,Order 1 weight
+22,2,MoDE,pi2,Order 2 weight
+22,3,MoDE,pi3,Order 3 weight
+22,4,MoDE,pi4,Order 4 weight
+22,5,MoDE,pi5,Order 5 weight
+23,1,MoDE,pi6,Order 6 weight
+23,2,MoDE,pi7,Order 7 weight
+23,3,MoDE,pi8,Order 8 weight
+23,4,MoDE,pi9,Order 9 weight
+23,5,MoDE,pi10,Order 10 weight

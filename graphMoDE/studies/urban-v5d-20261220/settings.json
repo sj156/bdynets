@@ -1,0 +1,160 @@
+{
+  "study": "V5-D",
+  "scope": "Candidate extension for discussion on one previously simulated week",
+  "baseline_replaced": false,
+  "analysis_date": "2026-12-21",
+  "hours": 168,
+  "history": 24,
+  "sites": 100,
+  "types": [
+    "Residential",
+    "Office",
+    "Commuting",
+    "Steady",
+    "Retail and leisure"
+  ],
+  "source": "Paired local fits completed 20 December 2026. Source identifiers refer to the development repository.",
+  "diagnostics": "posterior 1.6.1, rank-normalized split R-hat < 1.01, bulk ESS and tail ESS >= 400. No thinning or exclusion. Fixed h omitted.",
+  "graph_warning": "Two warmup divergences and one retained divergence (chain 3, sweep 2366). Rejected transition, retained state.",
+  "runs": [
+    {
+      "model": "graphMoDE",
+      "run_id": "urban-lag-v5d-expw-20261220-v1",
+      "local_source_commit": "9579711d934629d3f8285806ec6ac5c8e343c0be",
+      "receipt_sha256": "4ff163360b7224d4a0bac6ba2606073b5549d14131a1d4cc38c7b1749451415b",
+      "comparison_manifest_sha256": "6d3a5cb68cb1dbcbdf8e0d5ce3cb0ab1f346abc755b51890281b22f8897226cb",
+      "rng": "Mersenne-Twister/Inversion/Rejection",
+      "chains": 4,
+      "sweeps": 4000,
+      "sweep_seeds": [
+        261211901,
+        261211902,
+        261211903,
+        261211904
+      ],
+      "start_seeds": [
+        261209901,
+        261209902,
+        261209903,
+        261209904
+      ],
+      "config": {
+        "K": 10,
+        "nu": 3,
+        "tau": 1,
+        "adjustment": 0.6931471805599453,
+        "discount_prior": [
+          19,
+          1
+        ],
+        "discount_bounds": [
+          0.8,
+          0.999
+        ],
+        "discount_step": 0.15,
+        "block_size": 168,
+        "ess_limit": 10000,
+        "warmup": 2000,
+        "first_lag": 1,
+        "initial_h": 1
+      },
+      "order_mass": 0.5,
+      "season": {
+        "H": 3,
+        "period": 24,
+        "prior_sd": 0.2
+      },
+      "dispersion": {
+        "log_center": 4.605170185988092,
+        "log_sd": 1.0,
+        "starts": [
+          40,
+          75,
+          150,
+          300
+        ],
+        "step": 0.24
+      },
+      "proposals": {
+        "extra_pairs": 9,
+        "global_d": true,
+        "refresh_path": true,
+        "graph_sd": [
+          0.12,
+          0
+        ]
+      }
+    },
+    {
+      "model": "MoDE",
+      "run_id": "urban-lag-v5d-mode-20261220-v1",
+      "local_source_commit": "6db3c1785f815e616f3a924b2fbb9ab8df5ec467",
+      "receipt_sha256": "a46a79e39e90fbe5b257f5efc58c3a6b88a4305be0bdced01562d204492e5b28",
+      "comparison_manifest_sha256": "57885a2de809674ca5fd5f07f9137cd8d6b161c0c305a3feae8cb802881a69c3",
+      "rng": "Mersenne-Twister/Inversion/Rejection",
+      "chains": 4,
+      "sweeps": 4000,
+      "sweep_seeds": [
+        261211901,
+        261211902,
+        261211903,
+        261211904
+      ],
+      "start_seeds": [
+        261209901,
+        261209902,
+        261209903,
+        261209904
+      ],
+      "config": {
+        "K": 10,
+        "adjustment": 0.6931471805599453,
+        "discount_prior": [
+          19,
+          1
+        ],
+        "discount_bounds": [
+          0.8,
+          0.999
+        ],
+        "discount_step": 0.15,
+        "block_size": 168,
+        "warmup": 2000,
+        "first_lag": 1,
+        "dirichlet_alpha": 0.1
+      },
+      "order_mass": 0.5,
+      "season": {
+        "H": 3,
+        "period": 24,
+        "prior_sd": 0.2
+      },
+      "dispersion": {
+        "log_center": 4.605170185988092,
+        "log_sd": 1.0,
+        "starts": [
+          40,
+          75,
+          150,
+          300
+        ],
+        "step": 0.24
+      },
+      "proposals": {
+        "extra_pairs": 9,
+        "global_d": true,
+        "refresh_path": true,
+        "graph_sd": [
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "daily_terms_reference": {
+    "run_id": "urban-lag-v5c-expw-20261220-v1",
+    "local_source_commit": "90913da2ca7b6efb666b9e29fad885bc28242c21",
+    "receipt_sha256": "d2faa839f0785aa796d3f45d3ac7e643e6dc4f9fd1377e1777016767ed23230b",
+    "role": "Archived Exp-W V5-C comparison without Fourier terms. Excluded from both V5-D diagnostic totals."
+  }
+}
