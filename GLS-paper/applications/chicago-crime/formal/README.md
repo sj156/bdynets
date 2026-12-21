@@ -1,12 +1,12 @@
-# Chicago burglaries with PNAR benchmarks
+# Chicago burglary benchmarks
 
 For the current three-method comparison, use the [552-group study](../study/README.md) and [chicago-study.R](../../../tools/chicago-study.R). It reports GLS, adaptive GLS and GLSS.
 
-The instructions below reproduce the separate benchmark workflow. It compares two GLS fits with six PNAR specifications. Its joint report needs both sets of results. Keep these files separate from the [earlier shared-slope pilot](../../../manuscript/README.md).
+The instructions below reproduce the separate benchmark workflow. It compares two GLS fits with six PNAR specifications, sa-PGSS, Graph WaveNet and STGCN. Its joint report needs both sets of results. Keep these files separate from the [earlier shared-slope pilot](../../../manuscript/README.md).
 
 ## Run Chicago
 
-From the repository root, install the checkout and its R dependencies once. Rendering the HTML report also requires Pandoc.
+From the repository root, install the checkout and its R dependencies once. Set `BDYNETS_PYTHON` to a Python interpreter with PyTorch, NumPy and pandas. Rendering the HTML report also requires Pandoc.
 
 ```sh
 Rscript GLS-paper/setup_environment.R
@@ -20,7 +20,7 @@ RESULTS="$PWD/results"
 # Fit vanilla GLS and adaptive GLS
 Rscript GLS-paper/tools/chicago-gls.R --action=run --results-dir="$RESULTS" --cores=10
 
-# Fit the PNAR competitors
+# Fit all competitors
 Rscript GLS-paper/tools/chicago-competitors.R --action=run --results-dir="$RESULTS" --cores=6
 
 # Render the joint report and manuscript table
@@ -31,7 +31,7 @@ Use `--action=plan` with either driver to print its plan. The checked-in panel a
 
 ## Outputs and resume
 
-`--results-dir` is the parent directory, as in Study 1. Open `$RESULTS/chicago-crime/Chicago.html` for the report and `$RESULTS/chicago-crime/tables/forecast-table.tex` for the manuscript table. The `fits/` directory holds GLS checkpoints and `pnar/` holds competitor forecasts and validation scores.
+`--results-dir` is the parent directory, as in Study 1. Open `$RESULTS/chicago-crime/reports/Chicago.html` for the report and `$RESULTS/chicago-crime/reports/tables/forecast-table.tex` for the manuscript table. The `gls/fit/` and `adaptive-gls/fit/` directories hold GLS checkpoints and `competitors/` holds every competitor forecast and the combined 2015 scores. See [competitor setup](competitors/README.md) for Python requirements.
 
 Repeat the original run command with the same results parent, package installation and sampler settings to resume. Runs started through `formal/run.sh` can resume with their original shell command and output directory.
 

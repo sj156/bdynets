@@ -29,6 +29,8 @@ For a custom library, pass the same `--library=/absolute/path` to setup and each
 
 ## Reproduce the application case studies
 
+See [application results](applications/RESULTS.md) for the common folder layout, competitor commands and restart instructions.
+
 All three drivers default to a pilot plan. The following commands preview the **full schedules** without fitting models. They use the checked-in inputs directly. No manual archive transfer, competitor jobs or GPU is required.
 
 ```sh
@@ -39,9 +41,9 @@ Rscript --vanilla GLS-paper/tools/pems-study.R --action=plan --profile=full --re
 
 | Application and commands | What runs | Full report under the repository root |
 | --- | --- | --- |
-| [Divvy](applications/divvy/study/README.md) | Annual smoothing, then three-hour and direct 24-hour forecasts on 24 routes. Use `--jobs=all` with `--action=run`. | `results/divvy-study/publication/report/Divvy.html` |
+| [Divvy](applications/divvy/study/README.md) | Annual smoothing, then three-hour and direct 24-hour forecasts on 24 routes. Use `--jobs=all` with `--action=run`. | `results/divvy-study/publication/reports/Divvy.html` |
 | [Chicago burglaries](applications/chicago-crime/study/README.md) | Monthly forecasts for 552 census block groups. Select on 2014 and evaluate on 2015. | `results/chicago-crime/full/reports/Chicago.html` |
-| [PeMS](applications/pems/study/README.md) | Quarter-hour forecasts on the Orange County freeway network. The pilot uses 12 detectors and the full study fits 184. | `results/pems/full/pems/study/PeMS.html` |
+| [PeMS](applications/pems/study/README.md) | Quarter-hour forecasts on the Orange County freeway network. The pilot uses 12 detectors and the full study fits 184. | `results/pems/full/pems/reports/study/PeMS.html` |
 
 Each task fits GLS and adaptive GLS. GLSS uses the vanilla GLS draws, giving six MCMC fits for Divvy and two each for Chicago and PeMS. The Divvy forecast tasks use a previously selected full network, so GLS and GLSS give identical forecasts at both horizons.
 

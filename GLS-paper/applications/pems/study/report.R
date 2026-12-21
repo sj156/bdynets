@@ -3,7 +3,7 @@ pems_csv <- function(table,path) {
 }
 
 pems_write_audit <- function(root,audit,settings) {
-  dir <- file.path(root,"study")
+  dir <- file.path(root,"reports","study")
   dir.create(dir,recursive=TRUE,showWarnings=FALSE)
   for (k in c("split","network","segments","morning437"))
     pems_csv(audit[[k]],file.path(dir,paste0(k,".csv")))
@@ -71,12 +71,12 @@ pems_study_report <- function(root,panel,study,audit,settings) {
     valid=rowSums(x$quality_mask[x$split$validation,]),ss$selection$loss)
   names(tables$validation)[-(1:2)] <- paste0("candidate_",tables$dss$candidate)
   frames <- lapply(c("gls","adaptive_gls"),function(id) {
-    diag <- read.csv(file.path(root,id,"diagnostics.csv"))
+    diag <- read.csv(file.path(fit_path(root,id),"diagnostics.csv"))
     diag$model <- if (id=="gls") "GLS" else "Adaptive GLS"
     diag
   })
   tables$diagnostics <- do.call(rbind,frames)
-  tables$acceptance <- read.csv(file.path(root,"adaptive_gls","acceptance.csv"))
+  tables$acceptance <- read.csv(file.path(fit_path(root,"adaptive_gls"),"acceptance.csv"))
   main <- subset(tables$scores,scope=="All")
   stopifnot(all(main$cells==panel$config$cells),nrow(main)==3L,
             max(abs(colMeans(ss$selection$loss)-tables$dss$validation_loss))<1e-10)

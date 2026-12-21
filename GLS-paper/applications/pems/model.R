@@ -14,7 +14,8 @@ run_model <- function() {
   panel <- readRDS(file.path(out,"data.rds"))
   plan <- panel$config
   x <- panel$workday
-  dest <- file.path(out,model)
+  source(file.path(here,"../results.R"),local=TRUE)
+  dest <- fit_path(out,model)
   adaptive <- model=="adaptive_gls"
   settings <- list(profile="quick", n_iter=plan$iterations, burn_mcmc=plan$burn, n_chains=chains,
     parallel_chains=TRUE, thin=1L, seed=panel$seed, initial_loading_sd=if (adaptive) .0025 else .05,

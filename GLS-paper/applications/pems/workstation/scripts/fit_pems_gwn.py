@@ -138,7 +138,7 @@ def run(args):
         root / "input", device, 51544 if args.schedule == "full" else 3455)
     model = make_model(engine, args.model, A, W, channels, device)
     optimizer = torch.optim.Adam(model.parameters(), lr=cfg.learning_rate, weight_decay=cfg.weight_decay)
-    out = root / args.model
+    out = args.output or root / args.model
     out.mkdir(exist_ok=True)
     started = time.perf_counter()
     gen = torch.Generator().manual_seed(seed)
@@ -252,6 +252,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("model", choices=METHODS)
+    parser.add_argument("--output", type=Path)
     parser.add_argument("--engine", type=Path, default=DEFAULT_ENGINE)
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--schedule", choices=("full", "pilot", "smoke"), default="full")

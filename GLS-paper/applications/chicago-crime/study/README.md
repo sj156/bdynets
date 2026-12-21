@@ -51,7 +51,7 @@ Checkpoints are saved every 500 sweeps. Smoke and pilot runs can reuse completed
 
 ### Report on another machine
 
-The two compact results include the data, code and settings fingerprints and checksums of the saved records. To render on a matching checkout elsewhere, copy the two `compact/gls/` and `compact/adaptive_gls/` directories under the same profile and run the report command. Keep draw archives where they were created.
+The two compact results include the data, code and settings fingerprints and checksums of the saved records. To render on a matching checkout elsewhere, copy the two `gls/compact/` and `adaptive-gls/compact/` directories under the same profile and run the report command. Keep draw archives where they were created.
 
 ## Analysis
 

@@ -71,7 +71,7 @@ if [[ "$action" == plan ]]; then
   cat <<PLAN
 Full-panel Chicago one-month-ahead forecasts
 2010 lag history, 2011–2013 training, 2014 validation, 2015 evaluation
-Models: vanilla GLS and adaptive GLS, plus six PNAR competitors (up to $((workers < 6 ? workers : 6)) concurrent)
+Models: vanilla GLS and adaptive GLS, plus sa-PGSS, Graph WaveNet, STGCN and six PNAR fits (up to $((workers < 6 ? workers : 6)) concurrent)
 GLS settings: $chains chains, $iterations iterations, $burn warmup, thinning $thin
 Prediction: $predictive_draws draws, seed $seed, up to $workers chain workers per fit, maximum concurrent fits $jobs
 Data: $data_dir
@@ -109,7 +109,8 @@ if [[ "$action" == run || "$action" == models ]]; then
   done
 fi
 if [[ "$action" == run || "$action" == competitors ]]; then
-  Rscript --vanilla "$script_dir/competitors.R" "--data=$data_dir" "--out=$output_dir/pnar" "--cores=$workers"
+  Rscript --vanilla "$script_dir/competitors.R" "--data=$data_dir" "--out=$output_dir/competitors/pnar" "--cores=$workers"
+  Rscript --vanilla "$script_dir/competitors/run.R" "$data_dir" "$output_dir" full "$workers"
 fi
 if [[ "$action" == run || "$action" == report ]]; then
   Rscript --vanilla "$script_dir/report.R" "$output_dir"

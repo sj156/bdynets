@@ -7,7 +7,7 @@ if (any(!grepl("^--(out|data|archive|cores)=.+", arguments))) stop("Expected --d
 keys <- sub("^--([^=]+)=.*", "\\1", arguments)
 stopifnot(!anyDuplicated(keys))
 options <- c(data=Sys.getenv("CHICAGO_DATA_DIR", dirname(dirname(script_file))),
-             out=file.path(Sys.getenv("CHICAGO_OUTPUT_DIR", file.path(dirname(script_file),"results")), "pnar"),
+             out=file.path(Sys.getenv("CHICAGO_OUTPUT_DIR", file.path(dirname(script_file),"results")), "competitors", "pnar"),
              archive=Sys.getenv("CHICAGO_PNAR_ARCHIVE"), cores="1")
 options[keys] <- sub("^--[^=]+=", "", arguments)
 cores <- suppressWarnings(as.numeric(options[["cores"]]))

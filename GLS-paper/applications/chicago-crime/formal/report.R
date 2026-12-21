@@ -5,8 +5,10 @@ if (length(args) != 1L) stop("Usage: Rscript report.R <run-directory>")
 run <- normalizePath(args[1], mustWork = TRUE)
 script_arg <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))
 this_script <- normalizePath(gsub("~+~"," ",script_arg,fixed=TRUE))
-table_dir <- file.path(run, "tables")
-dir.create(table_dir, showWarnings = FALSE)
+source(file.path(dirname(this_script),"../../results.R"))
+reports <- file.path(run,"reports")
+table_dir <- file.path(reports, "tables")
+dir.create(table_dir, recursive=TRUE, showWarnings = FALSE)
 write_table <- function(x, file) {
   path <- file.path(table_dir, file)
   temp <- tempfile(tmpdir = table_dir)
@@ -18,9 +20,9 @@ block_ids <- sprintf("area_%03d", 1:552)
 years <- substr(dates, 1, 4)
 blocks <- length(block_ids)
 draw_models <- c("gls", "adaptive_gls")
-draw_files <- setNames(file.path(run, "forecasts", paste0(draw_models, ".rds")), draw_models)
+draw_files <- setNames(file.path(dirname(fit_path(run,draw_models)), "forecasts.rds"), draw_models)
 gls <- lapply(draw_files, readRDS)
-pnar_file <- file.path(run, "pnar", "forecasts.rds")
+pnar_file <- file.path(run, "competitors", "pnar", "forecasts.rds")
 pnar <- readRDS(pnar_file)
 if (!length(pnar) || anyDuplicated(names(pnar)) || any(names(pnar) %in% draw_models)) {
   stop("Invalid set of PNAR forecasts")
@@ -103,8 +105,8 @@ write_table(monthly, "monthly.csv")
 write_table(annual, "annual.csv")
 
 # Select the comparison using validation RMSE. The sort provides a reproducible tie break.
-candidates_file <- file.path(run, "pnar", "candidates.csv")
-selection_file <- file.path(run, "pnar", "selection.csv")
+candidates_file <- file.path(run, "competitors", "pnar", "candidates.csv")
+selection_file <- file.path(run, "competitors", "pnar", "selection.csv")
 candidates <- read.csv(candidates_file, stringsAsFactors=FALSE)
 selection <- read.csv(selection_file, stringsAsFactors=FALSE)
 stopifnot(!anyDuplicated(candidates$model), all(names(pnar) %in% candidates$model))
@@ -197,6 +199,20 @@ manuscript <- data.frame(Method = method_label(test$model),
   RMSE = test$RMSE, MAE = test$MAE, NLPD = test$NLPD, Coverage = test$coverage95,
   'Forecast total' = round(test$predicted), 'Total error (%)' = test$total_bias_pct,
   check.names = FALSE)
+score_path <- file.path(run,"competitors","scores.csv")
+details <- file.path(run,"competitors","neural","scores.csv")
+competitor_scores <- read.csv(score_path)
+remaining <- competitor_scores[!competitor_scores$model %in% names(pnar),]
+totals <- aggregate(total~model,read.csv(details),mean)
+totals <- rbind(totals,read.csv(file.path(run,"competitors","sa_pgss","scores.csv"))[c("model","total")])
+remaining$total <- totals$total[match(remaining$model,totals$model)]
+remaining$actual <- unique(test$observed)
+remaining$coverage <- remaining$coverage95
+stopifnot(setequal(remaining$model,c("sa-PGSS","Graph WaveNet","STGCN")))
+more <- data.frame(Method=remaining$model, RMSE=remaining$RMSE, MAE=remaining$MAE,
+  NLPD=remaining$NLPD, Coverage=remaining$coverage, 'Forecast total'=round(remaining$total),
+  'Total error (%)'=100*(remaining$total/remaining$actual-1),check.names=FALSE)
+manuscript <- rbind(manuscript,more)
 paper_table <- manuscript
 column_digits <- c(4,4,4,3,0,1)
 for (j in seq_along(column_digits)) {
@@ -208,10 +224,10 @@ tmp <- tempfile(tmpdir = table_dir)
 writeLines(as.character(knitr::kable(paper_table, format="latex", booktabs=TRUE,
   align=c("l",rep("r",6)), row.names=FALSE)), tmp)
 stopifnot(file.rename(tmp, file.path(table_dir, "forecast-table.tex")))
-inputs <- c(draw_files, pnar_file, candidates_file, selection_file, this_script, file.path(dirname(this_script), "Chicago.Rmd"))
+inputs <- c(score_path,details,file.path(run,"competitors","sa_pgss","scores.csv"), draw_files, pnar_file, candidates_file, selection_file, this_script, file.path(dirname(this_script), "Chicago.Rmd"))
 write_table(data.frame(file = basename(inputs), sha256 = vapply(inputs, digest::digest,
   character(1), algo="sha256", file=TRUE, serialize=FALSE), row.names = NULL), "report-inputs.csv")
 rmarkdown::render(file.path(dirname(this_script), "Chicago.Rmd"), output_file="Chicago.html",
-  output_dir=run, envir=environment(), quiet=TRUE, encoding="UTF-8", intermediates_dir=tempdir())
-cat("Forecasts for", length(forecasts), "methods.", reference, "and", history_reference, "selected on 2014 RMSE.\n")
+  output_dir=reports, envir=environment(), quiet=TRUE, encoding="UTF-8", intermediates_dir=tempdir())
+cat("Forecasts for", nrow(manuscript), "methods.", reference, "and", history_reference, "selected on 2014 RMSE.\n")
 print(manuscript, digits=5, row.names=FALSE)

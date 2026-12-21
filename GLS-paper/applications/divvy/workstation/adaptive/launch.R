@@ -9,6 +9,7 @@ divvy_adaptive <- function(root, args, published_archive=FALSE) {
   cores <- as.integer(get_opt("cores","10"))
   parent <- path.expand(get_opt("results-dir","~/bdynets-results"))
   root <- normalizePath(root)
+  source(file.path(root,"../../results.R"),local=TRUE)
   src <- normalizePath(file.path(root,"../../../../bdynets"))
   source_files <- list.files(src, pattern="\\.(R|c|cpp|h|hpp)$", full.names=TRUE, recursive=TRUE)
   source_files <- c(file.path(src,c("DESCRIPTION","NAMESPACE","src/Makevars","src/Makevars.win")),
@@ -46,7 +47,7 @@ divvy_adaptive <- function(root, args, published_archive=FALSE) {
   summer <- function(task) file.path(parent, if(task=="24h") "divvy-summer-24h" else "divvy-summer")
   for (task in tasks) {
     out <- summer(task)
-    dir <- file.path(out, if(task=="annual") "annual-adaptive-gls" else "adaptive-gls")
+    dir <- divvy_fit_path(out,"adaptive_gls",task=="annual")
     files <- file.path(root,c(generic, if(task=="24h") c("24h/glss.R","24h/data.R")))
     identity <- list(model="adaptive-hierarchical-calendar-v3", profile=mode, task=task,
                      package_sources=package_id, data_and_code=hash(files,root))

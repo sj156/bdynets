@@ -33,6 +33,7 @@ lib <- if (!is.null(opts$library)) absolute(opts$library) else
 original <- if(!is.null(opts$archive)) absolute(opts$archive) else NULL
 setwd(study)
 source("scripts/design.R")
+source(file.path(paper,"applications/results.R"))
 source("scripts/io.R")
 jobs <- divvy_plan(profile)
 selection <- opt("jobs","all")
@@ -79,7 +80,7 @@ if(action=="export") {
   paths <- character()
   for(i in seq_len(nrow(jobs))) {
     job <- jobs[i,]
-    part <- file.path(profile,job$job,"compact")
+    part <- file.path(study_job_path(profile,job),"compact")
     check_result(file.path(base,part),case_key(job,datadir),job)
     paths <- c(paths,file.path(part,c("complete.rds","result.rds")))
   }

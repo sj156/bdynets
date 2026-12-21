@@ -1,6 +1,7 @@
 args <- commandArgs(TRUE)
 source(file.path(args[1],"../../../../bdynets/R/forecast-metrics.R"))
 out <- args[2]
+source(file.path(args[1],"../../results.R"))
 archive <- file.path(args[1],"divvy-summer-common-inputs.zip")
 obs <- read.csv(unz(archive,"evaluation.csv"))
 ids <- read.csv(unz(archive,"edges.csv"))$Edge
@@ -13,7 +14,6 @@ spec <- readRDS(file.path(out,paste0(family,"-configuration.rds")))
 read <- function(path) read.csv(path,check.names=FALSE)
 rows <- list()
 for (arm in "reference") {
-  folder <- file.path(out,"competitors")
   score <- function(model,path,seed=0L) {
     df <- read(path)
     stopifnot(identical(names(df),c("timestamp",ids)),identical(df$timestamp,times))
@@ -32,15 +32,15 @@ for (arm in "reference") {
     }))
   }
   if (group=="adaptive") {
-    rows <- list(score("Adaptive GLS/GLSS",file.path(out,"adaptive-gls","august-forecasts.csv")))
+    rows <- list(score("Adaptive GLS/GLSS",file.path(divvy_fit_path(out,"adaptive_gls"),"august-forecasts.csv")))
   } else if (group=="glss") {
-    rows <- list(score("GLSS",file.path(out,"gls","august-forecasts.csv")))
+    rows <- list(score("GLSS",file.path(divvy_fit_path(out,"gls"),"august-forecasts.csv")))
   } else {
     for (m in c("PNAR1","PNAR2","Ridge-PNAR2","Threshold-NAR","sa-PGSS"))
-      rows <- c(rows,list(score(m,file.path(folder,paste0(m,".csv")))))
+      rows <- c(rows,list(score(m,file.path(divvy_competitor_path(out,m),paste0(m,".csv")))))
 
   for (m in c("Graph-WaveNet",if (arm=="reference") "STGCN"))
-    for (s in spec$seeds) rows <- c(rows,list(score(m,file.path(folder,sprintf("%s-%d.csv",m,s)),s)))
+    for (s in spec$seeds) rows <- c(rows,list(score(m,file.path(divvy_competitor_path(out,m),sprintf("%s-%d.csv",m,s)),s)))
   }
 }
 reports <- file.path(out,"reports")
@@ -56,6 +56,12 @@ publish <- function(table, name) {
   stopifnot(file.rename(tmp,file.path(reports,name)))
 }
 publish(summary,paste0(group,"-august-comparison.csv"))
+if (group=="competitors") {
+  totals <- subset(summary,block==0)
+  publish_scores(out, data.frame(model=totals$model,cells=totals$cells,
+    RMSE=totals$count_RMSE,MAE=totals$count_MAE,NLPD=totals$mean_neg_log_prob,
+    coverage95=totals$coverage95))
+}
 other <- if (group=="glss") "competitors" else "glss"
 peer <- file.path(reports,paste0(other,"-august-comparison.csv"))
 if (group!="adaptive" && file.exists(peer) && identical(spec,readRDS(file.path(out,paste0(other,"-configuration.rds"))))) {
@@ -65,7 +71,7 @@ if (group!="adaptive" && file.exists(peer) && identical(spec,readRDS(file.path(o
 }
 groups <- c("glss","competitors","adaptive")
 tables <- file.path(reports,paste0(groups,"-august-comparison.csv"))
-if (all(file.exists(tables)) && file.exists(file.path(out,"adaptive-gls","complete.rds"))) {
+if (all(file.exists(tables)) && file.exists(file.path(divvy_fit_path(out,"adaptive_gls"),"complete.rds"))) {
   stopifnot(identical(readRDS(file.path(out,"glss-configuration.rds")),
                       readRDS(file.path(out,"competitors-configuration.rds"))))
   combined <- do.call(rbind,lapply(tables,read))

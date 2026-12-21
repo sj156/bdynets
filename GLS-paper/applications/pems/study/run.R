@@ -7,7 +7,7 @@ source_checksum <- function(paths) {
 }
 
 pems_parent <- function(root,id) {
-  folder <- file.path(root,id)
+  folder <- fit_path(root,id)
   files <- c("predictions.csv","fit.rds","diagnostics.csv",
              if (id=="adaptive_gls") "acceptance.csv")
   if (!file.exists(file.path(folder,"complete.rds"))) stop("Missing ",id," fit. Use --action=run.")
@@ -18,13 +18,13 @@ pems_parent <- function(root,id) {
 
 pems_glss <- function(root,panel,study,run=FALSE) {
   parent <- pems_parent(root,"gls")
-  dest <- file.path(root,"glss")
+  dest <- file.path(root,"gls","projection")
   if (run) dir.create(dest,recursive=TRUE,showWarnings=FALSE)
   if (!dir.exists(dest)) stop("Missing GLSS projection. Use --action=run.")
   lock <- filelock::lock(file.path(dest,"job.lock"),timeout=1000L)
   if (is.null(lock)) stop("Another process is projecting this fit.")
   on.exit(filelock::unlock(lock))
-  key <- source_checksum(c(file.path(root,"data.rds"),file.path(root,"gls","complete.rds"),
+  key <- source_checksum(c(file.path(root,"data.rds"),file.path(fit_path(root,"gls"),"complete.rds"),
                          file.path(study,c("projection.R","run.R"))))
   fp <- file.path(dest,"manifest.rds")
   save <- function(x,p) bdynets::bdynets_atomic_write(p,function(tmp) saveRDS(x,tmp))
@@ -34,7 +34,7 @@ pems_glss <- function(root,panel,study,run=FALSE) {
   files <- file.path(dest,c("selection.rds","predictions.csv"))
   if (!file.exists(done)) {
     if (!run) stop("Incomplete GLSS projection. Use --action=run.")
-    fit <- readRDS(file.path(root,"gls","fit.rds"))
+    fit <- readRDS(file.path(fit_path(root,"gls"),"fit.rds"))
     settings <- pems_settings(panel)
     stopifnot(fit$control$seed==settings$seed,fit$control$n_chains==settings$chains,
               fit$control$n_iter==settings$iterations,fit$control$predictive_draws==settings$draws)

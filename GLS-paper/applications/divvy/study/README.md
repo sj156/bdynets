@@ -26,7 +26,7 @@ Rscript --vanilla GLS-paper/tools/divvy-study.R --action=run --profile=pilot --j
 Rscript --vanilla GLS-paper/tools/divvy-study.R --action=report --profile=pilot --results-dir="$RESULTS" --cores=1
 ```
 
-Open `$RESULTS/pilot/report/Divvy.html`. The pilot checks execution, forecast timing and diagnostic output. Short chains cannot establish convergence. Use `--action=check` for the fixed inputs. A plan with an explicit results directory writes `plan-pilot.csv` without fitting.
+Open `$RESULTS/pilot/reports/Divvy.html`. The pilot checks execution, forecast timing and diagnostic output. Short chains cannot establish convergence. Use `--action=check` for the fixed inputs. A plan with an explicit results directory writes `plan-pilot.csv` without fitting.
 
 ## Run the full study
 
@@ -42,7 +42,7 @@ Rscript --vanilla GLS-paper/tools/divvy-study.R --action=run --profile=publicati
 Rscript --vanilla GLS-paper/tools/divvy-study.R --action=report --profile=publication --results-dir="$RESULTS" --cores=1
 ```
 
-Open `$RESULTS/publication/report/Divvy.html`. The driver runs the jobs sequentially. The core budget limits simultaneous chains within a job.
+Open `$RESULTS/publication/reports/Divvy.html`. The driver runs the jobs sequentially. The core budget limits simultaneous chains within a job.
 
 ## Three methods, two parent fits per task
 

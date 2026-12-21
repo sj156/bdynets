@@ -43,8 +43,15 @@ check_result <- function(dir,key,job) {
   }
   list(meta=meta,result=result)
 }
+# Keep the original job IDs in the scientific identity and archive metadata.
+study_job_path <- function(root,job) {
+  horizon <- if (job$horizon==24L) "divvy-summer-24h" else "divvy-summer"
+  id <- if (job$model=="adaptive") "adaptive_gls" else "gls"
+  fit_path(file.path(root,horizon),id,job$window=="annual")
+}
+
 divvy_run <- function(p,job,root,datadir,cores) {
-  path <- file.path(root,job$job)
+  path <- study_job_path(root,job)
   dest <- file.path(path,"compact")
   dir.create(dest,recursive=TRUE,showWarnings=FALSE)
   lock <- bdynets:::.gls_checkpoint_lock(file.path(path,"job.lock"))

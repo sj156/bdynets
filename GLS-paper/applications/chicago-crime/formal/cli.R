@@ -37,7 +37,7 @@ chicago_arm_cli <- function(arm, entry, args) {
       cat("PNAR(1) and PNAR(2) with pooled or block-specific coefficients.\n",
           "Two further pooled fits include the trailing 12-month local-history predictor.\n",
           "Up to ", workers, " of the six fits run at once, one model per worker.\n",
-          "Reference selection uses 2014 RMSE.\n", sep = "")
+          "PNAR selection uses 2014 RMSE. Also run sa-PGSS, Graph WaveNet and STGCN.\n", sep = "")
     }
     cat("Either driver builds the joint report from saved outputs with --action=report.\n")
     return(invisible(out))
@@ -65,8 +65,9 @@ chicago_arm_cli <- function(arm, entry, args) {
            paste0("--out=", out), paste0("--workers=", workers))
     }
   } else {
-    step("competitors.R", paste0("--data=", application), paste0("--out=", file.path(out, "pnar")),
+    step("competitors.R", paste0("--data=", application), paste0("--out=", file.path(out, "competitors", "pnar")),
          paste0("--cores=", as.integer(cores)))
+    step("competitors/run.R", application, out, "full", as.character(workers))
   }
   invisible(out)
 }
