@@ -32,9 +32,9 @@ lib <- if (!is.null(opts$library)) absolute(opts$library) else
   if (file.exists(file.path(old_lib,"divvy-source.rds"))) old_lib else NULL
 original <- if(!is.null(opts$archive)) absolute(opts$archive) else NULL
 setwd(study)
-source("scripts/design.R")
+source("../gls/design.R")
 source(file.path(paper,"applications/results.R"))
-source("scripts/io.R")
+source("../gls/io.R")
 jobs <- divvy_plan(profile)
 selection <- opt("jobs","all")
 ids <- switch(selection,all=jobs$job,annual=jobs$job[1:2],"3h"=jobs$job[3:4],"24h"=jobs$job[5:6],
@@ -63,9 +63,9 @@ if(action=="setup") {
   if(!rmarkdown::pandoc_available()) message("Install Pandoc before rendering a report.")
   quit(save="no")
 }
-source("scripts/analysis.R")
-source("scripts/annual.R")
-source("scripts/projection.R")
+source("../gls/analysis.R")
+source("../gls/annual.R")
+source("../gls/projection.R")
 verify_inputs()
 if(action=="replay") {
   if(is.null(original)) stop("Pass --archive=/path/to/annual-gls")
@@ -95,7 +95,7 @@ if(action=="export") {
   if(is.null(opts$jobs)) stop("Specify --jobs=annual, 3h, 24h, gls, adaptive, all or individual job IDs.")
   for(i in seq_len(nrow(jobs))) divvy_run(panel,jobs[i,],root,datadir,cores)
 } else if(action=="report") {
-  source("scripts/report.R")
+  source("../gls/report.R")
   divvy_report(panel,jobs,root,datadir,parents)
 } else {
   source("checks.R")

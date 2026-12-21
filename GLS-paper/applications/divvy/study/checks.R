@@ -1,5 +1,5 @@
 # No fitting. Check the design against the frozen data and try perturbing future counts.
-source("scripts/design.R")
+source("../gls/design.R")
 
 
 library(bdynets)

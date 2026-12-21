@@ -10,7 +10,7 @@ local({
   dir.create(root)
   on.exit(unlink(root,recursive=TRUE))
   panel <- chicago_panel(here,root,chicago_settings("smoke"))
-  source(file.path(here,"formal","baseline.R"),local=TRUE)
+  source(file.path(here,"gls/baseline.R"),local=TRUE)
   # A short restart test with the actual 552-group design. Fix the same
   # starting state and compare every retained prediction parameter.
   raw <- panel$raw

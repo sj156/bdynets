@@ -18,7 +18,7 @@ pems_parent <- function(root,id) {
 
 pems_glss <- function(root,panel,study,run=FALSE) {
   parent <- pems_parent(root,"gls")
-  dest <- file.path(root,"gls","projection")
+  dest <- file.path(root,"gls","glss")
   if (run) dir.create(dest,recursive=TRUE,showWarnings=FALSE)
   if (!dir.exists(dest)) stop("Missing GLSS projection. Use --action=run.")
   lock <- filelock::lock(file.path(dest,"job.lock"),timeout=1000L)

@@ -80,15 +80,6 @@ pems_study_report <- function(root,panel,study,audit,settings) {
   main <- subset(tables$scores,scope=="All")
   stopifnot(all(main$cells==panel$config$cells),nrow(main)==3L,
             max(abs(colMeans(ss$selection$loss)-tables$dss$validation_loss))<1e-10)
-  if (settings$profile=="pilot" && settings$seed==20260904L) {
-    old <- read.csv(file.path(dirname(study),"pilot-results","comparison95.csv"))
-    ii <- match(c("Vanilla GLS","Adaptive GLS (5wd)"),old$Method)
-    tables$archive_check <- data.frame(model=main$model[1:2],
-      RMSE_delta=main$RMSE[1:2]-old$RMSE[ii],MAE_delta=main$MAE[1:2]-old$MAE[ii],
-      NLPD_delta=main$NLPD[1:2]-old$NLPD[ii],
-      coverage_delta=main$coverage95[1:2]-old$Coverage95_pct[ii]/100,
-      width_delta=main$width95[1:2]-old$Width95[ii])
-  }
   for (k in names(tables)) pems_csv(tables[[k]],file.path(dest,paste0(k,".csv")))
   rmarkdown::render(file.path(study,"PeMS.Rmd"),output_dir=dest,
     intermediates_dir=tempdir(),params=list(path=dest),quiet=TRUE,

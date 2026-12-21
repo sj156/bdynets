@@ -4,7 +4,7 @@ library(bdynets)
 args <- commandArgs(TRUE)
 stopifnot(length(args)==1L)
 panel <- readRDS(file.path(args[1],"data.rds"))
-dest <- file.path(args[1],"adaptive-gls","fit")
+dest <- file.path(args[1],"gls","adaptive")
 if (!dir.exists(dest)) dest <- file.path(args[1],"adaptive_gls")
 fit <- readRDS(file.path(dest,"fit.rds"))
 cfg <- fit$control

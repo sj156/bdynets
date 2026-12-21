@@ -7,9 +7,14 @@ results parent. Existing runs should finish with the checkout that created
 them. These commands never require a separate indexing service or symbolic
 links.
 
-From the repository root, after the [shared setup](../README.md#install-from-github),
-select a Python interpreter with NumPy, pandas and PyTorch through
-`BDYNETS_PYTHON`. Divvy uses R torch. Run the relevant commands below.
+**Adaptive GLS is recommended.** Vanilla GLS is the baseline.
+GLSS is a sparse projection of fitted draws. Chicago and PeMS studies
+store this comparison in `gls/glss/`. Divvy keeps projections with
+their parent fit. Each application shares code across variants in `gls/`.
+
+Run `Rscript GLS-paper/setup_environment.R --neural` from the repository
+root to install R torch and LibTorch. Start a fresh directory when migrating
+from older neural trainers. Their checkpoint formats and RNG streams differ.
 An arm can resume with the same command. On a 12-core workstation, the GLS
 and competitor commands for a single application can run concurrently in
 separate terminals. Run the report once the two arms finish.
@@ -33,19 +38,20 @@ Each of `divvy-summer`, `divvy-summer-24h`, `chicago-crime` and `pems`
 contains the following outputs as their stages finish.
 
 ```text
-gls/fit/
-adaptive-gls/fit/
+gls/
+  adaptive/
+  vanilla/
+  glss/          (when saved separately)
 competitors/
   pnar/
   sa_pgss/
-  neural/
-    Graph_WaveNet/
-    STGCN/
+  Graph_WaveNet/
+  STGCN/
   scores.csv
 reports/
 ```
 
-Divvy saves annual fits in `divvy-summer/{gls,adaptive-gls}/annual/`
+Divvy saves annual fits in `divvy-summer/gls/{adaptive,vanilla}/annual/`
 and Threshold-NAR under `competitors/threshold_nar/`. Chicago saves
 `forecasts.rds` beside each fit directory. Preserve model-specific
 manifests, logs and checkpoints for verification and restart.
@@ -61,6 +67,5 @@ available predictors. Compare models within an application and horizon.
 The three GLS study drivers retain their profile and experiment boundaries.
 They use the same model directories and keep compact exports, projections
 and reports with the relevant study. These GLS-only studies do not fit the
-external benchmarks. Historical workstation reproductions and archived
-pilot files retain their original conventions. Never point a new run at
+external benchmarks. Historical workstation reproductions retain their original conventions. Never point a new run at
 a linked view of older results.

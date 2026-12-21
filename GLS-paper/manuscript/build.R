@@ -23,9 +23,21 @@ if(nzchar(surge_dir) && !file.exists(file.path(surge_dir,"config.rds"))) stop("M
 out <- args[1]
 if(file.exists(out)) stop("Choose a new output directory")
 # Stage the build so a failed validation cannot leave a partial table set.
+# The frozen manuscript still needs the original PeMS tables.
+archive <- Sys.getenv("GLS_PEMS_ARCHIVE", "")
+frozen_input <- function(name) {
+  if (!startsWith(name,"applications/pems/pilot-results/")) return(file.path(root,name))
+  if (nzchar(archive)) return(file.path(archive,basename(name)))
+  out <- file.path(tempdir(),basename(name))
+  revision <- "295fb9b3f8cfed69630116dc74f1ea4ec8d47f08"
+  args <- c("-C",dirname(root),"show",paste0(revision,":GLS-paper/",name))
+  if (!file.exists(out) && system2("git",shQuote(args),stdout=out)!=0)
+    stop("Fetch full Git history or set GLS_PEMS_ARCHIVE to the frozen PeMS directory.")
+  out
+}
 manifest <- read.csv(file.path(here,"checksums.csv"))
 for(i in seq_len(nrow(manifest))) {
-  f <- file.path(root,manifest$file[i])
+  f <- frozen_input(manifest$file[i])
   if(!file.exists(f) || !identical(digest::digest(file=f,algo="sha256"),manifest$sha256[i]))
     stop("Missing or changed frozen input: ",f)
 }
@@ -142,7 +154,7 @@ save_rows("chicago",sapply(1:4,function(i) {
       fmt(v$MAE),fmt(v$RMSE),fmt(v$NLPD),fmt(100*v$coverage95,1),fmt(v$interval_width95,2))
 }))
 # Reconstruct pooled RMSE from summed squared errors, not an average of RMSEs.
-pilot <- function(file) read.csv(file.path(root,"applications/pems/pilot-results",file))
+pilot <- function(file) read.csv(frozen_input(file.path("applications/pems/pilot-results",file)))
 p <- pilot("comparison95.csv")
 p <- p[order(p$Method,decreasing=TRUE),]
 stopifnot(identical(p$Method,c("Vanilla GLS","Adaptive GLS (5wd)")),all(p$Cells==3455))

@@ -1,8 +1,8 @@
 # Run from the repository root with Rscript GLS-paper/applications/check-results.R
 app <- "GLS-paper/applications"
 source(file.path(app,"results.R"))
-source(file.path(app,"divvy/study/scripts/design.R"))
-source(file.path(app,"divvy/study/scripts/io.R"))
+source(file.path(app,"divvy/gls/design.R"))
+source(file.path(app,"divvy/gls/io.R"))
 local({
   base <- tempfile("application results ")
   dir.create(base)
@@ -11,14 +11,15 @@ local({
   for (i in seq_len(nrow(jobs))) {
     job <- jobs[i,]
     horizon <- if (i>4L) "divvy-summer-24h" else "divvy-summer"
-    model <- if (i%%2L) "gls" else "adaptive-gls"
-    expected <- file.path(base,horizon,model,if(i<=2L) "annual" else "fit")
+    model <- if (i%%2L) "vanilla" else "adaptive"
+    expected <- file.path(base,horizon,"gls",model)
+    if(i<=2L) expected <- file.path(expected,"annual")
     stopifnot(identical(study_job_path(base,job),expected))
   }
   for (study in c("divvy-summer","divvy-summer-24h","chicago-crime","pems")) {
     root <- file.path(base,study)
-    stopifnot(job_path(root,"adaptive_gls")==file.path(root,"adaptive-gls","fit"),
-              job_path(root,"gls")==file.path(root,"gls","fit"),
+    stopifnot(job_path(root,"adaptive_gls")==file.path(root,"gls","adaptive"),
+              job_path(root,"gls")==file.path(root,"gls","vanilla"),
               competitor_path(root,"PNAR1")==job_path(root,"pnar"),
               competitor_path(root,"sa-PGSS")==job_path(root,"sa_pgss"),
               competitor_path(root,"Graph-WaveNet")==job_path(root,"gwn"),

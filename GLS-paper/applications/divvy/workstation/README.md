@@ -63,10 +63,10 @@ Start with `divvy-summer/reports/both-horizons-comparison.csv`. Filter to `block
 
 | Output under the results parent | Contents |
 |---|---|
-| `divvy-summer/adaptive-gls/annual/` | Adaptive annual smoothing, descriptive DSS support, per-chain process IDs and diagnostics |
-| `divvy-summer/adaptive-gls/fit/`, `divvy-summer-24h/adaptive-gls/fit/` | Adaptive forecasts, posterior draw chunks and chain diagnostics |
+| `divvy-summer/gls/adaptive/annual/` | Adaptive annual smoothing, descriptive DSS support, per-chain process IDs and diagnostics |
+| `divvy-summer/gls/adaptive/`, `divvy-summer-24h/gls/adaptive/` | Adaptive forecasts, posterior draw chunks and chain diagnostics |
 | `reports/august-comparison-with-adaptive.csv` within each summer folder | Nine methods at that horizon, including the adaptive GLS/GLSS forecast |
-| `divvy-summer/gls/annual/` | Annual demand heatmap, smoothed coefficients, directed neighbor map, projection path and chain diagnostics |
+| `divvy-summer/gls/vanilla/annual/` | Annual demand heatmap, smoothed coefficients, directed neighbor map, projection path and chain diagnostics |
 | `divvy-summer/reports/august-comparison.csv` | One-step scores for GLSS and seven competitors |
 | `divvy-summer-24h/reports/august-comparison.csv` | 24-hour scores for the same targets and methods |
 | `divvy-summer/reports/both-horizons-comparison.csv` | All nine methods at both horizons, with whole-August and three block scores |
@@ -93,7 +93,7 @@ Each command writes its own seed-level and aggregate CSVs (glss- or competitors-
 
 The annual retrospective fit uses all 260 Monday–Friday dates from November 2025 through October 2026, including holidays (2,080 three-hour slots). Construct the six calendar lags before selecting weekdays. The bundled october-lag-history.csv supplies the preceding 56 observed slots and can be regenerated with `Rscript prepare-lag-history.R /path/to/202510-divvy-tripdata.zip /path/to/workstation`. Annual covariates include weekday, time slot, and one annual sine/cosine pair. All annual observations inform smoothing. The separate summer fit, preprocessing, tuning, and forecasting use only the summer design and its prescribed lag history.
 
-Annual outputs are in gls/annual/. seasonal-demand.pdf shows monthly departures by time slot. neighbor-effects.csv lists each eligible directed source–target–lag coefficient, posterior signed mean, uncertainty, RMS magnitude, projection multiplier and retained status. For descriptive sparsification, choose the smallest support on the package DSS path with at most 5% relative squared error in reconstructing the full fitted network contribution. This fixed tolerance is a descriptive choice. projection-path.csv gives the alternatives, and support-by-lag.csv gives their selected lag counts for the chosen solution. neighbor-map.pdf compares candidate and retained incoming routes to the busiest annual OD target. neighbor-ranks-by-chain.csv records each chain's three strongest incoming routes by coefficient RMS.
+Annual outputs are in gls/vanilla/annual/. seasonal-demand.pdf shows monthly departures by time slot. neighbor-effects.csv lists each eligible directed source–target–lag coefficient, posterior signed mean, uncertainty, RMS magnitude, projection multiplier and retained status. For descriptive sparsification, choose the smallest support on the package DSS path with at most 5% relative squared error in reconstructing the full fitted network contribution. This fixed tolerance is a descriptive choice. projection-path.csv gives the alternatives, and support-by-lag.csv gives their selected lag counts for the chosen solution. neighbor-map.pdf compares candidate and retained incoming routes to the busiest annual OD target. neighbor-ranks-by-chain.csv records each chain's three strongest incoming routes by coefficient RMS.
 
 smoothed-theta.pdf and smoothed-theta.csv display the underlying posterior coefficient trajectories of the three strongest distinct candidate sources to that target, each at its strongest lag. Read their projection status in neighbor-effects.csv. Bands are pointwise 95% posterior intervals. Production summaries use 45 evenly spaced draws per chain. Associations are conditional on the candidate graph and seasonal specification. The summer comparison below uses its own fit and covers August workdays.
 

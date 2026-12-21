@@ -2,7 +2,7 @@
 library(bdynets)
 local({
   here <- "GLS-paper/applications/pems"
-  source(file.path(here,"baseline.R"),local=TRUE)
+  source(file.path(here,"gls/baseline.R"),local=TRUE)
   source(file.path(here,"data.R"),local=TRUE)
   root <- tempfile("PeMS restart ")
   dir.create(root)

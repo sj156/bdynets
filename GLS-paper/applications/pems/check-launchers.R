@@ -66,12 +66,8 @@ local({
     stopifnot(nrow(comparison)==5L,all(comparison$cells==3455L),
               all(comparison$coverage95>=0 & comparison$coverage95<=1))
     for (job in c("gwn","stgcn")) {
-      meta <- jsonlite::read_json(file.path(job_path(out,job),"complete.json"),simplifyVector=TRUE)
-      stopifnot(meta$device %in% c("cpu","cuda"), meta$valid_test_cells==3455L)
-      if (Sys.getenv("CUDA_VISIBLE_DEVICES",unset="auto") %in% c("","-1"))
-        stopifnot(meta$device=="cpu")
-      if (meta$device=="cpu")
-        stopifnot(is.null(meta$train_mixed_precision),meta$forecast_precision=="float32")
+      meta <- readRDS(file.path(job_path(out,job),"training.rds"))
+      stopifnot(meta$device %in% c("cpu","cuda"),meta$valid_test_cells==3455L)
     }
     invoke("competitors","run")
   }

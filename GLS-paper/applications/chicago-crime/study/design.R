@@ -20,7 +20,7 @@ chicago_history <- function(y) {
 }
 
 chicago_panel <- function(app,root,settings) {
-  folder <- file.path(app,"data","full")
+  folder <- file.path(app,"data")
   hashes <- c(counts_monthly.csv="a8771ef188ddf4e4700e0e878a4c46ab3e7d8224ed95c590bbd95a9f2243958a",
               adjacency_binary.csv="50b985f8012bbee04b12ff94cbd6fa5a8c84d72f79db73b436c1509b68a9811a",
               weights_row_normalized.csv="918886cf9f1431ff8aa21b7abb534af3406ad8685f03756127a666659bb5a731")
