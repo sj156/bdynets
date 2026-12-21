@@ -36,7 +36,10 @@ divvy_adaptive_diagnostics <- function(fit, chain) {
   fields <- c("tau","network_rms","discount","chi","baseline_center","baseline_global_scale","alpha","gamma")
   draws <- bdynets:::.gls_general_draw_fields(fit,seq_along(chain),fields)
   columns <- do.call(cbind,lapply(names(draws),function(field) {
-    value <- as.matrix(draws[[field]])
+    # Keep one row per draw, including draw x route x slope arrays.
+    x <- draws[[field]]
+    stopifnot(NROW(x) == length(chain))
+    value <- matrix(x, nrow=length(chain))
     label <- if (ncol(value)==1L) field else paste(field,seq_len(ncol(value)),sep="_")
     colnames(value) <- label
     value
