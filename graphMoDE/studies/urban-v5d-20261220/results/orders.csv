@@ -1,0 +1,11 @@
+model,group,type,modal_order,draws_at_mode,modal_percent,mean_order,lag9,lag10
+graphMoDE,1,Residential,2,4056,50.7,2.450125,0,0
+graphMoDE,2,Office,3,3145,39.3,2.872375,3,2
+graphMoDE,3,Commuting,6,5439,68.0,5.81625,15,4
+graphMoDE,4,Steady,4,2904,36.3,2.97675,0,0
+graphMoDE,5,Retail and leisure,1,4097,51.2,2.040375,3,0
+MoDE,1,Residential,2,3752,46.9,2.470125,2,2
+MoDE,2,Office,3,2917,36.5,2.9265,2,1
+MoDE,3,Commuting,6,5319,66.5,5.8405,35,4
+MoDE,4,Steady,4,2546,31.8,2.795875,1,0
+MoDE,5,Retail and leisure,1,3569,44.6,2.1735,0,0

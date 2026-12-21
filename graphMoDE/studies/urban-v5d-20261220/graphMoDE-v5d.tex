@@ -1,0 +1,219 @@
+\section{A candidate extension for shared variation and daily cycles}
+\label{sec:v5d}
+
+\noindent\textit{V5-D is a separate experiment for discussion. The baseline
+model and the comparisons of V0 through IV remain in place.}
+
+\subsection{What changes in the count model?}
+Two sites with the same daily profile may also experience the same
+unexpected increase in traffic at a particular hour. We allow a
+repeatable daily pattern and an hour-specific shock to enter separately.
+For group $k$ let $a_t=2\pi((t-1)\bmod 24)/24$ and write
+\[
+ \bm B_t=(\cos a_t,\sin a_t,\cos 2a_t,\sin 2a_t,\cos 3a_t,\sin 3a_t)^\top,
+ \qquad
+ \eta_{k,t}=\bm F_{k,t}^\top\bm\theta_{k,t}+\bm B_t^\top\bm\gamma_k .
+\]
+The dynamic state retains its intercept and $k$ lag coefficients, with
+$\bm G_{k,t}=I_{k+1}$. The $j$th lag regressor is
+$\log(1+S_{k,t-j}/N_k)$ for $1\leq j\leq k$, where $S_{k,t}$ is the
+sum of the counts at the $N_k$ sites in group $k$. Lag regressors are
+zero for empty groups. Each vector $\bm\gamma_k$ is constant over
+the seven days, with independent $N(0,0.2^2)$ priors on its six entries.
+These three harmonics describe periods of 24, 12 and 8 hours. They
+have zero mean over a day. The dynamic intercept can also track a
+daily pattern, so the decomposition depends on the priors.
+
+For each occupied group and hour, introduce an independent multiplier
+$U_{k,t}$. Under the shape--rate convention, conditional on the past
+and current state, the model is
+\[
+ U_{k,t}\sim\operatorname{Gamma}(r_k,r_k),\qquad
+ Y_{i,t}\mid z_i=k,U_{k,t},\eta_{k,t}
+       \sim\operatorname{Poisson}(U_{k,t}\exp\{\eta_{k,t}\}).
+\]
+Given the multiplier, counts at different sites are independent.
+Integrating it out leaves the conditional mean $\mu_{k,t}=\exp(\eta_{k,t})$
+unchanged and induces covariance $\mu_{k,t}^2/r_k$ between distinct
+sites in the same group at that hour. The joint count likelihood for
+this group and hour, up to the site factorials, is
+\[
+ \frac{\Gamma(r_k+S_{k,t})}{\Gamma(r_k)}
+ \frac{r_k^{r_k}\exp\{S_{k,t}\eta_{k,t}\}}
+      {(r_k+N_k\mu_{k,t})^{r_k+S_{k,t}}}.
+\]
+We set $\log r_k\sim N(\log 100,1)$ independently across groups.
+The shared shock enters the observation law. The Poisson working
+guide for state evolution continues to use the group counts and sizes.
+
+The baseline discount $d_k$ has a $\operatorname{Beta}(19,1)$ prior
+truncated to $(0.8,0.999)$. In the local random-walk updates, the
+proposal standard deviations are 0.15 for $\operatorname{logit}(d_k)$
+and 0.24 for $\log r_k$. We fix the prior scale of the daily coefficients
+at 0.2 throughout. This one experiment cannot determine the optimal
+number of harmonics or the optimal prior scale.
+
+\clearpage
+\subsection{A paired comparison on the same synthetic week}
+We used the same 100 sites, 168 observed hours and 24 hours of history
+in both fits. Exp-W graphMoDE retains the graph Gaussian processes
+and the softmax link. It uses raw exponential edge weights, $\nu=3$
+and $\tau=1$. For this experiment we fixed the bandwidth at $h=1$
+km and estimated the range $\kappa$. MoDE uses a single global vector
+$\bm\pi\sim\operatorname{Dirichlet}(0.1,\ldots,0.1)$ for all sites.
+The two fits use identical count models, including the daily terms and
+shared multipliers.
+
+We matched the starting partitions, dynamic paths, discounts and seeds
+by chain. All daily coefficients started at zero. The four chains started
+$r_k$ at 40, 75, 150 and 300, respectively. Each fit retained the final
+2,000 of 4,000 sweeps per chain. Random number use differs between
+the gates after initialization.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.99\linewidth]{v5d-classification.pdf}
+\caption{Left, the common fitted partition. Numbers identify sites.
+Each colour marks one generating type. Right, frequencies of lag
+orders 1 through 10 within each type, in percent. A dash denotes zero.
+Shading increases with frequency.}
+\label{fig:v5d-map}
+\end{figure}
+
+Both fits recovered all five groups of 20 sites in every retained draw
+(Figure~\ref{fig:v5d-map}). The adjusted Rand index was 1 in every
+chain. No single-site proposal changed membership in the 800,000
+retained site visits per fit. The generating groups were used only for
+evaluation. The unchanged membership limits what we can learn about
+alternative partitions. With all sites observed, there was no room to
+improve on MoDE's classification accuracy in this realization.
+
+\paragraph{A separate comparison of daily terms.}
+The earlier Exp-W fit V5-C used the shared multiplier, fixed bandwidth
+and matched settings without the daily terms. At least one type used
+order 9 or 10 in 7,987 of 8,000 V5-C draws, compared with 27 of 8,000
+in V5-D. Both fits recovered the same five groups. This comparison
+holds the graph gate specification fixed.
+
+\clearpage
+\subsection{Stable membership with changing lag orders}
+An expert in position $k$ uses lags 1 through $k$. Different occupied
+positions therefore have distinct orders. To follow a type as its
+position changes, we matched its exact set of 20 sites in each draw.
+The data generator specifies these sets but supplies no true lag orders.
+
+\begin{table}[H]
+\centering\small
+\caption{Retained order summaries for V5-D. The percentage is the
+frequency of the modal order within a type.}
+\label{tab:v5d-ord}
+\begin{tabular}{lrrr@{\qquad}rrr}
+\toprule
+ & \multicolumn{3}{c}{Exp-W graphMoDE} & \multicolumn{3}{c}{MoDE}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Type & Mode & \% & Mean & Mode & \% & Mean\\
+\midrule
+Residential & 2 & 50.7 & 2.45 & 2 & 46.9 & 2.47\\
+Office & 3 & 39.3 & 2.87 & 3 & 36.5 & 2.93\\
+Commuting & 6 & 68.0 & 5.82 & 6 & 66.5 & 5.84\\
+Steady & 4 & 36.3 & 2.98 & 4 & 31.8 & 2.80\\
+Retail and leisure & 1 & 51.2 & 2.04 & 1 & 44.6 & 2.17\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.885\linewidth]{v5d-orders.pdf}
+\caption{The four chains overlaid for each type and gate. Orders 9 or 10
+occurred in 27 of 8,000 Exp-W draws (0.34\%) and 47 of 8,000 MoDE
+draws (0.59\%). Each draw counts once. Order 10 occurred in 6 and 7
+draws, respectively.}
+\label{fig:v5d-orders}
+\end{figure}
+
+\clearpage
+\subsection{Order moves and the count likelihood}
+The five marginal modes agree across gates (Table~\ref{tab:v5d-ord}),
+but they can conceal substantial uncertainty. For the steady group,
+MoDE visited order 4 in 2,546 draws and order 1 in 2,294. Its fourth
+chain favoured order 1 by 625 to 600 draws. The other three favoured
+order 4. Figure~\ref{fig:v5d-orders} shows the movement within chains.
+
+Each sweep includes nine pair proposals before the site scan and one
+after it. A pair move can exchange two groups or move one to an empty
+position. Membership, gate weights or fields, discounts, $r_k$ and
+daily coefficients move together. Candidate designs use the proposed
+memberships. We also propose discount and path changes separately
+before the scan. The local discount update integrates over the dynamic
+path and the six daily coefficients jointly under the augmented model.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.97\linewidth]{v5d-mixing.pdf}
+\caption{The top row subtracts each fit's pooled mean from its count
+log likelihood. The middle row follows the office group. The bottom
+row averages the weight on the assigned group across sites, with a
+separate vertical scale for each gate.}
+\label{fig:v5d-mixing}
+\end{figure}
+
+Of 80,000 pair proposals per fit after warmup, Exp-W accepted 10,271
+of 57,292 proposals involving an occupied position and MoDE accepted
+10,800 of 57,059. Empty pairs leave the state unchanged. Version IV
+accepted no retained order moves. The observation law and the sampler
+both changed between IV and V5-D, which prevents attributing this
+difference to any single change.
+
+\clearpage
+\subsection{What the diagnostics support}
+We used rank-normalized split $\widehat R<1.01$ and required both
+bulk and tail effective sample sizes (ESS) to reach 400. All 81 shared
+summaries met these three criteria in each fit. They comprise five
+orders, ten discount summaries, five Gamma shapes, twenty dynamic
+coefficient or predictor summaries, six count log likelihoods, thirty
+daily coefficients and five daily root mean squares.
+
+\begin{table}[H]
+\centering\small
+\caption{Four-chain diagnostics on the retained sweeps. The last two
+rows concern only the graph model. The fixed bandwidth is excluded.}
+\label{tab:v5d-checks}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lrrr@{\quad}rrr}
+\toprule
+& \multicolumn{3}{c}{Exp-W graphMoDE} & \multicolumn{3}{c}{MoDE}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Summary & $\widehat R$ & Bulk ESS & Tail ESS & $\widehat R$ & Bulk ESS & Tail ESS\\
+\midrule
+Count log likelihood & 1.0002 & 2361.0 & 4828.4 & 1.0007 & 2726.7 & 4520.8\\
+Residential order & 1.0066 & 674.3 & 1006.1 & 1.0045 & 836.4 & 1071.1\\
+Office order & 1.0055 & 733.0 & 861.2 & 1.0093 & 778.6 & 852.1\\
+Commuting order & 1.0056 & 481.8 & 440.1 & 1.0051 & 690.9 & 703.4\\
+Steady order & 1.0022 & 649.0 & 673.5 & 1.0058 & 752.3 & 769.4\\
+Retail order & 1.0041 & 483.9 & 617.1 & 1.0048 & 549.5 & 665.2\\
+Mean assigned weight & 1.0524 & 77.1 & 356.6 & 0.9999 & 8312.6 & 7882.9\\
+$\log\kappa$ & 1.0388 & 107.3 & 329.7 & -- & -- & --\\
+Score field RMS & 1.0589 & 63.7 & 233.3 & -- & -- & --\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.97\linewidth]{v5d-graph.pdf}
+\caption{Exp-W graph parameter and field traces. The right panel
+summarizes the scores over all 100 sites and ten experts.}
+\label{fig:v5d-graph}
+\end{figure}
+
+All 17 MoDE gate summaries met the criteria. Each of the 19 graph
+gate summaries missed at least one threshold (Table~\ref{tab:v5d-checks}).
+The graph HMC step recorded two warmup divergences and one in chain
+3 at sweep 2,366. We retained that state after the proposal was rejected.
+The weights in Figure~\ref{fig:v5d-mixing} describe the gate alone.
+Their different magnitudes give no evidence of a gain in classification
+accuracy. The accompanying \emph{V5-D four-chain traces} supplement
+reports all 198 monitored series and their diagnostics.
+\FloatBarrier
+\clearpage

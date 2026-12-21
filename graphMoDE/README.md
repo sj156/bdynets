@@ -1,5 +1,13 @@
 # graphMoDE simulation results
 
+## V5-D paired comparison for discussion
+
+[Study and figures](studies/urban-v5d-20261220/) · [Working section](studies/urban-v5d-20261220/graphMoDE-v5d-study.pdf) · [Four-chain supplement](studies/urban-v5d-20261220/traces/README.md) · [Order summaries](studies/urban-v5d-20261220/results/orders.csv)
+
+Both gates recovered all 100 simulated sites with the shared multiplier and daily harmonics. This week shows no gain in classification accuracy from the graph. All 81 shared summaries met the diagnostic criteria in each fit. All 19 graph gate summaries still missed at least one criterion. V5-D remains a candidate extension. The earlier model and its five comparisons follow.
+
+## V0 through IV
+
 [Core functions](../bdynets/R/) · [All ten fits](studies/urban-allocation-20261214/results/comparison.csv) · [40 chain classifications](studies/urban-allocation-20261214/results/chain-partitions.csv) · [Configurations and seeds](studies/urban-allocation-20261214/config/) · [Reproduction](studies/urban-allocation-20261214/REPRODUCE.md)
 
 ## Five updates on the same synthetic week
