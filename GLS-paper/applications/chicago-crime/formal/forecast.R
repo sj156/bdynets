@@ -1,6 +1,6 @@
 # Produce rolling one-step forecasts before assimilating each monthly outcome.
 # Keep the fit and the forecast fingerprints separate so verified fits can be rescored.
-outpath=file.path(out,"forecasts",paste0(model,".rds"))
+outpath=file.path(dirname(dest),"forecasts.rds")
 forecast_hash=digest::digest(file.path(sdir,"forecast.R"),file=TRUE,algo="sha256")
 if(file.exists(outpath)){
  prev=readRDS(outpath)

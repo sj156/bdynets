@@ -3,6 +3,7 @@
 # Supply --neural to check all competitors on CUDA or CPU.
 local({
   root <- normalizePath("GLS-paper",mustWork=TRUE)
+  source(file.path(root,"applications/results.R"),local=TRUE)
   parent <- tempfile("PeMS smoke ")
   dir.create(parent)
   out <- file.path(parent,"pems")
@@ -46,23 +47,26 @@ local({
       max(abs(log1p(colMeans(x$Y[prior,]))-d$history$center-d$history$recent[i,]))<1e-10)
   }
   invoke("gls","run")
-  fit <- readRDS(file.path(out,"adaptive_gls","fit.rds"))
+  fit <- readRDS(file.path(job_path(out,"adaptive_gls"),"fit.rds"))
   stopifnot(fit$control$factor_shift,fit$control$local_scale_transport,
             fit$control$discount_update=="collapsed",
             fit$control$global_scale_transport,fit$control$global_scale_interweave,
             all(vapply(fit$chains,function(ch)
               all(ch$coefficient_trace$proposed==12L),logical(1))))
-  rates <- read.csv(file.path(out,"adaptive_gls","acceptance.csv"))
+  rates <- read.csv(file.path(job_path(out,"adaptive_gls"),"acceptance.csv"))
   stopifnot(nrow(rates)==3L,all(rates$joint>0 & rates$joint<=1),
             all(rates$detector>0 & rates$detector<=1))
   for (model in c("gls","adaptive_gls"))
-    stopifnot(readRDS(file.path(out,model,"fit.rds"))$control$n_chains==3L)
+    stopifnot(readRDS(file.path(job_path(out,model),"fit.rds"))$control$n_chains==3L)
   invoke("gls","run","--model=adaptive_gls")
   neural <- "--neural" %in% commandArgs(TRUE)
   if (neural) {
     invoke("competitors","run")
+    comparison <- read.csv(file.path(out,"competitors","scores.csv"))
+    stopifnot(nrow(comparison)==5L,all(comparison$cells==3455L),
+              all(comparison$coverage95>=0 & comparison$coverage95<=1))
     for (job in c("gwn","stgcn")) {
-      meta <- jsonlite::read_json(file.path(out,job,"complete.json"),simplifyVector=TRUE)
+      meta <- jsonlite::read_json(file.path(job_path(out,job),"complete.json"),simplifyVector=TRUE)
       stopifnot(meta$device %in% c("cpu","cuda"), meta$valid_test_cells==3455L)
       if (Sys.getenv("CUDA_VISIBLE_DEVICES",unset="auto") %in% c("","-1"))
         stopifnot(meta$device=="cpu")

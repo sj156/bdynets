@@ -20,6 +20,7 @@ pems_arm_cli <- function(arm, entry, args) {
   parent <- path.expand(opt[["results-dir"]])
   if (!grepl("^(/|[A-Za-z]:[/\\\\])",parent)) stop("--results-dir needs an absolute parent.")
   here <- file.path(dirname(dirname(entry)),"applications","pems")
+  source(file.path(here,"../results.R"),local=TRUE)
   scripts <- file.path(here,"workstation","scripts")
   source(file.path(here,"data.R"),local=TRUE)
   # The extended pilot changes only MCMC effort. Keep the detector subset,
@@ -95,7 +96,7 @@ pems_arm_cli <- function(arm, entry, args) {
         "No added history predictor. Neural jobs use CUDA when available, otherwise CPU.\n",
         "CPU budget of",cores,"with up to",min(cores,4L),"threads per neural job.\n")
   }
-  for (job in jobs) cat(job, if (file.exists(file.path(out,job,"complete.rds"))) "saved" else "pending","\n")
+  for (job in jobs) cat(job, if (file.exists(file.path(job_path(out,job),"complete.rds"))) "saved" else "pending","\n")
   if (opt$action=="plan") return(invisible(out))
 
   Sys.setenv(OMP_NUM_THREADS="1",OPENBLAS_NUM_THREADS="1",MKL_NUM_THREADS="1",
@@ -126,8 +127,8 @@ pems_arm_cli <- function(arm, entry, args) {
   run_job <- function(job) {
     handle <- lock(job)
     on.exit(filelock::unlock(handle))
-    dest <- file.path(out,job)
-    dir.create(dest,showWarnings=FALSE)
+    dest <- job_path(out,job)
+    dir.create(dest,recursive=TRUE,showWarnings=FALSE)
     identity <- list(job=job,hash=fingerprint(c(datafile,files,file.path(scripts,"evaluation.R"))))
     if (arm=="gls") identity$chains <- chains
     manifest <- file.path(dest,"manifest.rds")
@@ -146,5 +147,13 @@ pems_arm_cli <- function(arm, entry, args) {
     publish(fingerprint(paths),done)
   }
   for (job in jobs) run_job(job)
+  if (arm=="competitors") {
+    source(file.path(scripts,"evaluation.R"),local=TRUE)
+    frames <- do.call(rbind,lapply(jobs,function(id)
+      read.csv(file.path(job_path(out,id),"predictions.csv"))))
+    scores <- score_frames(frames[frames$period=="test",])
+    publish_scores(out, data.frame(model=scores$Method,cells=scores$Cells,
+      RMSE=scores$RMSE,MAE=scores$MAE,NLPD=-scores$Log_score,coverage95=scores$Coverage95))
+  }
   invisible(out)
 }

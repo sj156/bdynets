@@ -22,10 +22,11 @@ errs <- function(path) {
   stopifnot(all(is.finite(p)), all(p>=0))
   abs(p-y)
 }
-glss <- errs(file.path(out,"gls","august-forecasts.csv"))
+source(file.path(root,"../../results.R"))
+glss <- errs(file.path(divvy_fit_path(out,"gls"),"august-forecasts.csv"))
 spec <- readRDS(file.path(out,"competitors-configuration.rds"))
 seeds <- spec$seeds
-wave <- lapply(seeds,function(s) errs(file.path(out,"competitors",sprintf("Graph-WaveNet-%d.csv",s))))
+wave <- lapply(seeds,function(s) errs(file.path(divvy_competitor_path(out,"Graph-WaveNet"),sprintf("Graph-WaveNet-%d.csv",s))))
 cells <- data.frame(day=substr(obs$timestamp,1,10),route=obs$edge,
                     glss=as.vector(t(glss)),wavenet=as.vector(t(Reduce("+",wave)/length(seeds))))
 cells$gain <- cells$wavenet-cells$glss

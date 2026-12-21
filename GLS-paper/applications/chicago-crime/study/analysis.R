@@ -23,7 +23,7 @@ chicago_key <- function(id,settings,data,app,study) {
 
 # A completed compact record is sufficient for reporting on another computer.
 chicago_read <- function(id,data,root,settings,app,study) {
-  path <- file.path(root,"compact",id)
+  path <- file.path(dirname(fit_path(root,id)),"compact")
   if (!file.exists(file.path(path,"complete.rds")))
     stop("Missing verified ",id," result in ",path,". Finish --action=run first.")
   meta <- readRDS(file.path(path,"complete.rds"))
@@ -95,7 +95,7 @@ chicago_traces <- function(id,fit,z,folder,settings) {
 }
 
 chicago_run <- function(id,data,root,settings,workers,app,study) {
-  out <- file.path(root,"compact",id)
+  out <- file.path(dirname(fit_path(root,id)),"compact")
   dir.create(out,recursive=TRUE,showWarnings=FALSE)
   lock <- bdynets:::.gls_checkpoint_lock(file.path(out,"run.lock"))
   on.exit(filelock::unlock(lock))
@@ -108,9 +108,9 @@ chicago_run <- function(id,data,root,settings,workers,app,study) {
   key <- chicago_key(id,settings,data,app,study)
   message(format(Sys.time()),"  Checking or fitting ",id)
   chicago_fit(id,root,settings,workers,app)
-  folder <- file.path(root,"fits",id)
+  folder <- fit_path(root,id)
   fit <- readRDS(file.path(folder,"fit.rds"))
-  z <- readRDS(file.path(root,"forecasts",paste0(id,".rds")))
+  z <- readRDS(file.path(dirname(folder),"forecasts.rds"))
   stopifnot(identical(z$manifest,readRDS(file.path(folder,"inputs.rds"))),
             identical(fit$control,z$manifest$config),identical(fit$train_rows,1:36),
             identical(z$model,id),identical(dim(fit$X),dim(data$X)),
@@ -129,7 +129,7 @@ chicago_run <- function(id,data,root,settings,workers,app,study) {
   fc <- setNames(list(z),label)
   decision <- secondary <- NULL
   if (id=="gls") {
-    dest <- file.path(root,"projection")
+    dest <- file.path(root,"gls","projection")
     dir.create(dest,recursive=TRUE,showWarnings=FALSE)
     guard <- file.path(dest,"input.rds")
     signature <- list(key=key,parent=file_hash(file.path(folder,"fit.rds")))
@@ -148,7 +148,7 @@ chicago_run <- function(id,data,root,settings,workers,app,study) {
     stopifnot(!identical(decision$validation_ids,secondary$validation_ids))
     store_rds(secondary,file.path(dest,"sensitivity.rds"))
     fc$GLSS <- chicago_project(fit,z,decision)
-    store_rds(fc$GLSS,file.path(root,"forecasts","glss.rds"))
+    store_rds(fc$GLSS,file.path(root,"gls","glss.rds"))
   }
   checks <- list()
   for (name in names(fc)) {

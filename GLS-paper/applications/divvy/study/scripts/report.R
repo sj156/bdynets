@@ -48,7 +48,8 @@ divvy_report <- function(p,jobs,root,datadir,parents) {
   jobs$status <- "missing"
   for(i in seq_len(nrow(jobs))) {
     job <- jobs[i,setdiff(names(jobs),"status"),drop=FALSE]
-    paths <- file.path(parents,job$job,"compact")
+    paths <- c(file.path(study_job_path(parents,job),"compact"),
+               file.path(parents,job$job,"compact"))
     hit <- paths[file.exists(file.path(paths,"complete.rds"))]
     if(length(hit)>1L) stop("Overlapping job: ",job$job)
     if(length(hit)==0L) next
@@ -63,7 +64,7 @@ divvy_report <- function(p,jobs,root,datadir,parents) {
     records[[job$job]] <- r
     jobs$status[i] <- "verified"
   }
-  out <- file.path(root,"report")
+  out <- file.path(root,"reports")
   dir.create(out,recursive=TRUE,showWarnings=FALSE)
   # Replace the report as a unit by requiring a new directory for a different scope.
   if(file.exists(file.path(out,"jobs.csv"))) {

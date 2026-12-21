@@ -29,6 +29,7 @@ Sys.setenv(OMP_NUM_THREADS="1",OPENBLAS_NUM_THREADS="1",VECLIB_MAXIMUM_THREADS="
            MKL_NUM_THREADS="1",BLIS_NUM_THREADS="1")
 source(file.path(paper,"setup_environment.R"))
 setup_gls_environment(dirname(paper),check=TRUE,lib=opts$library)
+source(file.path(app,"../results.R"))
 source(file.path(app,"cli.R"))
 source(file.path(study,"panel.R"))
 source(file.path(study,"projection.R"))

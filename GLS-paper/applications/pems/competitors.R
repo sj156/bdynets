@@ -7,7 +7,8 @@ pems_competitor <- function(job, panel, out, scripts, cores, opt, step, call) {
   n <- ncol(x$Y)
   obs <- as.vector(x$Y_raw[te,])
   ok <- as.vector(x$quality_mask[te,])
-  dest <- file.path(out,job)
+  dest <- competitor_path(out,job)
+  out <- file.path(out,"competitors")
   input <- file.path(out,"benchmark-input.rds")
   if (!file.exists(input)) atomic_rds(x,input)
   if (!identical(readRDS(input),x)) stop("Benchmark input changed.")
@@ -32,7 +33,7 @@ pems_competitor <- function(job, panel, out, scripts, cores, opt, step, call) {
     if (!nzchar(Sys.which(opt$python))) stop("Supply --python with a Python interpreter that has NumPy, pandas and PyTorch.")
     step(file.path(scripts,"export_pems_baseline_inputs.R"),input,file.path(out,"input"),panel$config$cells)
     call(opt$python,c(file.path(scripts,"fit_pems_gwn.py"),out,job,
-                      "--threads",min(cores,4L),"--schedule",opt$profile))
+                      "--output",dest,"--threads",min(cores,4L),"--schedule",opt$profile))
     meta <- jsonlite::read_json(file.path(dest,"complete.json"),simplifyVector=TRUE)
     path <- file.path(dest,"test_rates.csv.gz")
     rates <- read.csv(gzfile(path),check.names=FALSE)

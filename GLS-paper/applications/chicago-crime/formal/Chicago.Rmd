@@ -17,6 +17,8 @@ fmt <- function(x) ifelse(is.na(x), "—",
 pick <- function(model, year, metric) annual[annual$model==model & annual$year==year, metric]
 year_score <- function(y) {
   h <- annual[annual$year == y, ]
+  if(y=="2015") {
+  }
   show(data.frame(Method=method_label(h$model), RMSE=fmt(h$RMSE), MAE=fmt(h$MAE),
     NLPD=fmt(h$NLPD), 'Block coverage'=sprintf("%.1f%%", 100*h$coverage95),
     'Forecast total'=ifelse(h$predicted>1e6, formatC(h$predicted, format="e",digits=2), sprintf("%.0f",h$predicted)),
@@ -87,6 +89,8 @@ axis(1,at=1:12,labels=month.abb)
 legend("topleft",bty="n", lwd=2, lty=c(1,1,2), pch=c(19,1,2),cex=.85,
   col=c("#252F39","#007B70","#B4532A"), legend=c("Observed","Adaptive GLS",reference))
 ```
+
+The 2015 table includes sa-PGSS and the mean scores from five seeds for each neural model. Graph WaveNet and STGCN produce point forecasts only. Coverage is a proportion in the 2015 table.
 
 ## Monte Carlo diagnostics
 

@@ -27,23 +27,24 @@ divvy_main <- function(group, root, args) {
   if (!grepl("^(/|[A-Za-z]:/)", parent)) stop("--results-dir must be absolute.")
   out <- file.path(parent,if (secondary) "divvy-summer-24h" else "divvy-summer")
   root <- normalizePath(root)
-  folder <- file.path(out,"competitors")
+  source(file.path(root,"../../results.R"),local=TRUE)
+  folder <- divvy_competitor_path(out,"sa-PGSS")
   if (group=="glss") {
     jobs <- list(
-      list(file.path(out,"annual-gls"),"retrospective","glss.R",c(root,"annual",mode)),
-      list(file.path(out,"gls"),"glss","glss.R",c(root,"reference",mode)))
+      list(divvy_fit_path(out,"gls",TRUE),"retrospective","glss.R",c(root,"annual",mode)),
+      list(divvy_fit_path(out,"gls"),"glss","glss.R",c(root,"reference",mode)))
   } else {
-    jobs <- lapply(count_methods,function(method) list(folder,method,"counts.R",c(root,method)))
+    jobs <- lapply(count_methods,function(method) list(divvy_competitor_path(out,method),method,"counts.R",c(root,method)))
     for (seed in seeds)
       for (model in c("Graph-WaveNet","STGCN"))
-        jobs[[length(jobs)+1L]] <- list(folder,paste(model,seed,sep="-"),"neural.R",
+        jobs[[length(jobs)+1L]] <- list(divvy_competitor_path(out,model),paste(model,seed,sep="-"),"neural.R",
                                        c(root,model,seed,"reference",mode))
     for (j in seq_len(n_edges))
       jobs[[length(jobs)+1L]] <- list(folder,sprintf("sa-PGSS-edge-%02d",j),"counts.R",
                                      c(root,"sa-PGSS",j))
   }
   if (secondary) {
-    if (group=="glss") jobs <- list(list(file.path(out,"gls"),"glss","glss.R",c(root,"24h",mode)))
+    if (group=="glss") jobs <- list(list(divvy_fit_path(out,"gls"),"glss","glss.R",c(root,"24h",mode)))
     jobs <- lapply(jobs,function(job) {
       job[[3]] <- file.path("24h",job[[3]])
       job
@@ -95,17 +96,20 @@ divvy_main <- function(group, root, args) {
   stopifnot(all(file.exists(files)))
   spec <- list(mode=mode,seeds=seeds,hash=setNames(unname(tools::md5sum(files)),ifelse(dirname(files)==file.path(root,"24h"),paste0("24h/",basename(files)),basename(files))))
   manifest <- file.path(out,paste0(group,"-configuration.rds"))
-  # Scheduling is the only change from this known release. Preserve its
+  # Known releases differ in scheduling and storage. Preserve the old
   # manifest for resumes and joint reports when every scientific input matches.
   for (name in c(group,if (group=="glss") "competitors" else "glss")) {
     previous <- file.path(out,paste0(name,"-configuration.rds"))
     if (file.exists(previous)) {
       old <- readRDS(previous)
       compatible <- spec
+      # Layout-only changes. Require the complete prior manifest to match.
+      if (identical(compatible$hash[["score.R"]],"8558c875e0b17029e325a254233389c4"))
+        compatible$hash["score.R"] <- "d05e0fb85f0add7273f005cd47d433c5"
       prior <- old$hash[["workstation-common.R"]]
       known <- c("e12148791a4d342794513ba033ca2e4f","b2add060754ce9918796f2ba50c7f639")
       if (prior %in% known) compatible$hash["counts.R"] <- "105359a783f09282ed2b3e5cc254b92d"
-      if (prior %in% c(known,"dfdc43a88a1558122026edf57769d090","b6c9553b0e7294fbcf149d6d8ce2f064","d7f1afdacdebc4de5d3d73545bd081bb","71c2a6cdc76783e935cc3e17bf63816b","48ec3ee65b3e934c8abacfa2f97a3503"))
+      if (prior %in% c(known,"34332a55b12578954ca188718dec18cc","dfdc43a88a1558122026edf57769d090","b6c9553b0e7294fbcf149d6d8ce2f064","d7f1afdacdebc4de5d3d73545bd081bb","71c2a6cdc76783e935cc3e17bf63816b","48ec3ee65b3e934c8abacfa2f97a3503"))
         compatible$hash["workstation-common.R"] <- prior
       # These releases share the frozen vanilla fit/score protocol. Only
       # the paired script digests below are equivalent for historical reuse.
@@ -187,9 +191,6 @@ divvy_main <- function(group, root, args) {
     saveRDS(list(timestamp=times,ids=unname(ids),lower=field("Lower95"),upper=field("Upper95"),
                  logprob=field("LogPredictive")),file.path(folder,"sa-PGSS-distribution.rds"))
     write.csv(do.call(rbind,lapply(edge,`[[`,"tuning")),file.path(folder,"sa-PGSS-tuning.csv"),row.names=FALSE)
-    tuning <- lapply(count_methods,function(method)
-      read.csv(file.path(folder,paste0(method,"-tuning.csv"))))
-    write.csv(do.call(rbind,tuning),file.path(folder,"PNAR-tuning.csv"),row.names=FALSE)
   }
   run("score.R",c(root,out,group))
 }

@@ -10,7 +10,7 @@ pems_report <- function(out,panel,jobs) {
   k <- ncol(x$Y)
   ok <- as.vector(x$quality_mask[te,])
   obs <- as.vector(x$Y_raw[te,])
-  status <- data.frame(job=jobs,complete=file.exists(file.path(out,jobs,"complete.rds")))
+  status <- data.frame(job=jobs,complete=file.exists(file.path(vapply(jobs,function(id) job_path(out,id),""),"complete.rds")))
   save(status,"jobs")
   save(panel$history$dates,"history_dates")
   samples <- do.call(rbind,lapply(names(x$split),function(period) {
@@ -22,7 +22,7 @@ pems_report <- function(out,panel,jobs) {
   frames <- diagnostics <- list()
   rates <- NULL
   for (job in status$job[status$complete]) {
-    dest <- file.path(out,job)
+    dest <- job_path(out,job)
     is_gls <- job %in% c("adaptive_gls","gls")
     paths <- file.path(dest,c("predictions.csv",if (is_gls) c("fit.rds","diagnostics.csv")))
     if (job=="adaptive_gls" && file.exists(file.path(dest,"acceptance.csv")))

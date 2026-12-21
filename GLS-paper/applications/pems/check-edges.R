@@ -3,7 +3,8 @@
 library(bdynets)
 args <- commandArgs(TRUE)
 stopifnot(length(args)==1L)
-dest <- file.path(args[1],"adaptive_gls")
+dest <- file.path(args[1],"adaptive-gls","fit")
+if (!dir.exists(dest)) dest <- file.path(args[1],"adaptive_gls")
 fit <- readRDS(file.path(dest,"fit.rds"))
 n <- fit$control$n_chains
 stopifnot(n>=2L,fit$control$factor_dim==1L)

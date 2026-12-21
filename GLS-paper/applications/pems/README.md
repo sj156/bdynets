@@ -85,9 +85,9 @@ Only the local detector blocks tune the pCN step during warmup. Each sweep group
 
 Adaptive GLS also enables `local_scale_transport`. This adds a Pólya–Gamma sweep. It integrates each target's static and loading coefficients out of the Gaussian likelihood, proposes local scales and maps the same standardized Gaussian draw back to the coefficients. A reference-density correction follows. Additional global and graph updates hold the total prior variance of each edge fixed. The package defaults for both `factor_shift` and `local_scale_transport` are off.
 
-Read `reports/acceptance.csv` alongside the chain diagnostics. The joint and detector acceptance columns cover retained iterations, and `shift_all` includes warmup. The optional discount check writes `adaptive_gls/discount_weights.csv` using up to ten retained states per chain and fresh Pólya–Gamma weights. Concentration on a grid boundary can make the sampled discount constant. The conditional weights describe only the states visited.
+Read `reports/acceptance.csv` alongside the chain diagnostics. The joint and detector acceptance columns cover retained iterations, and `shift_all` includes warmup. The optional discount check writes `adaptive-gls/fit/discount_weights.csv` using up to ten retained states per chain and fresh Pólya–Gamma weights. Concentration on a grid boundary can make the sampled discount constant. The conditional weights describe only the states visited.
 
-Before interpreting individual edges, check `adaptive_gls/edge_diagnostics.csv` for the time-averaged coefficient, amplitude, static coefficient and raw loading by directed pair and lag. A stable network RMS can coexist with poor mixing for individual coefficients. Factor sign and scale can also affect raw loading comparisons.
+Before interpreting individual edges, check `adaptive-gls/fit/edge_diagnostics.csv` for the time-averaged coefficient, amplitude, static coefficient and raw loading by directed pair and lag. A stable network RMS can coexist with poor mixing for individual coefficients. Factor sign and scale can also affect raw loading comparisons.
 
 ## Outputs
 
