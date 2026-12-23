@@ -1,14 +1,22 @@
-# Chicago Divvy
+# Chicago Divvy · 24-route formal study
 
-**Adaptive GLS** is recommended. See the [GLS family code](gls/) and [shared results guide](../RESULTS.md).
+[Replication guide](study/README.md#run-the-full-study) · [Design](study/DESIGN.md) · [Full workstation scores](../../manuscript/inputs/divvy-full.csv) · [R driver](../../tools/divvy-study.R)
 
-Use the [24-route study](study/README.md) for GLS, adaptive GLS and GLSS. It covers annual smoothing, three-hour forecasts and direct 24-hour forecasts. The [design](study/DESIGN.md) explains how forecast origins and route histories are constructed.
+The study smooths one year of weekday departures and forecasts August counts three and 24 hours ahead. Each task fits vanilla and adaptive GLS with ten chains each. Annual GLSS uses a sparse projection. July validation retained all 636 terms for forecasting.
 
-[Run the pilot](study/README.md#run-the-pilot) · [Run the full study](study/README.md#run-the-full-study) · [R driver](../../tools/divvy-study.R)
+## Completed workstation benchmark
 
-## Earlier analyses and examples
+Each horizon covers 4,032 route counts. Block 0 of the linked CSV gives the overall comparison across nine methods. The one-step horizon spans three hours.
 
-- [Workstation benchmark](workstation/README.md) contains the historical models and competitors. The current study still reads the frozen trip counts and lag history from this directory.
-- [Figures 6 and 7](figures-6-7/README.md) reproduce the earlier plots from saved posterior summaries.
-- The [historical rolling experiment](legacy-rolling/README.md) used a separate revisions archive.
-- [One-day walkthrough](../../README.md#cases-for-collaborator-review) uses [prepare.R](prepare.R) and the [example report](../../reports/divvy.Rmd) for six routes.
+| Horizon | Model | MAE | RMSE | 95% interval coverage |
+|---|---|---:|---:|---:|
+| Three hours | Adaptive GLS/GLSS | 5.448 | 8.629 | 86.8% |
+| Three hours | GLSS | 5.477 | 8.675 | 86.8% |
+| 24 hours | Adaptive GLS/GLSS | 6.074 | 9.796 | 83.9% |
+| 24 hours | GLSS | 6.118 | 9.833 | 83.9% |
+
+Adaptive GLS had the lowest MAE and RMSE at both horizons. Both models undercovered. August outcomes informed development. Check chain diagnostics before interpreting posterior summaries.
+
+## Publication files
+
+The [workstation benchmark](workstation/README.md) used 450 predictive draws. Keep these results separate from the [4,500-draw manuscript replay](../../manuscript/README.md) and any fresh publication fit. The [figure sources](figures-6-7/README.md) use saved summaries. The [results guide](../RESULTS.md) describes the layout for new benchmark runs.

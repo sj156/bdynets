@@ -31,7 +31,7 @@ For a custom library, pass the same `--library=/absolute/path` to setup and each
 
 See [application results](applications/RESULTS.md) for the common folder layout, competitor commands and restart instructions.
 
-All three drivers default to a pilot plan. The following commands preview the **full schedules** without fitting models. They use the checked-in inputs directly. No manual archive transfer, competitor jobs or GPU is required.
+Divvy defaults to a publication plan. The following commands preview the **full schedules** without fitting models. They use the checked-in inputs directly. No manual archive transfer, competitor jobs or GPU is required.
 
 ```sh
 Rscript --vanilla GLS-paper/tools/divvy-study.R --action=plan --profile=publication --results-dir="$PWD/results/divvy-study" --cores=10
@@ -47,7 +47,7 @@ Rscript --vanilla GLS-paper/tools/pems-study.R --action=plan --profile=full --re
 
 Each task fits GLS and adaptive GLS. GLSS uses the vanilla GLS draws, giving six MCMC fits for Divvy and two each for Chicago and PeMS. The Divvy forecast tasks use a previously selected full network, so GLS and GLSS give identical forecasts at both horizons.
 
-For a first run, follow the pilot commands for [Divvy](applications/divvy/study/README.md#run-the-pilot), [Chicago](applications/chicago-crime/study/README.md#run-the-pilot) or [PeMS](applications/pems/study/README.md#run-the-pilot). Divvy checks its fixed inputs with `--action=check`. Chicago and PeMS use `--action=data`. A Divvy plan can write a schedule, a Chicago plan only prints it, and a PeMS plan also prepares the panel and audit tables. Give each PeMS profile and seed a separate results parent.
+Follow the [formal Divvy workflow](applications/divvy/study/README.md#run-the-full-study) and check its fixed inputs with `--action=check`. [Chicago](applications/chicago-crime/study/README.md#run-the-pilot) and [PeMS](applications/pems/study/README.md#run-the-pilot) use `--action=data`. A Divvy plan can write a schedule, a Chicago plan only prints it, and a PeMS plan also prepares the panel and audit tables. Give each PeMS profile and seed a separate results parent.
 
 Use `--action=run` to fit and `--action=report` to render. Repeat the original run command to resume. Keep the revision, installation and results paths fixed. The core budget limits concurrent workers. Review chain diagnostics and predictive coverage before interpreting the results.
 
@@ -102,21 +102,21 @@ The first line after fitting counts the retained lagged relationships. The table
 
 <a id="cases-for-collaborator-review"></a>
 
-**One-day traffic walkthroughs.** The bundled Divvy example forecasts departures on six OD links. The PeMS example forecasts five-minute flow at four adjacent US-101 northbound stations. [Divvy report](reports/divvy.Rmd) · [PeMS report](reports/pems.Rmd)
+**One-day traffic walkthrough.** The PeMS example forecasts five-minute flow at four adjacent US-101 northbound stations. [PeMS report](reports/pems.Rmd)
 
 <details>
-<summary>Run either one-day walkthrough from the raw data</summary>
+<summary>Run the PeMS walkthrough from the raw data</summary>
 
 For a sparse checkout, add the input directories for the cases you want to run. The full repository archive already contains them.
 
 ```sh
-git sparse-checkout add examples/DivvyBike/data/raw examples/pems-flow/data/raw
+git sparse-checkout add examples/pems-flow/data/raw
 ```
 
-Both preparations read the repository’s raw example files, choose series using the training period, and write a prepared count panel and a count plot. Run the following for either `divvy` or `pems`. The default competitors are PNAR(1) and PNAR(2). The example also requests sa-PGSS and Graph WaveNet.
+The preparation reads the repository’s raw example files, chooses series using the training period, and writes a prepared count panel and a count plot. The default competitors are PNAR(1) and PNAR(2). The example also requests sa-PGSS and Graph WaveNet.
 
 ```sh
-case_id=divvy
+case_id=pems
 export RESULTS="$HOME/bdynets-results/gls-smoke"
 mkdir -p "$RESULTS"
 Rscript "GLS-paper/applications/$case_id/prepare.R" --output="$RESULTS/$case_id-prepared.rds"
@@ -137,4 +137,4 @@ For Graph WaveNet, install R torch and LibTorch with `Rscript GLS-paper/setup_en
 <a id="prepared-data-application"></a>
 <a id="divvy-experiment-archive"></a>
 
-**Replication resources.** [Directed-grid manuscript runs](experiments/directed-grid/README.md) · [Archived projected-route Divvy analysis](REPLICATION.md#divvy-experiment-archive) · [Use your own count data](REPLICATION.md#prepared-data-application) · [Workers, checkpoints and draws](REPLICATION.md#workers-and-saved-draws)
+**Replication resources.** [Directed-grid manuscript runs](experiments/directed-grid/README.md) · [Formal Divvy study](applications/divvy/README.md) · [Use your own count data](REPLICATION.md#prepared-data-application) · [Workers, checkpoints and draws](REPLICATION.md#workers-and-saved-draws)

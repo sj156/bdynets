@@ -54,7 +54,7 @@ pre{overflow:auto;font-size:.8em;padding:1em;background:#f6f9fa}
 @media print{h2,h3{break-after:avoid}table,img{break-inside:avoid}}
 </style>
 
-> **`r toupper(profile)` · `r ok` of `r nrow(jobs)` requested fits verified.** `r if(profile=="pilot") "These short chains check computation and expose uncertainty. They cannot establish a method ranking." else "Verification checks the saved results. Inspect chain agreement before interpreting estimates."`
+> **`r toupper(profile)` · `r ok` of `r nrow(jobs)` requested fits verified.** `r if(profile=="publication") "Inspect chain agreement before interpreting estimates." else "Development run. Exclude from publication."`
 
 Do trips from Clark and Fairbanks predict later departures from Desplaines differently across seasons? A separate August evaluation asks how accurately GLS, its sparse summary GLSS and Adaptive GLS forecast departures. Adaptive GLS partially pools calendar coefficients across routes. The annual analysis uses the entire year for smoothing and cannot measure forecast performance.
 
@@ -157,7 +157,7 @@ if(nrow(d)) {
 
 ## Computation and reuse
 
-The Mac pilot uses four chains of 240 iterations with 120 warm-up iterations per chain. The proposed publication budget is ten chains of 50,000 with 25,000 warm-up iterations per chain. A longer run still needs diagnostics for each quantity being interpreted.
+The publication design uses ten chains of 50,000 iterations with 25,000 warm-up iterations per chain. Check diagnostics for each quantity being interpreted.
 
 ```{r diagnostics, results='asis'}
 dg <- subset_models(read_table("diagnostics"))
@@ -165,13 +165,13 @@ dg <- dg[dg$quantity=="network_rms",]
 if(nrow(dg)) show_table(data.frame(Model=label(dg$model),
       Analysis=ifelse(dg$window=="annual","Annual",paste("August",dg$horizon,"h")),
       "Network RMS R-hat"=fmt(dg$rhat),"Bulk ESS"=fmt(dg$ess_bulk,0),"Tail ESS"=fmt(dg$ess_tail,0),check.names=FALSE))
-hist <- read_table("history/forecast")
-hist <- hist[hist$method %in% c("GLS / GLSS","Adaptive GLS"),]
-if(nrow(hist)) {
-  cat("\n\n### Frozen August results from the draft and slides\n\nThese historical rows use the 4,500-draw GLS replay and an earlier exploratory adaptive pilot that reused August outcomes. Dashes mark unavailable intervals. External benchmarks remain in the historical CSV only.\n\n")
-  show_table(data.frame(Method=hist$method,Hours=hist$horizon_hours,MAE=fmt(hist$mae),
-       RMSE=fmt(hist$rmse),NLPD=fmt(hist$nlpd),"95% coverage"=ifelse(is.na(hist$coverage_pct),"\u2014",pct(hist$coverage_pct)),
-       Width=fmt(hist$mean_width,2),check.names=FALSE))
+full <- read_table("history/divvy-full")
+if(nrow(full)) {
+  x <- subset(full,block==0 & model %in% c("Adaptive GLS/GLSS","GLSS"))
+  cat("\n\n### Formal workstation benchmark\n\nThe original full run used 450 forecast draws per fit. The publication replay uses 4,500. Compare methods within each run. Each horizon covers 4,032 route counts.\n\n")
+  show_table(data.frame(Method=x$model,Hours=ifelse(x$horizon=="one-step",3,24),
+      MAE=fmt(x$count_MAE),RMSE=fmt(x$count_RMSE),NLPD=fmt(x$mean_neg_log_prob),
+      "95% coverage"=pct(100*x$coverage95),Width=fmt(x$width95,2),check.names=FALSE))
 }
 ```
 

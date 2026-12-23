@@ -14,23 +14,11 @@ Skip this step if the current checkout already has a verified build. For an isol
 
 The driver reads the two small data archives and lag history directly from the checkout. No manual extraction or results export is required. Preserve Git line endings because the input checks use exact byte hashes.
 
-## Run the pilot
-
-```sh
-RESULTS="$PWD/results/divvy-study"
-export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 MKL_NUM_THREADS=1
-
-Rscript --vanilla GLS-paper/tools/divvy-study.R --action=check --profile=pilot --results-dir="$RESULTS" --cores=1
-Rscript --vanilla GLS-paper/tools/divvy-study.R --action=plan --profile=pilot --results-dir="$RESULTS" --cores=4
-Rscript --vanilla GLS-paper/tools/divvy-study.R --action=run --profile=pilot --jobs=all --results-dir="$RESULTS" --cores=4
-Rscript --vanilla GLS-paper/tools/divvy-study.R --action=report --profile=pilot --results-dir="$RESULTS" --cores=1
-```
-
-Open `$RESULTS/pilot/reports/Divvy.html`. The pilot checks execution, forecast timing and diagnostic output. Short chains cannot establish convergence. Use `--action=check` for the fixed inputs. A plan with an explicit results directory writes `plan-pilot.csv` without fitting.
+[Completed benchmark and publication files](../README.md)
 
 ## Run the full study
 
-Use `--profile=publication`. Allow roughly 40 GiB for draws across all six fits, based on the pilot, plus space for checkpoints and temporary files.
+The driver defaults to `--profile=publication` for planning and fitting. Allow roughly 40 GiB for draws across all six fits, plus space for checkpoints and temporary files.
 
 ```sh
 RESULTS="$PWD/results/divvy-study"
@@ -54,16 +42,13 @@ Open `$RESULTS/publication/reports/Divvy.html`. The driver runs the jobs sequent
 
 Use `--jobs=all` with the run action to fit the six jobs in order. Both forecast tasks retain the full GLS network under the frozen validation decision. Their GLSS rows therefore reproduce the GLS forecasts. Annual smoothing uses a separate DSS reconstruction.
 
-## Profiles and restart
+## Publication settings and restart
 
 | Profile | Chains | Iterations per chain | Warm-up | Forecast draws | Checkpoint interval |
 |---|---:|---:|---:|---:|---:|
-| smoke | 4 | 24 | 12 | 24 | 6 |
-| pilot | 4 | 240 | 120 | 240 | 40 |
-| diagnostic | 4 | 3,000 | 1,500 | 800 | 100 |
 | publication | 10 | 50,000 | 25,000 | 4,500 | 100 |
 
-Repeat the same run command to resume. Keep the revision, library and absolute results path fixed. Profiles are independent. No thinning is applied. All posterior draws are retained in chunks to support chain and projection checks. A completed job validates its compact output on reuse. Resume of an unfinished job also verifies the package checkpoint manifest, runtime and committed draw chunks. Keep the original draws and checkpoints on the fitting machine. The package records its control settings and the driver stores per-job session information and signatures. Exact Monte Carlo draws can differ with the runtime and numerical libraries.
+Repeat the same run command to resume. Keep the revision, library and absolute results path fixed. No thinning is applied. All posterior draws are retained in chunks to support chain and projection checks. A completed job validates its compact output on reuse. Resume of an unfinished job also verifies the package checkpoint manifest, runtime and committed draw chunks. Keep the original draws and checkpoints on the fitting machine. The package records its control settings and the driver stores per-job session information and signatures. Exact Monte Carlo draws can differ with the runtime and numerical libraries.
 
 ### Run only the desired stage
 
@@ -95,7 +80,7 @@ On macOS or Linux, `bash GLS-paper/tools/divvy-batch.sh publication` runs setup,
 
 ## Historical evidence
 
-The audit uses the checked-in panel and frozen outputs. It validates original time keys and six lag columns, recomputes GLS point errors and count interval summaries, and imports saved log scores, adaptive pilot scores and competitor aggregates. This is a reconstruction of the archived tables. The fresh run above re-estimates the models using the current code.
+The audit uses the checked-in panel and frozen outputs. It validates original time keys and six lag columns, recomputes GLS point errors and count interval summaries, and imports saved log scores and competitor aggregates. It also verifies the separate 450-draw workstation comparison in `history/divvy-full.csv`. This is a reconstruction of the archived tables. The fresh run above re-estimates the models using the current code.
 
 The report rebuilds the audit automatically. To run the audit on its own, use the following command.
 

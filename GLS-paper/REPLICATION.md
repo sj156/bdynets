@@ -115,30 +115,12 @@ Rscript --vanilla GLS-paper/run_application.R --action=report --output="$HOME/gl
 ```
 
 The general application uses the package's default DSS candidate search.
-The earlier Divvy comparison used the expanded search described below.
 
-## Divvy experiment archive
+<a id="divvy-experiment-archive"></a>
 
-This historical analysis used three-hour counts on 1,427 projected directed links. The [current Divvy study](applications/divvy/study/README.md) uses 24 routes and includes its inputs in the checkout.
-An expanded validation search selected 970 of 8,429 candidate relationships.
-The run used three parallel chains with 4,000 iterations per chain, 3,200
-warmup iterations, `thin = 1`, `fixed_tau = 0.02`,
-`affinity_model = "graph_laplace"` and `interweave_steps = 0L`.
+## Divvy publication files
 
-Reproducing that table requires the separate `divvy simulation` workspace and
-the Simulation 1 benchmark sources. Within that workspace, the run is at
-`results_local_projection/graph_laplace_tau002_sparse_reuse_n4000_b3200_thin1_c3_20261117_235025/`.
-
-| Location in the external run | Contents |
-| --- | --- |
-| `run_manifest.json`, `provenance/` | Prepared input, checksums, package source archive, worktree patch and fitting script |
-| `fit/settings.rds`, `fit/fit_index.rds`, `fit/draws/` | Controls, chain index and all 2,400 retained draws |
-| `prediction_evaluation_20261118/`, `dss_three_way_20261118/` | Evaluation settings, expanded DSS search, selected relationships and test forecasts |
-| `simulation1_benchmarks_20261119/` | PNAR, sa-PGSS and neural benchmark results, combined test metrics and paired comparisons |
-
-The external workspace's `scripts/` directory contains the projection, DSS,
-scoring and benchmark scripts. The [one-day DivvyBike example](../examples/DivvyBike/README.md)
-illustrates how to prepare station trips.
+See the [formal 24-route study](applications/divvy/README.md) for scores, figure inputs and replication commands.
 
 ## Single-worker benchmark on Linux and macOS
 

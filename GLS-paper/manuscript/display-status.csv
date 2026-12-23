@@ -20,8 +20,6 @@ Figure 18,76,Formally done,"Completed for the stated specification. Rebuild if d
 Figure 19,78,Formally done,"Completed for the stated specification. Rebuild if data, model or scoring changes.",Compiled and checked inclusion only,,GLS-appendix-divvy.tex,fig:divvy_annual_accuracy
 Figure 20,80,Formally done,"Completed for the stated specification. Rebuild if data, model or scoring changes.",Compiled and checked inclusion only,,GLS-divvy-undercoverage.tex,fig:divvy_total_misses
 Figure 21,81,Formally done,Data only. Regenerate if the data or their construction change.,Compiled and checked inclusion only,,GLS-appendix-divvy.tex,fig:divvy_projected_flow_example
-Figure 22,82,From pilot,Exploratory fit. Refresh with the corresponding formal comparison.,Compiled and checked inclusion only,,GLS-appendix-divvy.tex,fig:divvy_projected_selection
-Figure 23,83,From pilot,Exploratory fit. Refresh with the corresponding formal comparison.,Compiled and checked inclusion only,,GLS-appendix-divvy.tex,fig:divvy_projected_forecasts
 Table 1,17,Formally done,"Completed for the stated specification. Rebuild if data, model or scoring changes.",Recomputed from panel scores,map1; map2,rep-study1.tex,tab:rep1
 Table 2,18,Formally done,Both maps completed. Complete adaptive source records still needed for independent replay.,Compiled and checked inclusion only,,GLS-adaptive-graph-error.tex,tab:study1-adaptive-complete
 Table 3,18,Formally done,Both maps completed. Complete adaptive source records still needed for independent replay.,Compiled and checked inclusion only,,GLS-adaptive-graph-error.tex,tab:study1-adaptive-support-complete
@@ -35,7 +33,7 @@ Table 10,28,Mixed,From pilot: adaptive row only. Formally done: other three rows
 Table 11,33,Formally done,"Completed for the stated specification. Rebuild if data, model or scoring changes.",Point scores checked against saved predictions. Other metrics include archived scores.,divvy-route3; divvy-route24,GLS-adaptive-divvy.tex,tab:divvy_summer
 Table 12,34,From pilot,"Pilot, single-panel illustration or exploratory analysis. Retain as such or replace with the formal comparison.",Reconciled by date and detector,pems,GLS-real-data.tex,tab:pems-pilot
 Table 13,52,From pilot,"Pilot, single-panel illustration or exploratory analysis. Retain as such or replace with the formal comparison.",Compiled and checked inclusion only,,GLS-appendix-experiments.tex,tab:grid_mcmc_diagnostics
-Table 14,53,From pilot,"Pilot, single-panel illustration or exploratory analysis. Retain as such or replace with the formal comparison.",Rebuilt from saved results,calendar-grid; calendar-divvy,GLS-calendar-pilot.tex,tab:calendar-pilot
+Table 14,53,From pilot,"Pilot, single-panel illustration or exploratory analysis. Retain as such or replace with the formal comparison.",Rebuilt from saved results,calendar-grid,GLS-calendar-pilot.tex,tab:calendar-pilot
 Table 15,54,From pilot,"Pilot, single-panel illustration or exploratory analysis. Retain as such or replace with the formal comparison.",Rebuilt from saved results,first-continuous; first-dss,GLS-adaptive-surge-pilot.tex,tab:study3-pilot-adaptive
 Table 16,54,From pilot,"Pilot, single-panel illustration or exploratory analysis. Retain as such or replace with the formal comparison.",Compiled and checked inclusion only,,GLS-earlier-baselines.tex,tab:earlier-calendar
 Table 17,56,TODO,Partial shared-slope archive. Decide whether to retain or retire. Do not mix with hierarchical runs.,Compiled and checked inclusion only,,GLS-adaptive-grid.tex,tab:adaptive-grid-signal
@@ -59,4 +57,3 @@ Table 34,77,Formally done,"Completed for the stated specification. Rebuild if da
 Table 35,78,Formally done,"Completed for the stated specification. Rebuild if data, model or scoring changes.",Compiled and checked inclusion only,,GLS-appendix-divvy.tex,tab:divvy_historical_scores
 Table 36,79,Formally done,"Completed for the stated specification. Rebuild if data, model or scoring changes.",Compiled and checked inclusion only,,GLS-divvy-undercoverage.tex,tab:divvy_error_covariance
 Table 37,80,Formally done,Dataset summary. Update only if the dataset or split changes.,Compiled and checked inclusion only,,GLS-appendix-divvy.tex,tab:divvy_projected_data
-Table 38,82,From pilot,"Pilot, single-panel illustration or exploratory analysis. Retain as such or replace with the formal comparison.",Compiled and checked inclusion only,,GLS-appendix-divvy.tex,tab:divvy_projected_prediction

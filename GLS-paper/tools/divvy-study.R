@@ -14,7 +14,7 @@ stopifnot(!anyDuplicated(names(opts)),all(names(opts) %in% c("action","profile",
  "cores","results-dir","from","library","archive","install-deps")))
 opt <- function(k,default) if(is.null(opts[[k]])) default else opts[[k]]
 action <- opt("action","plan")
-profile <- opt("profile","pilot")
+profile <- opt("profile","publication")
 stopifnot(action %in% c("setup","plan","check","audit","replay","run","report","export"),
           grepl("^[1-9][0-9]*$",opt("cores","10")))
 cores <- as.integer(opt("cores","10"))

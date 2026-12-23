@@ -1,5 +1,5 @@
 "path","source","sha256","manuscript_manifest"
-"archive/calendar.csv","manuscript/inputs/calendar.csv","9cec7ac36263b82cb87aceace88e35e9fc5856c3f7684501ddfc1c0d43d0ba1d",TRUE
+"archive/divvy-full.csv","manuscript/inputs/divvy-full.csv","48ffecbc8a1f58b056f66f713e1524ba8e08ef6bcc22031046df802d1ce5bd42",TRUE
 "archive/divvy-competitors.csv","manuscript/inputs/divvy-competitors.csv","a76d213e1e1f2605eaa0d349068d3c9413aa060f19e96d3f4c3ac91f08184d3f",TRUE
 "archive/divvy-forecast-24h-4500.rds","manuscript/inputs/divvy-forecast-24h-4500.rds","e57648b933a2b73d997d9d5d111474feb151adef4dff3bd2fcd80231032e3c20",TRUE
 "archive/divvy-forecast-3h-4500.rds","applications/divvy/figures-6-7/inputs/divvy-forecast-3h-4500.rds","6beecbe45193c5a29e942dc7e9e932c881bbc7562c78df28d4ebaa7b5e912867",TRUE
