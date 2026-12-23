@@ -1,5 +1,7 @@
 # Structured global–local shrinkage for dynamic count networks
 
+See the [Bay Area PeMS data and cleaning protocol](applications/pems/bay-area/README.md) for the 225-node directed freeway comparison.
+
 GLS estimates how past counts at one site help predict later counts at another. Adaptive GLS partially pools baseline coefficients across sites. GLSS uses decoupled shrinkage and selection (DSS) to summarize a fitted network with a subset of its lagged predictors. Selection can retain the entire network.
 
 | Task | Start here |

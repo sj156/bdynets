@@ -1,4 +1,8 @@
-# Orange County PeMS
+# California PeMS
+
+The [Bay Area study](bay-area/README.md) uses 225 monitored road groups. Its README documents selection, zero screening, directed interchanges, data checks and the six-model pilot.
+
+## Earlier Orange County analysis
 
 **Adaptive GLS** is recommended. See the [GLS family code](gls/) and [shared results guide](../RESULTS.md).
 
