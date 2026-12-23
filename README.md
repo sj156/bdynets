@@ -33,7 +33,7 @@ demo$scores[, c("Model", "MAECount", "Coverage95")]
 
 ## Reproduce the GLS experiments and applications
 
-The [GLS replication guide](GLS-paper/README.md) covers setup, pilot runs and reports. The three applications compare GLS, adaptive GLS and GLSS. Each task fits two models and derives GLSS from the vanilla GLS draws.
+The [GLS replication guide](GLS-paper/README.md) covers setup, study runs and reports. The three applications compare GLS, adaptive GLS and GLSS. Each task fits two models and derives GLSS from the vanilla GLS draws.
 
 | Application | Forecast task | Driver |
 | --- | --- | --- |

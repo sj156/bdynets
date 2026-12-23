@@ -276,7 +276,18 @@ cal <- function(ids) {
   c(row("Vanilla",v[1,]),row("Adaptive",v[2,]))
 }
 save_rows("calendar-grid",cal(c("grid0.00","grid0.15")))
-save_rows("calendar-divvy",cal(c("divvy3","divvy24")))
+full <- read("divvy-full.csv")
+overall <- subset(full,block==0)
+stopifnot(nrow(overall)==18L,all(overall$cells==4032L),
+          !anyDuplicated(overall[c("horizon","model")]))
+csv(overall,"divvy-full")
+# Keep both horizons on the same workstation draw budget.
+save_rows("divvy-full",vapply(c("GLSS","Adaptive GLS/GLSS"),function(method) {
+  v <- overall[overall$model==method,]
+  stopifnot(nrow(v)==2L,setequal(v$horizon,c("one-step","24h")))
+  v <- v[match(c("one-step","24h"),v$horizon),c("count_MAE","count_RMSE","mean_neg_log_prob")]
+  row(method,fmt(as.vector(t(v))))
+},character(1)))
 source(file.path(here,"divvy.R"))
 first <- subset(read("surge-pilot.csv"),window=="first" & metric=="mae")
 stopifnot(nrow(first)==16,all(first$cells==40))

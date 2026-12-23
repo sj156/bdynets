@@ -52,13 +52,6 @@ The continuous GLS fit and its sparse DSS projection share the training posterio
 knitr::kable(diagnostic_counts(x), row.names = FALSE)
 ```
 
-## Reproduce from the repository root
+## Publication study
 
-Install the optional Python dependencies for Graph WaveNet as described in the GLS paper README. Set `RESULTS` to an external directory on the data or SSD volume. Preparation writes the count panel, source checksums and an exploratory plot. The application runner fits the training window, selects on validation, scores the held-out window and saves compact outputs. Report mode exports individual forecast cells and diagnostics. The final command rebuilds the executive report without fitting.
-
-```sh
-Rscript GLS-paper/applications/divvy/prepare.R --output="$RESULTS/divvy-prepared.rds"
-Rscript GLS-paper/applications/run.R --action=run --profile=smoke --benchmarks=pnar1,pnar2,sa-pgss,graph-wavenet --input="$RESULTS/divvy-prepared.rds" --output="$RESULTS/divvy"
-Rscript GLS-paper/applications/run.R --action=report --output="$RESULTS/divvy"
-Rscript GLS-paper/reports/render.R divvy "$RESULTS/divvy"
-```
+The formal 24-route study has its own inputs, fitting commands and report. See [the Divvy replication guide](https://github.com/sj156/bdynets/tree/main/GLS-paper/applications/divvy/study).

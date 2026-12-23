@@ -42,13 +42,17 @@ for (k in c(1L, 2L, 3L, 4L, 8L, 56L))
 aug <- counts[substr(counts$timestamp, 1L, 7L) == "2026-08", ]
 y <- as.matrix(aug[ids])
 stopifnot(nrow(y) == 168L, length(y) == 4032L)
-pilot <- read.csv(file.path(paper,"manuscript/inputs/calendar.csv"))
+full <- read.csv(file.path(paper,"manuscript/inputs/divvy-full.csv"))
+stopifnot(nrow(full)==72L, setequal(full$horizon,c("one-step","24h")),
+          setequal(full$block,0:3), all(table(full$horizon,full$block)==9L),
+          !anyDuplicated(full[c("horizon","block","model")]),
+          all(full$cells[full$block==0]==4032L),
+          all(is.finite(full$count_MAE)), all(is.finite(full$count_RMSE)))
 other <- read.csv(file.path(paper,"manuscript/inputs/divvy-competitors.csv"))
 labels <- c("Graph-WaveNet" = "Graph WaveNet", STGCN = "STGCN", PNAR1 = "PNAR(1)",
             PNAR2 = "PNAR(2)", "Ridge-PNAR2" = "Ridge PNAR(2)",
             "Threshold-NAR" = "Threshold NAR", "sa-PGSS" = "sa-PGSS")
-stopifnot(nrow(other) == 14L, !anyDuplicated(other[c("horizon_hours", "method")]),
-          !anyDuplicated(pilot[c("id","model")]))
+stopifnot(nrow(other) == 14L, !anyDuplicated(other[c("horizon_hours", "method")]))
 rows <- days <- list()
 for (h in c(3L, 24L)) {
   f <- readRDS(file.path(paper,if(h==3) "applications/divvy/figures-6-7/inputs" else "manuscript/inputs",sprintf("divvy-forecast-%dh-4500.rds",h)))
@@ -63,23 +67,21 @@ for (h in c(3L, 24L)) {
   point <- c(mean(abs(err)), sqrt(mean(err^2)), s$scores["route","nlp"],
              100 * mean(y >= f$pred_lower & y <= f$pred_upper), mean(f$pred_upper - f$pred_lower),
              mean(abs(rowSums(err))), sqrt(mean(rowSums(err)^2)))
-  base <- pilot[pilot$id == paste0("divvy", h) & pilot$model == "Vanilla", 3:5]
-  stopifnot(nrow(base) == 1, max(abs(as.numeric(base) - point[1:3])) < 1e-10,
+  stopifnot(is.finite(point[3]),
             max(abs(point - c(s$scores["route", ], s$scores["total", 1:2]))) < 1e-10,
             abs(s$cross_share - (1 - sum(err^2) / sum(rowSums(err)^2))) < 1e-10,
             identical(names(daily), names(s$daily_mae)), max(abs(daily - s$daily_mae)) < 1e-10)
   days[[as.character(h)]] <- data.frame(horizon_hours = h, date = names(daily),
                                          mae = as.numeric(daily), cells = 192L)
-  adaptive <- pilot[pilot$id == paste0("divvy", h) & pilot$model == "hierarchical", 3:5]
   b <- other[other$horizon_hours == h, ]
-  stopifnot(nrow(adaptive) == 1, nrow(b) == 7L, setequal(names(labels), b$method))
+  stopifnot(nrow(b) == 7L, setequal(names(labels), b$method))
   b <- b[match(names(labels), b$method), ]
-  metrics <- rbind(point, c(as.numeric(adaptive), rep(NA_real_, 4)), as.matrix(b[, 3:9]))
+  metrics <- rbind(point, as.matrix(b[, 3:9]))
   colnames(metrics) <- c("mae", "rmse", "nlpd", "coverage_pct", "mean_width", "total_mae", "total_rmse")
   rows[[as.character(h)]] <- data.frame(
-    horizon_hours = h, cells = length(y), method = c("GLS / GLSS", "Adaptive GLS", unname(labels)),
+    horizon_hours = h, cells = length(y), method = c("GLS / GLSS", unname(labels)),
     evidence = c("archived full fit, point errors and route intervals rescored",
-                 "archived pilot, reused August", rep("archived comparison", 7)),
+                 rep("archived comparison", 7)),
     metrics, row.names = NULL)
 }
 
@@ -103,7 +105,7 @@ monthly <- summarize("month")
 seasonal <- summarize("season")
 stopifnot(nrow(monthly) == 60L, nrow(seasonal) == 10L)
 manifest$path <- manifest$source
-tables <- list("forecast.csv" = do.call(rbind, rows), "gls-daily-mae.csv" = do.call(rbind, days),
+tables <- list("divvy-full.csv" = full, "forecast.csv" = do.call(rbind, rows), "gls-daily-mae.csv" = do.call(rbind, days),
                "monthly.csv" = monthly, "seasons.csv" = seasonal, "input-hashes.csv" = manifest)
 if (!dir.exists(out)) dir.create(out, recursive = TRUE)
 for (nm in names(tables)) write.csv(tables[[nm]], file.path(out, nm), row.names = FALSE)

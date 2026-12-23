@@ -20,9 +20,8 @@ for(h in c(3,24)) {
                 mean(d$pred_upper-d$pred_lower),mean(abs(rowSums(e))),sqrt(mean(rowSums(e)^2)),
                 1-sum(e^2)/sum(rowSums(e)^2))
   saved_metrics <- c(s$scores["route",c(1,2,4,5)],s$scores["total",1:2],s$cross_share)
-  vanilla <- calendar[calendar$model=="Vanilla" & calendar$id==paste0("divvy",h),3:5]
-  stopifnot(max(abs(observed-saved_metrics))<1e-10,nrow(vanilla)==1,
-            max(abs(as.numeric(vanilla)-s$scores["route",1:3]))<1e-10)
+  stopifnot(max(abs(observed-saved_metrics))<1e-10,
+            is.finite(s$scores["route","nlp"]))
   csv(data.frame(s$scores),paste0("divvy-",h,"h"))
   b <- ref[ref$horizon_hours==h,]
   stopifnot(nrow(b)==7,setequal(names(labels),b$method))
