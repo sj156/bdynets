@@ -104,3 +104,27 @@ From the repository root run `Rscript GLS-paper/applications/pems/check-launcher
 Run `Rscript GLS-paper/applications/pems/check-sampler.R` to compare the joint draw with a dense Gaussian solve and verify exact checkpoint recovery after a simulated interruption.
 
 </details>
+
+## Detector quality sensitivity analysis
+
+Keep the full 184-detector benchmark as the primary comparison. The optional
+`--profile=clean` retains the 165 detectors with no invalid flags in the
+supplied June mask. This retrospective subset uses test-period availability
+and should not be interpreted as a prospective fault detector. A single
+invalid flag excludes a station from this sensitivity subset only.
+
+Zero counts never trigger exclusion or replacement. The original May
+working lags are preserved. Their raw validity flags are unavailable in
+this input. The detector audit and zero-run CSVs cover all 184 detectors.
+A run ends at a gap in clock time. Neither file classifies a zero as an
+outage. Independent sensor diagnostics or incident records are needed
+before recoding ambiguous readings.
+
+Use a fresh results parent for both arms. The data command prepares the
+panel and audits without fitting. Use the same profile and parent with
+the GLS and competitor launchers for any subsequent comparisons.
+
+```sh
+Rscript GLS-paper/tools/pems-gls.R --profile=clean --action=data --results-dir="$PWD/quality-review"
+Rscript GLS-paper/applications/pems/check-clean.R
+```

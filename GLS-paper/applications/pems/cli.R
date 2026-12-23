@@ -26,13 +26,18 @@ pems_arm_cli <- function(arm, entry, args) {
   # predictive draw budget and all competitor schedules at their pilot values.
   extended <- opt$profile=="pilot-long"
   schedule <- if (extended) "pilot" else opt$profile
+  clean <- opt$profile=="clean"
+  if (clean) {
+    source(file.path(here,"clean.R"),local=TRUE)
+    schedule <- "full"
+  }
   cfg <- pems_profile(schedule)
   if (extended) {
     cfg$iterations <- 3500L
     cfg$burn <- 1000L
   }
   # Chain count is a fit setting. Shared panel and benchmark files stay unchanged.
-  chains <- if (opt$profile=="full") 10L else if (extended) 8L else 3L
+  chains <- if (schedule=="full") 10L else if (extended) 8L else 3L
   workers <- min(cores,chains)
   gls <- c("adaptive_gls","gls")
   competitors <- c("pnar","sa_pgss","gwn","stgcn")
@@ -66,9 +71,17 @@ pems_arm_cli <- function(arm, entry, args) {
     handle <- lock("data")
     on.exit(filelock::unlock(handle))
     identity <- list(profile=opt$profile,seed=seed,source=fingerprint(c(archive,file.path(here,"data.R"))))
+    if (clean) identity$screen <- fingerprint(file.path(here,"clean.R"))
     if (!file.exists(datafile)) {
       if (opt$action=="report") stop("Generate PeMS data before reporting.")
       d <- pems_data(archive,cfg)
+      if (clean) {
+        d <- pems_clean(d)
+        cfg$sites <- which(d$audit$retained)
+        cfg$cells <- length(cfg$sites)*length(d$workday$split$test)
+        write.csv(d$audit,file.path(out,"detector-audit.csv"),row.names=FALSE)
+        write.csv(d$zero_runs,file.path(out,"zero-runs.csv"),row.names=FALSE)
+      }
       publish(c(d,list(config=cfg,identity=identity,seed=seed)),datafile)
     }
     panel <- readRDS(datafile)
@@ -76,6 +89,7 @@ pems_arm_cli <- function(arm, entry, args) {
     panel
   }
   panel <- prepare()
+  cfg <- panel$config
   cat("PeMS",opt$profile,"in",out,"\n",length(cfg$sites),"detectors, 8/3/3 workdays,",
       cfg$cells,"valid test cells.\n")
   if (opt$action=="data") return(invisible(out))
