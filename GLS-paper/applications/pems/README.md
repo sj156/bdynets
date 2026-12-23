@@ -1,6 +1,6 @@
 # California PeMS
 
-The [Bay Area study](bay-area/README.md) uses 225 monitored road groups. Its README documents selection, zero screening, directed interchanges, data checks and the six-model pilot.
+The [Bay Area study](bay-area/README.md) uses 225 monitored road groups. Its README documents selection, zero screening, directed interchanges and data checks.
 
 ## Earlier Orange County analysis
 

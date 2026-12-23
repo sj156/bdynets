@@ -2,7 +2,7 @@
 
 The response is the number of vehicles passing a representative mainline station in 15 minutes. The [R panel](network225.rds) contains 960 time points for 225 monitored groups in Caltrans District 4. [Road geometry](network225.geojson) uses longitude and latitude. Read the panel with `p <- readRDS("network225.rds")`. The columns of `p$values` match `p$unit_ids`. Time labels preserve local wall time, with UTC used only for storage. Weekends are absent.
 
-**This is a retrospective sensitivity study.** Both availability and zero screening used the assessment week. The scores describe this selected panel. A prospective study should fix the panel before collecting the final evaluation period.
+**This is a retrospective sensitivity study.** Both availability and zero screening used the assessment week. Any evaluation is conditional on this selection. A prospective study should fix the panel before collecting the final evaluation period.
 
 ![Directed network and example cycle](cycle-map.png)
 
@@ -15,7 +15,7 @@ The response is the number of vehicles passing a representative mainline station
 5. **Directed connectivity.** Trace from each representative to the next observed point on each candidate branch. Check the ordering of road nodes, direction, access and mapped turn restrictions. Before exclusion, keep adjacent mainline links and direct cross-route paths up to five miles with at most one contiguous connector block, no third mapped freeway and no same-route detours. The [transfer audit](interchanges.csv) retained 27 previous pairs, excluded four and added 12. Reconnect across the seven exclusions along existing paths. One reconnected link spans 8.86 km on northbound I-880. Applying the five-mile screen again after exclusion would separate two nodes.
 6. **Graph checks.** The final 252 directed links comprise 213 mainline links, 36 connectors and three direct route transitions. The 225 nodes form one component when ignoring direction. The largest strongly connected component has 40 nodes. [One eight-link loop](cycle.csv) includes SR 85 southbound, SR 17 northbound and I-280 northbound. Six time-dependent HOV flags remain in [edges](edges.csv). Use the section IDs in from and to to identify endpoints. The i and j fields refer to the earlier 232-row order. The graph models possible movements and may omit lane restrictions, temporary closures and unobserved connections.
 
-## Pilot design
+## Calendar and lag history
 
 | March 2026 | Purpose | Rows |
 |---|---|---:|
@@ -26,22 +26,15 @@ The response is the number of vehicles passing a representative mainline station
 
 The [history file](history.csv) retains the supplied counts and the mean observed percentage across each three-record interval. Of the 108,000 history values, 2,132 are below complete observation, including 1,626 at 0% observed. The supplied history includes 245 zero counts. This weaker history quality matters when interpreting the five-workday predictor. No history row is scored.
 
-Adaptive GLS uses a self term and incoming neighbors at lags 1 and 480. The eight calendar terms use daily and weekly harmonics. Adaptive GLS includes a training-centered log transform of one plus the mean at the same clock time on the five previous workdays. Competitors follow the PeMS benchmark specification without this feature. The comparison evaluates complete forecasting specifications. Observed lags update as the test week unfolds.
+## Verify the dataset
 
-## Run from this folder
-
-Install the repository's bdynets package, data.table, posterior, R torch and its runtime. Use a new absolute output path. The shared R code is relative to this folder.
+From this folder, run the following with R and data.table installed.
 
 ```sh
 Rscript --vanilla verify.R
-bash run.sh "$HOME/bay225-results"
 ```
 
-An optional argument to verify.R is the local PeMS source root containing raw_data/5min/D04. It verifies the 15 weekdays against the original five-minute records. The packaged input suffices to run the models. history.R can regenerate history.csv from the same source root in a working copy.
-
-The adaptive GLS fit uses ten chains in parallel, 15,000 iterations per chain, 5,000 warm-up iterations and 300 predictive draws. The competitor queue shares two workers across PNAR(1), PNAR(2), sa-PGSS, STGCN and Graph WaveNet. Neural training uses at most 45 epochs and patience eight. sa-PGSS uses 80 tuning and 500 forecast particles. The runner skips saved predictions when resuming the same inputs. Use a fresh directory if any input or setting changes.
-
-The reports folder contains scores over 108,000 test cells per method and breakdowns by day, section and zero status. Neural and PNAR interval scores assume Poisson variation at the fitted mean. Check GLS diagnostics before interpreting pilot differences.
+To compare all 15 weekdays with the source five-minute records, pass the local PeMS data root containing `raw_data/5min/D04` as the first argument to `verify.R`. The optional `history.R` script rebuilds `history.csv` from that same source in a working copy. Neither check requires fitting a model.
 
 ## Sources
 
