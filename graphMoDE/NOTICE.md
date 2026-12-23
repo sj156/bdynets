@@ -1,1 +1,3 @@
-The current R core is provided under LICENSE-CODE.md. SOURCE_MAP.csv identifies the unchanged source definitions. This directory contains synthetic examples only; no OSM data, private observations, manuscript, or PNARM third-party source is included. Core-pilot diagnostics do not establish formal simulation conclusions.
+The R core is provided under [LICENSE-CODE.md](LICENSE-CODE.md). SOURCE_MAP.csv identifies the original source definitions. Core pilot diagnostics do not establish formal simulation conclusions.
+
+The [Divvy application](applications/divvy/) includes derived station counts and geographic summaries as source material for a noncommercial study. The City of Chicago owns the trip data. The [Divvy Data License Agreement](https://divvybikes.com/data-license-agreement) applies separately from the code licence. The application excludes individual ride records. See the [data notes](applications/divvy/input/README.md) for provenance and restrictions.

@@ -1,0 +1,355 @@
+\section{A Gaussian state model for shared hourly variation}
+\label{sec:v5ea}
+
+A daily peak, a persistent shift in traffic and an unexpected surge at
+one hour can all raise counts across a group of sites. They have
+different implications for the next hour. We give each a separate
+state in the Poisson expert and retain the graph-based allocation
+model. We refer to this specification as V5-E-A.
+
+\subsection{Graph allocations and the count model}
+\label{subsec:v5ea-gate}
+
+Let $z_i\in\{1,\ldots,K\}$ denote the class of site $i$ for the entire
+week. For the Exp-W gate, let $C_{ij}$ indicate a direct road and let
+$\bar d_{ij}$ denote its length in kilometres. We use the raw edge
+weights $A_{h,ij}=C_{ij}\exp(-\bar d_{ij}/h)$, zero diagonal and
+$\bm\Delta_h=\operatorname{diag}(\bm A_h\bm 1)-\bm A_h$.
+Following \citet{borovitskiy2021matern}, we draw the $K$ score fields
+independently conditional on the shared graph parameters,
+\begin{equation}
+ \bm f_k\mid h,\kappa\sim N_n(\bm 0,\bm K_{h,\kappa}),\quad
+ \bm K_{h,\kappa}=\tau^2
+ \left(\frac{2\nu}{\kappa^2}\bm I_n+\bm\Delta_h\right)^{-\nu},
+ \qquad
+ \Pr(z_i=k\mid\bm f)=
+ \frac{\exp(f_{ik})}{\sum_{\ell=1}^K\exp(f_{i\ell})}.
+ \label{eq:v5ea-gp}
+\end{equation}
+We use $K=10$, $\nu=3$ and $\tau=1$. We estimate both the edge
+bandwidth $h$ and the graph range $\kappa$. In shape--rate notation
+$h\sim\operatorname{Gamma}(1/2,1/2)$ and independently
+$\log\kappa\sim N(\log\kappa_0,1)$. The reference graph at $h=1$ km
+sets $\kappa_0$ by a median adjacent-site correlation of $0.5$.
+We hold this prior centre fixed as $h$ changes during sampling.
+
+For a partition $\bm z$, write $N_k=\sum_i 1\{z_i=k\}$ and
+$S_{k,t}=\sum_{i:z_i=k}Y_{i,t}$. Expert $k$ has a dynamic intercept
+and $k$ dynamic lag coefficients in $\bm\theta_{k,t}$, with
+\[
+ \bm F_{k,t}=(1,x_{k,t-1},\ldots,x_{k,t-k})^\top,\qquad
+ x_{k,u}=\log(1+S_{k,u}/N_k).
+\]
+Set $x_{k,u}=0$ for an empty class. Only counts before $t$ enter the
+regressors. Let $\bm s_{k,t}$ describe the daily cycle and $\xi_{k,t}$
+a shock shared by the sites in class $k$ at hour $t$. Given the
+partition, history and current states, the site counts are independent,
+with
+\begin{equation}
+ Y_{i,t}\mid z_i=k,\eta_{k,t}\sim\operatorname{Poisson}(\exp\eta_{k,t}),
+ \qquad
+ \eta_{k,t}=\widetilde{\bm F}_{k,t}^{\top}\widetilde{\bm\theta}_{k,t},
+ \label{eq:v5ea-predictor}
+\end{equation}
+where
+\[
+ \widetilde{\bm F}_{k,t}=
+ (\bm F_{k,t}^{\top},\bm e^\top,1)^\top,\qquad
+ \widetilde{\bm\theta}_{k,t}=
+ (\bm\theta_{k,t}^{\top},\bm s_{k,t}^{\top},\xi_{k,t})^\top,\qquad
+ \bm e=(1,0,1,0,1,0)^\top .
+\]
+The graph determines the allocation probabilities before observing
+the counts. A proposed change in $z_i$ also changes the lagged means
+for the other sites in both affected classes. The allocation update
+accounts for both changes. A class label determines its lag order,
+while a group of sites can change orders together during sampling.
+
+\clearpage
+\subsection{Three blocks in the Gaussian evolution}
+\label{subsec:v5ea-evolution}
+
+Let $p_k=k+1$ and $\omega=2\pi/24$. The trigonometric seasonal
+construction of \citet{west1997bayesian} uses the rotations
+\[
+ \bm R_j=\begin{pmatrix}
+ \cos(j\omega)&\sin(j\omega)\\
+ -\sin(j\omega)&\cos(j\omega)
+ \end{pmatrix},\quad j=1,2,3,\qquad
+ \mathcal R=\operatorname{diag}(\bm R_1,\bm R_2,\bm R_3).
+\]
+The augmented state has dimension $p_k+7$. Its Gaussian evolution is
+\begin{equation}
+ \widetilde{\bm\theta}_{k,t}
+ =\widetilde{\bm G}_{k,t}\widetilde{\bm\theta}_{k,t-1}
+     +\widetilde{\bm w}_{k,t},\qquad
+ \widetilde{\bm w}_{k,t}\sim N(\bm 0,\widetilde{\bm W}_{k,t}),
+ \label{eq:v5ea-evolution}
+\end{equation}
+with the following transition and innovation covariance,
+\[
+ \widetilde{\bm G}_{k,t}=
+ \begin{pmatrix}
+ I_{p_k}&0&0\\
+ 0&\mathcal R&0\\
+ 0&0&0
+ \end{pmatrix},\qquad
+ \widetilde{\bm W}_{k,t}=
+ \begin{pmatrix}
+ \bm W^{(\theta)}_{k,t}&0&0\\
+ 0&0_{6\times6}&0\\
+ 0&0&\sigma_\xi^2
+ \end{pmatrix},\qquad \sigma_\xi^2=0.01 .
+\]
+The three blocks have independent initial priors. The zero seasonal
+block makes the Gaussian transition singular. Only the dynamic and
+shock blocks require innovation densities.
+
+\paragraph{Persistent variation.}
+The intercept and lag coefficients follow a random walk. With
+$\overline Y$ the mean of the 16,800 observed counts, the fitted
+initial law is
+\[
+ \bm\theta_{k,0}\sim
+ N_{p_k}\!\left((\log\overline Y-0.005,0,\ldots,0)^\top,
+                \operatorname{diag}(1,0.5,\ldots,0.5)\right).
+\]
+The initial location is an empirical choice for this fit. It uses the
+observed week, which matters when designing an out-of-sample evaluation.
+
+\paragraph{Recurring variation.}
+Take $\bm s_{k,1}=\bm\gamma_k\sim N_6(\bm 0,0.2^2 I_6)$, or equivalently
+$\bm s_{k,0}=\mathcal R^\top\bm\gamma_k$.
+Zero seasonal innovation variance preserves each amplitude and phase.
+For $a_t=\omega(t-1)$ this gives
+\[
+ \bm e^\top\bm s_{k,t}=\bm e^\top\mathcal R^{t-1}\bm\gamma_k
+ =\sum_{j=1}^{3}
+ \{\gamma_{k,2j-1}\cos(ja_t)+\gamma_{k,2j}\sin(ja_t)\}.
+\]
+The six static coefficients used in the computation therefore give
+exactly the same 24-, 12- and 8-hour components as the rotation model.
+
+\paragraph{Transient variation.}
+The last row of $\widetilde{\bm G}_{k,t}$ is zero. The new
+$\xi_{k,t}\sim N(0,0.01)$ is independent across classes and hours.
+It can raise every count in a class at once without shifting the next
+intercept. Its effect can still reach the next hour through the
+observed lagged counts. The fixed variance and distinct transition
+rules help separate the three sources of variation. A short series
+can still leave their individual contributions uncertain.
+
+\clearpage
+\subsection{Discounting and the initial intercept}
+\label{subsec:v5ea-discount}
+
+Only the dynamic block enters the Poisson working guide. Write
+$\bm C^{(\theta)}_{k,t-1}$ for its previous covariance and
+$\bm P_{k,t}=\bm C^{(\theta)}_{k,t-1}$ for the covariance propagated
+by the identity transition. With $\psi_1$ the trigamma function, set
+\begin{align}
+ \bar v_{k,t}&=\bm F_{k,t}^{\top}\bm P_{k,t}\bm F_{k,t},
+ &\iota_{k,t}&=\psi_1^{-1}(\bar v_{k,t}),\nonumber\\
+ \delta_{k,t}&=d_k+(1-d_k)\exp\{-(\log 2)\iota_{k,t}\},
+ &\bm W^{(\theta)}_{k,t}&=(\delta_{k,t}^{-1}-1)\bm P_{k,t}.
+ \label{eq:v5ea-discount}
+\end{align}
+The independent $d_k$ have $\operatorname{Beta}(19,1)$ priors
+truncated to $(0.8,0.999)$. Including the seasonal uncertainty or
+$\sigma_\xi^2$ in $\bar v_{k,t}$ would change the discount and hence
+the random-walk law.
+
+\paragraph{Why the shift leaves the discount unchanged.}
+Suppress $k,t$ and write $\bm R=\bm P/\delta$,
+$v=\bm F^\top\bm R\bm F$ and $\bm b=\bm R\bm F/v$.
+For an occupied group the working Gamma shape is
+$\alpha=\psi_1^{-1}(v)$. Its updated shape is $\alpha+S$.
+The resulting guide covariance is
+\[
+ \bm C^{(\theta)}=\bm R+
+   \bm b\bm b^\top\{\psi_1(\alpha+S)-v\}.
+\]
+An empty group retains $\bm R$. At a fixed partition and discount,
+these recursions depend on the design, past covariance and observed
+counts. Their inputs exclude the guide mean. Induction from the same
+initial covariance therefore gives identical innovation covariances
+after any constant translation of the intercept path.
+
+Let $c_\xi=\sigma_\xi^2/2=0.005$. Starting from a predictor written
+as $m^\circ_{k,t}+\xi_{k,t}-c_\xi$, subtract $c_\xi$ from every
+intercept, including the initial one, and from its prior mean.
+The regressor of the intercept is one, so the new signal
+$m_{k,t}=\bm F_{k,t}^{\top}\bm\theta_{k,t}+\bm e^\top\bm s_{k,t}$
+equals $m^\circ_{k,t}-c_\xi$. The translation preserves the dynamic
+increments and has unit Jacobian. With the covariance argument above,
+this proves equality of the two models under the change of coordinates.
+Equation~\eqref{eq:v5ea-predictor} needs no additional offset.
+
+\paragraph{Dependence among sites.}
+Let $\mathcal D_{k,t}$ denote the history, allocation and current
+signal $m_{k,t}$. Integrating out the shared shock gives
+\[
+ \mu_{k,t}=E(Y_{i,t}\mid\mathcal D_{k,t})=\exp(m_{k,t}+c_\xi),
+ \qquad
+ \operatorname{Cov}(Y_{i,t},Y_{i',t}\mid\mathcal D_{k,t})
+ =\mu_{k,t}^2\{\exp(\sigma_\xi^2)-1\}
+\]
+for distinct sites $i,i'$ in the same class. The conditional variance
+of one count adds $\mu_{k,t}$ to this covariance. Thus the daily
+pattern determines a recurring component of the rate, while the
+shared shock allows a common departure at a single hour.
+
+\clearpage
+\subsection{Posterior computation}
+\label{subsec:v5ea-compute}
+
+For a fixed partition, the group log likelihood at hour $t$ is
+$S_{k,t}\eta_{k,t}-N_k\exp(\eta_{k,t})$ up to data constants.
+The Gaussian shock permits a direct update of the log intensity.
+The following steps describe the occupied-class calculation, with
+class indices suppressed.
+
+\paragraph{Draw the log intensity.}
+Put $a_t=m_t+\xi_t$ and $v_\xi=0.01$. Its conditional density is
+\[
+ p(a_t\mid m_t,S_t,N)\ \propto\
+ \exp\!\left\{ S_t a_t-N\exp(a_t)
+                  -\frac{(a_t-m_t)^2}{2v_\xi}\right\}.
+\]
+Concavity gives a tangent upper bound on the Poisson log likelihood
+at any point $b$. We locate $b$ near the conditional mode by Newton
+iteration. With $r=N\exp(b)$, the upper bound times the Gaussian
+density yields a proposal $a\sim N(m_t+v_\xi(S_t-r),v_\xi)$.
+For $u=a-b$, the log acceptance probability is
+$-r\{\exp(u)-1-u\}$. Repeating until acceptance gives a draw from
+the conditional law even if $b$ only approximates its mode.
+
+\paragraph{Update the discount and the two persistent blocks.}
+Let $\bm x$ stack the dynamic path from time zero and the six initial
+seasonal coefficients. Conditional on $d$, its Gaussian law has mean
+$\bm m_0$ and precision $\bm Q_d$, including the seasonal prior.
+Write $\bm a=\bm X\bm x+\bm\xi$ using the lag regressors and the six
+Fourier columns. Define
+\[
+ \bm J_d=\bm Q_d+\bm X^\top\bm X/v_\xi,\qquad
+ \bm g=\bm X^\top(\bm a-\bm X\bm m_0)/v_\xi,\qquad
+ M(d)=\tfrac12\{\log|\bm Q_d|-\log|\bm J_d|+
+                         \bm g^\top\bm J_d^{-1}\bm g\}.
+\]
+A normal random walk on $\operatorname{logit}d$ with standard deviation
+$0.15$ uses the log target $M(d)+\log p(d)+\log\{d(1-d)\}$ inside
+the prior bounds. At the resulting $d$, draw
+$\bm x\sim N(\bm m_0+\bm J_d^{-1}\bm g,\bm J_d^{-1})$
+and recover $\bm\xi=\bm a-\bm X\bm x$. This step refreshes the
+states even on rejection of the discount proposal. Empty experts
+draw from their conditional priors.
+
+\paragraph{Update the partition and graph.}
+Each sweep starts with nine order proposals and additional discount
+and path proposals. Graph moves update $\log\kappa$ and $\log h$
+separately and along the joint direction $(1,-1)$ at fixed whitened
+fields. An elliptical slice update refreshes the score fields.
+Site moves then rebuild both affected designs and guides, including
+the Jacobians of the path transformations. A further order move
+exchanges two occupied classes or moves a class to an empty order.
+The seasonal coefficients, shocks, discounts and field columns travel
+with the group. After the log-intensity and Gaussian updates above,
+a Hamiltonian update targets the graph block. Adaptation ends at
+the last warmup sweep.
+
+\clearpage
+\subsection{Recovery of the five groups and uncertainty in lag order}
+\label{subsec:v5ea-orders}
+
+We fitted Exp-W to one synthetic week with 100 sites, 168 observed
+hours and 24 hours of preceding history. All four chains recovered
+the five generating groups of 20 sites in every retained draw
+(ARI $=1$). No single-site reassignment was accepted after warmup.
+Whole-group moves still changed which lag order represented each
+group. Of 57,297 proposals involving at least one occupied class,
+3,179 were accepted (5.55\%).
+
+\begin{table}[H]
+\centering\small
+\caption{Most frequent joint order vector within each chain and over
+all four chains. Each row describes a single combination of five orders.}
+\label{tab:v5ea-orders}
+\begin{tabular}{@{}lccccc rr@{}}
+\toprule
+Chain & Residential & Office & Commuting & Steady & Retail and leisure & Count & Share\\
+\midrule
+1 & 2 & 4 & 6 & 3 & 1 & 151 & 7.55\%\\
+2 & 2 & 4 & 6 & 1 & 3 & 126 & 6.30\%\\
+3 & 4 & 2 & 6 & 1 & 3 & 89 & 4.45\%\\
+4 & 2 & 4 & 5 & 1 & 3 & 95 & 4.75\%\\
+\midrule
+Pooled & 2 & 4 & 6 & 1 & 3 & 344 & 4.30\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Each order has one expert. The marginal modes were $(2,3,6,1,1)$.
+Order one was most frequent for both the steady and retail groups,
+which must occupy different orders in any single draw. The pooled joint
+mode in Table~\ref{tab:v5ea-orders} occurred in 344 of 8,000 draws.
+The four chain-specific modes differ. This week provides much clearer
+evidence about membership than about the order vector.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.91\linewidth]{v5ea-orders.pdf}
+\caption{Orders for the five groups and the baseline discount for the
+commuting group. Each panel overlays the four chains. For the commuting
+group, orders 9 and 10 occurred in 87 of 8,000 retained draws.}
+\label{fig:v5ea-orders}
+\end{figure}
+\clearpage
+\subsection{Four-chain diagnostics and scope of the evidence}
+\label{subsec:v5ea-diagnostics}
+
+The four chains each retained sweeps 2,001 through 4,000. Of 106
+scalar summaries, 76 had $\widehat R<1.01$ and both effective sample
+sizes at least 400. All five baseline discounts passed. None of the
+five order series or the two graph parameters passed all three checks.
+
+\begin{table}[H]
+\centering\small
+\caption{Selected diagnostics. Orders and discounts follow the sites
+in a group as they change order. The count likelihood conditions on the
+shared shocks. ESS denotes effective sample size.}
+\label{tab:v5ea-diagnostics}
+\begin{tabular}{@{}lrrr@{\hspace{1.6em}}lrrr@{}}
+\toprule
+Order & $\widehat R$ & Bulk & Tail & Other quantity & $\widehat R$ & Bulk & Tail\\
+\midrule
+Residential & 1.0244 & 153 & 209 & $\log h$ & 1.0313 & 98 & 147\\
+Office & 1.0198 & 155 & 198 & $\log\kappa$ & 1.0337 & 89 & 380\\
+Commuting & 1.0544 & 93 & 96 & Count log likelihood & 1.0006 & 7,907 & 7,854\\
+Steady & 1.0522 & 80 & 110 & Gate log likelihood & 1.0608 & 54 & 89\\
+Retail and leisure & 1.0442 & 93 & 149 & Commuting $d_k$ & 1.0093 & 473 & 646\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.94\linewidth]{v5ea-graph.pdf}
+\caption{The graph parameters and two likelihood components. The count
+log likelihood omits site factorials. The gate log likelihood sums the
+log probabilities assigned to the sampled site labels.}
+\label{fig:v5ea-graph}
+\end{figure}
+
+The median bandwidth was 0.528 km and the median range was 11.53.
+Limited effective sample sizes warrant caution with these estimates.
+We recorded two Hamiltonian divergences during warmup and one in
+chain 4 after warmup. We retained all flagged draws for analysis.
+The supplement gives the four chains for all 106 summaries.
+
+The exact partition recovery concerns this fully observed week. With
+no accepted site changes after warmup, the chains provide little
+information about alternative partitions. The single Exp-W fit cannot
+establish how much the graph improves classification. That question
+requires a matched comparison with a graph-free gate, particularly
+at sites with limited temporal information.
+\clearpage

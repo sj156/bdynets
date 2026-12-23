@@ -1,0 +1,34 @@
+% Standalone Section 5 with the figure, table and page numbers of the working paper.
+\documentclass[11pt]{article}
+\topmargin=0mm \evensidemargin=0mm \oddsidemargin=0mm \headsep=0mm
+\textwidth=15.8cm \textheight=23cm
+\renewcommand\baselinestretch{1.1}
+\parskip=0mm \parindent=2ex
+\usepackage{graphicx,amsmath,amssymb,array,booktabs,float,color,colortbl,xcolor,bm,microtype,placeins}
+\usepackage[round,sort,compress,authoryear]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue,pdftitle={graphMoDE / Gaussian states for shared hourly variation}]{hyperref}
+\graphicspath{{figures/}}
+\renewcommand{\theequation}{\thesection.\arabic{equation}}
+\providecommand{\natexlab}[1]{#1}
+\begin{document}
+\setcounter{section}{4}
+\setcounter{figure}{3}
+\setcounter{table}{3}
+\setcounter{page}{33}
+\input{graphMoDE-v5ea.tex}
+\begin{thebibliography}{2}
+\bibitem[Borovitskiy et~al.(2021{\natexlab{a}})Borovitskiy, Azangulov, Terenin,
+  Mostowsky, Deisenroth, and Durrande]{borovitskiy2021matern}
+Viacheslav Borovitskiy, Iskander Azangulov, Alexander Terenin, Peter Mostowsky,
+  Marc Deisenroth, and Nicolas Durrande.
+\newblock Mat{\'e}rn gaussian processes on graphs.
+\newblock In \emph{Proceedings of the 24th International Conference on
+  Artificial Intelligence and Statistics}, volume 130 of \emph{Proceedings of
+  Machine Learning Research}, pages 2593--2601. PMLR, 2021{\natexlab{a}}.
+
+\bibitem[West and Harrison(1997)]{west1997bayesian}
+Mike West and Jeff Harrison.
+\newblock \emph{Bayesian forecasting and dynamic models}.
+\newblock Springer, 1997.
+\end{thebibliography}
+\end{document}
