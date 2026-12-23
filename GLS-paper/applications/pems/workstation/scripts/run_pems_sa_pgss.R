@@ -43,6 +43,10 @@ spec<-data.frame(discount_centre=.9,ar_coefficient=.8,innovation_sd=.05)
 stopifnot(isTRUE(all.equal(original_tune(Ycheck,spec,30,123,cfg_check),tune_one_candidate(Ycheck,spec,30,123,cfg_check),tolerance=0)))
 stopifnot(isTRUE(all.equal(original_filter(Ycheck[,1],rep(NA_real_,50),spec,30,123,cfg_check),filter_one_edge(Ycheck[,1],rep(NA_real_,50),spec,30,123,cfg_check),tolerance=0)))
 d<-readRDS(input_file);Y<-as.matrix(d$Y);colnames(Y)<-as.character(d$series_labels);QUALITY<-as.matrix(d$quality_mask);test<-d$split$test
+if (schedule=="full" && ncol(Y)!=184L) {
+  stopifnot(all(QUALITY),all(is.finite(Y) & Y>=0),length(test)==288L)
+  expected <- length(test)*ncol(Y)
+}
 cfg$train_end<-max(d$split$train);cfg$validation_end<-max(d$split$validation);cfg$total<-nrow(Y);cfg$signals<-NULL
 if (schedule=="pilot") {
   cfg$tuning_particles <- 80L
