@@ -1,0 +1,5 @@
+ver,model,chain,seconds,ari,exact,five,sites,warm_sites,orders,eligible,attempts,occupied,local_d,local_r,net_k,divergences,hmc,extra_pairs,extra_eligible,extra_swaps,extra_discount_attempts,extra_discount_moves,extra_path_attempts,extra_path_moves,extra_log_kappa_attempts,extra_log_kappa_moves,extra_log_h_attempts,extra_log_h_moves
+V5-E-A,Exp-W,1,8514.19113302231,1,2000,2000,0,75,751,14456,20000,10000,9418,,837,0,0.4125,18000,13006,674,10000,4015,10000,9889,2000,716,2000,320
+V5-E-A,Exp-W,2,8441.09918999672,1,2000,2000,0,67,781,14196,20000,10000,9420,,835,0,0.3825,18000,12783,692,10000,4037,10000,9901,2000,745,2000,416
+V5-E-A,Exp-W,3,8460.70106101036,1,2000,2000,0,77,824,14397,20000,10000,9398,,849,0,0.3905,18000,12937,727,10000,3949,10000,9875,2000,759,2000,409
+V5-E-A,Exp-W,4,8436.2977180481,1,2000,2000,0,83,823,14248,20000,10000,9490,,880,1,0.411,18000,12815,740,10000,3943,10000,9880,2000,698,2000,407

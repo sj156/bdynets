@@ -1,5 +1,11 @@
 # graphMoDE simulation results
 
+## V5-E-A with a Gaussian state for shared hourly variation
+
+[Section 5](studies/urban-v5ea-20261223/graphMoDE-v5ea-study.pdf) · [Model, settings and results](studies/urban-v5ea-20261223/) · [Four-chain traces](studies/urban-v5ea-20261223/traces/README.md) · [Joint order modes](studies/urban-v5ea-20261223/results/joint-modes.csv)
+
+The standard Poisson log link combines dynamic lag coefficients, three daily harmonics and a shared Gaussian white-noise state. Exp-W estimates both the edge bandwidth and the graph range. The four chains recovered the five generating groups in every retained draw, but their joint order modes differed. The pooled mode (2, 4, 6, 1, 3) occurred in 4.30% of draws. The study reports all 106 diagnostic summaries and the remaining limitations.
+
 ## V5-D paired comparison for discussion
 
 [Study and figures](studies/urban-v5d-20261220/) · [Working section](studies/urban-v5d-20261220/graphMoDE-v5d-study.pdf) · [Four-chain supplement](studies/urban-v5d-20261220/traces/README.md) · [Order summaries](studies/urban-v5d-20261220/results/orders.csv)
