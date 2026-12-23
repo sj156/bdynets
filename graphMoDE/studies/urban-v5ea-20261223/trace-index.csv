@@ -1,0 +1,107 @@
+page,title,key,panel
+1,Lag order,k.1,Residential
+1,Lag order,k.2,Office
+1,Lag order,k.3,Commuting
+1,Lag order,k.4,Steady
+1,Lag order,k.5,Retail and leisure
+2,Baseline discount,d.1,Residential
+2,Baseline discount,d.2,Office
+2,Baseline discount,d.3,Commuting
+2,Baseline discount,d.4,Steady
+2,Baseline discount,d.5,Retail and leisure
+3,Effective discount,effective.1,Residential
+3,Effective discount,effective.2,Office
+3,Effective discount,effective.3,Commuting
+3,Effective discount,effective.4,Steady
+3,Effective discount,effective.5,Retail and leisure
+4,Probability assigned by the gate,gate.1,Residential
+4,Probability assigned by the gate,gate.2,Office
+4,Probability assigned by the gate,gate.3,Commuting
+4,Probability assigned by the gate,gate.4,Steady
+4,Probability assigned by the gate,gate.5,Retail and leisure
+5,Dynamic intercept,alpha.1,Residential
+5,Dynamic intercept,alpha.2,Office
+5,Dynamic intercept,alpha.3,Commuting
+5,Dynamic intercept,alpha.4,Steady
+5,Dynamic intercept,alpha.5,Retail and leisure
+6,Coefficient of lag one,beta.1,Residential
+6,Coefficient of lag one,beta.2,Office
+6,Coefficient of lag one,beta.3,Commuting
+6,Coefficient of lag one,beta.4,Steady
+6,Coefficient of lag one,beta.5,Retail and leisure
+7,Sum of lag coefficients,sum.1,Residential
+7,Sum of lag coefficients,sum.2,Office
+7,Sum of lag coefficients,sum.3,Commuting
+7,Sum of lag coefficients,sum.4,Steady
+7,Sum of lag coefficients,sum.5,Retail and leisure
+8,Final signal before white noise,eta.1,Residential
+8,Final signal before white noise,eta.2,Office
+8,Final signal before white noise,eta.3,Commuting
+8,Final signal before white noise,eta.4,Steady
+8,Final signal before white noise,eta.5,Retail and leisure
+9,Conditional count log likelihood,ll.1,Residential
+9,Conditional count log likelihood,ll.2,Office
+9,Conditional count log likelihood,ll.3,Commuting
+9,Conditional count log likelihood,ll.4,Steady
+9,Conditional count log likelihood,ll.5,Retail and leisure
+10,Mean of the shared shock,xi_mean.1,Residential
+10,Mean of the shared shock,xi_mean.2,Office
+10,Mean of the shared shock,xi_mean.3,Commuting
+10,Mean of the shared shock,xi_mean.4,Steady
+10,Mean of the shared shock,xi_mean.5,Retail and leisure
+11,Root mean square of the shared shock,xi_rms.1,Residential
+11,Root mean square of the shared shock,xi_rms.2,Office
+11,Root mean square of the shared shock,xi_rms.3,Commuting
+11,Root mean square of the shared shock,xi_rms.4,Steady
+11,Root mean square of the shared shock,xi_rms.5,Retail and leisure
+12,24-hour cosine,cos1.1,Residential
+12,24-hour cosine,cos1.2,Office
+12,24-hour cosine,cos1.3,Commuting
+12,24-hour cosine,cos1.4,Steady
+12,24-hour cosine,cos1.5,Retail and leisure
+13,24-hour sine,sin1.1,Residential
+13,24-hour sine,sin1.2,Office
+13,24-hour sine,sin1.3,Commuting
+13,24-hour sine,sin1.4,Steady
+13,24-hour sine,sin1.5,Retail and leisure
+14,12-hour cosine,cos2.1,Residential
+14,12-hour cosine,cos2.2,Office
+14,12-hour cosine,cos2.3,Commuting
+14,12-hour cosine,cos2.4,Steady
+14,12-hour cosine,cos2.5,Retail and leisure
+15,12-hour sine,sin2.1,Residential
+15,12-hour sine,sin2.2,Office
+15,12-hour sine,sin2.3,Commuting
+15,12-hour sine,sin2.4,Steady
+15,12-hour sine,sin2.5,Retail and leisure
+16,8-hour cosine,cos3.1,Residential
+16,8-hour cosine,cos3.2,Office
+16,8-hour cosine,cos3.3,Commuting
+16,8-hour cosine,cos3.4,Steady
+16,8-hour cosine,cos3.5,Retail and leisure
+17,8-hour sine,sin3.1,Residential
+17,8-hour sine,sin3.2,Office
+17,8-hour sine,sin3.3,Commuting
+17,8-hour sine,sin3.4,Steady
+17,8-hour sine,sin3.5,Retail and leisure
+18,Root mean square of the seasonal signal,rms.1,Residential
+18,Root mean square of the seasonal signal,rms.2,Office
+18,Root mean square of the seasonal signal,rms.3,Commuting
+18,Root mean square of the seasonal signal,rms.4,Steady
+18,Root mean square of the seasonal signal,rms.5,Retail and leisure
+19,Graph parameters and likelihoods,log_h,Log edge bandwidth
+19,Graph parameters and likelihoods,log_kappa,Log graph range
+19,Graph parameters and likelihoods,loglik,Count log likelihood
+19,Graph parameters and likelihoods,field_loglik,Allocation log likelihood
+20,Graph field and separation,field_rms,Field RMS
+20,Graph field and separation,rms_contrast,Centred field RMS
+20,Graph field and separation,rms_active_contrast,Centred field RMS for occupied classes
+20,Graph field and separation,margin_median,Median gap to the best competing class
+21,Allocation probabilities and field energy,prob_mean,Mean assigned probability
+21,Allocation probabilities and field energy,prob_99,Share of assigned probabilities above 0.99
+21,Allocation probabilities and field energy,softmax_null_share,Energy in the common shift
+21,Allocation probabilities and field energy,inactive_share,Energy in empty classes
+22,Geometry and calibration,log_edge_ratio,Log mean edge weight relative to the diagonal shift
+22,Geometry and calibration,prior_sd,Prior scale
+22,Geometry and calibration,normalized_rms,Field RMS relative to the prior scale
+22,Geometry and calibration,relative_roughness,Relative roughness
