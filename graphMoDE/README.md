@@ -1,4 +1,10 @@
-# graphMoDE simulation results
+# graphMoDE studies
+
+## Chicago bicycle sharing
+
+[Divvy pilot and replication guide](applications/divvy/) · [Station panel](applications/divvy/input/README.md) · [graphMoDE](applications/divvy/tools/divvy-mode.R) · [MoDE](applications/divvy/tools/divvy-competitors.R) · [Comparison](applications/divvy/tools/divvy-compare.R)
+
+The pilot groups 100 stations by hourly departures and evaluates one-hour forecasts on a second week. Both fits use the V5-E-A Gaussian shock. Station assignments varied with initialization, and neither set of chains converged. The two methods gave mixed forecast rankings.
 
 ## V5-E-A with a Gaussian state for shared hourly variation
 
