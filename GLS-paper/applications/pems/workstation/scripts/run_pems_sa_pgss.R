@@ -47,10 +47,6 @@ if (schedule=="full" && ncol(Y)!=184L) {
   stopifnot(all(QUALITY),all(is.finite(Y) & Y>=0),length(test)==288L)
   expected <- length(test)*ncol(Y)
 }
-if (identical(d$dataset, "bay225")) {
-  stopifnot(schedule=="pilot",identical(dim(Y),c(960L,225L)),identical(test,481:960),all(QUALITY))
-  expected <- 108000L
-}
 cfg$train_end<-max(d$split$train);cfg$validation_end<-max(d$split$validation);cfg$total<-nrow(Y);cfg$signals<-NULL
 if (schedule=="pilot") {
   cfg$tuning_particles <- 80L
