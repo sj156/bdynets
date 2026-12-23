@@ -1,0 +1,236 @@
+---
+title: "Does geography help group Divvy stations?"
+subtitle: "graphMoDE and MoDE · Chicago · June 2026"
+output:
+  html_document:
+    self_contained: true
+    theme: null
+    mathjax: null
+    highlight: null
+    fig_retina: 1.5
+    section_divs: true
+---
+
+<style>
+body{margin:0 auto;max-width:910px;padding:40px 5% 70px;color:#192f43;font:17px/1.58 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+h1,h2{font-family:Georgia,"Times New Roman",serif;line-height:1.2;font-weight:normal;color:#102f47}
+h1{font-size:2.25em;margin:5px 0 10px}h2{margin:1.7em 0 .5em;border-top:1px solid #aac4c6;padding-top:.65em;font-size:1.62em}
+.subtitle{color:#08756e;font-weight:600;font-size:1em;letter-spacing:.03em;margin:0 0 1.4em}
+h3{font-size:1.14em;margin-bottom:0}a{color:#056b75}p{margin:.75em 0 1em}
+blockquote{margin:1em 0;padding:.5em 1.1em;background:#edf6f4;border-left:4px solid #087e76}
+blockquote p{margin:.4em 0}
+img{display:block;margin:1.3em auto 1em;max-width:100%;height:auto}
+table{border-collapse:collapse;font-size:.91em;width:100%;font-variant-numeric:tabular-nums;margin:1.3em 0 1.1em}
+td,th{padding:7px 9px;border-bottom:1px solid #dce4e8}th{color:#133c54;background:#eef3f5}
+td strong{color:#08665a}tr:hover{background:#f7fafb}
+summary{color:#08665a;cursor:pointer;font-weight:600}details{margin:1em 0}
+code,pre{font-size:.94em;background:#f3f6f7}pre{padding:14px;overflow:auto}
+@media(max-width:630px){body{font-size:15px}table{display:block;overflow-x:auto}h1{font-size:2em}td,th{padding:6px}}
+</style>
+
+```{r setup,include=FALSE}
+library(ggplot2)
+knitr::opts_chunk$set(echo=FALSE,warning=FALSE,message=FALSE,dev="ragg_png",fig.width=9,fig.height=3.9,dpi=130,out.width="100%")
+panel <- readRDS("input/panel.rds")
+root <- Sys.getenv("DIVVY_OUTPUT","results")
+r <- function(f)read.csv(file.path(root,paste0(f,".csv")),check.names=FALSE)
+scores <- r("prediction/scores")
+pred <- r("prediction/quantiles")
+qs <- r("prediction/quantile-scores")
+byday <- r("prediction/daily")
+omit <- r("prediction/exclusions")
+part <- r("partitions/representatives")
+pr <- subset(part,chain==0)
+agreement <- r("partitions/agreement")
+co <- r("partitions/coassignment")
+ds <- r("diagnostics/summary")
+acc <- subset(r("diagnostics/acceptance"),phase=="retained" & chain==0)
+spike <- r("prediction/spike")
+mods <- c("graphMoDE","MoDE")
+fits <- lapply(mods,function(m)lapply(1:4,function(j)readRDS(file.path(root,sprintf("%s-%d.rds",m,j)))))
+stopifnot(all(scores$station_hours==16800),nrow(pred)==16800,
+          identical(pr$method,mods),identical(qs$method,mods),identical(acc$method,mods),
+          identical(as.vector(panel$Y[,193:360]),pred$observed))
+fmt <- function(x,k=3)sprintf(paste0("%.",k,"f"),x)
+pct <- function(x) paste0(fmt(x*100,1),"%")
+duo <- function(x,k=3)paste(fmt(x,k),collapse=" and ")
+main <- subset(scores,id==0)
+stopifnot(identical(main$method,mods))
+focus <- subset(omit,excluded=="2026-06-10 19:00:00")
+focus_ids <- c("CHI01742","CHI00531","CHI00533","CHI00427","CHI00360","CHI01749")
+idx <- which(pred$time=="2026-06-10 19:00:00" & pred$id %in% focus_ids)
+stopifnot(length(idx)==6L,sum(pred$observed[idx])==20L)
+logd <- subset(ds,quantity=="logLik")
+sse <- (pred$graphMoDE-pred$observed)^2
+ari_pooled <- subset(agreement,chain1==0 & chain2==0)$ari
+turn <- subset(ds,quantity %in% c("lag_order","group_size","discount","fitted_rate"))
+tab <- function(x,...)knitr::kable(x,format="html",row.names=FALSE,escape=FALSE,...)
+duel <- function(metric,g,m,win=rep(TRUE,length(g))){
+  a <- fmt(g);b <- fmt(m)
+  a[win & g<m] <- paste0("<strong>",a[win & g<m],"</strong>")
+  b[win & m<g] <- paste0("<strong>",b[win & m<g],"</strong>")
+  tab(data.frame(metric,a,b,fmt(g-m)),col.names=c("Measure","graphMoDE","MoDE","Difference"),align="lrrr")
+}
+pal <- c(graphMoDE="#08796E",MoDE="#A94921")
+base <- theme_minimal(base_size=12.5,base_family="sans")+
+ theme(panel.grid.minor=element_blank(),panel.grid.major.x=element_blank(),
+       axis.title=element_text(colour="#324d64"),axis.text=element_text(colour="#324d64"),
+       strip.text=element_text(face="bold",colour="#15374e",size=13),legend.position="top",
+       legend.title=element_blank(),legend.box.margin=margin(-6,0,-6,0),
+       plot.margin=margin(7,15,7,6),panel.spacing=grid::unit(1.4,"lines"))
+```
+
+> **Exploratory comparison.** The graph and graph-free ensembles have mean-forecast MAEs of `r duo(main$MAE)` trips per station-hour, respectively. Their count log-likelihood R-hat values are `r duo(logd$max_rhat,2)`. Interpret the comparison alongside the chain diagnostics below.
+
+We chose the 100 busiest stations by recorded starts in May. We used May 31 as the 24-hour lag history, June 1–7 for fitting (58,429 departures) and June 8–14 for evaluation (54,199 departures). The test week contains **16,800 station-hours**. Earlier exploratory work examined June profiles, so this is an exploratory, chronological comparison.
+
+Both fits use the current V5-E-A count model, including common hourly rates within a group. Only the allocation mechanism changes. graphMoDE learns geographic dependence on a symmetric five-nearest-neighbour graph. MoDE uses one set of mixing weights for the city. We used a new sampler for the documented model because the study archive did not include its development sampler.
+
+## Which station patterns repeat?
+
+Shedd Aquarium and Indiana Avenue at Roosevelt Road are about 640 metres apart. From 7 to 10 am on the five evaluation weekdays, Shedd recorded **11 of 344** departures (3.2%) and Indiana recorded **70 of 305** (23.0%). The fractions of retained draws assigning these stations to the same group were `r duo(pr$shedd_indiana_fraction)` for graphMoDE and MoDE, respectively.
+
+```{r profile,fig.height=3.55,fig.alt='Observed weekday departures at two neighbouring stations, by training and evaluation week.'}
+ids <- c("CHI00533","CHI00450")
+names2 <- c("Shedd Aquarium","Indiana Ave & Roosevelt Rd")
+dd <- do.call(rbind,lapply(0:1,function(w)do.call(rbind,lapply(1:2,function(j){
+  cnt <- matrix(panel$Y[ids[j],24+w*168+1:120],24,5)
+  data.frame(station=names2[j],hour=0:23+.5,rate=rowMeans(cnt),week=c("June 1–5","June 8–12")[w+1])
+}))))
+ggplot(dd,aes(hour,rate,colour=station))+
+ annotate("rect",xmin=7,xmax=10,ymin=0,ymax=Inf,fill="#eaece5")+
+ geom_line(linewidth=.85)+geom_point(size=1.6)+facet_wrap(~week)+
+ scale_x_continuous(breaks=seq(0,24,6),expand=expansion(mult=.025))+
+ scale_colour_manual(values=c("#12649c","#b35a19"))+
+ labs(x="Chicago hour   ·   shading marks 7–10 am",y="Mean weekday departures") + base
+```
+
+One diagnostic of agreement across chains is how often Shedd Aquarium and Millennium Park share a group. If an individual chain never changes its decision, the pooled frequency may measure disagreement between chains.
+
+```{r pair}
+focus_pair <- subset(co, id1=="CHI01742" & id2=="CHI00533" & chain>0)
+tab(data.frame(method=mods,do.call(rbind,lapply(mods,function(m)fmt(focus_pair$draw_fraction[focus_pair$method==m])))),
+    col.names=c("Method",paste("Chain",1:4)),align="lrrrr")
+```
+
+### How much did the graph change grouping?
+
+For each chain we chose the sampled partition closest to its pairwise coassignment frequencies under squared loss (Dahl's rule). We also computed a representative with equal weight on all four chains. The adjusted Rand index (ARI) measures agreement between two partitions independently of their group labels. It does not measure accuracy without reference labels.
+
+```{r agreement}
+aa <- subset(agreement,chain1>0 & chain2>0)
+ar <- with(aa,ifelse(method1==method2,method1,ifelse(chain1==chain2,"Matched starts","Different starts")))
+a <- do.call(rbind,lapply(c("Matched starts","Different starts",mods),function(k){
+ v <- aa$ari[ar==k];data.frame(pair=k,pairs=length(v),mean=fmt(mean(v)),range=paste(fmt(min(v)),fmt(max(v)),sep=" – "))
+}))
+a$pair <- c("Across methods, matched starts","Across methods, different starts","Within graphMoDE","Within MoDE")
+tab(a,col.names=c("Representative partitions","Pairs","Mean ARI","Range"),align="lrrr")
+```
+
+The two pooled representatives had ARI **`r fmt(ari_pooled)`**. The chains shared all training inputs, and the four pairs shared their initial partitions, rates, discounts and seeds. Each start came from a separate k-means fit to square-rooted hourly counts. The likelihood used the original counts.
+
+The mean frequency of sharing a group was **`r pct(pr$edge_draw_fraction[1])` for graph neighbours and `r pct(pr$nonedge_draw_fraction[1])` for other pairs** under graphMoDE. MoDE gave `r pct(pr$edge_draw_fraction[2])` and `r pct(pr$nonedge_draw_fraction[2])`.
+
+<details><summary>Retrospective check of the groups in the second week</summary>
+
+For each station-hour we averaged the observed counts of its other group members during the same hour, falling back to all other stations for singletons. The mean absolute errors were `r duo(pr$test_peer_mae)` trips for graphMoDE and MoDE, respectively. The corresponding root mean squared errors were `r duo(pr$test_peer_rmse)`. This checks within-group similarity using contemporaneous peer counts. The forecasts below use only past counts.
+</details>
+
+## One-hour forecasts
+
+We predicted all stations before updating the states with that hour's counts. Each method combines 200 evenly spaced draws from each chain with equal weights. The first two rows evaluate the predictive mean. We added the predictive median, which minimizes expected absolute error, after inspecting the extreme forecasts. Negative log predictive density (NLPD) scores the probability assigned to each observed count.
+
+```{r scores}
+main <- subset(scores,id==0)
+e <- cbind(main$MAE,main$RMSE,qs$median_MAE,main$NLPD)
+duel(c("MAE of mean","RMSE of mean","MAE of median","Mean NLPD"),e[1,],e[2,])
+```
+
+Bold marks the lower score. Differences subtract MoDE from graphMoDE. Errors are trips per station-hour and log scores use natural logs. The nominal 90% count intervals covered `r pct(qs$coverage90[1])` of observations for graphMoDE and `r pct(qs$coverage90[2])` for MoDE. Mean widths were `r duo(qs$width90,2)` trips. These inclusive intervals can overcover for discrete counts.
+
+### Why the mean and median disagree
+
+The graph model had lower mean-forecast MAE on `r sum(byday$MAE[byday$method=="graphMoDE"]<byday$MAE[byday$method=="MoDE"])` of seven days. The original pilot identified a large error on **June 10 at 7 pm**, when the six stations below recorded 20 departures in total. They account for **`r pct(sum(sse[idx])/sum(sse))` of graphMoDE's total squared error** in this run.
+
+```{r spike}
+
+stopifnot(length(idx)==6,sum(pred$observed[idx])==20)
+x <- pred[idx,]
+tab(data.frame(station=panel$sites$name[match(x$id,panel$sites$start_station_id)],
+  y=x$observed,g=fmt(x$graphMoDE,1),m=fmt(x$MoDE,1),gm=x$graphMoDE_q50,mm=x$MoDE_q50),
+  col.names=c("Station","Starts","Graph mean","MoDE mean","Graph median","MoDE median"),align="lrrrrr")
+```
+
+If we omit the entire hour from scoring, the mean-forecast MAEs are **`r duo(focus$MAE)`** and the RMSEs are `r duo(focus$RMSE)`. This is a sensitivity check. The main table includes all hours.
+
+```{r spikeplot,fig.height=3.45,fig.alt='Chain means for two stations on June 10 at 7 pm. Chain four has very large forecasts under both models.'}
+sp <- aggregate(forecast~chain+method+station,spike,mean)
+obs <- data.frame(station=c("Millennium Park","Shedd Aquarium"),y=c(6,3))
+ggplot(sp,aes(chain,forecast,colour=method,shape=method))+
+ geom_hline(data=obs,aes(yintercept=y),linetype=2,colour="#495866",linewidth=.6)+
+ geom_point(size=3,position=position_dodge(width=.25),aes(group=method))+
+ facet_wrap(~station)+scale_colour_manual(values=pal)+
+ scale_y_log10()+
+ scale_x_continuous(breaks=1:4,limits=c(.65,4.35))+
+ labs(x="Chain   ·   dashed line shows observed departures",y="Forecast mean, log scale")+base
+```
+
+The lognormal mean correction increases the predicted rate when the predictive variance of the log rate is high. The forecast filter also approximates the evolving state distribution. See `prediction/spike.csv` for draw-specific log-rate means, variances, lag orders and forecasts at this hour.
+
+<details><summary>All seven days and all eight chain scores</summary>
+
+```{r days}
+g <- subset(byday,method=="graphMoDE")
+m <- subset(byday,method=="MoDE")
+tab(data.frame(day=g$date,g=fmt(g$MAE),m=fmt(m$MAE),diff=fmt(g$MAE-m$MAE)),
+  col.names=c("Date","graphMoDE MAE","MoDE MAE","Difference"),align="lrrr")
+```
+
+```{r chains}
+v <- subset(scores,id!=0)
+tab(data.frame(m=v$method,i=v$id,mae=fmt(v$MAE),rmse=fmt(v$RMSE),nlpd=fmt(v$NLPD)),
+    col.names=c("Method","Chain","MAE","RMSE","NLPD"),align="lrrrr")
+```
+
+The file `prediction/exclusions.csv` shows the sensitivity to omitting each chain, each day and the selected hour. The main results include every run and observation.
+</details>
+
+## What the chains establish
+
+Each fit started with all ten experts occupied. The pooled representatives contained `r duo(pr$groups,0)` groups. Low movement can make the number of groups particularly sensitive to initialization.
+
+```{r traces,fig.height=3.9,fig.alt='Mean log likelihood over successive blocks of 25 retained sweeps. Four chains remain separated for both methods.'}
+tr <- do.call(rbind,lapply(1:2,function(m)do.call(rbind,lapply(1:4,function(i){
+  y <- fits[[m]][[i]]$stats[2001:4000,"logLik"]
+  data.frame(method=mods[m],chain=paste("Chain",i),sweep=seq(2025,4000,25),ll=colMeans(matrix(y,25)))
+}))))
+ggplot(tr,aes(sweep,ll,colour=chain))+geom_line(linewidth=.68)+facet_wrap(~method)+
+ scale_colour_manual(values=c("#28779d","#c96625","#00836f","#75539e"))+
+ scale_x_continuous(breaks=c(2000,2500,3000,3500,4000))+
+ labs(x="Retained sweeps   ·   successive blocks of 25",y="Average count log likelihood")+base
+```
+
+```{r diagnostics}
+logd <- subset(ds,quantity=="logLik")
+tab(data.frame(m=mods,rh=fmt(logd$max_rhat,2),bulk=fmt(logd$min_bulk,1),tail=fmt(logd$min_tail,1),
+               sm=acc$site_moves,om=acc$order_moves),
+    col.names=c("Method","R-hat","Bulk ESS","Tail ESS","Site changes","Order changes"),align="lrrrrr")
+```
+
+Each method had 800,000 station visits after warmup. We use rank-normalized split R-hat below 1.01 and both effective sample sizes of at least 400. Constant or undefined summaries are unresolved. The following counts show how many station-level summaries passed for each method.
+
+```{r stationdiag}
+tab(data.frame(method=turn$method,quantity=turn$quantity,passed=turn$pass,total=turn$series),
+    col.names=c("Method","Quantity","Passed","Total"),align="llrr")
+```
+
+Check agreement among chains and sensitivity to initialization before interpreting a geographic advantage.
+
+## Study and reproduction notes
+
+- **Data.** The [Divvy trip archive](https://divvybikes.com/system-data) supplies recorded starts. We retained rides with a start station ID even if the endpoint was missing. About 20.8% of June rides lacked a start ID. The records cannot establish unserved demand. Clinton St & Madison St had 25 consecutive hours without recorded starts during evaluation. See `prediction/omit-clinton.csv` for the sensitivity check.
+- **Graph.** May median coordinates determined 309 undirected edges. Two stations were linked if either was among the other's five nearest in the selected sample. Edge weights decay exponentially in kilometres. The Matérn softmax prior has smoothness 3 and scale 1, with both bandwidth and range learned. MoDE has a global symmetric Dirichlet prior with concentration 0.1 per component.
+- **Experts.** A fixed station label selects one of ten lag orders for the entire week. Each Poisson log rate has a dynamic intercept, lagged log-one-plus group means, three daily harmonics and an independent shared group-hour Gaussian shock of variance 0.01. There are no station offsets. Volume differences and peak timing can both drive membership.
+- **Computation.** Four chains per method, 2,000 warmup and 2,000 retained sweeps per chain. The pilot integrates Gaussian paths for site and order moves. It uses an elliptical slice update and a conditional rejection step for log intensities. The original simulation used different transition kernels.
+- **Forecasts.** We kept the training draw weights, group labels and discounts fixed within each forecast sequence. The Gaussian state conditional on the training log intensities is available by Kalman filtering. During evaluation, each successive count update matches the first two state moments by one-dimensional quadrature. Replacing 61 by 121 nodes checks numerical integration only. Treat equal-chain forecasts as exploratory ensembles.
+- **Reproduction.** See the application's `README.md` for the matched starts, source references and checks. Run `Rscript --vanilla tools/divvy-compare.R --action=report` to regenerate this page from saved results only.

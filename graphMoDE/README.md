@@ -1,4 +1,16 @@
-# graphMoDE simulation results
+# graphMoDE studies
+
+## Chicago bicycle sharing
+
+[Divvy pilot and replication guide](applications/divvy/) · [Station panel](applications/divvy/input/README.md) · [graphMoDE](applications/divvy/tools/divvy-mode.R) · [MoDE](applications/divvy/tools/divvy-competitors.R) · [Comparison](applications/divvy/tools/divvy-compare.R)
+
+The pilot groups 100 stations by hourly departures and evaluates one-hour forecasts on a second week. Both fits use the V5-E-A Gaussian shock. Station assignments varied with initialization, and neither set of chains converged. The two methods gave mixed forecast rankings.
+
+## V5-E-A with a Gaussian state for shared hourly variation
+
+[Section 5](studies/urban-v5ea-20261223/graphMoDE-v5ea-study.pdf) · [Model, settings and results](studies/urban-v5ea-20261223/) · [Four-chain traces](studies/urban-v5ea-20261223/traces/README.md) · [Joint order modes](studies/urban-v5ea-20261223/results/joint-modes.csv)
+
+The standard Poisson log link combines dynamic lag coefficients, three daily harmonics and a shared Gaussian white-noise state. Exp-W estimates both the edge bandwidth and the graph range. The four chains recovered the five generating groups in every retained draw, but their joint order modes differed. The pooled mode (2, 4, 6, 1, 3) occurred in 4.30% of draws. The study reports all 106 diagnostic summaries and the remaining limitations.
 
 ## V5-D paired comparison for discussion
 

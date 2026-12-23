@@ -1,0 +1,6 @@
+version,chain,draws,matched,distinct,mode_frequency,ties
+V5-E-A,0,8000,8000,276,344,1
+V5-E-A,1,2000,2000,136,151,1
+V5-E-A,2,2000,2000,136,126,1
+V5-E-A,3,2000,2000,164,89,1
+V5-E-A,4,2000,2000,148,95,1

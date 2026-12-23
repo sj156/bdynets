@@ -1,0 +1,122 @@
+{
+  "kernel": "V5-E-A",
+  "source_commit": "d40216efd21676cf26ccec8d331d56fcf1dd9160",
+  "settings": {
+    "extra_pairs": 9,
+    "global_d": true,
+    "refresh_path": true,
+    "graph_sd": [
+      0.12,
+      0.25
+    ]
+  },
+  "solver": {
+    "max_rounds": 24,
+    "step_tol": 0.0002,
+    "score_tol": 0.05,
+    "eigen_bounds": [
+      0.08,
+      10000000
+    ],
+    "grid": [
+      -3,
+      -1.4,
+      0,
+      1.4,
+      2.5
+    ],
+    "retry_grid": [
+      -3,
+      -2.8,
+      -2.6,
+      -2.4,
+      -2.2,
+      -2,
+      -1.8,
+      -1.6,
+      -1.4,
+      -1.2,
+      -1,
+      -0.8,
+      -0.6,
+      -0.4,
+      -0.2,
+      0,
+      0.2,
+      0.4,
+      0.6,
+      0.8,
+      1,
+      1.2,
+      1.4,
+      1.6,
+      1.8,
+      2,
+      2.2,
+      2.4,
+      2.5
+    ]
+  },
+  "joint_sd": 0.18,
+  "season": {
+    "H": 3,
+    "period": 24,
+    "prior_sd": 0.2
+  },
+  "intercept_shift": -0.005,
+  "observation_offset": 0,
+  "xi_var": 0.01,
+  "workers": 4,
+  "sweeps": 4000,
+  "chains": 4,
+  "start_seeds": [
+    261209901,
+    261209902,
+    261209903,
+    261209904
+  ],
+  "sweep_seeds": [
+    261211901,
+    261211902,
+    261211903,
+    261211904
+  ],
+  "rng": "Mersenne-Twister/Inversion/Rejection",
+  "order_mass": 0.5,
+  "config": {
+    "K": 10,
+    "nu": 3,
+    "tau": 1,
+    "adjustment": 0.6931471805599453,
+    "discount_prior": [
+      19,
+      1
+    ],
+    "discount_bounds": [
+      0.8,
+      0.999
+    ],
+    "discount_step": 0.15,
+    "block_size": 168,
+    "ess_limit": 10000,
+    "warmup": 2000,
+    "first_lag": 1,
+    "initial_h": 1
+  },
+  "model": "Exp-W graphMoDE",
+  "run": "urban-lag-v5e-standard-expw-20261223-v1",
+  "synthetic": true,
+  "sites": 100,
+  "observed_hours": 168,
+  "history_hours": 24,
+  "criteria": {
+    "rhat_less_than": 1.01,
+    "bulk_and_tail_ess_at_least": 400
+  },
+  "registration_sha256": "d63f7da7029c7a313e7ff7aa21158f2346c275e46b606da7bf71f97b9f0dcd08",
+  "data_sha256": {
+    "Y.csv": "f668c8d5dee8e89a8e62f7095ed2682f2e311bcc7636693b2d2a19e787d80f1f",
+    "prehistory.csv": "6b6536357e16d873c65884964686e2fdae0bdda8047d84cbf088988bdf194a05",
+    "roads.csv": "f052dd72346f1c88a1c6737f4eb7f8eacccdb5a2ebc8ed78a5f8b12ebdb9adb6"
+  }
+}

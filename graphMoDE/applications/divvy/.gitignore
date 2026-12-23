@@ -1,0 +1,13 @@
+# Keep only the published, derived panel under version control.
+!/input/panel.rds
+/results/
+/tests/
+/Divvy.html
+/Divvy_files/
+*.checkpoint
+*.so
+*.o
+*.dll
+/input/coverage.csv
+/input/stations.csv
+/input/long-zero-runs.csv
