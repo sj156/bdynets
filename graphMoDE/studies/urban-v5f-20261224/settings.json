@@ -1,0 +1,133 @@
+{
+  "kernel": "V5-F",
+  "model": "V5-E-B standard log link and intercept prior. One shared Gaussian shock per class-hour with independent IG(3,0.02) class variances.",
+  "source_commit": "002b83a067445afa7085aa99d7ca3e24acbda1a8",
+  "code_parent": "262d40e0fb2d892956ee5e252661fab5435562ef",
+  "initialization": "Use original Exp-W dynamic paths with zero initial shocks. Start each class variance at 0.01.",
+  "intercept_shift": 0,
+  "observation_offset": 0,
+  "xi_start": 0.01,
+  "xi_prior": {
+    "shape": 3,
+    "scale": 0.02
+  },
+  "season": {
+    "H": 3,
+    "period": 24,
+    "prior_sd": 0.2
+  },
+  "settings": {
+    "extra_pairs": 9,
+    "global_d": true,
+    "refresh_path": true,
+    "graph_sd": [
+      0.12,
+      0.25
+    ]
+  },
+  "joint_sd": 0.18,
+  "solver": {
+    "max_rounds": 24,
+    "step_tol": 0.0002,
+    "score_tol": 0.05,
+    "eigen_bounds": [
+      0.08,
+      10000000
+    ],
+    "grid": [
+      -3,
+      -1.4,
+      0,
+      1.4,
+      2.5
+    ],
+    "retry_grid": [
+      -3,
+      -2.8,
+      -2.6,
+      -2.4,
+      -2.2,
+      -2,
+      -1.8,
+      -1.6,
+      -1.4,
+      -1.2,
+      -1,
+      -0.8,
+      -0.6,
+      -0.4,
+      -0.2,
+      0,
+      0.2,
+      0.4,
+      0.6,
+      0.8,
+      1,
+      1.2,
+      1.4,
+      1.6,
+      1.8,
+      2,
+      2.2,
+      2.4,
+      2.5
+    ]
+  },
+  "graph_hmc": "V5-B target .4, 1 or 2 steps, same probes, jitter and freeze. Field-only Newton cap 24 with gradient and raw curvature checks, deterministic dense retry then fixed metric on failure.",
+  "evaluation": "Keep V5-D thresholds, four chains, all draws and energy flags. Include both log h and log kappa. No filtering or extension.",
+  "workers": 4,
+  "sweeps": 4000,
+  "chains": 4,
+  "start_seeds": [
+    261209901,
+    261209902,
+    261209903,
+    261209904
+  ],
+  "sweep_seeds": [
+    261211901,
+    261211902,
+    261211903,
+    261211904
+  ],
+  "rng": "Mersenne-Twister/Inversion/Rejection",
+  "order_mass": 0.5,
+  "config": {
+    "K": 10,
+    "nu": 3,
+    "tau": 1,
+    "adjustment": 0.6931471805599453,
+    "discount_prior": [
+      19,
+      1
+    ],
+    "discount_bounds": [
+      0.8,
+      0.999
+    ],
+    "discount_step": 0.15,
+    "block_size": 168,
+    "ess_limit": 10000,
+    "warmup": 2000,
+    "first_lag": 1,
+    "initial_h": 1
+  },
+  "registration_sha256": "63bb843af1a967cbbc56a4a646aff0ff56908e55c41adb03525a55454b205256",
+  "simulation": "Exp-W",
+  "sites": 100,
+  "hours": 168,
+  "history_hours": 24,
+  "groups": [
+    "Residential",
+    "Office",
+    "Commuting",
+    "Steady",
+    "Retail and leisure"
+  ],
+  "retained_sweeps": [
+    2001,
+    4000
+  ],
+  "scope": "One synthetic week. No graph-free comparator in this fit.",
+  "posterior_package": "1.6.1"
+}

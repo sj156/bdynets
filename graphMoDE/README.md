@@ -6,6 +6,12 @@
 
 The pilot groups 100 stations by hourly departures and evaluates one-hour forecasts on a second week. Both fits use the V5-E-A Gaussian shock. Station assignments varied with initialization, and neither set of chains converged. The two methods gave mixed forecast rankings.
 
+## V5-F with class-specific hourly shock variances
+
+[Section 5](studies/urban-v5f-20261224/graphMoDE-v5f-study.pdf) · [Model and results](studies/urban-v5f-20261224/) · [Four-chain traces](studies/urban-v5f-20261224/traces/README.md) · [Joint order modes](studies/urban-v5f-20261224/results/joint-modes.csv)
+
+The current synthetic study estimates a separate shock variance for each class. Every retained draw recovered the five generating groups. The pooled order vector (2, 3, 6, 4, 1) occurred in 643 of 8,000 draws. Three chains shared this mode. All five shock variances and three discounts met the diagnostic criteria. Lag orders and graph parameters mixed slowly. This single Exp-W fit leaves the graph's contribution to classification open.
+
 ## V5-E-A with a Gaussian state for shared hourly variation
 
 [Section 5](studies/urban-v5ea-20261223/graphMoDE-v5ea-study.pdf) · [Model, settings and results](studies/urban-v5ea-20261223/) · [Four-chain traces](studies/urban-v5ea-20261223/traces/README.md) · [Joint order modes](studies/urban-v5ea-20261223/results/joint-modes.csv)
