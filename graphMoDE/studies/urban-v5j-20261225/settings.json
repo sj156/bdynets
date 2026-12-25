@@ -1,0 +1,122 @@
+{
+  "kernel": "V5-J",
+  "model": "V5-E-B standard log link and intercept prior. One shared Gaussian shock per class-hour with independent IG(3,0.02) class variances.",
+  "graph_hmc": "noncentered joint Exp-W HMC",
+  "ncp": {
+    "coordinates": [
+      "log_kappa",
+      "log_h"
+    ],
+    "mass": [
+      361.67,
+      111.48,
+      111.48,
+      126.64
+    ],
+    "target": 0.4,
+    "initial_epsilon": 0.5,
+    "jitter": [
+      0.94,
+      1.06
+    ],
+    "steps": [
+      1,
+      2
+    ],
+    "gain": 0.38,
+    "timescale": 16,
+    "power": 0.62,
+    "freeze_window": 400
+  },
+  "settings": {
+    "extra_pairs": 0,
+    "global_d": false,
+    "refresh_path": false,
+    "graph_sd": [
+      0,
+      0
+    ]
+  },
+  "path_kernel": "information_ffbs",
+  "discount_kernel": "marginal_mh",
+  "order_kernel": "gaussian_marginal",
+  "season": {
+    "H": 3,
+    "period": 24,
+    "prior_sd": 0.2
+  },
+  "xi_start": 0.01,
+  "xi_prior": {
+    "shape": 3,
+    "scale": 0.02
+  },
+  "initialization": "Use original Exp-W dynamic paths with zero initial shocks. Start each class variance at 0.01.",
+  "observation_offset": 0,
+  "intercept_shift": 0,
+  "evaluation": "Keep V5-D thresholds, four chains, all draws and energy flags. Include both log h and log kappa. No filtering or extension.",
+  "source_commit": "476201fe27b312f72fe4917cf06e36e57bd20b10",
+  "code_parent": "d83b4eb3c72dea0fdb920ef02826250205c31ab8",
+  "plan_sha256": "bae6826cd77ed85437c912e45b020f030a5133a96486a96239a33effb519abd7",
+  "registered_at": "2026-12-25T10:56:50.115291+08:00",
+  "study": "Exp-W, 100 synthetic sites, 24 hours of lag history and 168 study hours",
+  "graph": {
+    "sweeps": 4000,
+    "chains": 4,
+    "dataset": "urban-population-two-bridges-20261209-v1",
+    "start_seeds": [
+      261209901,
+      261209902,
+      261209903,
+      261209904
+    ],
+    "sweep_seeds": [
+      261211901,
+      261211902,
+      261211903,
+      261211904
+    ],
+    "rng": "Mersenne-Twister/Inversion/Rejection",
+    "order_mass": 0.5,
+    "config": {
+      "K": 10,
+      "nu": 3,
+      "tau": 1,
+      "adjustment": 0.6931471805599453,
+      "discount_prior": [
+        19,
+        1
+      ],
+      "discount_bounds": [
+        0.8,
+        0.999
+      ],
+      "discount_step": 0.15,
+      "block_size": 168,
+      "ess_limit": 10000,
+      "warmup": 2000,
+      "first_lag": 1,
+      "initial_h": 1
+    }
+  },
+  "role": "Working baseline for development. Convergence limitations remain.",
+  "registration_sha256": "9db10a0ab84aa6fac4dcf21f22d6a24936a9b54f806d4dc208324900dcc92a38",
+  "code_revision_scope": "Development source identifier, distinct from the publication commit.",
+  "status": "completed_with_diagnostic_limitations",
+  "groups": [
+    "Residential",
+    "Office",
+    "Commuting",
+    "Steady",
+    "Retail and leisure"
+  ],
+  "source_hashes": {
+    "analysis/simulations/urban-v5a/chain.R": "4e5c85e0365d6b87df1a7c02cefcd7fefe28121be4bc3de33bb56387854b3a03",
+    "analysis/simulations/urban-v5a/launch.py": "0e1d627573314306d156dedbd8824fe5ed9ee80f77ec7497830a7e21fd10e6c2",
+    "analysis/simulations/urban-v5a/register-v5d.py": "e85d5cb8aa2999dad7f6c078ed0e5ba0836284c663238907a5e8d316c1be0975",
+    "R/gmde-urban-v5e.R": "3ebf83a80e0ec3b48d55660c0c4aba702910ca9b5698de3fe91fa23a52ed3c33",
+    "R/gmde-urban-v5h.R": "b4aee077836301c46f7822cc0bcc30a2c6b151cfdb95cc192236863c191ec7e3",
+    "analysis/simulations/urban-v5a/V5J.md": "d329fb59ca75ff92eb8e3c33a6e2a219e64c22a87b2d5c185b10671143d6d602",
+    "scripts/tests/urban-v5j.R": "8c38087df5a5f77f1c836e864e954590d4fd13ecebb69067a380b70abbf8dd39",
+    "R/gmde-urban-v5j.R": "6b88f1f33e4c5bca392bf71e75e097b20035ca16a48f030a94a20aa2f80254ef"
+  }
+}

@@ -1,0 +1,6 @@
+chain,matched_draws,Residential,Office,Commuting,Steady,Retail and leisure,modal_count,modal_share,pooled_vector_count,pooled_vector_rank,distinct_vectors
+1,2000,2,3,6,4,1,261,0.1305,261,1,97
+2,2000,2,3,6,4,1,203,0.1015,203,1,118
+3,2000,2,4,6,1,3,103,0.0515,102,2,109
+4,2000,2,4,6,3,1,207,0.1035,204,2,99
+Pooled,8000,2,3,6,4,1,770,0.09625,770,1,190

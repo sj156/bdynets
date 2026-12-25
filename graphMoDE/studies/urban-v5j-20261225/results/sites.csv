@@ -1,0 +1,101 @@
+site_id,group,name,order_at_pooled_mode
+1,1,Residential,2
+2,1,Residential,2
+3,1,Residential,2
+4,1,Residential,2
+5,3,Commuting,6
+6,3,Commuting,6
+7,3,Commuting,6
+8,2,Office,3
+9,2,Office,3
+10,2,Office,3
+11,1,Residential,2
+12,1,Residential,2
+13,1,Residential,2
+14,3,Commuting,6
+15,3,Commuting,6
+16,3,Commuting,6
+17,3,Commuting,6
+18,2,Office,3
+19,2,Office,3
+20,2,Office,3
+21,1,Residential,2
+22,1,Residential,2
+23,1,Residential,2
+24,3,Commuting,6
+25,3,Commuting,6
+26,3,Commuting,6
+27,2,Office,3
+28,2,Office,3
+29,2,Office,3
+30,2,Office,3
+31,4,Steady,4
+32,4,Steady,4
+33,4,Steady,4
+34,5,Retail and leisure,1
+35,5,Retail and leisure,1
+36,5,Retail and leisure,1
+37,5,Retail and leisure,1
+38,1,Residential,2
+39,1,Residential,2
+40,1,Residential,2
+41,4,Steady,4
+42,4,Steady,4
+43,4,Steady,4
+44,5,Retail and leisure,1
+45,5,Retail and leisure,1
+46,5,Retail and leisure,1
+47,4,Steady,4
+48,1,Residential,2
+49,1,Residential,2
+50,1,Residential,2
+51,4,Steady,4
+52,4,Steady,4
+53,4,Steady,4
+54,5,Retail and leisure,1
+55,5,Retail and leisure,1
+56,5,Retail and leisure,1
+57,3,Commuting,6
+58,1,Residential,2
+59,1,Residential,2
+60,1,Residential,2
+61,2,Office,3
+62,2,Office,3
+63,2,Office,3
+64,2,Office,3
+65,4,Steady,4
+66,4,Steady,4
+67,4,Steady,4
+68,4,Steady,4
+69,1,Residential,2
+70,5,Retail and leisure,1
+71,2,Office,3
+72,2,Office,3
+73,2,Office,3
+74,3,Commuting,6
+75,4,Steady,4
+76,4,Steady,4
+77,4,Steady,4
+78,4,Steady,4
+79,5,Retail and leisure,1
+80,5,Retail and leisure,1
+81,2,Office,3
+82,2,Office,3
+83,3,Commuting,6
+84,3,Commuting,6
+85,3,Commuting,6
+86,4,Steady,4
+87,4,Steady,4
+88,5,Retail and leisure,1
+89,5,Retail and leisure,1
+90,5,Retail and leisure,1
+91,2,Office,3
+92,3,Commuting,6
+93,3,Commuting,6
+94,3,Commuting,6
+95,3,Commuting,6
+96,3,Commuting,6
+97,5,Retail and leisure,1
+98,5,Retail and leisure,1
+99,5,Retail and leisure,1
+100,5,Retail and leisure,1

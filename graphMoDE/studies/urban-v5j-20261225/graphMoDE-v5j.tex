@@ -1,0 +1,573 @@
+\section{Poisson experts with a daily cycle and shared hourly shocks}
+\label{sec:v5j}
+
+A group of sites can share a morning peak, a persistent change in traffic
+and a short-lived surge. We model these effects with three parts of a
+Gaussian state. The hourly shock also gives a useful conditional Gaussian
+model for sampling the other two parts. We describe this specification
+and its sampler (V5-J), then assess group recovery and mixing on a
+synthetic week.
+
+\subsection{Graph allocations and the augmented state}
+\label{sec:j-state}
+
+Each site has one label $Z_i$ for the entire week. We retain the
+graph Mat\'ern prior of \citet{borovitskiy2021matern} and the softmax
+link in \eqref{eq:softmax-link}. With the raw Exp-W weights in
+\eqref{eq:learned-h-weights}, let $\bm B=6\kappa^{-2}\bm I_n+\bm\Delta_h$,
+where $\bm\Delta_h$ is defined in \eqref{eq:graph_laplacian}.
+For $\nu=3$ and $\tau=1$, \eqref{eq:graph_matern_covariance} gives
+\begin{equation}
+ \bm\varphi_k\mid\kappa,h\ \overset{\mathrm{ind}}{\sim}\
+ N_n(\bm0,\bm B^{-3}),\qquad
+ \Pr(Z_i=k\mid\bm\Phi)=\pi_{ik}(\bm\Phi)
+ =\frac{\exp(\varphi_{ik})}{\sum_{j=1}^K\exp(\varphi_{ij})}.
+ \label{eq:j-gate}
+\end{equation}
+We estimate both $\kappa$ and $h$. The independent priors in
+\eqref{eq:learned-scale-prior}--\eqref{eq:learned-h-prior} give
+$\log\kappa\sim N(u_0,1)$ and $h\sim\operatorname{Gamma}(1/2,1/2)$
+(shape and rate). We calibrate $u_0=\log\kappa_0$ once by
+\eqref{eq:experiment-scale-prior} at $h=1$ km and keep it fixed.
+
+\paragraph{Observation model.}
+Expert $k=1,\ldots,K$ has order $k$ and $p_k=k+1$ dynamic coefficients,
+including an intercept. For $K=10$ we use the design of
+Section~\ref{sec:experiment-priors}. Its $j$th lag is
+$\log(1+S_{k,t-j}/N_k)$ for $N_k>0$ and zero for an empty expert.
+Each order belongs to a single expert. A group can change order while
+retaining its members. Write
+$\bm e=(1,0,1,0,1,0)^\top$. The specialization of
+\eqref{eq:eta}--\eqref{eq:state} and \eqref{eq:pois} is
+\begin{equation}
+ \begin{aligned}
+ Y_{i,t}\mid Z_i=k,\eta_{k,t}&\sim\operatorname{Poisson}\{\exp(\eta_{k,t})\},\\
+ \eta_{k,t}&=\widetilde{\bm F}_{k,t}^{\top}\widetilde{\bm\theta}_{k,t}
+ =\bm F_{k,t}^{\top}\bm\theta_{k,t}+\bm e^\top\bm s_{k,t}+\xi_{k,t}.
+ \end{aligned}
+ \label{eq:j-eta}
+\end{equation}
+Here $\widetilde{\bm\theta}_{k,t}=(\bm\theta_{k,t}^\top,\bm s_{k,t}^\top,
+\xi_{k,t})^\top$ and $\widetilde{\bm F}_{k,t}=(\bm F_{k,t}^\top,\bm e^\top,1)^\top$.
+The counts are conditionally independent given the labels, history and states.
+
+\paragraph{Gaussian evolution.}
+Let $\mathcal R=\operatorname{diag}(\bm R_1,\bm R_2,\bm R_3)$, where
+$\bm R_j$ has rows $(\cos\omega_j,\sin\omega_j)$ and
+$(-\sin\omega_j,\cos\omega_j)$ for $\omega_j=2\pi j/24$.
+Following the seasonal construction of \citet{west1997bayesian}, set
+\begin{equation}
+ \begin{aligned}
+ \widetilde{\bm\theta}_{k,t}
+ &=\widetilde{\bm G}_{k,t}\widetilde{\bm\theta}_{k,t-1}
+    +\widetilde{\bm w}_{k,t},\qquad
+ \widetilde{\bm w}_{k,t}\sim N(\bm0,\widetilde{\bm W}_{k,t}),\\
+ \widetilde{\bm G}_{k,t}
+ &=\operatorname{diag}(\bm I_{p_k},\mathcal R,0),\qquad
+ \widetilde{\bm W}_{k,t}
+ =\operatorname{diag}(\bm W^{(\theta)}_{k,t},\bm0_{6\times6},\sigma_{\xi,k}^2).
+ \end{aligned}
+ \label{eq:j-state}
+\end{equation}
+The seasonal block rotates without innovations. The last row resets the
+shock each hour. Its variance is specific to the class and constant over
+time. All sites in the class share a single realization at each hour.
+
+\clearpage
+\subsection{Priors, discounting and the joint posterior}
+\label{sec:j-posterior}
+
+Write $v_k=\sigma_{\xi,k}^2$ and put $\bm\gamma_k=\bm s_{k,1}$.
+For $j=1,2,3$, let $\bm b_t$ stack the pairs
+$(\cos\{\omega_j(t-1)\},\sin\{\omega_j(t-1)\})$ in order. Thus
+$\bm e^\top\bm s_{k,t}=\bm e^\top\mathcal R^{t-1}\bm\gamma_k
+=\bm b_t^\top\bm\gamma_k$. The six static coefficients determine the
+entire seasonal trajectory. Our independent priors and shock law are
+\begin{equation}
+ \begin{aligned}
+ \bm\theta_{k,0}&\sim N_{p_k}\!\left(
+ (\log\overline Y,0,\ldots,0)^\top,\operatorname{diag}(1,0.5,\ldots,0.5)\right),\\
+ \bm\gamma_k&\sim N_6(\bm0,0.2^2\bm I_6),\qquad
+ d_k\sim\operatorname{Beta}(19,1)\ \text{truncated to }(0.8,0.999),\\
+ v_k&\sim\operatorname{IG}(3,0.02),\qquad
+ \xi_{k,t}\mid v_k\ \overset{\mathrm{ind}}{\sim}\ N(0,v_k).
+ \end{aligned}
+ \label{eq:j-priors}
+\end{equation}
+We set $\overline Y$ to the fitting-sample mean once and treat this
+empirical prior centre as fixed. We use the inverse gamma density
+$p(v)\propto v^{-a-1}\exp(-b/v)$. Its prior mean here is $0.01$.
+The data inform a separate $v_k$ for each occupied class.
+
+\paragraph{Dynamic innovation covariance.}
+Only the random walk in $\bm\theta_{k,t}$ uses discounting.
+Apply \eqref{eq:effective-discount} and \eqref{eq:poisson-discount-information}
+to this block. With $\bm P=\bm C^{(\theta)}_{k,t-1}$ the previous
+guide covariance, $\bm F=\bm F_{k,t}$ and $\psi_1$ the trigamma function,
+\begin{equation}
+ \begin{aligned}
+ \iota_{k,t}&=\psi_1^{-1}(\bm F^\top\bm P\bm F),&
+ \delta_{k,t}&=d_k+(1-d_k)2^{-\iota_{k,t}},\\
+ \bm R&=\bm P/\delta_{k,t},&
+ \bm W^{(\theta)}_{k,t}&=\bm R-\bm P .
+ \end{aligned}
+ \label{eq:j-guide}
+\end{equation}
+Initialize the guide with the covariance in \eqref{eq:j-priors}. For
+$q=\bm F^\top\bm R\bm F$, $\bm l=\bm R\bm F/q$ and
+$\alpha=\psi_1^{-1}(q)$, the shape update in
+\eqref{eq:discount-gamma-update} gives
+$\bm C^{(\theta)}_{k,t}=\bm R+\bm l\bm l^\top
+\{\psi_1(\alpha+S_{k,t})-q\}$ for $N_k>0$, and $\bm R$ otherwise.
+Neither $v_k$ nor seasonal uncertainty enters this recursion.
+
+\paragraph{Posterior density.}
+Let $\mathcal T_k$ be the dynamic path density in
+\eqref{eq:complete-path-prior} with \eqref{eq:j-guide}, including time zero.
+Write $\ell_k=\sum_t\{S_{k,t}\eta_{k,t}-N_k\exp(\eta_{k,t})\}$
+using \eqref{eq:cluster-summary-statistics} and \eqref{eq:j-eta}.
+The counterpart of \eqref{eq:joint-posterior} is
+\begin{equation}
+ \begin{aligned}
+ \pi(\bm Z,\bm\Phi,\kappa,h,\bm d,\bm v,\bm\Theta,\bm\gamma,\bm\xi\mid\bm Y)
+ &\propto p(\kappa)p(h)\,p(\bm\Phi\mid\kappa,h)\prod_i\pi_{i,Z_i}(\bm\Phi)\\
+ &\quad{}\times\prod_k
+ \left[e^{\ell_k}\mathcal T_k\,p(d_k)p(\bm\gamma_k)p(v_k)
+ \prod_t N(\xi_{k,t};0,v_k)\right].
+ \end{aligned}
+ \label{eq:j-joint}
+\end{equation}
+For fixed counts, labels and discount, $\mathcal T_k$ is Gaussian
+in the path. Its covariances depend on the preceding counts through
+\eqref{eq:j-guide}. The deterministic rotations require only the density
+of $\bm\gamma_k$. Empty experts have $\ell_k=0$ and retain their
+Gaussian process fields.
+
+\clearpage
+\subsection{One sweep of the sampler}
+\label{sec:j-sweep}
+
+The shock in \eqref{eq:j-eta} makes the log intensity conditionally
+Gaussian before the Poisson observation. Conditioning on the sampled intensity
+allows a Gaussian calculation for the order, discount and states.
+This replaces the negative-binomial and P\'olya--Gamma proposal of
+Section~\ref{subsec:update-dynamic-states} for the present model.
+Table~\ref{tab:j-sweep} lists the updates in execution order.
+
+\begin{table}[H]
+\centering
+\caption{One sweep for the augmented Poisson model. Steps 3--9 update
+the temporal model. Refresh empty experts at the end of step 9.}
+\label{tab:j-sweep}
+\small
+\renewcommand{\arraystretch}{1.22}
+\begin{tabular}{@{}r@{\quad}p{.216\linewidth}p{.435\linewidth}l@{}}
+\toprule
+ & Quantity & Update & Equations\\
+\midrule
+1 & Fields $\bm\Phi$ & Elliptical slice sampling by column &
+ \eqref{eq:classifier-log-likelihood}--\eqref{eq:ess-utility-ellipse}\\
+2 & $Z_i$ and two paths & Joint site and path MH, version III &
+ \eqref{eq:transport-score}, \eqref{eq:j-site}\\
+3 & $\eta_{k,t}$ & Gaussian envelope rejection sampling &
+ \eqref{eq:j-intensity}--\eqref{eq:j-envelope}\\
+4 & Group lag orders & One Gaussian marginal pair proposal &
+ \eqref{eq:j-marginal}--\eqref{eq:j-order}\\
+5 & $d_k$ & Marginal MH on the logit scale &
+ \eqref{eq:j-marginal}, \eqref{eq:j-discount}\\
+6 & $\bm\gamma_k$ & Marginal Gaussian draw by Schur complement &
+ \eqref{eq:j-precision}, \eqref{eq:j-season}\\
+7 & $\bm\theta_{k,0:T}$ & Information-form FFBS &
+ \eqref{eq:j-ffbs}, \eqref{eq:appendix-information-mean}--\eqref{eq:appendix-backward-draw}\\
+8 & $\xi_{k,t}$ & Recover the shared residual &
+ \eqref{eq:j-residual}\\
+9 & $\sigma_{\xi,k}^2$ and empty classes & Inverse gamma Gibbs draw and empty-class prior draws &
+ \eqref{eq:j-variance}--\eqref{eq:j-empty}\\
+10 & $(\kappa,h)$ and $\bm\Phi$ & Joint noncentered Hamiltonian Monte Carlo &
+ \eqref{eq:j-white}--\eqref{eq:j-adapt}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{1. Class fields.}
+With $\bm Z,\kappa,h$ fixed, scan all $K$ columns using
+\eqref{eq:classifier-log-likelihood} and the ellipse in
+\eqref{eq:ess-utility-ellipse}. Each direction has covariance $\bm B^{-3}$.
+Retain the other columns in every softmax denominator, including fields
+of empty classes.
+
+\paragraph{2. Site memberships.}
+Visit the sites in order. For a move from $a$ to $b$, hold
+$\bm\gamma,\bm\xi,\bm d,\bm v$ and $\bm\Phi$ fixed. Apply the two
+path maps of Section~\ref{sec:joint-transport}, with
+$\bm b_t^\top\bm\gamma_k+\xi_{k,t}$ as a fixed offset in both the
+working mode calculation and the Poisson likelihood. Rebuild the
+lagged means and \eqref{eq:j-guide} for both affected classes.
+At fixed standardized coordinates use $H_a=0$ and $H_b$ from
+\eqref{eq:transport-score}, with $\ell_k$ from \eqref{eq:j-joint}.
+This score includes both path Jacobians. Substituting these scores into
+\eqref{eq:complete-nonself-proposal}--\eqref{eq:complete-nonself-acceptance}
+gives
+\begin{equation}
+ D_c=\sum_{j\ne c}\exp H_j,\qquad
+ q_i(b\mid a)=\exp(H_b)/D_a,\qquad
+ \alpha_i(a,b)=1\wedge(D_a/D_b).
+ \label{eq:j-site}
+\end{equation}
+On acceptance, store the new label, paths and group summaries together.
+This step can change the partition. Step 4 can change only the order
+assigned to each group.
+
+\clearpage
+\subsection{Log intensities and a marginal change of order}
+\label{sec:j-marginal}
+
+\paragraph{3. Shared log intensities.}
+After the site scan, let
+$m_{k,t}=\bm F_{k,t}^\top\bm\theta_{k,t}+\bm b_t^\top\bm\gamma_k$.
+The change of variables $\xi_{k,t}=\eta_{k,t}-m_{k,t}$ has unit
+Jacobian. Suppressing $k,t$, \eqref{eq:j-joint} gives, for $N>0$,
+\begin{equation}
+ p(\eta\mid-)\propto
+ \exp\{S\eta-N\exp(\eta)-(\eta-m)^2/(2v_k)\}.
+ \label{eq:j-intensity}
+\end{equation}
+Use Newton iterations to choose a tangent point $b$ near the mode.
+With $r=N\exp(b)$, the tangent bounds the concave Poisson log likelihood
+from above. Multiplying its exponential by the Gaussian density gives
+\begin{equation}
+ \eta^\star\sim N\{m+v_k(S-r),v_k\},\qquad
+ \log\alpha_{\rm rej}=-r\{\exp(w)-1-w\},\quad w=\eta^\star-b .
+ \label{eq:j-envelope}
+\end{equation}
+Repeat until acceptance. The bound holds at any finite $b$. Each
+occupied class contributes one log intensity per hour.
+
+\paragraph{4. One pair of orders.}
+Index an incoming group by $g$ and a candidate order by $k$. At
+fixed $\bm\eta_g,d_g,v_g$, rebuild the design and guide at order $k$.
+Stack the dynamic path (including time zero) and $\bm\gamma$ in
+$\bm x$. Their Gaussian factor has mean $\bm\mu$ and precision $\bm Q$
+from \eqref{eq:j-priors} and \eqref{eq:j-guide}. Let $\bm X\bm x$
+collect the signals $m_t$. Completing the square gives
+\begin{equation}
+ \bm J=\bm Q+\bm X^\top\bm X/v_g,\qquad
+ \bm r=\bm X^\top(\bm\eta_g-\bm X\bm\mu)/v_g .
+ \label{eq:j-precision}
+\end{equation}
+Integrating the dynamic path and all six seasonal coefficients gives
+the order-dependent part of the log density,
+\begin{equation}
+ M_g(k,d_g)=\tfrac12\{\log|\bm Q|-\log|\bm J|
+                         +\bm r^\top\bm J^{-1}\bm r\}.
+ \label{eq:j-marginal}
+\end{equation}
+The omitted Gaussian normalization and residual term are constant in
+$k,d_g$ because $\bm X\bm\mu=(\log\overline Y)\bm1_T$. The Poisson
+factor is fixed at $\bm\eta_g$. An empty group has integrated temporal
+factor one, so set $M_g=0$.
+
+Draw one unordered pair $a<b$ by the rule in Section~\ref{sec:order-mh}.
+With equal probability choose uniformly from adjacent pairs or from
+all pairs. For incoming groups $g$ at $a$ and $j$
+at $b$, use the marginal counterpart of \eqref{eq:order-ratio},
+\begin{equation}
+ \begin{aligned}
+ H_{ab}&=M_g(b,d_g)-M_g(a,d_g)+M_j(a,d_j)-M_j(b,d_j),\\
+ \alpha_{ab}&=1\wedge\exp(H_{ab}).
+ \end{aligned}
+ \label{eq:j-order}
+\end{equation}
+An accepted move permutes labels, field columns, totals, sizes,
+discounts, variances and occupied log intensities together. The gate
+and exchangeable priors cancel. The permutation has unit absolute
+Jacobian. One empty order permits relocation. Two empty orders consume
+the attempt without a change. No old path enters the marginal ratio.
+
+\clearpage
+\subsection{Discounts, seasonal coefficients and state recovery}
+\label{sec:j-restore}
+
+Index groups by their final orders. Complete each step over all occupied
+classes before proceeding to the next. The restoration in steps 6--9
+is required after either acceptance or rejection in steps 4 and 5.
+
+\paragraph{5. Marginal discount update.}
+For each occupied $k$, propose
+$\operatorname{logit}(d')\sim N\{\operatorname{logit}(d_k),0.15^2\}$
+and reject outside $(0.8,0.999)$. Recompute \eqref{eq:j-guide} at the
+candidate discount. Use \eqref{eq:j-marginal} at the final order
+for both values, holding $\bm\eta_k,v_k$ fixed. The logit Jacobian
+$d(1-d)$ and the truncated beta prior in \eqref{eq:j-priors} give
+\begin{equation}
+ L_k(d)=M_k(k,d)+19\log d+\log(1-d),\qquad
+ \alpha_d=1\wedge\exp\{L_k(d')-L_k(d_k)\}.
+ \label{eq:j-discount}
+\end{equation}
+Relative to \eqref{eq:discount-baseline-mh}, the marginal score
+replaces the path-conditional transition score. Keep the guide for
+the selected discount.
+
+\paragraph{6. Marginal seasonal draw.}
+Partition $\bm J,\bm r$ in \eqref{eq:j-precision} into the dynamic
+path ($\theta$) and seasonal ($\gamma$) blocks at the selected $d_k$.
+Since the prior seasonal mean is zero, the Schur complement gives
+\begin{equation}
+ \begin{aligned}
+ \bm D&=\bm J_{\gamma\gamma}-\bm J_{\gamma\theta}
+        \bm J_{\theta\theta}^{-1}\bm J_{\theta\gamma},\qquad
+ \bm c=\bm r_\gamma-\bm J_{\gamma\theta}\bm J_{\theta\theta}^{-1}\bm r_\theta,\\
+ \bm\gamma_k\mid\bm\eta_k,d_k,v_k,\bm Z,\bm Y
+ &\sim N_6(\bm D^{-1}\bm c,\bm D^{-1}).
+ \end{aligned}
+ \label{eq:j-season}
+\end{equation}
+
+\paragraph{7. Dynamic path by FFBS.}
+Given the new $\bm\gamma_k$, the scalar observation in the Gaussian
+state calculation has the information pair
+\begin{equation}
+ \omega_{k,t}=1/v_k,\qquad
+ \zeta_{k,t}=(\eta_{k,t}-\bm b_t^\top\bm\gamma_k)/v_k.
+ \label{eq:j-ffbs}
+\end{equation}
+Apply forward filtering \eqref{eq:appendix-information-mean}--\eqref{eq:appendix-information-covariance}
+and backward sampling \eqref{eq:appendix-backward-gain}--\eqref{eq:appendix-backward-draw}
+from $T$ through time zero. The precision is $1/v_k$ even for a large
+group. Use $\bm W^{(\theta)}_{k,t}$ from \eqref{eq:j-guide} once.
+
+\paragraph{8--9. Shock recovery and variance sampling.}
+First recover all shared shocks. Then take one conjugate draw per
+occupied class from \eqref{eq:j-priors} and \eqref{eq:j-eta},
+\begin{align}
+ \xi_{k,t}&=\eta_{k,t}-\bm F_{k,t}^\top\bm\theta_{k,t}
+                  -\bm b_t^\top\bm\gamma_k,\label{eq:j-residual}\\
+ v_k\mid\bm\xi_k&\sim\operatorname{IG}
+ \left(3+T/2,\ 0.02+\tfrac12\sum_{t=1}^T\xi_{k,t}^2\right).
+ \label{eq:j-variance}
+\end{align}
+For each empty order, draw its temporal variables in the final dimension from
+\begin{equation}
+ p(d_k)\,\mathcal T_k(\bm\theta_{k,0:T}\mid d_k,N_k=0)\,
+ p(\bm\gamma_k)\,p(v_k)\prod_{t=1}^T N(\xi_{k,t};0,v_k).
+ \label{eq:j-empty}
+\end{equation}
+Keep the graph column. Steps 4--5 preserve the marginal law with
+both Gaussian blocks integrated out. Steps 6--7 restore their joint
+conditional law by first drawing $\bm\gamma_k$ and then the path
+given $\bm\gamma_k$. This order avoids conditioning on a discarded path.
+
+\clearpage
+\subsection{Joint update of graph range and edge bandwidth}
+\label{sec:j-hmc}
+
+\paragraph{10. Noncentered Hamiltonian Monte Carlo.}
+Let $\bm x=(u,v)^\top=(\log\kappa,\log h)^\top$ and
+$\bm B(\bm x)=6e^{-2u}\bm I_n+\bm\Delta_{\exp(v)}$.
+After the order and state updates, write all $K$ fields in
+site coordinates as
+\begin{equation}
+ \bm E=\bm B(\bm x)^{3/2}\bm\Phi,\qquad
+ \bm\Phi(\bm x')=\bm B(\bm x')^{-3/2}\bm E,\qquad
+ \left|\frac{\partial\,\operatorname{vec}\bm\Phi}
+ {\partial\,\operatorname{vec}\bm E}\right|=|\bm B(\bm x)|^{-3K/2}.
+ \label{eq:j-white}
+\end{equation}
+Hold $\bm E,\bm Z$ fixed throughout the trajectory. The Jacobian
+cancels the Gaussian normalizer $|\bm B|^{3K/2}$ in \eqref{eq:j-gate}.
+The quadratic form reduces to $\|\bm E\|_F^2$. Thus the conditional
+log target follows from \eqref{eq:classifier-log-likelihood} and
+\eqref{eq:learned-scale-prior}--\eqref{eq:learned-h-prior},
+\begin{equation}
+ \mathcal L_{\rm nc}(\bm x)=
+ \ell_Z\{\bm B(\bm x)^{-3/2}\bm E\}
+ -\tfrac12(u-u_0)^2+\tfrac12(v-e^v)+\mathrm{const}.
+ \label{eq:j-hmc}
+\end{equation}
+The term $(v-e^v)/2$ includes the log-bandwidth Jacobian. In the centered
+update \eqref{eq:graph-scale-hmc-target} the fields are fixed.
+Here the softmax likelihood changes at every trial position.
+
+\paragraph{Gradient.}
+For $\bm B=\bm U\operatorname{diag}(\lambda_i)\bm U^\top$ let
+$f(s)=s^{-3/2}$ and $C_{ij}=(f(\lambda_i)-f(\lambda_j))/(\lambda_i-\lambda_j)$,
+using $f'(\lambda_i)$ at equal eigenvalues. With
+$R_{ik}=\mathds{1}(Z_i=k)-\pi_{ik}(\bm\Phi)$ and $s=u,v$,
+\begin{equation}
+ \begin{aligned}
+ \partial_s\bm\Phi
+ &=\bm U\{\bm C\odot(\bm U^\top\partial_s\bm B\,\bm U)\}\bm U^\top\bm E,\\
+ \nabla\mathcal L_{\rm nc}
+ &=\big(\langle\bm R,\partial_u\bm\Phi\rangle_F-(u-u_0),\
+       \langle\bm R,\partial_v\bm\Phi\rangle_F+(1-e^v)/2\big)^\top .
+ \end{aligned}
+ \label{eq:j-force}
+\end{equation}
+Here $\odot$ is entrywise multiplication, $\partial_u\bm B=-12e^{-2u}\bm I_n$
+and $\partial_v\bm B$ is the Laplacian with direct edge weights
+$(\bar d_{ij}/h)\exp(-\bar d_{ij}/h)$.
+
+\paragraph{Integration and adaptation.}
+Draw $\bm p\sim N_2(\bm0,\bm M)$ with fixed mass
+$\bm M=\left(\begin{smallmatrix}361.67&111.48\\111.48&126.64\end{smallmatrix}\right)$.
+Take one or two equiprobable leapfrog steps, reverse momentum and apply
+\eqref{eq:graph-scale-hmc-accept} using the noncentered energy,
+\begin{equation}
+ H=-\mathcal L_{\rm nc}(\bm x)+\tfrac12\bm p^\top\bm M^{-1}\bm p,\qquad
+ \alpha_{\rm HMC}=1\wedge\exp(H_{\rm current}-H_{\rm proposed}).
+ \label{eq:j-energy}
+\end{equation}
+Accept the scales and reconstructed fields together. On rejection retain
+the state entering step 10. The next elliptical slice scan uses the
+resulting fields and covariance. Starting at $\epsilon_1=0.5$, use
+\begin{equation}
+ \log\epsilon_{s+1}=\log\epsilon_s+
+ 0.38(1+s/16)^{-0.62}\{\alpha_{{\rm HMC},s}-0.40\},
+ \qquad 1\le s\le 2000 .
+ \label{eq:j-adapt}
+\end{equation}
+Use the acceptance probability in \eqref{eq:j-adapt}. Freeze the base
+step at the geometric mean of the last 400 updated values. Multiply the base by an independent uniform factor on
+$[0.94,1.06]$ per trajectory. The target of $0.40$ is a warmup
+setting. The observed acceptance rate can differ after warmup.
+
+\clearpage
+\subsection{Group recovery and lag orders on the synthetic week}
+\label{subsec:v5j-orders}
+
+Four Exp-W chains each ran for 4,000 sweeps on the 168 hours of
+Section~\ref{sec:experiment-study}. In all 8,000 draws after the 2,000
+warmup sweeps per chain, the five occupied experts exactly recovered
+the five groups of 20 sites (adjusted Rand index $=1$). No site changed
+groups after warmup. Whole groups could still change order.
+
+\begin{table}[H]
+\centering\small
+\caption{Most frequent complete order vectors after matching groups by
+membership. Each chain contributed 2,000 draws.}
+\label{tab:v5j-orders}
+\begin{tabular}{@{}lccccc rr@{}}
+\toprule
+Chain & Residential & Office & Commuting & Steady & Retail and leisure & Count & Share\\
+\midrule
+1 & 2 & 3 & 6 & 4 & 1 & 261 & 13.05\%\\
+2 & 2 & 3 & 6 & 4 & 1 & 203 & 10.15\%\\
+3 & 2 & 4 & 6 & 1 & 3 & 103 & 5.15\%\\
+4 & 2 & 4 & 6 & 3 & 1 & 207 & 10.35\%\\
+\midrule
+Pooled & 2 & 3 & 6 & 4 & 1 & 770 & 9.63\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The chains visited 190 distinct vectors. The pooled mode ranked second
+in chains 3 and 4, with 102 and 204 draws respectively, just one and
+three fewer than their modes (Table~\ref{tab:v5j-orders}). Both the
+steady group and the retail and leisure group had marginal mode one.
+As each order has a single expert, the two groups cannot occupy that
+order together. The generator specifies activity profiles with one-hour
+feedback and supplies no target vector of five distinct orders.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.86\linewidth]{v5j-orders.pdf}
+\caption{Lag orders in the four chains, with a small vertical offset
+to separate coincident steps. The commuting group occupied order six
+in 5,340 of 8,000 draws.}
+\label{fig:v5j-orders}
+\end{figure}
+
+Of 8,000 order proposals, 2,270 involved two empty experts.
+We accepted 1,401 of the other 5,730 (24.45\%). This single fit cannot
+establish a classification gain from the graph.
+\clearpage
+\subsection{Discounts and hourly shock variances}
+\label{subsec:v5j-states}
+
+We tracked each group by its members as its order changed.
+The largest median shock variances occurred in the commuting and
+office groups (Table~\ref{tab:v5j-states}). Discounts moved slowly
+despite 37,424 accepted proposals in 40,000 attempts (93.56\%).
+
+\begin{table}[H]
+\centering\small
+\caption{Hourly shock variances and baseline discounts by membership.
+The interval gives empirical 5th and 95th percentiles. The last three
+columns report diagnostics for the discount.}
+\label{tab:v5j-states}
+\begin{tabular*}{.98\linewidth}{@{\extracolsep{\fill}}llcrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{Shock variance $\sigma_{\xi,k}^2$} & \multicolumn{4}{c}{Baseline discount $d_k$}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-7}
+Group & Median & Central 90\% & Median & $\widehat R$ & Bulk ESS & Tail ESS\\
+\midrule
+Residential & 0.00724 & (0.00583, 0.00902) & 0.9636 & 1.0571 & 48 & 54\\
+Office & 0.00993 & (0.00807, 0.01232) & 0.9773 & 1.0367 & 52 & 147\\
+Commuting & 0.00996 & (0.00809, 0.01234) & 0.9757 & 1.1135 & 26 & 44\\
+Steady & 0.00691 & (0.00559, 0.00858) & 0.9762 & 1.0421 & 44 & 48\\
+Retail and leisure & 0.00648 & (0.00523, 0.00815) & 0.9806 & 1.1147 & 27 & 78\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.88\linewidth]{v5j-states.pdf}
+\caption{Discounts and shared hourly shock variances for the five
+groups. Each panel overlays the four chains.}
+\label{fig:v5j-states}
+\end{figure}
+
+Of 111 summaries, 73 had rank-normalized split $\widehat R<1.01$
+and bulk and tail effective sample sizes (ESS) of at least 400.
+We counted $h$ and $\kappa$ on the log scale only. All five shock
+variances met the criteria. No discount or lag order did.
+\clearpage
+\subsection{Graph parameters and four-chain diagnostics}
+\label{subsec:v5j-diagnostics}
+
+The count log likelihood mixed more rapidly than the allocation log
+likelihood (Table~\ref{tab:v5j-diagnostics}). The four chains spent
+long stretches at different values of both graph parameters
+(Figure~\ref{fig:v5j-graph}). The pooled sample medians were 0.546 km
+for $h$ and 11.76 for $\kappa$. The small effective sample sizes limit
+the precision of these summaries.
+
+\begin{table}[H]
+\centering\small
+\caption{Diagnostics from all 8,000 retained draws. The two sets of ESS
+columns refer to the quantities immediately to their left.}
+\label{tab:v5j-diagnostics}
+\begin{tabular}{@{}lrrr@{\hspace{1.5em}}lrrr@{}}
+\toprule
+Order & $\widehat R$ & Bulk & Tail & Other quantity & $\widehat R$ & Bulk & Tail\\
+\midrule
+Residential & 1.0113 & 174 & 314 & $\log h$ & 1.1242 & 25 & 32\\
+Office & 1.0174 & 214 & 232 & $\log\kappa$ & 1.1779 & 16 & 26\\
+Commuting & 1.0377 & 117 & 105 & Count log likelihood & 1.0004 & 7,025 & 7,399\\
+Steady & 1.0110 & 118 & 127 & Gate log likelihood & 1.1658 & 18 & 24\\
+Retail and leisure & 1.0180 & 141 & 169 & & & &\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.98\linewidth]{v5j-graph.pdf}
+\caption{Bandwidth, range and log likelihoods. Each panel overlays
+four chains. The count log likelihood conditions on the shared shocks
+and omits the site factorials. The gate contribution sums the log
+probabilities assigned to the sampled labels.}
+\label{fig:v5j-graph}
+\end{figure}
+
+The joint Hamiltonian update accepted 3,809 of 8,000 proposals after
+warmup (47.61\%). We recorded 359 divergences during warmup and 635
+afterwards (176, 201, 165 and 93 by chain). We kept all draws.
+The divergences and the between-chain differences preclude reliable
+inference on the graph parameters. The supplement gives the four-chain
+traces and numerical diagnostics.
+
+The Divvy analysis that follows used the earlier V5-E-A count model
+and a separate pilot sampler. Its results concern that implementation.
+\clearpage
