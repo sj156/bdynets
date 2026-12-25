@@ -4,13 +4,14 @@
 \title{Validation losses and paired selection of DSS candidates}
 \usage{
 gls_dss_validation_loss(observed, lambda,
-  criterion = c("mean_neg_log_prob", "poisson_deviance"))
+  criterion = c("mean_neg_log_prob", "poisson_deviance"), nb_size = NULL)
 gls_dss_one_se(losses, sizes, block = 8L)
 }
 \arguments{
 \item{observed}{Validation time by series count matrix.}
 \item{lambda}{Corresponding time by series by posterior draw intensity array.}
-\item{criterion}{Negative log predictive probability of the Poisson mixture, or Poisson deviance at its mean.}
+\item{criterion}{Negative log predictive probability of the count mixture, or Poisson deviance at its mean.}
+\item{nb_size}{Optional vector of negative binomial sizes, one per draw. The default log score uses a Poisson mixture.}
 \item{losses}{Matrix of per-time validation losses, one column per candidate.}
 \item{sizes}{Number of retained terms in each candidate.}
 \item{block}{Circular block length for the standard error of paired differences, capped at half the validation length (minimum one).}

@@ -1,14 +1,18 @@
-# Marginal Poisson mixture mass is averaged over draws before taking logs.
+# Marginal count mass is averaged over draws before taking logs.
 gls_dss_validation_loss <- function(observed, lambda,
-    criterion = c("mean_neg_log_prob", "poisson_deviance")) {
+    criterion = c("mean_neg_log_prob", "poisson_deviance"), nb_size = NULL) {
   criterion <- match.arg(criterion)
   shape <- dim(lambda)
   stopifnot(length(shape) == 3L, shape[3L] >= 1L, identical(dim(observed), shape[1:2]))
   if (criterion == "poisson_deviance")
     return(rowMeans(poisson_deviance(observed, rowMeans(lambda, dims = 2L))))
+  if (!is.null(nb_size) && (!is.numeric(nb_size) || length(nb_size) != shape[3L] ||
+      any(!is.finite(nb_size) | nb_size <= 0)))
+    stop("Supply one positive finite NB size per draw.")
   log_sum <- matrix(-Inf, shape[1L], shape[2L])
   for (i in seq_len(shape[3L])) {
-    term <- stats::dpois(observed, lambda[, , i], log = TRUE)
+    term <- if (is.null(nb_size)) stats::dpois(observed, lambda[, , i], log = TRUE) else
+      stats::dnbinom(observed, size = nb_size[i], mu = lambda[, , i], log = TRUE)
     peak <- pmax(log_sum, term)
     ok <- is.finite(peak)
     log_sum[ok] <- peak[ok] + log1p(exp(-abs(log_sum[ok] - term[ok])))

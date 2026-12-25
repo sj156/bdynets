@@ -23,6 +23,7 @@ run_model <- function() {
     discount_grid=(2:9)/10, state_block_substeps=if (adaptive) 2L else 1L,
     predictive_draws=plan$draws)
   if (adaptive) settings <- c(settings,list(
+    nb_size_prior=c(median=200,log_sd=1.5),
     discount_update="collapsed", global_scale_interweave=TRUE, global_scale_transport=TRUE,
     interweave_steps=2L, factor_shift=TRUE, local_scale_transport=TRUE, static_pcn_initial_step=.25,
     static_target_block_size=ceiling(ncol(x$Y)/6)))
@@ -51,10 +52,12 @@ run_model <- function() {
   cid <- bdynets:::.gls_general_chain_ids(fit)
   # The trace stack and diagnostic matrix both follow the chain-major draw order.
   stopifnot(identical(as.integer(cid),rep(seq_len(chains),each=plan$iterations-plan$burn)))
-  dr <- gls_read_general_draws(fit,c("tau","chi","network_rms","discount"))
+  dr <- gls_read_general_draws(fit,c("tau","chi","network_rms","discount",if (adaptive) "nb_size"))
   dm <- cbind(tau=dr$tau,graph=dr$chi,network_rms=dr$network_rms,discount=dr$discount)
   if (adaptive) {
     retained <- seq.int(plan$burn+1L,plan$iterations)
+    stopifnot(identical(dr$chain_id,cid),all(is.finite(dr$nb_size)),all(dr$nb_size>0))
+    dm <- cbind(dm,nb_size=dr$nb_size)
     traces <- do.call(rbind,lapply(seq_len(chains),function(i)
       readRDS(file.path(dest,paste0("trace-",i,".rds")))[retained,,drop=FALSE]))
     dm <- cbind(dm,traces[,setdiff(colnames(traces),"joint_accepted"),drop=FALSE])
@@ -78,6 +81,7 @@ run_model <- function() {
     z <- matrix(dm[,nm],ncol=chains)
     data.frame(model=model,parameter=nm,mean=mean(z),sd=sd(z),
       rhat=posterior::rhat(z),ess=posterior::ess_bulk(z),
+      ess_tail=posterior::ess_tail(z),q025=unname(quantile(z,.025)),q975=unname(quantile(z,.975)),
       frozen_chains=sum(apply(z,2,function(v) diff(range(v)) < 1e-10)))
   }))
   atomic_csv(diagnostics,file.path(dest,"diagnostics.csv"))
@@ -86,6 +90,7 @@ run_model <- function() {
   fc <- engine$predict_general_gls(fit,fit$X,fit$covariates,fit$Y,post,integer(),NULL,
                                    "formal",fit$signal,cfg)
   fc$rows <- post
+  if (adaptive) stopifnot(length(fc$nb_size)==dim(fc$lambda)[3L])
   fc$label <- model
   z <- gls_forecast_summary(fc,Y,level=.95,quantile_type=1L)
   idx <- cbind(z$row,z$series)

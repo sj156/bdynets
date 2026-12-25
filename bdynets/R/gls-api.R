@@ -5,6 +5,12 @@
 #' inferential recommendations.
 #'
 #' @details The default propagation coefficient is `B + L * beta_t`.
+#' In [gls_fit_general()], `nb_size_prior = c(median = 200, log_sd = 1.5)`
+#' enables a global negative binomial size with a log-normal prior. The
+#' conditional variance is `mu + mu^2 / size`. Size is updated before each
+#' Pólya-Gamma sweep and retained as `nb_size`. Omit this option to keep the
+#' existing Poisson forecasts and working sizes.
+#'
 #' `static_network = FALSE` removes `B`. `dynamic_loading_scale = 0.25`
 #' fixes the loading prior standard deviation relative to the static coefficient,
 #' sharing each pair's global-local scale. This is not an effect-size bound.
@@ -211,7 +217,8 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...,
       (is.null(names(replacements)) || any(!nzchar(names(replacements))))) {
     stop("All replacement control settings must be named.", call. = FALSE)
   }
-  unknown <- setdiff(names(replacements), c(names(cfg), "baseline_pooling", "seasonal_pooling"))
+  unknown <- setdiff(names(replacements), c(names(cfg), "baseline_pooling", "seasonal_pooling",
+                                            "nb_size_prior"))
   if (length(unknown)) {
     stop("Unknown control setting(s): ", paste(unknown, collapse = ", "),
          call. = FALSE)
@@ -281,6 +288,12 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...,
   missing <- setdiff(names(defaults), names(cfg))
   cfg[missing] <- defaults[missing]
   scalar <- function(x) is.numeric(x) && length(x) == 1L && is.finite(x)
+  prior <- cfg$nb_size_prior
+  if (!is.null(prior) && (!is.numeric(prior) || length(prior) != 2L ||
+      !setequal(names(prior), c("median", "log_sd")) ||
+      any(!is.finite(prior) | prior <= 0)))
+    stop("nb_size_prior must be a positive named vector c(median = ..., log_sd = ...).",
+         call. = FALSE)
   interval <- cfg$progress_every
   if (!scalar(interval) || interval < 0 || interval != floor(interval) ||
       interval > .Machine$integer.max)
@@ -588,6 +601,8 @@ gls_fit <- function(
   control <- .validate_gls_control(control)
   if (identical(control$baseline_pooling, "adaptive"))
     stop("Use gls_fit_general() for adaptive baseline pooling.", call. = FALSE)
+  if (!is.null(control$nb_size_prior))
+    stop("Use gls_fit_general() for a sampled negative binomial size.", call. = FALSE)
   if (control$discount_update == "collapsed")
     stop("Use gls_fit_general() for collapsed discount sampling.", call. = FALSE)
   if (control$factor_shift)

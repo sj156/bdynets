@@ -1149,6 +1149,17 @@ predict_gls <- function(fit, X, time_covariate, season_covariate, Y, rows, condi
 poisson_deviance <- function(y, mu) 2 * (ifelse(y == 0, 0, y * log(y/mu)) - (y - mu))
 
 prediction_metrics <- function(pred, Y, truth, rows, signal, cfg = CFG) {
+    if (!is.null(pred$nb_size)) {
+        z <- gls_forecast_summary(pred, Y, level = 0.95)
+        obs <- z$observed
+        mu <- z$mean_intensity
+        return(data.frame(signal = signal, Model = pred$label,
+            PoissonDeviance = mean(poisson_deviance(obs, mu)),
+            RMSEIntensity = sqrt(mean((mu - as.vector(truth[rows, , drop = FALSE]))^2)),
+            MAECount = mean(abs(mu - obs)), LogScore = mean(z$log_score),
+            Coverage95 = mean(obs >= z$count_lower & obs <= z$count_upper),
+            Width95 = mean(z$count_upper - z$count_lower)))
+    }
     obs <- Y[rows, ]
     tru <- truth[rows, ]
     mu <- apply(pred$lambda, c(1, 2), mean)

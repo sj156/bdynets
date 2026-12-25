@@ -46,6 +46,7 @@ local({
   graph <- gls_graph(data.frame(name=colnames(Y)),x$graph$A)
   tr <- x$split$train
   cfg <- gls_control("quick",n_chains=1L,parallel_chains=FALSE,n_iter=12L,
+    nb_size_prior=c(median=200,log_sd=1.5),
     burn_mcmc=6L,thin=1L,initial_loading_sd=.0025,static_target_block_size=2L,
     static_pcn_initial_step=.25,discount_grid=(2:9)/10,discount_update="collapsed",
     factor_shift=TRUE,local_scale_transport=TRUE,interweave_steps=2L,affinity_model="graph_laplace",
@@ -68,9 +69,11 @@ local({
   error <- tryCatch(run("restart",interrupt=TRUE),error=conditionMessage)
   stopifnot(identical(error,"test interruption"))
   resumed <- run("restart",resume=TRUE)
-  fields <- c("B","L","alpha","gamma","beta_path","discount","tau","chi","network_rms")
+  fields <- c("B","L","alpha","gamma","beta_path","discount","tau","chi","network_rms","nb_size")
   trace <- function(name) readRDS(file.path(root,name,"trace-1.rds"))
-  stopifnot(identical(gls_read_general_draws(direct,fields),gls_read_general_draws(resumed,fields)),
+  draws <- gls_read_general_draws(direct,fields)
+  stopifnot(all(draws$nb_size>0),sd(draws$nb_size)>0,
+            identical(draws,gls_read_general_draws(resumed,fields)),
             identical(trace("direct"),trace("restart")),
             identical(direct$chains[[1]]$coefficient_trace,resumed$chains[[1]]$coefficient_trace))
   message("PeMS dense draw and interrupted-chain checks passed.")

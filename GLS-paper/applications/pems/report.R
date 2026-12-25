@@ -57,7 +57,9 @@ pems_report <- function(out,panel,jobs) {
     '<style>body{max-width:1060px;margin:4% auto;font:16px system-ui;color:#193548}td,th{padding:6px 10px;text-align:right;border-bottom:1px solid #ddd}th{background:#edf3f3}td:first-child{text-align:left}</style>',
     "<h1>Orange County PeMS forecasts</h1>",
     sprintf("<p>%s profile &middot; %d detectors &middot; %d valid test counts</p>",panel$identity$profile,k,sum(ok)),
-    "<p>Adaptive GLS uses the mean at the same 15-minute slot on the five preceding workdays. The history slope and calendar coefficients are shared across detectors.</p>",
+    "<p>Adaptive GLS partially pools detector-specific calendar coefficients and shares a slope on the transformed five-workday mean at the same 15-minute slot.</p>",
+    if ("nb_size" %in% diagnostics[["adaptive_gls"]]$parameter)
+      "<p>Adaptive GLS samples one global negative binomial size. Predictive intervals and log scores integrate over the paired intensity and size draws.</p>",
     html_table(samples),"<h2>Job status</h2>",html_table(status))
   if (length(frames)) {
     data <- do.call(rbind,frames)

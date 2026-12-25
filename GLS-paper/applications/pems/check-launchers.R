@@ -48,6 +48,13 @@ local({
   }
   invoke("gls","run")
   fit <- readRDS(file.path(job_path(out,"adaptive_gls"),"fit.rds"))
+  sizes <- bdynets::gls_read_general_draws(fit,"nb_size")$nb_size
+  diag <- read.csv(file.path(job_path(out,"adaptive_gls"),"diagnostics.csv"))
+  stopifnot(identical(fit$control$nb_size_prior,c(median=200,log_sd=1.5)),
+            is.null(readRDS(file.path(job_path(out,"gls"),"fit.rds"))$control$nb_size_prior),
+            length(sizes)==36L,all(is.finite(sizes)),all(sizes>0),sd(sizes)>0,
+            sum(diag$parameter=="nb_size")==1L,
+            abs(diag$mean[diag$parameter=="nb_size"]-mean(sizes))<1e-8)
   stopifnot(fit$control$factor_shift,fit$control$local_scale_transport,
             fit$control$discount_update=="collapsed",
             fit$control$global_scale_transport,fit$control$global_scale_interweave,

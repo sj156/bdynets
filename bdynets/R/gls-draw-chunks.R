@@ -186,6 +186,7 @@
 #'   `B`, `discount`, `initial_beta`, `reference_mean`, `reference_variance`,
 #'   `alpha`, `gamma`, `beta_path`, `final_beta`, `L`, `amplitude`,
 #'   `theta_average`, `tau`, `network_rms`, and `chi` for learned affinity.
+#'   Negative binomial fits also retain `nb_size` for each draw.
 #'   Adaptive baseline fits also retain `baseline_center` and
 #'   `baseline_global_scale`, with one column for the intercept followed by the hierarchical slope means and standard deviations, respectively.
 #' @param max_draws Optional positive integer maximum. Draws are sampled across
@@ -203,7 +204,7 @@ gls_read_general_draws <- function(fit, fields, max_draws = NULL, seed = 1L, dra
   if (!inherits(fit, "gls_general_fit")) stop("fit must be a general GLS fit.", call. = FALSE)
   available <- c("B", "discount", "initial_beta", "reference_mean", "reference_variance",
                  "alpha", "gamma", "beta_path", "final_beta", "L", "amplitude",
-                 "theta_average", "tau", "network_rms", "chi",
+                 "theta_average", "tau", "network_rms", "chi", "nb_size",
                  "baseline_center", "baseline_global_scale")
   if (!is.character(fields) || !length(fields) || anyDuplicated(fields) || !all(fields %in% available)) {
     stop("fields must contain distinct general GLS draw field names.", call. = FALSE)

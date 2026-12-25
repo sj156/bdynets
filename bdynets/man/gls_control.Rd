@@ -39,6 +39,12 @@ inferential recommendations.
 }
 \details{
 The default propagation coefficient is \code{B + L * beta_t}.
+In \code{\link{gls_fit_general}}, \code{nb_size_prior = c(median = 200, log_sd = 1.5)}
+enables a global negative binomial size with a log-normal prior. The
+conditional variance is \code{mu + mu^2 / size}. Size is updated before each
+Pólya-Gamma sweep and retained as \code{nb_size}. Omit this option to keep the
+existing Poisson forecasts and working sizes.
+
 \code{static_network = FALSE} removes \code{B}. \code{dynamic_loading_scale = 0.25}
 fixes the loading prior standard deviation relative to the static coefficient,
 sharing each pair's global-local scale. This is not an effect-size bound.

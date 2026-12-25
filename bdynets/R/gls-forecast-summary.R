@@ -1,13 +1,14 @@
 #' Compact summaries of posterior predictive counts
 #'
-#' Summarize a time-by-series-by-draw forecast one cell at a time. The log
-#' score integrates the Poisson likelihood over intensity draws. Count
-#' intervals use empirical quantiles of the posterior predictive counts.
+#' Average predictive masses before taking logs. With `nb_size`, the score
+#' and equal-tailed intervals use the negative binomial mixture of paired
+#' intensity and size draws. Otherwise use a Poisson mixture for the score
+#' and empirical quantiles of the predictive counts for the interval.
 #' @param prediction A GLS prediction with lambda, y, rows and label.
 #' @param Y Full observed time-by-series count matrix.
 #' @param level Central predictive interval probability.
-#' @param quantile_type R quantile convention. Type 1 returns integer count limits;
-#'   type 7 reproduces the earlier application exports.
+#' @param quantile_type R quantile convention for empirical Poisson intervals.
+#'   NB intervals use integer quantiles of the mixture CDF.
 #' @return A data frame with one row per forecast time and series.
 #' @export
 gls_forecast_summary <- function(prediction, Y, level = 0.95, quantile_type = 1L) {
@@ -24,11 +25,23 @@ gls_forecast_summary <- function(prediction, Y, level = 0.95, quantile_type = 1L
   counts <- prediction$y
   dim(intensity) <- dim(counts) <- c(cells, shape[3L])
   probs <- (1 + c(-1, 1) * level) / 2
-  interval <- matrix(0, cells, 2L)
+  sizes <- prediction$nb_size
+  if (is.null(sizes)) {
+    interval <- matrix(0, cells, 2L)
+  } else {
+    if (!is.numeric(sizes) || length(sizes) != shape[3L] ||
+        any(!is.finite(sizes) | sizes <= 0) || any(!is.finite(intensity) | intensity < 0))
+      stop("NB forecasts require one positive finite size per draw and nonnegative finite means.")
+    interval <- .gls_nb_intervals(intensity, sizes, probs)
+  }
   log_score <- numeric(cells)
   for (i in seq_len(cells)) {
-    interval[i, ] <- stats::quantile(counts[i, ], probs, names = FALSE, type = quantile_type)
-    lp <- stats::dpois(observed[i], intensity[i, ], log = TRUE)
+    if (is.null(sizes)) {
+      interval[i, ] <- stats::quantile(counts[i, ], probs, names = FALSE, type = quantile_type)
+      lp <- stats::dpois(observed[i], intensity[i, ], log = TRUE)
+    } else {
+      lp <- stats::dnbinom(observed[i], size = sizes, mu = intensity[i, ], log = TRUE)
+    }
     peak <- max(lp)
     log_score[i] <- if (is.finite(peak)) peak + log(mean(exp(lp - peak))) else peak
   }
