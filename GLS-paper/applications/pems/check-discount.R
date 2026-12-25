@@ -20,11 +20,13 @@ cid <- bdynets:::.gls_general_chain_ids(fit)
 # back into the chain and its probabilities are conditional on visited states.
 sel <- unlist(lapply(split(seq_along(cid),cid),function(ids)
   ids[round(seq(1,length(ids),length.out=min(10L,length(ids))))]),use.names=FALSE)
-s <- bdynets:::.gls_general_draw_view(fit,sel,c("alpha","gamma","beta_path","B","L"))
+s <- bdynets:::.gls_general_draw_view(fit,sel,
+  c("alpha","gamma","beta_path","B","L",if (!is.null(cfg$nb_size_prior)) "nb_size"))
 set.seed(cfg$seed)
 grid <- cfg$discount_grid
 weights <- do.call(rbind,lapply(seq_along(sel),function(i) {
-  r <- matrix(fit$chains[[cid[sel[i]]]]$r_nb_t,nrow(Y),ncol(Y))
+  size <- if (is.null(cfg$nb_size_prior)) fit$chains[[cid[sel[i]]]]$r_nb_t else s$nb_size[i]
+  r <- matrix(size,nrow(Y),ncol(Y))
   p <- ncol(Q)
   H <- array(bdynets:::static_network(X,pairs,s$L[i,,1],k=ncol(Y)),c(dim(Y),1L))
   offset <- bdynets:::baseline_general(s$alpha[i,],s$gamma[i,,-p],Q[,-p]) +

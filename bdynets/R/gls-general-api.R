@@ -249,7 +249,8 @@ gls_fit_general <- function(
 #' @param label Prediction label.
 #' @param control Optional replacement control object.
 #' @param ... Reserved for the generic.
-#' @return A `gls_prediction` containing intensity and count draws.
+#' @return A `gls_prediction` containing intensity and count draws. For a
+#'   negative binomial fit, `nb_size` gives the size paired with each draw.
 #' @export
 predict.gls_general_fit <- function(
     object, rows, conditioning_rows = integer(), d = NULL,
@@ -295,6 +296,7 @@ print.gls_general_fit <- function(x, ...) {
   if (identical(fit$control$baseline_pooling, "adaptive"))
     fields <- c(fields, "baseline_center", "baseline_global_scale")
   if (identical(fit$control$affinity_model, "graph_laplace")) fields <- c(fields, "chi")
+  if (!is.null(fit$control$nb_size_prior)) fields <- c(fields, "nb_size")
   chains <- .gls_general_chain_ids(fit)
   view <- .gls_general_draw_fields(fit, seq_along(chains), fields)
   view$chain_id <- chains

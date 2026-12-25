@@ -4,7 +4,7 @@ The [Bay Area study](bay-area/README.md) uses 225 monitored road groups. Its REA
 
 ## Earlier Orange County analysis
 
-**Adaptive GLS** is recommended. See the [GLS family code](gls/) and [shared results guide](../RESULTS.md).
+**Adaptive GLS** now fits negative binomial counts with a sampled global size parameter in both Orange County launchers. See the [GLS family code](gls/) and [shared results guide](../RESULTS.md).
 
 Use the [three-method study](study/README.md) to forecast 15-minute freeway counts with GLS, adaptive GLS and GLSS. The [R driver](../../tools/pems-study.R) runs on CPUs, selects GLSS using quality-checked observations from the validation days and reports 95% predictive intervals.
 
@@ -74,6 +74,10 @@ Here mean denotes the average of those five values. The center is the global mea
 The separate benchmark panel supplies standard PNAR(1), PNAR(2), sa-PGSS, Graph WaveNet and STGCN. None receives the five-workday mean. Pilot sa-PGSS uses 80 tuning and 500 forecast particles, and each neural model uses 12 past intervals with a 45-epoch cap and patience 8. Full uses the original 300/2,000 particles and 180/24 schedule. The probability scores for PNAR and the neural networks use Poisson distributions at their predicted means.
 
 ## Adaptive GLS sampling
+
+The [model driver](gls/model.R) sets `nb_size_prior = c(median = 200, log_sd = 1.5)` for Adaptive GLS in every profile. Given intensity `mu`, the count variance is `mu + mu^2/r`. Each iteration updates log(r) by slice sampling under the full negative binomial likelihood, then refreshes the Pólya–Gamma variables. Chains start at 50, 200 and 800 in rotation. The Poisson Laplace reference covariance and single-sweep rolling state update are retained.
+
+Each predictive draw uses its own sampled size for state updates and counts. Log scores average predictive masses before taking logs. Integer interval endpoints invert the mixture CDF. The `nb_size` row in `diagnostics.csv` includes posterior quantiles, R-hat and bulk and tail ESS. Read all retained sizes with `bdynets::gls_read_general_draws(fit, "nb_size")`. Vanilla GLS and its GLSS projection keep their Poisson forecasts.
 
 Install the package from the same checkout. Use a fresh results directory after changing sampler code. To run the extended check from the repository root, use
 

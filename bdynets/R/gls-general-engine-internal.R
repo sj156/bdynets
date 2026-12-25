@@ -180,8 +180,18 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
     # Match Simulation 1's nonzero loading and informed state initialization.
     L[,] <- rnorm(length(L), sd = cfg$initial_loading_sd)
     attr(beta, "initial") <- rep(0, r)
-    r_nb_t <- choose_r_nb_time(Y, cfg)
-    RNB <- matrix(r_nb_t, TT, k)
+    sample_size <- !is.null(cfg$nb_size_prior)
+    if (sample_size) {
+        # Dispersed starts across chains. The size used in every sweep is
+        # updated before the first PG draw, including after a restart.
+        multiplier <- c(0.25, 1, 4)[(chain_id - 1L) %% 3L + 1L]
+        log_size <- log(cfg$nb_size_prior[["median"]] * multiplier)
+        r_nb_t <- NULL
+        RNB <- matrix(exp(log_size), TT, k)
+    } else {
+        r_nb_t <- choose_r_nb_time(Y, cfg)
+        RNB <- matrix(r_nb_t, TT, k)
+    }
     active0 <- clamp(cfg$expected_active_pairs, 1, P - 1)
     tau_initial <- max((active0/(P - active0))/(sqrt(TT) * reference), cfg$tau_initial_floor)
     tau_prior_scale <- max(cfg$tau_prior_min_scale, cfg$tau_prior_multiplier * tau_initial)
@@ -247,6 +257,7 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
     B_save <- matrix(NA_real_, S, P)
     discount_save <- reference_mean <- reference_variance <- initial_beta <- numeric(S)
     if (learn_affinity) chi_save <- numeric(S)
+    if (sample_size) size_save <- numeric(S)
     adaptive_baseline <- identical(cfg$baseline_pooling, "adaptive")
     if (adaptive_baseline) {
         pooling <- .gls_pooling_initial(Y)
@@ -264,6 +275,7 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
             final_beta = final_beta, L = L_save, amplitude = amplitude,
             theta_average = theta_average, tau = tau_save, network_rms = network_rms)
         if (learn_affinity) draws$chi <- chi_save
+        if (sample_size) draws$nb_size <- size_save
         if (adaptive_baseline) {
             draws$baseline_center <- baseline_center
             draws$baseline_global_scale <- baseline_global_scale
@@ -292,6 +304,7 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
     local_refresh_edges <- local_refresh_blocks <- 0L
     if (checkpointing) {
         state_names <- .gls_general_state_names(estimate_tau, learn_affinity)
+        if (sample_size) state_names <- c(state_names, "log_size")
         if (!is.null(extension)) state_names <- c(state_names, "extension")
         if (cfg$factor_shift) state_names <- c(state_names, "shift_accepted")
         if (adaptive_baseline) state_names <- c(state_names, "pooling")
@@ -321,6 +334,12 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
             discount <- discount_update$discount; ref <- discount_update$ref
         }
         eta <- offset + network_contribution(H, beta)
+        if (sample_size) {
+            log_size <- .gls_log_size_step(log_size, as.numeric(Y), exp(as.numeric(eta)),
+                                           cfg$nb_size_prior)
+            RNB[] <- exp(log_size)
+            if (interweave_tau) log_RNB <- log(RNB)
+        }
         zeta <- as.numeric(eta) - log(as.numeric(RNB))
         omega <- matrix(BayesLogit::rpg(length(zeta), h = as.numeric(Y) + as.numeric(RNB), z = zeta), TT, k)
         omega <- pmax(omega, 1e-10)
@@ -513,6 +532,7 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
             theta_average[si, ] <- B + mean_dynamic
             tau_save[si] <- if (estimate_tau) sqrt(v) else fixed_tau
             if (learn_affinity) chi_save[si] <- chi
+            if (sample_size) size_save[si] <- exp(log_size)
             if (adaptive_baseline) {
                 baseline_center[si, ] <- c(pooling$mean, pooling$calendar_mean)
                 baseline_global_scale[si, ] <- c(exp(pooling$log_global), sqrt(as.numeric(pooling$calendar_variance)))
@@ -667,6 +687,7 @@ fit_general_gls <- function(Y, X, Q, pairs, means, signal, cfg = CFG, draw_store
             fit[[field]] <- do.call(rbind, lapply(chains, `[[`, field))
     }
     if (!is.null(chains[[1L]]$chi)) fit$chi <- unlist(lapply(chains, `[[`, "chi"))
+    if (!is.null(cfg$nb_size_prior)) fit$nb_size <- unlist(lapply(chains, `[[`, "nb_size"))
     fit
 }
 
@@ -674,6 +695,8 @@ fit_general_gls <- function(Y, X, Q, pairs, means, signal, cfg = CFG, draw_store
                                     "discount", "reference_mean", "reference_variance")
 
 .gls_general_draw_view <- function(fit, ids, fields) {
+    if ("final_beta" %in% fields && !is.null(fit$control$nb_size_prior))
+        fields <- union(fields, "nb_size")
     view <- .gls_general_draw_fields(fit, ids, fields)
     view$pairs <- fit$pairs
     view$factor_evolution <- fit$control$factor_evolution
@@ -694,7 +717,8 @@ predict_general_gls <- function(fit, X, Q, Y, rows, conditioning_rows = integer(
     lam <- array(NA_real_, c(Hn, k, length(ids)))
     sequential <- c(conditioning_rows, rows)
     Xseq <- X[sequential, , drop = FALSE]; Qseq <- Q[sequential, , drop = FALSE]
-    rn <- vapply(sequential, function(tt)
+    sizes <- fit$nb_size[ids]
+    if (is.null(sizes)) rn <- vapply(sequential, function(tt)
         r_nb_from_previous(Y[max(1L, tt - 1L), ], cfg), numeric(1L))
     set.seed(method_seed("general factor forecast", paste(label, signal), cfg))
     for (jj in seq_along(ids)) {
@@ -717,7 +741,7 @@ predict_general_gls <- function(fit, X, Q, Y, rows, conditioning_rows = integer(
             Ht <- matrix(design$H[pos, , ], k, r)
             base <- design$base[pos, ]
             step <- forecast_factor_step(beta, ref, discount, evolution, Ht, base,
-                Y[tt, ], rn[pos],
+                Y[tt, ], if (is.null(sizes)) rn[pos] else sizes[jj],
                 reference_backend = cfg$reference_backend)
             eta <- step$eta
             beta <- step$beta; ref <- step$ref
@@ -727,6 +751,12 @@ predict_general_gls <- function(fit, X, Q, Y, rows, conditioning_rows = integer(
         }
     }
     set.seed(method_seed("general predictive counts", paste(label, signal), cfg))
+    if (!is.null(sizes)) {
+        counts <- array(0L, dim(lam))
+        for (jj in seq_along(sizes))
+            counts[, , jj] <- stats::rnbinom(Hn * k, size = sizes[jj], mu = lam[, , jj])
+        return(list(label = label, lambda = lam, y = counts, nb_size = sizes))
+    }
     list(label = label, lambda = lam, y = array(rpois(length(lam), lam), dim(lam)))
 }
 
@@ -735,7 +765,8 @@ validation_general_loss <- function(fit, X, Q, Y, rows, d, draw_ids, seed, cfg =
     r <- ncol(fit$final_beta)
     lambda <- array(NA_real_, c(length(rows), k, length(draw_ids)))
     Xseq <- X[rows, , drop = FALSE]; Qseq <- Q[rows, , drop = FALSE]
-    rn <- vapply(rows, function(tt)
+    sizes <- fit$nb_size[draw_ids]
+    if (is.null(sizes)) rn <- vapply(rows, function(tt)
         r_nb_from_previous(Y[max(1L, tt - 1L), ], cfg), numeric(1L))
     set.seed(seed)
     for (i in seq_along(draw_ids)) {
@@ -758,14 +789,14 @@ validation_general_loss <- function(fit, X, Q, Y, rows, d, draw_ids, seed, cfg =
             Ht <- matrix(design$H[h, , ], k, r)
             base <- design$base[h, ]
             step <- forecast_factor_step(beta, ref, discount, evolution, Ht, base,
-                Y[tt, ], rn[h],
+                Y[tt, ], if (is.null(sizes)) rn[h] else sizes[i],
                 reference_backend = cfg$reference_backend)
             eta <- step$eta
             beta <- step$beta; ref <- step$ref
             lambda[h, , i] <- exp(clamp(eta, -15, 12))
         }
     }
-    gls_dss_validation_loss(Y[rows, , drop = FALSE], lambda, criterion)
+    gls_dss_validation_loss(Y[rows, , drop = FALSE], lambda, criterion, nb_size = sizes)
 }
 
 .gls_general_prediction_design <- function(X, Q, pairs, alpha, gamma, B, L, d = NULL) {
@@ -888,7 +919,7 @@ run_general_dss <- function(fit, Xtrain, Qtrain, Xall, Qall, Y, validation, sign
 
 basic_convergence <- function(fit, signal, cfg = CFG) {
     monitor_discount <- !is.null(fit$discount) && all(is.finite(fit$discount))
-    n_parameters <- sum(ncol(fit$baseline_center), ncol(fit$baseline_global_scale), ncol(fit$B), monitor_discount, 2L, !is.null(fit$chi),
+    n_parameters <- sum(ncol(fit$baseline_center), ncol(fit$baseline_global_scale), ncol(fit$B), monitor_discount, 2L, !is.null(fit$chi), !is.null(fit$nb_size),
         ncol(fit$alpha), prod(dim(fit$gamma)[2:3]), ncol(fit$amplitude), ncol(fit$theta_average))
     parameters <- types <- character(n_parameters)
     rhats <- esses <- tails <- rep(NA_real_, n_parameters)
@@ -911,6 +942,7 @@ basic_convergence <- function(fit, signal, cfg = CFG) {
     if (monitor_discount) add_vector("discount", "discount", fit$discount)
     add_vector("tau", if (tau_is_fixed) "tau_fixed" else "tau", fit$tau)
     if (!is.null(fit$chi)) add_vector("chi", "chi", fit$chi)
+    if (!is.null(fit$nb_size)) add_vector("nb_size", "nb_size", fit$nb_size)
     add_vector("network_RMS", "network_RMS", fit$network_rms)
     for (field in c("baseline_center", "baseline_global_scale")) {
         draws <- fit[[field]]

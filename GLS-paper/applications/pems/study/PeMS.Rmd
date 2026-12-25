@@ -51,7 +51,7 @@ Mean absolute error (MAE) and interval width are also in vehicles. NLPD is the m
 
 **Forecast timing.** Eight workdays from June 1–10 supply the training counts. June 11, 12 and 15 supply validation. Each method predicts the next retained quarter-hour before updating its state with the new counts. Parameter draws remain fixed. Both parent models use lag one and the same slot five workdays earlier, or 480 retained intervals. Friday’s last slot directly precedes Monday’s first in this index.
 
-**What changes?** Adaptive GLS partially pools intercepts and eight calendar coefficients across detectors. It adds a shared slope on the log of one plus each detector’s mean count at the same time over the preceding five workdays. The comparison measures these changes together. GLSS compresses the fitted GLS predictor using its posterior draws.
+**What changes?** Adaptive GLS partially pools intercepts and eight calendar coefficients across detectors. It adds a shared slope on the log of one plus each detector’s mean count at the same time over the preceding five workdays. `r if ("nb_size" %in% diagnostics$parameter) "It also samples a global negative binomial size and integrates over its posterior draws for the interval and log score."` The comparison measures these changes together. GLSS compresses the fitted GLS predictor using its posterior draws.
 
 ### What did the quality checks exclude?
 
@@ -152,7 +152,7 @@ Each parent fit used `r settings$chains` chains of `r fmt(settings$iterations, 0
 
 ```{r diagnostics, results='asis'}
 names_readable <- c(network_rms = "Network RMS", discount = "Discount", tau = "Global scale",
-                    graph = "Graph affinity", rho = "History slope")
+                    graph = "Graph affinity", rho = "History slope", nb_size = "NB size (r)")
 idx <- which(diagnostics$parameter %in% names(names_readable))
 idx <- idx[order(match(diagnostics$parameter[idx], names(names_readable)),
                  match(diagnostics$model[idx], models))]

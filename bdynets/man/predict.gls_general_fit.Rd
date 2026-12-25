@@ -31,7 +31,8 @@ before the requested prediction rows.}
 \item{...}{Reserved for the generic.}
 }
 \value{
-A \code{gls_prediction} containing intensity and count draws.
+A \code{gls_prediction} containing intensity and count draws. For a
+negative binomial fit, \code{nb_size} gives the size paired with each draw.
 }
 \description{
 Sequential prediction from a general GLS fit

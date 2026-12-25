@@ -50,7 +50,7 @@ if (action %in% c("plan","data")) {
   print(settings,row.names=FALSE)
   if (action=="plan") {
     if (model!="adaptive") message("GLS plus GLSS selected on valid June 11, 12 and 15 counts.")
-    if (model!="vanilla") message("Adaptive GLS with hierarchical calendar coefficients and same-slot history.")
+    if (model!="vanilla") message("Adaptive GLS with same-slot history, hierarchical calendar coefficients and a sampled negative binomial size.")
     message("No model runs for plan. Output under ",root)
   }
   invisible(pems_write_audit(root,audit,settings))
