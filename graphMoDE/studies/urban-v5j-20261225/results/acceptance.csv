@@ -1,0 +1,21 @@
+chain,phase,proposal,attempts,accepted,rate,divergences
+1,warmup,joint graph HMC,2000,800,0.4,115
+1,retained,joint graph HMC,2000,867,0.4335,176
+1,retained,eligible order,1428,357,0.25,
+1,retained,occupied discount,10000,9313,0.9313,
+2,warmup,joint graph HMC,2000,844,0.422,61
+2,retained,joint graph HMC,2000,672,0.336,201
+2,retained,eligible order,1408,352,0.25,
+2,retained,occupied discount,10000,9371,0.937099999999999,
+3,warmup,joint graph HMC,2000,787,0.3935,52
+3,retained,joint graph HMC,2000,891,0.4455,165
+3,retained,eligible order,1447,359,0.2480995162404976,
+3,retained,occupied discount,10000,9391,0.9391,
+4,warmup,joint graph HMC,2000,796,0.398,131
+4,retained,joint graph HMC,2000,1379,0.6895,93
+4,retained,eligible order,1447,333,0.23013130615065652,
+4,retained,occupied discount,10000,9349,0.9349,
+Pooled,warmup,joint graph HMC,8000,3227,0.403375,359
+Pooled,retained,joint graph HMC,8000,3809,0.476125,635
+Pooled,retained,eligible order,5730,1401,0.24450261780104712,
+Pooled,retained,occupied discount,40000,37424,0.935599999999999,

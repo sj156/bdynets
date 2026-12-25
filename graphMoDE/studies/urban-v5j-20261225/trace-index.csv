@@ -1,0 +1,144 @@
+page,panel,quantity,label,key,draws_present,file
+1,1,Baseline discounts,Residential,d.1,8000,traces/page-01.pdf
+1,2,Baseline discounts,Office,d.2,8000,traces/page-01.pdf
+1,3,Baseline discounts,Commuting,d.3,8000,traces/page-01.pdf
+1,4,Baseline discounts,Steady,d.4,8000,traces/page-01.pdf
+1,5,Baseline discounts,Retail and leisure,d.5,8000,traces/page-01.pdf
+2,1,Class-specific shock variances,Residential,xi_var.1,8000,traces/page-02.pdf
+2,2,Class-specific shock variances,Office,xi_var.2,8000,traces/page-02.pdf
+2,3,Class-specific shock variances,Commuting,xi_var.3,8000,traces/page-02.pdf
+2,4,Class-specific shock variances,Steady,xi_var.4,8000,traces/page-02.pdf
+2,5,Class-specific shock variances,Retail and leisure,xi_var.5,8000,traces/page-02.pdf
+3,1,Lag order by group,Residential,lag.1,8000,traces/page-03.pdf
+3,2,Lag order by group,Office,lag.2,8000,traces/page-03.pdf
+3,3,Lag order by group,Commuting,lag.3,8000,traces/page-03.pdf
+3,4,Lag order by group,Steady,lag.4,8000,traces/page-03.pdf
+3,5,Lag order by group,Retail and leisure,lag.5,8000,traces/page-03.pdf
+4,1,Graph parameters,Bandwidth h (km),h,8000,traces/page-04.pdf
+4,2,Graph parameters,Graph range parameter kappa,kappa,8000,traces/page-04.pdf
+4,3,Graph parameters,Log bandwidth,log_h,8000,traces/page-04.pdf
+4,4,Graph parameters,Log range,log_kappa,8000,traces/page-04.pdf
+5,1,Cosine coefficients  /  24 hours,Residential,cos1.1,8000,traces/page-05.pdf
+5,2,Cosine coefficients  /  24 hours,Office,cos1.2,8000,traces/page-05.pdf
+5,3,Cosine coefficients  /  24 hours,Commuting,cos1.3,8000,traces/page-05.pdf
+5,4,Cosine coefficients  /  24 hours,Steady,cos1.4,8000,traces/page-05.pdf
+5,5,Cosine coefficients  /  24 hours,Retail and leisure,cos1.5,8000,traces/page-05.pdf
+6,1,Sine coefficients  /  24 hours,Residential,sin1.1,8000,traces/page-06.pdf
+6,2,Sine coefficients  /  24 hours,Office,sin1.2,8000,traces/page-06.pdf
+6,3,Sine coefficients  /  24 hours,Commuting,sin1.3,8000,traces/page-06.pdf
+6,4,Sine coefficients  /  24 hours,Steady,sin1.4,8000,traces/page-06.pdf
+6,5,Sine coefficients  /  24 hours,Retail and leisure,sin1.5,8000,traces/page-06.pdf
+7,1,Cosine coefficients  /  12 hours,Residential,cos2.1,8000,traces/page-07.pdf
+7,2,Cosine coefficients  /  12 hours,Office,cos2.2,8000,traces/page-07.pdf
+7,3,Cosine coefficients  /  12 hours,Commuting,cos2.3,8000,traces/page-07.pdf
+7,4,Cosine coefficients  /  12 hours,Steady,cos2.4,8000,traces/page-07.pdf
+7,5,Cosine coefficients  /  12 hours,Retail and leisure,cos2.5,8000,traces/page-07.pdf
+8,1,Sine coefficients  /  12 hours,Residential,sin2.1,8000,traces/page-08.pdf
+8,2,Sine coefficients  /  12 hours,Office,sin2.2,8000,traces/page-08.pdf
+8,3,Sine coefficients  /  12 hours,Commuting,sin2.3,8000,traces/page-08.pdf
+8,4,Sine coefficients  /  12 hours,Steady,sin2.4,8000,traces/page-08.pdf
+8,5,Sine coefficients  /  12 hours,Retail and leisure,sin2.5,8000,traces/page-08.pdf
+9,1,Cosine coefficients  /  8 hours,Residential,cos3.1,8000,traces/page-09.pdf
+9,2,Cosine coefficients  /  8 hours,Office,cos3.2,8000,traces/page-09.pdf
+9,3,Cosine coefficients  /  8 hours,Commuting,cos3.3,8000,traces/page-09.pdf
+9,4,Cosine coefficients  /  8 hours,Steady,cos3.4,8000,traces/page-09.pdf
+9,5,Cosine coefficients  /  8 hours,Retail and leisure,cos3.5,8000,traces/page-09.pdf
+10,1,Sine coefficients  /  8 hours,Residential,sin3.1,8000,traces/page-10.pdf
+10,2,Sine coefficients  /  8 hours,Office,sin3.2,8000,traces/page-10.pdf
+10,3,Sine coefficients  /  8 hours,Commuting,sin3.3,8000,traces/page-10.pdf
+10,4,Sine coefficients  /  8 hours,Steady,sin3.4,8000,traces/page-10.pdf
+10,5,Sine coefficients  /  8 hours,Retail and leisure,sin3.5,8000,traces/page-10.pdf
+11,1,Seasonal amplitude,Residential,rms.1,8000,traces/page-11.pdf
+11,2,Seasonal amplitude,Office,rms.2,8000,traces/page-11.pdf
+11,3,Seasonal amplitude,Commuting,rms.3,8000,traces/page-11.pdf
+11,4,Seasonal amplitude,Steady,rms.4,8000,traces/page-11.pdf
+11,5,Seasonal amplitude,Retail and leisure,rms.5,8000,traces/page-11.pdf
+12,1,Dynamic intercept,Residential,alpha.1,8000,traces/page-12.pdf
+12,2,Dynamic intercept,Office,alpha.2,8000,traces/page-12.pdf
+12,3,Dynamic intercept,Commuting,alpha.3,8000,traces/page-12.pdf
+12,4,Dynamic intercept,Steady,alpha.4,8000,traces/page-12.pdf
+12,5,Dynamic intercept,Retail and leisure,alpha.5,8000,traces/page-12.pdf
+13,1,First lag coefficient,Residential,beta.1,8000,traces/page-13.pdf
+13,2,First lag coefficient,Office,beta.2,8000,traces/page-13.pdf
+13,3,First lag coefficient,Commuting,beta.3,8000,traces/page-13.pdf
+13,4,First lag coefficient,Steady,beta.4,8000,traces/page-13.pdf
+13,5,First lag coefficient,Retail and leisure,beta.5,8000,traces/page-13.pdf
+14,1,Residential  /  higher lags,Lag 2,higher.1.2,6956,traces/page-14.pdf
+14,2,Residential  /  higher lags,Lag 3,higher.1.3,3291,traces/page-14.pdf
+14,3,Residential  /  higher lags,Lag 4,higher.1.4,1985,traces/page-14.pdf
+14,4,Residential  /  higher lags,Lag 5,higher.1.5,732,traces/page-14.pdf
+14,5,Residential  /  higher lags,Lag 6,higher.1.6,9,traces/page-14.pdf
+14,6,Residential  /  higher lags,Lag 7,higher.1.7,2,traces/page-14.pdf
+14,7,Residential  /  higher lags,Lag 8,higher.1.8,1,traces/page-14.pdf
+15,1,Office  /  higher lags,Lag 2,higher.2.2,7255,traces/page-15.pdf
+15,2,Office  /  higher lags,Lag 3,higher.2.3,5162,traces/page-15.pdf
+15,3,Office  /  higher lags,Lag 4,higher.2.4,1939,traces/page-15.pdf
+15,4,Office  /  higher lags,Lag 5,higher.2.5,173,traces/page-15.pdf
+15,5,Office  /  higher lags,Lag 6,higher.2.6,60,traces/page-15.pdf
+15,6,Office  /  higher lags,Lag 7,higher.2.7,42,traces/page-15.pdf
+16,1,Commuting  /  higher lags,Lag 2,higher.3.2,8000,traces/page-16.pdf
+16,2,Commuting  /  higher lags,Lag 3,higher.3.3,8000,traces/page-16.pdf
+16,3,Commuting  /  higher lags,Lag 4,higher.3.4,8000,traces/page-16.pdf
+16,4,Commuting  /  higher lags,Lag 5,higher.3.5,7063,traces/page-16.pdf
+16,5,Commuting  /  higher lags,Lag 6,higher.3.6,6329,traces/page-16.pdf
+16,6,Commuting  /  higher lags,Lag 7,higher.3.7,989,traces/page-16.pdf
+16,7,Commuting  /  higher lags,Lag 8,higher.3.8,83,traces/page-16.pdf
+17,1,Steady  /  higher lags,Lag 2,higher.4.2,5130,traces/page-17.pdf
+17,2,Steady  /  higher lags,Lag 3,higher.4.3,4248,traces/page-17.pdf
+17,3,Steady  /  higher lags,Lag 4,higher.4.4,2608,traces/page-17.pdf
+17,4,Steady  /  higher lags,Lag 5,higher.4.5,349,traces/page-17.pdf
+18,1,Retail and leisure  /  higher lags,Lag 2,higher.5.2,4668,traces/page-18.pdf
+18,2,Retail and leisure  /  higher lags,Lag 3,higher.5.3,3345,traces/page-18.pdf
+18,3,Retail and leisure  /  higher lags,Lag 4,higher.5.4,1679,traces/page-18.pdf
+18,4,Retail and leisure  /  higher lags,Lag 5,higher.5.5,735,traces/page-18.pdf
+18,5,Retail and leisure  /  higher lags,Lag 6,higher.5.6,159,traces/page-18.pdf
+18,6,Retail and leisure  /  higher lags,Lag 7,higher.5.7,94,traces/page-18.pdf
+19,1,Sum of lag coefficients,Residential,sum.1,8000,traces/page-19.pdf
+19,2,Sum of lag coefficients,Office,sum.2,8000,traces/page-19.pdf
+19,3,Sum of lag coefficients,Commuting,sum.3,8000,traces/page-19.pdf
+19,4,Sum of lag coefficients,Steady,sum.4,8000,traces/page-19.pdf
+19,5,Sum of lag coefficients,Retail and leisure,sum.5,8000,traces/page-19.pdf
+20,1,Final linear predictor without the hourly shock,Residential,eta.1,8000,traces/page-20.pdf
+20,2,Final linear predictor without the hourly shock,Office,eta.2,8000,traces/page-20.pdf
+20,3,Final linear predictor without the hourly shock,Commuting,eta.3,8000,traces/page-20.pdf
+20,4,Final linear predictor without the hourly shock,Steady,eta.4,8000,traces/page-20.pdf
+20,5,Final linear predictor without the hourly shock,Retail and leisure,eta.5,8000,traces/page-20.pdf
+21,1,Effective discounts,Residential,effective.1,8000,traces/page-21.pdf
+21,2,Effective discounts,Office,effective.2,8000,traces/page-21.pdf
+21,3,Effective discounts,Commuting,effective.3,8000,traces/page-21.pdf
+21,4,Effective discounts,Steady,effective.4,8000,traces/page-21.pdf
+21,5,Effective discounts,Retail and leisure,effective.5,8000,traces/page-21.pdf
+22,1,Mean hourly shock,Residential,xi_mean.1,8000,traces/page-22.pdf
+22,2,Mean hourly shock,Office,xi_mean.2,8000,traces/page-22.pdf
+22,3,Mean hourly shock,Commuting,xi_mean.3,8000,traces/page-22.pdf
+22,4,Mean hourly shock,Steady,xi_mean.4,8000,traces/page-22.pdf
+22,5,Mean hourly shock,Retail and leisure,xi_mean.5,8000,traces/page-22.pdf
+23,1,Root mean square of the shocks,Residential,xi_rms.1,8000,traces/page-23.pdf
+23,2,Root mean square of the shocks,Office,xi_rms.2,8000,traces/page-23.pdf
+23,3,Root mean square of the shocks,Commuting,xi_rms.3,8000,traces/page-23.pdf
+23,4,Root mean square of the shocks,Steady,xi_rms.4,8000,traces/page-23.pdf
+23,5,Root mean square of the shocks,Retail and leisure,xi_rms.5,8000,traces/page-23.pdf
+24,1,Count log likelihood by group,Residential,ll.1,8000,traces/page-24.pdf
+24,2,Count log likelihood by group,Office,ll.2,8000,traces/page-24.pdf
+24,3,Count log likelihood by group,Commuting,ll.3,8000,traces/page-24.pdf
+24,4,Count log likelihood by group,Steady,ll.4,8000,traces/page-24.pdf
+24,5,Count log likelihood by group,Retail and leisure,ll.5,8000,traces/page-24.pdf
+25,1,Group allocation probabilities,Residential,gate.1,8000,traces/page-25.pdf
+25,2,Group allocation probabilities,Office,gate.2,8000,traces/page-25.pdf
+25,3,Group allocation probabilities,Commuting,gate.3,8000,traces/page-25.pdf
+25,4,Group allocation probabilities,Steady,gate.4,8000,traces/page-25.pdf
+25,5,Group allocation probabilities,Retail and leisure,gate.5,8000,traces/page-25.pdf
+26,1,Likelihoods and site allocations,Count log likelihood,loglik,8000,traces/page-26.pdf
+26,2,Likelihoods and site allocations,Allocation log likelihood,field_loglik,8000,traces/page-26.pdf
+26,3,Likelihoods and site allocations,Mean probability of the assigned class,prob_mean,8000,traces/page-26.pdf
+26,4,Likelihoods and site allocations,Fraction above 0.99,prob_99,8000,traces/page-26.pdf
+26,5,Likelihoods and site allocations,Median score margin,margin_median,8000,traces/page-26.pdf
+27,1,Graph score fields,Root mean square of all scores,field_rms,8000,traces/page-27.pdf
+27,2,Graph score fields,Centred scores across all ten classes,rms_contrast,8000,traces/page-27.pdf
+27,3,Graph score fields,Centred scores across occupied classes,rms_active_contrast,8000,traces/page-27.pdf
+27,4,Graph score fields,Share of squared scores due to common shifts,softmax_null_share,8000,traces/page-27.pdf
+27,5,Graph score fields,Share of squared scores in empty classes,inactive_share,8000,traces/page-27.pdf
+28,1,Graph scale and roughness,Log ratio of mean edge weight to spectral shift,log_edge_ratio,8000,traces/page-28.pdf
+28,2,Graph scale and roughness,Root mean square of prior standard deviations,prior_sd,8000,traces/page-28.pdf
+28,3,Graph scale and roughness,Score scale relative to prior scale,normalized_rms,8000,traces/page-28.pdf
+28,4,Graph scale and roughness,Relative roughness along edges,relative_roughness,8000,traces/page-28.pdf

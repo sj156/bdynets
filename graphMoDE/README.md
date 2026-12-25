@@ -6,11 +6,17 @@
 
 The pilot groups 100 stations by hourly departures and evaluates one-hour forecasts on a second week. Both fits use the V5-E-A Gaussian shock. Station assignments varied with initialization, and neither set of chains converged. The two methods gave mixed forecast rankings.
 
+## V5-J on a synthetic road network
+
+[Section 5](studies/urban-v5j-20261225/graphMoDE-v5j-study.pdf) · [Study and settings](studies/urban-v5j-20261225/) · [Four-chain traces](studies/urban-v5j-20261225/traces/README.md) · [Order modes](studies/urban-v5j-20261225/results/joint-modes.csv) · [Sampler diagnostics](studies/urban-v5j-20261225/results/acceptance.csv)
+
+V5-J is the working baseline for the synthetic Exp-W study. The four chains recovered all five groups in every retained draw. The joint order mode (2, 3, 6, 4, 1) occurred 770 times in 8,000 draws. The graph parameters mixed slowly and 635 post-warmup HMC proposals diverged. These limitations preclude reliable inference on the graph parameters. The Divvy pilot above uses its original V5-E-A count model.
+
 ## V5-F with class-specific hourly shock variances
 
 [Section 5](studies/urban-v5f-20261224/graphMoDE-v5f-study.pdf) · [Model and results](studies/urban-v5f-20261224/) · [Four-chain traces](studies/urban-v5f-20261224/traces/README.md) · [Joint order modes](studies/urban-v5f-20261224/results/joint-modes.csv)
 
-The current synthetic study estimates a separate shock variance for each class. Every retained draw recovered the five generating groups. The pooled order vector (2, 3, 6, 4, 1) occurred in 643 of 8,000 draws. Three chains shared this mode. All five shock variances and three discounts met the diagnostic criteria. Lag orders and graph parameters mixed slowly. This single Exp-W fit leaves the graph's contribution to classification open.
+The V5-F study estimates a separate shock variance for each class. Every retained draw recovered the five generating groups. The pooled order vector (2, 3, 6, 4, 1) occurred in 643 of 8,000 draws. Three chains shared this mode. All five shock variances and three discounts met the diagnostic criteria. Lag orders and graph parameters mixed slowly. This single Exp-W fit leaves the graph's contribution to classification open.
 
 ## V5-E-A with a Gaussian state for shared hourly variation
 

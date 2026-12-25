@@ -1,0 +1,83 @@
+\documentclass[11pt]{article}
+\topmargin=0mm \evensidemargin=0mm \oddsidemargin=0mm \headsep=0mm
+\textwidth=15.8cm \textheight=23cm
+\renewcommand\baselinestretch{1.1}
+\parskip=0mm
+\parindent=2ex
+\usepackage{graphicx}
+\graphicspath{{figures/}} % Resolve the existing figure reference within paper/.
+\usepackage{upgreek,amsmath,amssymb,multirow,graphicx,longtable,rotating,array,booktabs,float,color,url,makecell,mathrsfs,dsfont,appendix}
+\usepackage{colortbl,xcolor,bm}
+\usepackage[normalem]{ulem}
+\usepackage{microtype}
+\usepackage{placeins}
+\usepackage{pdfpages}
+\usepackage[round,sort,compress,authoryear]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+\hypersetup{pdftitle={graphMoDE | V5-J | Section 5},pdfauthor={graphMoDE}}
+\numberwithin{equation}{section}
+\begin{document}
+\setcounter{section}{4}
+\setcounter{figure}{3}
+\setcounter{table}{3}
+\setcounter{page}{33}
+% Preserve reference numbers for material outside this extract.
+\let\localreference\ref
+\expandafter\def\csname outside@eq:appendix-backward-draw\endcsname{A.12}
+\expandafter\def\csname outside@eq:appendix-backward-gain\endcsname{A.9}
+\expandafter\def\csname outside@eq:appendix-information-covariance\endcsname{A.8}
+\expandafter\def\csname outside@eq:appendix-information-mean\endcsname{A.7}
+\expandafter\def\csname outside@eq:classifier-log-likelihood\endcsname{3.33}
+\expandafter\def\csname outside@eq:cluster-summary-statistics\endcsname{3.7}
+\expandafter\def\csname outside@eq:complete-nonself-acceptance\endcsname{3.42}
+\expandafter\def\csname outside@eq:complete-nonself-proposal\endcsname{3.41}
+\expandafter\def\csname outside@eq:complete-path-prior\endcsname{3.5}
+\expandafter\def\csname outside@eq:discount-baseline-mh\endcsname{3.15}
+\expandafter\def\csname outside@eq:discount-gamma-update\endcsname{3.17}
+\expandafter\def\csname outside@eq:effective-discount\endcsname{3.2}
+\expandafter\def\csname outside@eq:ess-utility-ellipse\endcsname{3.34}
+\expandafter\def\csname outside@eq:eta\endcsname{2.2}
+\expandafter\def\csname outside@eq:experiment-scale-prior\endcsname{4.3}
+\expandafter\def\csname outside@eq:graph-scale-hmc-accept\endcsname{3.38}
+\expandafter\def\csname outside@eq:graph-scale-hmc-target\endcsname{3.37}
+\expandafter\def\csname outside@eq:graph_laplacian\endcsname{2.8}
+\expandafter\def\csname outside@eq:graph_matern_covariance\endcsname{2.9}
+\expandafter\def\csname outside@eq:joint-posterior\endcsname{3.6}
+\expandafter\def\csname outside@eq:learned-h-prior\endcsname{3.4}
+\expandafter\def\csname outside@eq:learned-h-weights\endcsname{4.1}
+\expandafter\def\csname outside@eq:learned-scale-prior\endcsname{3.3}
+\expandafter\def\csname outside@eq:order-ratio\endcsname{3.48}
+\expandafter\def\csname outside@eq:pois\endcsname{2.5}
+\expandafter\def\csname outside@eq:poisson-discount-information\endcsname{A.1}
+\expandafter\def\csname outside@eq:softmax-link\endcsname{2.7}
+\expandafter\def\csname outside@eq:state\endcsname{2.3}
+\expandafter\def\csname outside@eq:transport-score\endcsname{3.47}
+\expandafter\def\csname outside@sec:experiment-priors\endcsname{4.3}
+\expandafter\def\csname outside@sec:experiment-study\endcsname{4}
+\expandafter\def\csname outside@sec:joint-transport\endcsname{3.7}
+\expandafter\def\csname outside@sec:order-mh\endcsname{3.8}
+\expandafter\def\csname outside@subsec:update-dynamic-states\endcsname{3.2.3}
+\renewcommand{\ref}[1]{\ifcsname outside@#1\endcsname\csname outside@#1\endcsname\else\localreference{#1}\fi}
+\input{graphMoDE-v5j.tex}
+\section*{Reading the extract}
+Equation and section numbers follow the working paper. References to
+Sections~2--4 and Appendix~A retain the numbering of that paper.
+The main study in this extract reports one synthetic week.
+The separate Divvy pilot used an earlier count specification.
+\begin{thebibliography}{2}
+\bibitem[Borovitskiy et~al.(2021{\natexlab{a}})Borovitskiy, Azangulov, Terenin,
+  Mostowsky, Deisenroth, and Durrande]{borovitskiy2021matern}
+Viacheslav Borovitskiy, Iskander Azangulov, Alexander Terenin, Peter Mostowsky,
+  Marc Deisenroth, and Nicolas Durrande.
+\newblock Mat{\'e}rn gaussian processes on graphs.
+\newblock In \emph{Proceedings of the 24th International Conference on
+  Artificial Intelligence and Statistics}, volume 130 of \emph{Proceedings of
+  Machine Learning Research}, pages 2593--2601. PMLR, 2021{\natexlab{a}}.
+
+\bibitem[West and Harrison(1997)]{west1997bayesian}
+Mike West and Jeff Harrison.
+\newblock \emph{Bayesian forecasting and dynamic models}.
+\newblock Springer, 1997.
+
+\end{thebibliography}
+\end{document}
