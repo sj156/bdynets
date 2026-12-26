@@ -15,7 +15,7 @@ gls_forecast_summary <- function(prediction, Y, level = 0.95, quantile_type = 1L
   shape <- dim(prediction$lambda)
   rows <- prediction$rows
   if (length(shape) != 3L || any(shape < 1L) ||
-      !identical(shape, dim(prediction$y)) || length(rows) != shape[1L] ||
+      (is.null(prediction$nb_size) && !identical(shape, dim(prediction$y))) || length(rows) != shape[1L] ||
       ncol(Y) != shape[2L] || anyNA(rows) || any(rows < 1 | rows > nrow(Y)) ||
       length(level) != 1L || !is.finite(level) || level <= 0 || level >= 1)
     stop("Incompatible predictive arrays, row indices, or interval level.")
@@ -23,7 +23,8 @@ gls_forecast_summary <- function(prediction, Y, level = 0.95, quantile_type = 1L
   cells <- length(observed)
   intensity <- prediction$lambda
   counts <- prediction$y
-  dim(intensity) <- dim(counts) <- c(cells, shape[3L])
+  dim(intensity) <- c(cells, shape[3L])
+  if (is.null(prediction$nb_size)) dim(counts) <- dim(intensity)
   probs <- (1 + c(-1, 1) * level) / 2
   sizes <- prediction$nb_size
   if (is.null(sizes)) {
@@ -59,15 +60,24 @@ gls_forecast_summary <- function(prediction, Y, level = 0.95, quantile_type = 1L
 #' @return A list of matrices named mean, lower, upper and logprob.
 #' @export
 gls_poisson_mixture_forecast <- function(lambda, observed, draws = NULL, seed = NULL) {
+  gls_count_mixture_forecast(lambda, observed, draws = draws, seed = seed)
+}
+
+#' Matrix forecasts from paired intensity and optional negative binomial size draws
+#' @inheritParams gls_poisson_mixture_forecast
+#' @param nb_size One size per posterior draw. NULL uses the Poisson mixture.
+#' @return A list of matrices named mean, lower, upper and logprob.
+#' @export
+gls_count_mixture_forecast <- function(lambda, observed, nb_size = NULL, draws = NULL, seed = NULL) {
   shape <- dim(lambda)
   if (!is.numeric(lambda) || length(shape) != 3L || any(shape < 1L) ||
       !identical(dim(observed), shape[1:2]) || any(!is.finite(lambda) | lambda < 0))
     stop("lambda must have finite nonnegative draws for every observed time and series.")
-  if (is.null(draws)) {
+  if (is.null(nb_size) && is.null(draws)) {
     if (!is.null(seed)) set.seed(seed)
     draws <- array(stats::rpois(length(lambda), lambda), shape)
   }
-  pred <- list(lambda = lambda, y = draws, label = "Poisson mixture", rows = seq_len(shape[1L]))
+  pred <- list(lambda = lambda, y = draws, nb_size = nb_size, label = "Count mixture", rows = seq_len(shape[1L]))
   summary <- gls_forecast_summary(pred, observed)
   as_panel <- function(values) matrix(values, shape[1L], shape[2L])
   list(mean = as_panel(summary$mean_intensity), logprob = as_panel(summary$log_score),

@@ -73,7 +73,7 @@ s4p_report <- function(ctx,jobs) {
     "wrong_steady_sign also requires the correct pre-switch sign. Exclusion uses 756 inactive links.",
     "Pre/post effects average the zero-to-one log mean contrast aligned by the true initial sign.",
     "All forecast scores use all 30 series at 75 post-switch test times and cannot measure switch anticipation.",
-    "NLP is mean negative log predictive probability. Intervals are nominal 90% Poisson mixtures.",
+    "NLP is mean negative log predictive probability. Intervals use the 5th and 95th percentiles of the posterior predictive count mixture.",
     "CSV rates are fractions. The table uses percentages and requires LaTeX booktabs.",
     "Each SE uses 50 independent replicate values or 50 paired differences, never individual links.",
     "Common strengths other than 0.25, when requested, appear only in the CSVs.",

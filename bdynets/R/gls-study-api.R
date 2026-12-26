@@ -12,7 +12,9 @@
 #' @param profile One of `"full"`, `"quick"`, or `"smoke"`.
 #' @param sensitivity Optional named sensitivity preset. Use
 #'   [gls_study_sensitivity_presets()] to list the available presets.
-#' @param ... Named replacements for study settings. For rank one, set
+#' @param ... Named replacements for study settings. By default, fits sample a global
+#' negative binomial size with `nb_size_prior = c(median = 200, log_sd = 1.5)`.
+#' Set `nb_size_prior = NULL` for Poisson fits. For rank one, set
 #'   `local_scale_mode = "independent"` to give the persistent coefficient and
 #'   the loading separate local half-Cauchy scales. They retain a common global
 #'   scale and affinity. The default `"shared"` uses one local scale per pair. Set
@@ -229,6 +231,12 @@ predict.gls_study_fit <- function(
                     control),
     control
   )
+  if (!is.null(ans$nb_size)) {
+    ans$y <- array(0L, dim(ans$lambda))
+    for (j in seq_along(ans$nb_size))
+      ans$y[, , j] <- stats::rnbinom(length(rows) * ncol(object$Y),
+        size = ans$nb_size[j], mu = ans$lambda[, , j])
+  }
   ans$label <- label
   ans$rows <- rows
   ans$conditioning_rows <- conditioning_rows

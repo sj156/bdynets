@@ -1,11 +1,12 @@
 # Score a posterior mixture only at measured targets. The per-slot terms
 # average to one pooled loss per valid detector-time cell, even on partial days.
-pems_masked_loss <- function(y,lambda,mask) {
+pems_masked_loss <- function(y,lambda,mask,nb_size=NULL) {
   stopifnot(is.logical(mask),identical(dim(y),dim(mask)),sum(mask)>0L,
             identical(dim(lambda)[1:2],dim(y)),all(is.finite(y[mask])))
   log_sum <- matrix(-Inf,nrow(y),ncol(y))
   for (i in seq_len(dim(lambda)[3])) {
-    term <- dpois(y[mask],lambda[,,i][mask],log=TRUE)
+    term <- if (is.null(nb_size)) dpois(y[mask],lambda[,,i][mask],log=TRUE) else
+      dnbinom(y[mask],size=nb_size[i],mu=lambda[,,i][mask],log=TRUE)
     prev <- log_sum[mask]
     log_sum[mask] <- pmax(prev,term) + log1p(exp(-abs(prev-term)))
   }
@@ -61,9 +62,9 @@ pems_dss <- function(fit,x,settings,folder) {
   # function sees the mask. Imputed working counts still update the state.
   eval_path <- bdynets:::validation_general_loss
   env <- new.env(parent=environment(eval_path))
-  env$gls_dss_validation_loss <- function(observed,lambda,criterion) {
+  env$gls_dss_validation_loss <- function(observed,lambda,criterion,nb_size=NULL) {
     stopifnot(criterion=="mean_neg_log_prob",all(observed[valid]==truth[valid]))
-    pems_masked_loss(truth,lambda,valid)
+    pems_masked_loss(truth,lambda,valid,nb_size)
   }
   stopifnot("gls_dss_validation_loss" %in% all.names(body(eval_path)))
   environment(eval_path) <- env

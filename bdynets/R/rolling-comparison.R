@@ -17,7 +17,7 @@ rolling_half_split <- function(n, validation_fraction = 0.2) {
 gls_rolling_comparison <- function(Y, graph, covariates = NULL,
     methods = c("gls", "pooled-pnar", "pnar1", "pnar2", "poisson-lasso",
                 "sa-pgss", "stgcn", "graph-wavenet"),
-    validation_fraction = 0.2, control = gls_control(), seed = 1L,
+    validation_fraction = 0.2, control = gls_control(nb_size_prior = c(median = 200, log_sd = 1.5)), seed = 1L,
     neural_profile = c("full", "smoke"), sa_options = list(),
     lasso_options = list()) {
   Y <- .validate_count_matrix(Y)
@@ -52,7 +52,7 @@ gls_rolling_comparison <- function(Y, graph, covariates = NULL,
       gls = {
         fit <- gls_fit_general(Y, graph, covariates, train_rows = train, control = control)
         draws <- stats::predict(fit, rows = test, conditioning_rows = validation)
-        gls_poisson_mixture_forecast(draws$lambda, truth, draws$y)
+        gls_count_mixture_forecast(draws$lambda, truth, draws$nb_size, draws$y)
       },
       `pooled-pnar` = pnar(1L, TRUE),
       pnar1 = pnar(1L),

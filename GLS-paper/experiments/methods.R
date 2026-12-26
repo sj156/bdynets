@@ -74,6 +74,9 @@ experiment_chain_schedule <- function(case, profile) {
   if (profile == "smoke") {
     iterations <- 16L
     warmup <- 8L
+  } else if (profile == "pilot") {
+    iterations <- 15000L
+    warmup <- 5000L
   } else if (case == "01-graph-error") {
     iterations <- 17000L
     warmup <- 2000L
@@ -110,7 +113,7 @@ fit_experiment_method <- function(method,panel,profile,seed,dir,cores,checkpoint
   if (method=="gls-restricted") pairs <- pairs[pairs$hop<=1,,drop=FALSE]
   if (method=="gls-own") pairs <- pairs[pairs$target==pairs$source,,drop=FALSE]
   if (method=="gls-flat") pairs$affinity <- 1
-  settings <- list(profile=if(profile=="smoke") "smoke" else "default",
+  settings <- list(nb_size_prior=c(median=200,log_sd=1.5),profile=if(profile=="smoke") "smoke" else "default",
     seed=seed, parallel_chains=cores>1L, progress_every=0L,
     # The replicated grid learns the same graph weight in static and dynamic fits.
     affinity_model=if ((case=="02-sparse-grid" && method %in% c("gls","gls-static")) ||
@@ -142,7 +145,7 @@ fit_experiment_method <- function(method,panel,profile,seed,dir,cores,checkpoint
       resume=resume && file.exists(file.path(dir,"checkpoint","run.rds")),
       chunk_size=chunk_size,cores=min(cores,physical),graph=panel$graph)
     b <- colMeans(p$B)
-    fc <- bdynets::gls_poisson_mixture_forecast(p$lambda, observed, seed = seed)
+    fc <- bdynets::gls_count_mixture_forecast(p$lambda, observed, nb_size=p$nb_size, seed = seed)
     select <- colMeans(abs(p$B)>control$delta_A)>.5
     out <- rbind(forecast_metrics(panel,fc),coefficient_metrics(panel,pairs,
       outer(rep(1,length(train)),b),select,scaled$scale))
@@ -205,7 +208,7 @@ fit_experiment_method <- function(method,panel,profile,seed,dir,cores,checkpoint
     if (case == "01-graph-error") decisions$tolerance <- NULL
     forecasts <- lapply(decisions,function(d){
       pred <- predict(fit,test,conditioning_rows=val,d=d,label="paired test forecast")
-      fc <- bdynets::gls_poisson_mixture_forecast(pred$lambda, observed, draws = pred$y)
+      fc <- bdynets::gls_count_mixture_forecast(pred$lambda, observed, nb_size=pred$nb_size, draws = pred$y)
       forecast_metrics(panel,fc)
     })
     saved <- list(identity=identity,trajectory=trajectory,marginal=marginal,decisions=decisions,

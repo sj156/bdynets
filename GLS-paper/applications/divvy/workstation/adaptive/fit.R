@@ -34,6 +34,7 @@ divvy_fit_ten_chains <- function(Y, X, Q, pairs, means, signal, cfg, draw_store,
 
 divvy_adaptive_diagnostics <- function(fit, chain) {
   fields <- c("tau","network_rms","discount","chi","baseline_center","baseline_global_scale","alpha","gamma")
+  if (!is.null(fit$control$nb_size_prior)) fields <- c(fields,"nb_size")
   draws <- bdynets:::.gls_general_draw_fields(fit,seq_along(chain),fields)
   columns <- do.call(cbind,lapply(names(draws),function(field) {
     # Keep one row per draw, including draw x route x slope arrays.

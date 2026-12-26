@@ -1,6 +1,6 @@
 test_that("static GLS resumes from warmup and retained samples with bounded draws", {
   ctrl <- gls_control("smoke",n_iter=12L,burn_mcmc=6L,n_chains=1L,
-                      predictive_draws=100L)
+                      nb_size_prior=c(median=200,log_sd=1.5),predictive_draws=100L)
   graph <- gls_grid(2)
   k <- nrow(graph$A)
   set.seed(142)
@@ -9,6 +9,8 @@ test_that("static GLS resumes from warmup and retained samples with bounded draw
   q <- matrix(sin(seq_len(20)),ncol=1)
   p <- gls_all_pairs(graph)
   ref <- gls_static_forecast(y,x,q,p,1:15,16:20,ctrl)
+  expect_length(ref$nb_size,6L)
+  expect_true(all(ref$nb_size > 0) && sd(ref$nb_size) > 0)
   original <- .gls_commit_chain
   fail_at <- 3L
   local_mocked_bindings(.gls_commit_chain=function(record,dir) {
@@ -27,6 +29,7 @@ test_that("static GLS resumes from warmup and retained samples with bounded draw
     got <- do.call(gls_static_forecast,args)
     expect_identical(got$B,ref$B)
     expect_identical(got$lambda,ref$lambda)
+    expect_identical(got$nb_size,ref$nb_size)
     expect_identical(got$chain_id,ref$chain_id)
   }
 })

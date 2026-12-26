@@ -1,5 +1,5 @@
 divvy_plan <- function(profile) {
-  budget <- switch(profile,smoke=c(4,24,12,24,6),pilot=c(4,240,120,240,40),
+  budget <- switch(profile,smoke=c(4,24,12,24,6),pilot=c(4,15000,5000,240,40),
              diagnostic=c(4,3000,1500,800,100),publication=c(10,50000,25000,4500,100),
              stop("Choose smoke, pilot, diagnostic or publication"))
   cfg <- as.data.frame(as.list(setNames(as.integer(budget),
@@ -76,7 +76,7 @@ divvy_data <- function(p,window,horizon,model) {
 divvy_spec <- function(p,job) {
   m <- job$model
   d <- divvy_data(p,job$window,job$horizon,m)
-  ctrl <- bdynets::gls_control("quick",seed=job$seed,n_iter=job$iterations,
+  ctrl <- bdynets::gls_control("quick",nb_size_prior=c(median=200,log_sd=1.5),seed=job$seed,n_iter=job$iterations,
      burn_mcmc=job$warmup,n_chains=job$chains,parallel_chains=TRUE,thin=1L,
      baseline_pooling=if(m=="adaptive") "adaptive" else "independent",
      discount_grid=c(.90,.95,.98,.995),discount_prior=rep(.25,4L),

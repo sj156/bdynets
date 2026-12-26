@@ -79,7 +79,7 @@ setup_gls_environment <- function(repo_root = ".", check = FALSE,
   # Some earlier builds have the same version but lack the research workflow APIs.
   required_api <- c("gls_fit_general", "gls_run_grid_study", "gls_load_draws",
                     "bdynets_atomic_write", "gls_lag_predictors", "gls_forecast_metrics",
-                    "gls_trajectory_metrics", "gls_poisson_mixture_forecast", "poisson_deviance")
+                    "gls_trajectory_metrics", "gls_count_mixture_forecast", "poisson_deviance")
   if (!all(required_api %in% getNamespaceExports("bdynets")) ||
       !all(c("draw_dir", "chunk_size") %in% names(formals(bdynets::gls_fit_general))) ||
       !all(c("draw_dir", "chunk_size") %in% names(formals(bdynets::gls_run_grid_study)))) {

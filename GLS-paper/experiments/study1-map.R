@@ -1,4 +1,4 @@
-# Add one matched map-neutral fit per count panel to the original Study 1.
+# Fit all three map specifications with the same count likelihood.
 Sys.setenv(OMP_NUM_THREADS=1, VECLIB_MAXIMUM_THREADS=1, OPENBLAS_NUM_THREADS=1, MKL_NUM_THREADS=1)
 entry <- normalizePath(gsub("~+~"," ",sub("^--file=", "", grep("^--file=", commandArgs(FALSE),value=TRUE)), fixed=TRUE))
 paper <- dirname(dirname(entry))
@@ -16,7 +16,10 @@ reps <- seq.int(bounds[1L],tail(bounds,1L))
 case <- "01-graph-error"
 sha <- function(x) digest::digest(x,algo="sha256")
 hash_file <- function(f) digest::digest(file=f,algo="sha256")
-stopifnot(hash_file(archive)=="96bf6cb734bfc00b6d80f63c79c27a59de2559e49d363650f5230cb0ccb8b4d8")
+# Verify the Git LF content even on Windows checkouts with autocrlf.
+archive_bytes <- readBin(archive, "raw", file.size(archive))
+canonical <- charToRaw(gsub("\r\n","\n",rawToChar(archive_bytes),fixed=TRUE))
+stopifnot(digest::digest(canonical,algo="sha256",serialize=FALSE)=="96bf6cb734bfc00b6d80f63c79c27a59de2559e49d363650f5230cb0ccb8b4d8")
 # Load the same study setup as the standard driver, including the method RNG order.
 for (f in c("designs.R","methods.R","workflow.R")) source(file.path(here,f))
 spec <- experiment_catalog[[case]]
@@ -48,7 +51,7 @@ panel <- function(rep) {
 }
 configure <- function(seed) {
   # Match the original pre-hybrid blocked sampler and the manuscript chain budget.
-  do.call(bdynets::gls_control,c(list(profile="default",seed=seed,parallel_chains=TRUE,
+  do.call(bdynets::gls_control,c(list(profile="default",nb_size_prior=c(median=200,log_sd=1.5),seed=seed,parallel_chains=TRUE,
     progress_every=1000L,affinity_model="fixed",predictive_draws=600L,discount_grid=study1_paper_discounts,
     discount_update="collapsed",local_prior_refresh=TRUE,global_scale_interweave=TRUE,
     global_scale_transport=TRUE,hybrid_sampler=FALSE), experiment_chain_schedule(case,"full")))
@@ -67,8 +70,9 @@ run_one <- function(rep,arm="neutral",workers=4L) {
   if(is.null(lock)) stop("Job already owned: ", where)
   on.exit(filelock::unlock(lock))
   z <- panel(rep)
-  p <- if(arm=="correct") z$correct else z$displaced
+  p <- if(arm %in% c("correct","replay")) z$correct else z$displaced
   cfg <- configure(z$seed)
+  if (arm=="replay") cfg$nb_size_prior <- NULL  # Historical check only.
   pairs <- weights(p,arm=="neutral")
   if(arm=="neutral") stopifnot(isTRUE(all.equal(pairs$affinity,weights(z$correct,TRUE)$affinity,tolerance=1e-14)))
   identity <- list(rep=rep,arm=arm,panel=sha(z),cfg=cfg,runtime=runtime)
@@ -100,10 +104,10 @@ run_one <- function(rep,arm="neutral",workers=4L) {
     selected <- prob>.5
     pred <- predict(fit,p$split$test,conditioning_rows=p$split$validation,
       d=rep.int(1,nrow(pairs)),label="paired test forecast")
-    fc <- bdynets::gls_poisson_mixture_forecast(pred$lambda,p$Y[p$split$test,],draws=pred$y)
+    fc <- bdynets::gls_count_mixture_forecast(pred$lambda,p$Y[p$split$test,],nb_size=pred$nb_size,draws=pred$y)
     scores <- rbind(forecast_metrics(p,fc),
       study1_neighbor_recovery(p,pairs,trajectory,selected,fit$scaler$scale))
-    scenario <- switch(arm,correct="T50-error0",displaced="T50-error25",neutral="neutral")
+    scenario <- switch(arm,replay="T50-error0",correct="T50-error0",displaced="T50-error25",neutral="neutral")
     scores <- data.frame(case=case,scenario=scenario,replicate=rep,method="gls",scores)
     message(format(Sys.time()),"  ",arm," ",rep," scoring and diagnostics")
     view <- getFromNamespace(".gls_general_diagnostic_view","bdynets")(fit)
@@ -119,9 +123,10 @@ run_one <- function(rep,arm="neutral",workers=4L) {
   x <- stored$value
   stopifnot(identical(sha(x),stored$hash),identical(x$identity,identity),
     nrow(x$scores)==28L,all(is.finite(x$scores$value[x$scores$window=="all"])),
-    nrow(x$diagnostics)==1223L,all(is.finite(x$forecast$mean)),nrow(x$screen)==400L)
+    nrow(x$diagnostics)==1223L + as.integer(arm!="replay"),
+    ("nb_size" %in% x$diagnostics$Parameter)==(arm!="replay"),all(is.finite(x$forecast$mean)),nrow(x$screen)==400L)
   if(fresh) stopifnot(identical(record,x))
-  if (arm=="correct" && rep==1L) {
+  if (arm=="replay" && rep==1L) {
     saved <- subset(arch,scenario=="T50-error0" & replicate==1 & method=="gls")
     check <- merge(saved,x$scores,by=c("window","metric","cells"))
     if(nrow(check)!=28L || !isTRUE(all.equal(check$value.x,check$value.y,tolerance=1e-8)))
@@ -134,11 +139,11 @@ run_one <- function(rep,arm="neutral",workers=4L) {
 if(action=="plan") {
   panel(1L)
   print(table(weights(panel(1L)$correct, TRUE)$affinity))
-  message(length(reps)," neutral fits, four chains of 17,000, 2,000 warmup. Existing matched map scores reused.")
+  message(3L*length(reps)," NB fits (correct, displaced, neutral), four chains of 17,000, 2,000 warmup.")
 } else if(action=="check") {
-  run_one(1L,"correct",min(cores,4L))
+  run_one(1L,"replay",min(cores,4L))
   a <- subset(arch,scenario=="T50-error0" & replicate==1 & method=="gls")
-  b <- readRDS(file.path(prefix(1L,"correct"),"result.rds"))$value$scores
+  b <- readRDS(file.path(prefix(1L,"replay"),"result.rds"))$value$scores
   replay <- merge(a,b,by=c("case","scenario","replicate","method","window","metric","cells"),
                   suffixes=c("_saved","_replay"))
   stopifnot(nrow(replay)==28L)
@@ -147,7 +152,10 @@ if(action=="plan") {
 } else if(action=="run") {
   jobs <- min(length(reps),max(1L,cores%/%4L))
   worker <- function(r) {
-    tryCatch(run_one(r,workers=min(cores,4L)),error=function(e) {
+    tryCatch({
+      for (arm in c("correct","displaced","neutral")) run_one(r,arm,workers=min(cores,4L))
+      TRUE
+    },error=function(e) {
       message("Stopped at replicate ",r,": ",conditionMessage(e))
       stop(e)
     })
@@ -166,18 +174,24 @@ if(action=="plan") {
   }
 } else {
   source(file.path(design,"report.R"))
-  records <- lapply(reps,function(r) {
-    where <- prefix(r,"neutral")
-    path <- file.path(where,"result.rds")
+  read_arm <- function(r,arm,z) {
+    path <- file.path(prefix(r,arm),"result.rds")
     if(!file.exists(path)) return(NULL)
     job <- readRDS(path)
-    z <- panel(r)
-    expected <- list(rep=r,arm="neutral",panel=sha(z),cfg=configure(z$seed),runtime=runtime)
+    expected <- list(rep=r,arm=arm,panel=sha(z),cfg=configure(z$seed),runtime=runtime)
     stopifnot(identical(job$value$identity,expected),identical(sha(job$value),job$hash),
               identical(job$value$replicate,r))
     job$value
+  }
+  records <- lapply(reps,function(r) {
+    z <- panel(r)
+    fits <- lapply(c("correct","displaced","neutral"),read_arm,r=r,z=z)
+    if(any(vapply(fits,is.null,logical(1)))) return(NULL)
+    list(replicate=r,scores=fits[[3]]$scores,
+         matched=rbind(fits[[1]]$scores,fits[[2]]$scores),
+         diagnostics=do.call(rbind,lapply(fits,`[[`,"diagnostics")))
   })
   records <- Filter(Negate(is.null),records)
-  if(!length(records)) stop("No completed controls.")
-  map_report(archive,records,file.path(out,"reports"))
+  if(!length(records)) stop("No complete NB map comparisons.")
+  map_report(do.call(rbind,lapply(records,`[[`,"matched")),records,file.path(out,"reports"))
 }

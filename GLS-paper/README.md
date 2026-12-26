@@ -4,6 +4,12 @@ See the [Bay Area PeMS data and cleaning protocol](applications/pems/bay-area/RE
 
 GLS estimates how past counts at one site help predict later counts at another. Adaptive GLS partially pools baseline coefficients across sites. GLSS uses decoupled shrinkage and selection (DSS) to summarize a fitted network with a subset of its lagged predictors. Selection can retain the entire network.
 
+## Likelihood and chain schedules
+
+Studies 1–4 and the Divvy, Chicago and PeMS drivers fit GLS models with a negative binomial likelihood. Each fit samples one global size `r` with a normal prior on `log(r)` of mean `log(200)` and standard deviation 1.5. Conditional count variance is `mu + mu^2/r`. Forecasts and GLSS projections pair each intensity with its posterior size draw. The simulation generators and external benchmarks keep their original distributions.
+
+Pilot profiles run 15,000 iterations per chain including 5,000 warmup. Thinning and prediction subsampling are separate settings. Full and smoke budgets are unchanged. Install the package from this checkout and use a fresh results directory for NB fits. Archived Poisson results are kept for reproducibility.
+
 | Task | Start here |
 | --- | --- |
 | Fit the three applications | [Divvy](applications/divvy/study/README.md) · [Chicago burglaries](applications/chicago-crime/study/README.md) · [PeMS](applications/pems/study/README.md) |

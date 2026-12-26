@@ -53,7 +53,8 @@ s4p_inspect <- function(ctx,row,inputs) {
   if (!job$status %in% c("running","failed")) stop("Unknown job status.")
   if (completed || file.exists(file.path(folder,"fit.rds")) || dir.exists(file.path(folder,"draws"))) {
     store <- readRDS(file.path(folder,"draw_store.rds"))
-    if (!dir.exists(store$path) || !startsWith(normalizePath(store$path),paste0(normalizePath(folder),"/")))
+    if (!dir.exists(store$path) || !startsWith(normalizePath(store$path,winslash="/",mustWork=TRUE),
+        paste0(normalizePath(folder,winslash="/",mustWork=TRUE),"/")))
       stop("Restore the original draw store at the original path.")
   }
   status <- if (file.exists(file.path(folder,"fit.rds"))) "rescore" else if (completed) "resume" else "retry"

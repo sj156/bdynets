@@ -33,8 +33,8 @@ pems_arm_cli <- function(arm, entry, args) {
   }
   cfg <- pems_profile(schedule)
   if (extended) {
-    cfg$iterations <- 3500L
-    cfg$burn <- 1000L
+    cfg$iterations <- 15000L
+    cfg$burn <- 5000L
   }
   # Chain count is a fit setting. Shared panel and benchmark files stay unchanged.
   chains <- if (schedule=="full") 10L else if (extended) 8L else 3L
@@ -101,7 +101,7 @@ pems_arm_cli <- function(arm, entry, args) {
   if (arm=="gls") {
     cat("GLS lags 1 and 480. Adaptive GLS partially pools calendar slopes and shares one slope on the\n",
         "log1p of the mean at the same slot over five preceding workdays.\n",
-        "Adaptive GLS samples a global negative binomial size with log(r) ~ N(log(200), 1.5^2).\n",
+        "Both models sample a global negative binomial size with log(r) ~ N(log(200), 1.5^2).\n",
         chains,"chains x",cfg$iterations,"iterations,",cfg$burn,"warmup per chain,",
         chains*(cfg$iterations-cfg$burn),"retained per model,",cfg$draws,
         "predictive draws, seed",seed,"with up to",workers,"chain workers.\n")
@@ -126,7 +126,7 @@ pems_arm_cli <- function(arm, entry, args) {
     if (!requireNamespace("bdynets",quietly=TRUE) ||
         !"lag_counts" %in% names(formals(bdynets::gls_fit_general)) ||
         !all(c("factor_shift","local_scale_transport") %in% names(bdynets::gls_control())) ||
-        ("adaptive_gls" %in% jobs && !exists(".gls_log_size_step",asNamespace("bdynets"),inherits=FALSE)) ||
+        !exists(".gls_log_size_step",asNamespace("bdynets"),inherits=FALSE) ||
         !requireNamespace("posterior",quietly=TRUE))
       stop("Install the checkout's main bdynets package and posterior. See GLS-paper/setup_environment.R.")
     pkg <- find.package("bdynets")

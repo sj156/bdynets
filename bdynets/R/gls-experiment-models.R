@@ -96,10 +96,11 @@ gls_experiment_dss <- function(fit, validation_rows, block_length = 8L,
        relative_tolerance = tolerance)
 }
 
-# Static Poisson global-local model. Elliptical slice sampling conditions on
+# Static count regression. Elliptical slice sampling conditions on
 # horseshoe scales; the half-Cauchy scales use inverse-gamma auxiliary updates.
 gls_static_forecast <- function(Y, X, covariates, pairs, train_rows, test_rows,
-                                control = gls_control(), checkpoint_dir = NULL,
+                                control = gls_control(nb_size_prior = c(median = 200, log_sd = 1.5)),
+                                checkpoint_dir = NULL,
                                 chunk_size = 100L, checkpoint_every = 100L,
                                 resume = FALSE, cores = 1L, graph = NULL) {
   Y <- .validate_count_matrix(Y)
@@ -161,7 +162,8 @@ gls_static_forecast <- function(Y, X, covariates, pairs, train_rows, test_rows,
   .gls_check_chains(chains,ids)
   chain_ids <- rep(ids,vapply(chains,function(ch) ch$draw_chunks$n_saved,integer(1)))
   draws <- .gls_general_draw_indices(chain_ids,control$predictive_draws,control$seed)
-  fields <- c("B","baseline", if (!is.null(affinity_features)) "chi")
+  fields <- c("B","baseline", if (!is.null(affinity_features)) "chi",
+              if (!is.null(control$nb_size_prior)) "nb_size")
   s <- .gls_read_disk_draws(chains,store$path,control,draws,fields)
   mu <- array(0,c(length(test_rows),k,length(draws)))
   for (a in seq_len(k)) {
@@ -169,7 +171,7 @@ gls_static_forecast <- function(Y, X, covariates, pairs, train_rows, test_rows,
                   s$B[,idx[[a]],drop=FALSE])
     mu[,a,] <- exp(design[[a]][test_rows,,drop=FALSE] %*% t(coef))
   }
-  result <- list(lambda=mu, B=s$B,chain_id=chain_ids[draws],
+  result <- list(lambda=mu, nb_size=s$nb_size, B=s$B,chain_id=chain_ids[draws],
        draw_store=if(!ephemeral)store,chains=if(!ephemeral)chains)
   if (!is.null(affinity_features)) {
     result$chi <- s$chi
@@ -202,7 +204,12 @@ gls_static_forecast <- function(Y, X, covariates, pairs, train_rows, test_rows,
   }
   previous <- .gls_restore_chain(state_dir,store,id)
   start <- 1L
-  state_names <- c("theta","tau2","aux_global","local2","aux_local")
+  sample_size <- !is.null(control$nb_size_prior)
+  if (sample_size) {
+    log_size <- .gls_initial_log_size(control$nb_size_prior, id)
+    size_draws <- numeric(buffer$capacity)
+  }
+  state_names <- c(if (sample_size) "log_size","theta","tau2","aux_global","local2","aux_local")
   if (learn_affinity) state_names <- c(state_names,"chi","chi_log_sd","chi_accepted")
   if (!is.null(previous)) {
     list2env(previous$state,environment())
@@ -218,6 +225,11 @@ gls_static_forecast <- function(Y, X, covariates, pairs, train_rows, test_rows,
   position <- 0L
   last_draw <- buffer$last_iteration
   if(start<=control$n_iter) for(iter in seq.int(start,control$n_iter)) {
+    if (sample_size) {
+      eta <- unlist(Map(function(z, b) drop(z %*% b), inputs$Z, theta), use.names = FALSE)
+      log_size <- .gls_log_size_step(log_size, as.numeric(inputs$Y), exp(eta), control$nb_size_prior)
+      inputs$r_nb <- exp(log_size)
+    }
     b <- numeric(p)
     for(a in seq_along(idx)) {
       ii <- idx[[a]]
@@ -268,6 +280,7 @@ gls_static_forecast <- function(Y, X, covariates, pairs, train_rows, test_rows,
     if(iter>control$burn_mcmc && (iter-control$burn_mcmc)%%control$thin==0L) {
       position <- position+1L
       B[position,] <- b
+      if (sample_size) size_draws[position] <- exp(log_size)
       if (learn_affinity) chi_draws[position] <- chi
       for(a in seq_along(idx)) baseline[position,a,] <- theta[[a]][seq_len(inputs$base_n)]
       last_draw <- iter
@@ -275,6 +288,7 @@ gls_static_forecast <- function(Y, X, covariates, pairs, train_rows, test_rows,
     commit <- iter%%store$checkpoint_every==0L || iter==control$n_iter
     if(position==buffer$capacity || (commit && position>0L)) {
       saved_draws <- list(B=B,baseline=baseline)
+      if (sample_size) saved_draws$nb_size <- size_draws
       if (learn_affinity) saved_draws$chi <- chi_draws
       buffer <- .gls_write_draw_chunk(buffer,saved_draws,position,last_draw)
       position <- 0L

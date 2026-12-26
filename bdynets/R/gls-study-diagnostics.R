@@ -132,6 +132,7 @@
   ) else add(fit$tau, "tau", "tau")
   rows <- list(tau_row,
                add(fit$network_rms, "network_RMS", "network_RMS"))
+  if (!is.null(fit$nb_size)) rows[[length(rows)+1L]] <- add(fit$nb_size,"nb_size","nb_size")
   if (length(fit$discount) && all(is.finite(fit$discount)) && length(cfg$discount_grid) > 1L)
     rows[[length(rows) + 1L]] <- add(fit$discount, "discount", "discount")
   for (field in c("baseline_center", "baseline_global_scale")) {

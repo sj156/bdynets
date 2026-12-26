@@ -9,7 +9,7 @@ for (t in seq_len(n)) {
   lag <- if (t == 1L) rep(2, k) else Y[t-1L, ]
   Y[t, ] <- rpois(k, exp(.55 + .25 * Q[t, 1] + .25 * log1p(graph$W %*% lag)))
 }
-cfg <- gls_control("smoke", n_chains = 1L, n_iter = 20L, burn_mcmc = 8L,
+cfg <- gls_control("smoke", nb_size_prior = c(median = 200, log_sd = 1.5), n_chains = 1L, n_iter = 20L, burn_mcmc = 8L,
   predictive_draws = 12L, parallel_chains = FALSE)
 result <- gls_rolling_comparison(Y, graph, Q, control = cfg, neural_profile = "smoke",
   sa_options = list(grid = expand.grid(discount = c(.8,.95), phi = .5, sigma = .1),

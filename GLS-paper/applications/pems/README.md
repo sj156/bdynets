@@ -4,7 +4,7 @@ The [Bay Area study](bay-area/README.md) uses 225 monitored road groups. Its REA
 
 ## Earlier Orange County analysis
 
-**Adaptive GLS** now fits negative binomial counts with a sampled global size parameter in both Orange County launchers. See the [GLS family code](gls/) and [shared results guide](../RESULTS.md).
+**GLS and Adaptive GLS** now fit negative binomial counts with a sampled global size parameter in both Orange County launchers. See the [GLS family code](gls/) and [shared results guide](../RESULTS.md).
 
 Use the [three-method study](study/README.md) to forecast 15-minute freeway counts with GLS, adaptive GLS and GLSS. The [R driver](../../tools/pems-study.R) runs on CPUs, selects GLSS using quality-checked observations from the validation days and reports 95% predictive intervals.
 
@@ -45,11 +45,11 @@ Resume with the same device, settings and code. Use a new results directory when
 | Profile | Detectors | Valid test cells | Chains | Iterations per chain | Warmup | Predictive draws |
 |---|---:|---:|---:|---:|---:|---:|
 | smoke | 12 | 3,455 | 3 | 24 | 12 | 12 |
-| pilot | 12 | 3,455 | 3 | 1,000 | 500 | 300 |
-| pilot-long | 12 | 3,455 | 8 | 3,500 | 1,000 | 300 |
+| pilot | 12 | 3,455 | 3 | 15,000 | 5,000 | 300 |
+| pilot-long | 12 | 3,455 | 8 | 15,000 | 5,000 | 300 |
 | full (default) | 184 | 51,544 | 10 | 20,000 | 15,000 | 800 |
 
-Smoke and both pilots use the fixed detector indices in [data.R](data.R). The extended pilot keeps the same split and competitor budgets and retains 20,000 draws per GLS model. Each full GLS fit runs ten chains and keeps 5,000 draws per chain after warmup, for 50,000 retained draws per model. The 800 predictive draws are sampled from this pool. Use --cores=10 to run all chains concurrently. Smaller CPU budgets still run all ten chains in batches.
+Smoke and both pilots use the fixed detector indices in [data.R](data.R). The extended pilot keeps the same split and competitor budgets and retains 80,000 draws per GLS model. Each full GLS fit runs ten chains and keeps 5,000 draws per chain after warmup, for 50,000 retained draws per model. The 800 predictive draws are sampled from this pool. Use --cores=10 to run all chains concurrently. Smaller CPU budgets still run all ten chains in batches.
 
 ```sh
 RESULTS="$PWD/results-full"
@@ -75,9 +75,9 @@ The separate benchmark panel supplies standard PNAR(1), PNAR(2), sa-PGSS, Graph 
 
 ## Adaptive GLS sampling
 
-The [model driver](gls/model.R) sets `nb_size_prior = c(median = 200, log_sd = 1.5)` for Adaptive GLS in every profile. Given intensity `mu`, the count variance is `mu + mu^2/r`. Each iteration updates log(r) by slice sampling under the full negative binomial likelihood, then refreshes the Pólya–Gamma variables. Chains start at 50, 200 and 800 in rotation. The Poisson Laplace reference covariance and single-sweep rolling state update are retained.
+The [model driver](gls/model.R) sets `nb_size_prior = c(median = 200, log_sd = 1.5)` for both GLS models in every profile. Given intensity `mu`, the count variance is `mu + mu^2/r`. Each iteration updates log(r) by slice sampling under the full negative binomial likelihood, then refreshes the Pólya–Gamma variables. Chains start at 50, 200 and 800 in rotation. The Poisson Laplace reference covariance and single-sweep rolling state update are retained.
 
-Each predictive draw uses its own sampled size for state updates and counts. Log scores average predictive masses before taking logs. Integer interval endpoints invert the mixture CDF. The `nb_size` row in `diagnostics.csv` includes posterior quantiles, R-hat and bulk and tail ESS. Read all retained sizes with `bdynets::gls_read_general_draws(fit, "nb_size")`. Vanilla GLS and its GLSS projection keep their Poisson forecasts.
+Each predictive draw uses its own sampled size for state updates and counts. Log scores average predictive masses before taking logs. Integer interval endpoints invert the mixture CDF. The `nb_size` row in `diagnostics.csv` includes posterior quantiles, R-hat and bulk and tail ESS. Read all retained sizes with `bdynets::gls_read_general_draws(fit, "nb_size")`. GLSS inherits the matched size draws from vanilla GLS.
 
 Install the package from the same checkout. Use a fresh results directory after changing sampler code. To run the extended check from the repository root, use
 

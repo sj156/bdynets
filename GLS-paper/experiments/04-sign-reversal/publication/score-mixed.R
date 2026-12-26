@@ -78,10 +78,10 @@ for(j in unique(decision)) {
   mu <- rowMeans(rates,dims=2L)
   forecasts[[as.character(j)]] <- mu
   observed <- fit$Y[te,,drop=FALSE]
-  bounds <- poisson_mixture_intervals(rates,c(.05,.95))
+  bounds <- count_mixture_intervals(rates,c(.05,.95),fit$nb_size[test_id])
   distribution_scores[[as.character(j)]] <- data.frame(
     test_RMSE=sqrt(mean((observed-mu)^2)),
-    mean_neg_log_prob=mean(bdynets::gls_dss_validation_loss(observed,rates,"mean_neg_log_prob")),
+    mean_neg_log_prob=mean(bdynets::gls_dss_validation_loss(observed,rates,"mean_neg_log_prob",nb_size=fit$nb_size[test_id])),
     coverage90=mean(observed >= bounds$lower & observed <= bounds$upper),
     width90=mean(bounds$upper-bounds$lower))
 }

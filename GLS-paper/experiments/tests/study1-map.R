@@ -10,7 +10,7 @@ local({
   sys.source(entry,env)
   panels <- env$panel(1L)
   cfg <- env$configure(panels$seed)
-  stopifnot(!cfg$hybrid_sampler,cfg$n_chains==4L,cfg$n_iter==17000L,cfg$burn_mcmc==2000L)
+  stopifnot(identical(cfg$nb_size_prior,c(median=200,log_sd=1.5)),!cfg$hybrid_sampler,cfg$n_chains==4L,cfg$n_iter==17000L,cfg$burn_mcmc==2000L)
   correct <- env$weights(panels$correct,FALSE)
   flat <- env$weights(panels$displaced,TRUE)
   self <- correct$target==correct$source
@@ -25,7 +25,7 @@ local({
     x$scenario <- "neutral"
     list(replicate=i,scores=x,diagnostics=data.frame(Converged=TRUE,SplitRhat=1,ESS=500))
   })
-  t <- map_report(env$archive,jobs,tempfile())
+  t <- map_report(env$arch,jobs,tempfile())
   same <- subset(t$paired,map=="Displaced" & reference=="Neutral")
   stopifnot(all(same$ties==2L),all(same$mean==0),all(same$se==0),
     inherits(try(map_report(env$archive,c(jobs,jobs),tempfile()),silent=TRUE),"try-error"))

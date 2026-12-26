@@ -1,6 +1,6 @@
 divvy_diagnostics <- function(fit,s) {
   # A sign flip of both L and beta leaves all these quantities unchanged.
-  fields <- c("tau","network_rms","discount","theta_average")
+  fields <- c("tau","network_rms","discount","theta_average",if (!is.null(fit$control$nb_size_prior)) "nb_size")
   if(!is.null(s$aff)) fields <- c(fields,"chi")
   ids <- bdynets:::.gls_general_chain_ids(fit)
   pieces <- vector("list",length(fit$chains))
@@ -10,7 +10,7 @@ divvy_diagnostics <- function(fit,s) {
                                         seq_len(ch$draw_chunks$n_saved),fields)
     a <- z$theta_average
     m <- data.frame(average_coefficient_rms=sqrt(rowMeans(a^2)))
-    for(v in intersect(c("tau","network_rms","discount","chi"),fields)) m[[v]] <- z[[v]]
+    for(v in intersect(c("tau","network_rms","discount","chi","nb_size"),fields)) m[[v]] <- z[[v]]
     if(nrow(s$pairs)>=630L) {
       for(k in c(2,7,12,17)) {
         w <- with(s$pairs,which(target==1L & source==k & lag==min(lag)))
@@ -65,7 +65,7 @@ day_ahead_rates <- function(fit,d,ids) {
         last <- last+1L
         step <- bdynets:::forecast_factor_step(beta,ref,dis,"discount",
           matrix(design$H[last,,],24L,1L),design$base[last,],d$Y[last,],
-          bdynets:::r_nb_from_previous(d$Y[last-1L,],ctrl),ctrl$reference_backend)
+          if (is.null(v$nb_size)) bdynets:::r_nb_from_previous(d$Y[last-1L,],ctrl) else v$nb_size[j],ctrl$reference_backend)
         beta <- step$beta
         ref <- step$ref
       }
@@ -74,7 +74,7 @@ day_ahead_rates <- function(fit,d,ids) {
       out[i,,j] <- exp(pmax(-15,pmin(12,eta)))
     }
   }
-  out
+  list(lambda=out,nb_size=v$nb_size)
 }
 
 divvy_loss <- function(x) {
@@ -94,22 +94,30 @@ divvy_predict <- function(fit,s,job) {
             all(table(chain[ids])==length(ids)/cfg$n_chains))
   if(job$horizon==3L) {
     stopifnot(all(d$cut==te-1L),te[1L]==max(d$train)+1L)
-    a <- bdynets:::predict_general_gls(fit,d$X,d$Q,d$Y,te,
-                      label="divvy",signal=0,cfg=cfg)$lambda
+    fc <- bdynets:::predict_general_gls(fit,d$X,d$Q,d$Y,te,
+                      label="divvy",signal=0,cfg=cfg)
   } else {
-    a <- day_ahead_rates(fit,d,ids)
+    fc <- day_ahead_rates(fit,d,ids)
   }
+  a <- fc$lambda
+  sizes <- fc$nb_size
+  if (!is.null(cfg$nb_size_prior)) stopifnot(length(sizes)==length(ids))
   stopifnot(all(is.finite(a)),all(a>0),identical(dim(a),c(length(te),24L,length(ids))))
   n <- length(te)*24L
   dim(a) <- c(n,length(ids))
   set.seed(cfg$seed+177L)
-  yrep <- matrix(rpois(length(a),a),n)
+  if (is.null(sizes)) yrep <- matrix(rpois(length(a),a),n)
   point <- data.frame(time=rep(d$times[te],24L),origin=rep(d$origin,24L),
              last_known=rep(d$last_known,24L),route=rep(colnames(d$Y),each=length(te)),
              observed=as.vector(d$Y[te,]))
-  logmass <- matrix(dpois(point$observed,as.vector(a),log=TRUE),n)
+  if (is.null(sizes)) logmass <- matrix(dpois(point$observed,as.vector(a),log=TRUE),n)
   bound <- a<=exp(-15) | a>=exp(12)
   calc <- function(jj) {
+    if (!is.null(sizes)) {
+      pred <- bdynets::gls_count_mixture_forecast(fc$lambda[,,jj,drop=FALSE],
+        d$Y[te,,drop=FALSE],nb_size=sizes[jj])
+      return(data.frame(mean=c(pred$mean),lower=c(pred$lower),upper=c(pred$upper),nlpd=-c(pred$logprob)))
+    }
     z <- logmass[,jj,drop=FALSE]
     top <- apply(z,1,max)
     qs <- t(apply(yrep[,jj,drop=FALSE],1L,quantile,probs=c(.025,.975),type=1,names=FALSE))

@@ -59,7 +59,7 @@ Train each horizon on 360 June–July weekday slots with weekday and slot indica
 
 - Three-hour predictions use target-relative offsets 1, 2, 3, 4, 8 and 56 on the full calendar.
 - Direct day-ahead predictions use offsets 8, 9, 10, 11, 15 and 63. Advance the factor from the last available weekday observation over unobserved weekday slots using the discount variance. Intervening future counts are unavailable.
-- Use a Poisson mixture over the predictive draws. Compute log probabilities by averaging probabilities before applying the negative logarithm. Record any intensity hitting the log bounds of −15 or 12.
+- Use a negative binomial mixture, pairing each intensity with its sampled size. Compute log probabilities by averaging probabilities before applying the negative logarithm. Record any intensity hitting the log bounds of −15 or 12.
 
 Primary forecast performance is mean absolute error (MAE) in trips per route and three-hour slot. Report RMSE, negative log predictive probability, inclusive central 95% count coverage and mean interval width. Compare adaptive GLS minus GLS on aligned records, separately for the network and e01. Evaluate all 21 days individually. Resample five-weekday circular blocks 2,000 times keeping all routes and slots together. Interpret the central 95% range as sensitivity to the observed days. Only about four workweeks are represented. These ranges exclude MCMC uncertainty. Check MAE differences across all pairs of chains separately. August outcomes were inspected during development.
 

@@ -38,7 +38,7 @@ if (annual) {
 dimnames(A) <- list(id,id)
 graph <- gls_graph(data.frame(name=id),A)
 iters <- if(smoke) 20L else 50000L
-ctrl <- gls_control("quick",n_iter=iters,burn_mcmc=iters%/%2L,n_chains=10L,thin=1L,
+ctrl <- gls_control("quick",nb_size_prior=c(median=200,log_sd=1.5),n_iter=iters,burn_mcmc=iters%/%2L,n_chains=10L,thin=1L,
   parallel_chains=TRUE,seed=20260904L,fixed_tau=NULL,affinity_model="graph_laplace",
   discount_update="collapsed",predictive_draws=if(smoke) 10L else 450L)
 adaptive <- identical(args[5L], "adaptive")
@@ -70,11 +70,10 @@ if (annual) {
 } else {
   # Late-July selection in the matched six-lag pilot chose the continuous endpoint.
   prediction <- predict(fit,rows=te,d=rep(1,nrow(pairs)),label="summer")
-  mu <- apply(prediction$lambda,1:2,mean)
-  logmass <- dpois(as.numeric(Y[te,]), prediction$lambda, log=TRUE)
-  logprob <- apply(logmass,1:2,function(x) max(x) + log(mean(exp(x-max(x)))))
-  saveRDS(list(timestamp=ts[te],ids=id,lower=apply(prediction$y,1:2,quantile,.025,type=1),
-               upper=apply(prediction$y,1:2,quantile,.975,type=1),logprob=logprob),"GLSS-distribution.rds")
+  pred <- bdynets::gls_count_mixture_forecast(prediction$lambda,Y[te,],nb_size=prediction$nb_size)
+  mu <- pred$mean
+  saveRDS(list(timestamp=ts[te],ids=id,lower=pred$lower,upper=pred$upper,
+               logprob=pred$logprob),"GLSS-distribution.rds")
   colnames(mu)<-id
   write.csv(data.frame(timestamp=ts[te],mu),"august-forecasts.csv",row.names=FALSE)
 }
@@ -84,8 +83,8 @@ stopifnot(length(unique(chain))==10L,all(table(chain)==iters%/%2L))
 if (adaptive) {
   divvy_adaptive_diagnostics(fit,chain)
 } else {
-  trace <- bdynets:::.gls_general_draw_fields(fit,seq_along(chain),c("tau","network_rms"))
-  diag <- do.call(rbind,lapply(names(trace)[names(trace)%in%c("tau","network_rms")],function(nm) {
+  trace <- bdynets:::.gls_general_draw_fields(fit,seq_along(chain),c("tau","network_rms","nb_size"))
+  diag <- do.call(rbind,lapply(names(trace)[names(trace)%in%c("tau","network_rms","nb_size")],function(nm) {
     mat <- do.call(cbind,split(trace[[nm]],chain))
     data.frame(quantity=nm,rhat=posterior::rhat(mat),bulk_ess=posterior::ess_bulk(mat))
   }))

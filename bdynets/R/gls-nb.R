@@ -1,3 +1,7 @@
+.gls_initial_log_size <- function(prior, chain_id) {
+  log(prior[["median"]] * c(0.25, 1, 4)[(chain_id - 1L) %% 3L + 1L])
+}
+
 # Slice update on log(size), marginal over the previous PG variables. Keep the
 # gamma normalisation in dnbinom because it depends on the proposed size.
 .gls_log_size_step <- function(z, y, mu, prior, width = 0.06) {
@@ -11,8 +15,19 @@
     if (!is.finite(h)) stop("Non-finite NB size log density.")
     left <- z - width * stats::runif(1L)
     right <- left + width
-    while (logp(left) > h) left <- left - width
-    while (logp(right) > h) right <- right + width
+    # Randomly allocate a finite stepping-out budget (Neal, 2003, Fig. 3).
+    # Diffuse initial slices can otherwise send the next PG shape beyond
+    # numerical range. This limits one move without truncating the prior.
+    j <- floor(32 * stats::runif(1L))
+    k <- 31 - j
+    while (j > 0 && logp(left) > h) {
+        left <- left - width
+        j <- j - 1
+    }
+    while (k > 0 && logp(right) > h) {
+        right <- right + width
+        k <- k - 1
+    }
     repeat {
         a <- stats::runif(1L, left, right)
         if (logp(a) >= h) return(a)

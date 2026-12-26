@@ -102,7 +102,8 @@ chicago_identity <- function(fit, forecast, model, d = NULL, raw) {
             identical(as.integer(unlist(chains)), seq_along(ids)))
   # Accumulate log-sums and rate sums online instead of holding three cubes.
   truth <- forecast$obs[test, , drop = FALSE]
-  mass <- function(rate) matrix(dpois(truth, rate, log = TRUE), 12L)
+  mass <- function(rate,size) matrix(if (is.null(size)) dpois(truth,rate,log=TRUE) else
+    dnbinom(truth,size=size,mu=rate,log=TRUE), 12L)
   add_log <- function(old, z) pmax(old, z) + log1p(exp(-abs(old - z)))
   rate <- function(eta) exp(pmax(-15, pmin(12, eta)))
   both_sum <- lag1_sum <- matrix(0, 12L, k)
@@ -118,6 +119,7 @@ chicago_identity <- function(fit, forecast, model, d = NULL, raw) {
     stopifnot(identical(get(".Random.seed", envir = .GlobalEnv), rng))
     running <- matrix(0, 24L, k)
     for (s in seq_along(ix)) {
+      size <- v$nb_size[s]
       beta <- v$final_beta[s, ]
       ref <- bdynets:::stored_reference(v, s)
       discount <- bdynets:::stored_discount(v, s)
@@ -129,7 +131,7 @@ chicago_identity <- function(fit, forecast, model, d = NULL, raw) {
       state <- numeric(24L)
       for (t in seq_along(post)) {
         z <- step(beta, ref, discount, evolution, matrix(design_s$H[t, , ], k, 1L),
-                  design_s$base[t, ], fit$Y[post[t], ], rn[t], cfg$reference_backend)
+                  design_s$base[t, ], fit$Y[post[t], ], if (is.null(size)) rn[t] else size, cfg$reference_backend)
         eta[t, ] <- z$eta
         state[t] <- z$issued
         beta <- z$beta
@@ -152,9 +154,9 @@ chicago_identity <- function(fit, forecast, model, d = NULL, raw) {
       both <- matrix(rate(both), 12L)
       both_sum <- both_sum + both
       lag1_sum <- lag1_sum + lag1
-      both_log <- add_log(both_log, mass(both))
-      lag1_log <- add_log(lag1_log, mass(lag1))
-      replay_log <- add_log(replay_log, mass(lambda[test, ]))
+      both_log <- add_log(both_log, mass(both,size))
+      lag1_log <- add_log(lag1_log, mass(lag1,size))
+      replay_log <- add_log(replay_log, mass(lambda[test, ],size))
       # The focal swap acts on raw log counts, keeping both training centers.
       slopes <- (B[focal] + tcrossprod(L[focal], state)) * inv[src]
       actual <- eta[, 365L]

@@ -105,6 +105,7 @@
     interweave_min_sd = 5e-4,
     interweave_max_sd = 0.20,
     progress_every = if (mode == "smoke_check") 5L else 250L,
+    nb_size_prior = c(median = 200, log_sd = 1.5),
     r_nb_epsilon = 0.05,
     r_nb_quantile = 0.99,
     r_nb_min = 25,
@@ -187,6 +188,7 @@
 }
 
 .gls_study_validate_control <- function(cfg) {
+  .gls_validate_size_prior(cfg$nb_size_prior)
   if (identical(cfg$local_scale_mode, "shared")) cfg$local_scale_mode <- NULL
   if (!is.null(cfg$local_scale_mode) &&
       (!identical(cfg$local_scale_mode, "independent") || cfg$factor_dim != 1L))

@@ -323,7 +323,15 @@
   # The reference-filter mean is finite and informed by Y. Drawing an
   # unobserved prior trajectory here can explode before L has moved.
   beta <- ref$m
-  r_nb_t <- .gls_study_choose_r_nb_time(Y, cfg); RNB <- matrix(r_nb_t, TT, k)
+  sample_size <- !is.null(cfg$nb_size_prior)
+  if (sample_size) {
+    log_size <- .gls_initial_log_size(cfg$nb_size_prior, chain_id)
+    r_nb_t <- NULL
+    RNB <- matrix(exp(log_size), TT, k)
+  } else {
+    r_nb_t <- .gls_study_choose_r_nb_time(Y, cfg)
+    RNB <- matrix(r_nb_t, TT, k)
+  }
   n_saved <- floor((cfg$n_iter - cfg$burn_mcmc) / cfg$thin)
   buffer <- .gls_draw_buffer(draw_store, chain_id, n_saved)
   Ssave <- buffer$capacity
@@ -345,6 +353,7 @@
     centers <- matrix(NA_real_, Ssave, 1L + hierarchical * pQ)
     global_scales <- matrix(NA_real_, Ssave, 1L + hierarchical * pQ)
   }
+  if (sample_size) size_save <- numeric(Ssave)
   draw_arrays <- function() {
     draws <- list(alpha = alpha_save, gamma = gamma_save, theta_bar = bar_save,
       L = L_save, beta_path = beta_save,
@@ -354,6 +363,7 @@
       lambda_pair = lambda_save, tau = tau_save, chi = chi_save,
       discount = discount_save, discount_probability = discount_prob_save,
       network_rms = network_save, ref_m_T = ref_m_T_save, ref_C_T = ref_C_T_save)
+    if (sample_size) draws$nb_size <- size_save
     if (separate) draws$lambda_loading <- loading_save
     if (adaptive) {
       draws$baseline_center <- centers
@@ -378,7 +388,7 @@
     "interweave_accept", "interweave_propose", "interweave_total_jump",
     "u_local", "u_tau", "nu_local", "nu_tau", "g", "chi", "chi_log_sd",
     "chi_accept", "chi_propose", "scale_log_sd", "scale_accept", "scale_propose",
-    "scale_total_jump", if (adaptive) "pooling")
+    "scale_total_jump", if (adaptive) "pooling", if (sample_size) "log_size")
   for (iter in seq.int(resume$iteration + 1L, cfg$n_iter)) {
     collapsed <- adaptive && r == 1L
     if (!collapsed) {
@@ -392,6 +402,10 @@
     net_dynamic <- matrix(0, TT, k)
     for (j in seq_len(r)) net_dynamic <- net_dynamic + comp$H[, , j] * beta[-1L, j]
     eta <- offset + net_dynamic
+    if (sample_size) {
+      log_size <- .gls_log_size_step(log_size, as.numeric(Y), exp(as.numeric(eta)), cfg$nb_size_prior)
+      RNB[] <- exp(log_size)
+    }
     zeta <- as.numeric(eta) - log(as.numeric(RNB))
     omega <- matrix(BayesLogit::rpg(length(zeta), h = as.numeric(Y) +
       as.numeric(RNB), z = zeta), TT, k)
@@ -539,6 +553,7 @@
       lambda <- sqrt(u_tau * u_local) * g
       lambda_save[save_id, ] <- lambda[seq_len(P)]
       if (separate) loading_save[save_id, ] <- lambda[P + seq_len(P)]
+      if (sample_size) size_save[save_id] <- exp(log_size)
       tau_save[save_id] <- sqrt(u_tau); chi_save[save_id, ] <- chi
       discount_save[save_id] <- discount; discount_prob_save[save_id, ] <- grid$probability
       comp_now <- .gls_study_pair_components(X, pairs, theta_bar, L, k, r)
@@ -669,6 +684,7 @@
                                             "interweave_mean_abs_log_jump"),
       interweave_final_sd = vapply(chains, `[[`, numeric(1),
                                    "interweave_final_sd")))
+  if (!is.null(cfg$nb_size_prior)) out$nb_size <- unlist(lapply(chains, `[[`, "nb_size"))
   if (identical(cfg$local_scale_mode, "independent"))
     out$lambda_loading <- do.call(rbind, lapply(chains, `[[`, "lambda_loading"))
   if (identical(cfg$baseline_pooling, "adaptive")) {

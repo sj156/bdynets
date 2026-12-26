@@ -65,10 +65,11 @@ grid_score_fit <- function(input, stored_fit, here, criterion = c("mean_neg_log_
     message("Evaluating ", length(path_ids), " candidate supports with ", length(validation_ids), " draws")
     for (j in path_ids) {
       lambda <- predict(path$D[,j])
-      loss[,j] <- bdynets::gls_dss_validation_loss(observations, lambda, criterion)
+      loss[,j] <- bdynets::gls_dss_validation_loss(observations, lambda, criterion, nb_size=fit$nb_size[validation_ids])
       for (chain in names(chain_indices))
         chain_loss[[chain]][,j] <- bdynets::gls_dss_validation_loss(
-          observations, lambda[,,chain_indices[[chain]],drop=FALSE], criterion)
+          observations, lambda[,,chain_indices[[chain]],drop=FALSE], criterion,
+          nb_size=fit$nb_size[validation_ids[chain_indices[[chain]]]])
     }
     select <- function(z) tools_env$select_divvy_dss_path(z, path$size, block = 8L)
     primary <- select(loss)
@@ -107,7 +108,7 @@ grid_score_fit <- function(input, stored_fit, here, criterion = c("mean_neg_log_
     for (j in unique(decision)) {
       all <- predict(path$D[,j])
       lam <- all[test_pos,,,drop=FALSE]
-      predictions[[as.character(j)]] <- bdynets::gls_poisson_mixture_forecast(lam, ytest, seed = test_seed)
+      predictions[[as.character(j)]] <- bdynets::gls_count_mixture_forecast(lam, ytest, nb_size=fit$nb_size[test_ids], seed = test_seed)
       rm(all, lam)
     }
     predictions <- setNames(predictions[as.character(decision)], names(decision))

@@ -85,13 +85,11 @@ chicago_project <- function(fit,parent,decision) {
   y <- fc$y
   chain <- chicago_draws(fit)$chain
   stopifnot(all(dim(a)==c(24,552,length(chain))),all(is.finite(a)),all(a>0))
-  z$m[] <- apply(a,1:2,mean)
-  z$lp[] <- apply(dpois(c(z$obs),a,log=TRUE),1:2,function(x) {
-    peak <- max(x)
-    peak+log(mean(exp(x-peak)))
-  })
-  z$lo[] <- apply(y,1:2,quantile,.025,type=1)
-  z$hi[] <- apply(y,1:2,quantile,.975,type=1)
+  pred <- bdynets::gls_count_mixture_forecast(a,z$obs,nb_size=fc$nb_size,draws=y)
+  z$m[] <- pred$mean
+  z$lp[] <- pred$logprob
+  z$lo[] <- pred$lower
+  z$hi[] <- pred$upper
   z$tq[] <- apply(apply(y,c(1,3),sum),1,quantile,c(.025,.975),type=1)
   for (i in seq_along(z$means)) z$means[[i]][] <- apply(a[,,chain==i,drop=FALSE],1:2,mean)
   z$clips[] <- do.call(rbind,lapply(list(1:12,13:24),function(i)

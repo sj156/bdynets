@@ -37,6 +37,10 @@ test_that("NB forecasts integrate the paired size and intensity in the PMF and C
   y <- matrix(c(0, 2, 10, 4), 2)
   pred <- list(lambda = mu, nb_size = size, y = array(0, dim(mu)), rows = 1:2, label = "NB")
   z <- gls_forecast_summary(pred, y)
+  panel <- gls_count_mixture_forecast(mu, y, size)
+  expect_equal(as.vector(panel$logprob), z$log_score)
+  expect_equal(as.vector(panel$lower), z$count_lower)
+  expect_equal(as.vector(panel$upper), z$count_upper)
   expect_equal(gls_dss_validation_loss(y, mu, nb_size = size),
                -rowMeans(matrix(z$log_score, 2)))
   for (i in 1:4) {
@@ -55,4 +59,11 @@ test_that("NB forecasts integrate the paired size and intensity in the PMF and C
   pois <- gls_forecast_summary(pred, y)
   expect_true(all(pois$count_upper == 0))
   expect_equal(pois$log_score[1], log(mean(dpois(y[1], mu[1, 1, ]))))
+})
+
+test_that("study profiles sample size by default with explicit Poisson opt-out", {
+  for (profile in c("smoke", "quick", "full"))
+    expect_equal(gls_study_control(profile)$nb_size_prior, c(median = 200, log_sd = 1.5))
+  expect_null(gls_study_control("smoke", nb_size_prior = NULL)$nb_size_prior)
+  expect_error(gls_study_control("smoke", nb_size_prior = c(20, 1)), "nb_size_prior")
 })
