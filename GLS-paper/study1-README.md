@@ -7,11 +7,11 @@
 
 ## Does knowing the map improve GLS?
 
-Keep the original 50 count panels, their 24/6/20 splits and all 400 candidate lag pairs. Compare the archived continuous GLS fits under the correct and displaced maps against **one additional fit per panel**. The neutral fit assigns every cross-link the geometric mean of the original 380 cross-link prior weights. The 20 self-lag weights are unchanged. The product of all 400 weights remains one. The same neutral fit therefore serves both maps. The supplied directed distances determine fixed prior weights in this study.
+Keep the original 50 count panels, their 24/6/20 splits and all 400 candidate lag pairs. Fit NB GLS separately under the correct, displaced and neutral maps, giving **three fits per panel**. The neutral fit assigns every cross-link the geometric mean of the original 380 cross-link prior weights. The 20 self-lag weights are unchanged. The product of all 400 weights remains one. The same neutral fit therefore serves both maps. The supplied directed distances determine fixed prior weights in this study.
 
 The two main outcomes are cross-link screen F1 and rolling one-step MAE. Compare correct minus neutral and displaced minus neutral within each panel. Displaced minus correct measures sensitivity to the five swaps. Use the displaced map to identify the five omitted and five inserted links when scoring both the neutral fit and the displaced fit. Use paired standard errors across panels. An empty screen contributes zero F1 and undefined precision. The sparse DSS projections and competitor models are outside this contrast.
 
-From the repository root, use a dedicated installation of this checkout of bdynets with ps, filelock and digest. The commands below use a new results parent. The optional check replays the first correct-map fit and compares its 28 archived scores. It is excluded from the 50 controls.
+From the repository root, use a dedicated installation of this checkout of bdynets with ps, filelock and digest. The commands below use a new results parent. The optional check replays the first historical Poisson correct-map fit and compares its 28 archived scores. The NB report uses only complete triplets of fresh fits.
 
 ```sh
 RESULTS="$PWD/map-results"

@@ -1,7 +1,7 @@
 # The matched set is fixed before computing any model or paired summary.
 # Only verified neutral results enter the analysis. Unreturned IDs stay visible.
 map_report <- function(archive, jobs, out) {
-  x <- read.csv(archive, stringsAsFactors = FALSE)
+  x <- if (is.data.frame(archive)) archive else read.csv(archive, stringsAsFactors = FALSE)
   x <- subset(x, method == "gls" & case == "01-graph-error")
   status <- data.frame(replicate = 1:50, status = "unreported", error = NA_character_,
     monitored = NA_integer_, failed_checks = NA_integer_, missing_checks = NA_integer_,
@@ -132,12 +132,11 @@ map_report <- function(archive, jobs, out) {
     "SE uses paired differences across panels. W/T/L counts wins, ties and losses for the first map",
     "using higher $F_1$ or lower MAE.",
     if (empty) paste0("Precision is undefined for ", empty, " empty selections."),
-    "In the original analysis, 6 of 100 map-based fits had at least one $\\widehat R>1.01$.",
     paste0("Mixing checks failed or were unavailable for ", flags, " of ", n,
-           " neutral fits. All completed fits were retained."),
+           " matched panels. All completed fits were retained."),
     "\\end{minipage}", "\\end{table}")
   writeLines(tex, file.path(out, "map-comparison.tex"))
-  message(n, "/50 matched panels, ", flags, " neutral fits with failed or missing checks. See map-status.csv.")
-  if (n < 50L) message("Missing neutral replicates: ", paste(setdiff(1:50, ids), collapse = ", "))
+  message(n, "/50 matched panels, ", flags, " matched panels with failed or missing checks. See map-status.csv.")
+  if (n < 50L) message("Missing matched replicates: ", paste(setdiff(1:50, ids), collapse = ", "))
   invisible(tables)
 }

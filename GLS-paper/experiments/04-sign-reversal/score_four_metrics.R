@@ -79,7 +79,7 @@ for (key in c("GLS","GLSS")) {
   mu <- rowMeans(lambda,dims=2L)
   stopifnot(isTRUE(all.equal(unname(mu),unname(saved$predictions[[as.character(j)]]),tolerance=1e-10)))
   forecasts[[key]] <- unname(mu)
-  intervals[[key]] <- poisson_mixture_intervals(lambda,c(.05,.95))
+  intervals[[key]] <- count_mixture_intervals(lambda,c(.05,.95),fit$nb_size[ids])
 }
 rm(predict,lambda,fit,path); invisible(gc())
 read_matrix <- function(file) unname(as.matrix(read.csv(file,header=FALSE)))
@@ -126,7 +126,7 @@ scores <- do.call(rbind,lapply(methods,function(key) {
 }))
 result <- list(identity=identity,scores=scores,intervals=intervals,
     elapsed=proc.time()[["elapsed"]]-start,
-    notes=c(GLS="5th/95th quantiles of the equally weighted posterior Poisson mixture",
+    notes=c(GLS="5th/95th quantiles of the equally weighted posterior count mixture",
             sa_pgss="5th/95th empirical count quantiles from the original predictive particles",
             poisson="fitted Poisson quantiles",graph_wavenet="point forecasts only"))
 temporary <- paste0(output,".tmp")

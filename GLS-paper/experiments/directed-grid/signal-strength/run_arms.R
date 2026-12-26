@@ -57,6 +57,7 @@ prepare_signal_panel <- function(folder, seed, profile="full") {
 
 signal_fit_control <- function(saved) {
   cfg <- saved$control
+  cfg$nb_size_prior <- c(median=200,log_sd=1.5)
   # Frozen panels retain their DGP and seed, but full fits use the current
   # sampling budget even when those panels were generated before the change.
   if (identical(saved$profile, "full")) {
@@ -110,7 +111,7 @@ fit_signal_gls <- function(folder, saved, fit_model = bdynets::gls_fit_study, cr
     models <- c(full = "GLS", dss = "GLSS")
     performance[[i]] <- do.call(rbind, lapply(names(models), function(key) {
       pred <- scenario$predictions[[key]]
-      f <- bdynets::gls_poisson_mixture_forecast(pred$lambda, observed, seed = cfg$seed)
+      f <- bdynets::gls_count_mixture_forecast(pred$lambda, observed, nb_size=pred$nb_size, seed = cfg$seed)
       data.frame(signal = sim$signal, Model = unname(models[key]),
                  as.list(bdynets::score_count_forecast(observed, f)))
     }))

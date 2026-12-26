@@ -22,13 +22,18 @@ for (profile in c("pilot","full")) {
   loss <- pems_masked_loss(y,rates,m)
   stopifnot(max(abs(pems_masked_loss(y,rates,m | TRUE)-
                  gls_dss_validation_loss(y,rates,"mean_neg_log_prob")))<1e-10)
+  sizes <- c(20, 300)
+  nb_loss <- pems_masked_loss(y,rates,m,sizes)
+  stopifnot(max(abs(pems_masked_loss(y,rates,m | TRUE,sizes)-
+                 gls_dss_validation_loss(y,rates,"mean_neg_log_prob",nb_size=sizes)))<1e-10)
   p1 <- dpois(y[m],rates[,,1][m],log=TRUE)
   p2 <- dpois(y[m],rates[,,2][m],log=TRUE)
   reference <- log(2)-mean(pmax(p1,p2)+log1p(exp(-abs(p1-p2))))
   stopifnot(abs(mean(loss)-reference)<1e-10)
   y[!m] <- NA_real_
   rates[rep(!m,2L)] <- NA_real_
-  stopifnot(identical(loss,pems_masked_loss(y,rates,m)))
+  stopifnot(identical(loss,pems_masked_loss(y,rates,m)),
+            identical(nb_loss,pems_masked_loss(y,rates,m,sizes)))
   # Exercise the report's empty-detector path without fitting to test data.
   idx <- rep(test,ncol(x$Y))
   y0 <- c(x$Y_raw[test,])

@@ -14,6 +14,8 @@ Skip this step if the current checkout already has a verified build. For an isol
 
 ## Run the pilot
 
+Both GLS models fit a negative binomial likelihood with a sampled global size. GLSS uses the parent draws. With thinning by five, each pilot chain saves 2,000 draws after warmup.
+
 ```sh
 RESULTS="$PWD/results"
 Rscript --vanilla GLS-paper/tools/chicago-study.R --action=data --profile=pilot --results-dir="$RESULTS" --cores=1
@@ -40,7 +42,7 @@ Open `$RESULTS/chicago-crime/full/reports/Chicago.html`. Use `--profile=full` or
 | Profile | Chains per fit | Sweeps | Warmup | Thin | Prediction draws | Path draws | Validation draws | Penalties |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | smoke | 2 | 20 | 10 | 1 | 8 | 8 | 8 | 4 |
-| pilot, default | 4 | 400 | 200 | 5 | 80 | 120 | 80 | 24 |
+| pilot, default | 4 | 15,000 | 5,000 | 5 | 80 | 120 | 80 | 24 |
 | full | 10 | 12,000 | 6,000 | 5 | 2,000 | 1,000 | 1,000 | 100 |
 
 Use `--model=vanilla` to fit GLS and derive GLSS, or `--model=adaptive` for adaptive GLS alone. Omit `--model` to run both parents or build the joint report. The default order is GLS, GLSS postprocessing, then adaptive GLS.

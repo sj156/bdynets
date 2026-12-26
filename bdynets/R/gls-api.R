@@ -1,3 +1,12 @@
+.gls_validate_size_prior <- function(prior) {
+  if (!is.null(prior) && (!is.numeric(prior) || length(prior) != 2L ||
+      !setequal(names(prior), c("median", "log_sd")) ||
+      any(!is.finite(prior) | prior <= 0)))
+    stop("nb_size_prior must be a positive named vector c(median = ..., log_sd = ...).",
+         call. = FALSE)
+  invisible(prior)
+}
+
 #' Configure a GLS analysis
 #'
 #' `gls_control()` collects simulation, sampler, shrinkage, DSS, and prediction
@@ -288,12 +297,7 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...,
   missing <- setdiff(names(defaults), names(cfg))
   cfg[missing] <- defaults[missing]
   scalar <- function(x) is.numeric(x) && length(x) == 1L && is.finite(x)
-  prior <- cfg$nb_size_prior
-  if (!is.null(prior) && (!is.numeric(prior) || length(prior) != 2L ||
-      !setequal(names(prior), c("median", "log_sd")) ||
-      any(!is.finite(prior) | prior <= 0)))
-    stop("nb_size_prior must be a positive named vector c(median = ..., log_sd = ...).",
-         call. = FALSE)
+  .gls_validate_size_prior(cfg$nb_size_prior)
   interval <- cfg$progress_every
   if (!scalar(interval) || interval < 0 || interval != floor(interval) ||
       interval > .Machine$integer.max)

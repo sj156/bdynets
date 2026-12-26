@@ -139,8 +139,7 @@ in each fit's scores.csv. All five metrics use the same rolling one-step test li
 Count MAE and count RMSE score the reported mean or neural point forecast.
 Coverage is the fraction inside the inclusive 2.5% and 97.5% predictive count
 quantiles; width is their mean difference in counts. Mean negative log predictive
-probability scores the marginal count mass in nats. GLS/GLSS and sa-PGSS use
-predictive mixtures; PNAR, lasso and both neural methods use plug-in Poisson
+probability scores the marginal count mass in nats. GLS and GLSS use negative binomial mixtures with sampled sizes. The sa-PGSS model uses its own predictive mixture. PNAR, lasso and both neural methods use plug-in Poisson
 rates. A zero mass gives infinite loss.
 Replicate MCSE
 measures between-panel variation; retain within-fit MCMC diagnostics separately.

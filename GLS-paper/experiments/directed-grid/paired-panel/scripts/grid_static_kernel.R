@@ -42,7 +42,9 @@ grid_study_chain_kernel <- function() {
     chi_log_sd <- log(cfg$chi_proposal_sd)
     scale_log_sd <- log(cfg$scale_move_initial_sd)
     scale_accept <- scale_propose <- scale_total_jump <- chi_accept <- chi_propose <- 0
-    r_nb <- .gls_study_choose_r_nb_time(Y, cfg)
+    sample_size <- !is.null(cfg$nb_size_prior)
+    if (sample_size) log_size <- .gls_initial_log_size(cfg$nb_size_prior, chain_id)
+    r_nb <- if (sample_size) exp(log_size) else .gls_study_choose_r_nb_time(Y, cfg)
     RNB <- matrix(r_nb, TT, k)
     h <- as.numeric(Y + RNB)
     log_shape <- log(RNB)
@@ -59,6 +61,7 @@ grid_study_chain_kernel <- function() {
     theta_draw <- lambda_draw <- matrix(0, cap, P)
     chi_draw <- matrix(0, cap, ncol(Fg))
     tau_draw <- rms_draw <- numeric(cap)
+    if (sample_size) size_draw <- numeric(cap)
     # gls_load_draws uses a common rank-one storage schema. The explicit
     # zeros give exactly theta(t)=theta_bar even in shared downstream code.
     if (adaptive) {
@@ -78,6 +81,7 @@ grid_study_chain_kernel <- function() {
         draws$baseline_center <- centers
         draws$baseline_global_scale <- global_scales
       }
+      if (sample_size) draws$nb_size <- size_draw
       draws
     }
     resume <- if (is.null(draw_store$checkpoint_dir)) list(iteration = 0L, elapsed = 0) else
@@ -87,9 +91,16 @@ grid_study_chain_kernel <- function() {
     state_names <- c("coef", "theta",
       "u_local", "u_tau", "nu_local", "nu_tau", "g", "chi", "chi_log_sd",
       "chi_accept", "chi_propose", "scale_log_sd", "scale_accept", "scale_propose",
-      "scale_total_jump", if (adaptive) "pooling")
+      "scale_total_jump", if (adaptive) "pooling", if (sample_size) "log_size")
     for (iter in seq.int(resume$iteration + 1L, cfg$n_iter)) {
-      zeta <- as.numeric(Z %*% coef - log_shape)
+      eta <- Z %*% coef
+      if (sample_size) {
+        log_size <- .gls_log_size_step(log_size, as.numeric(Y), exp(as.numeric(eta)), cfg$nb_size_prior)
+        h <- as.numeric(Y + exp(log_size))
+        kappa <- (Y - exp(log_size))/2
+        log_shape <- log_size
+      }
+      zeta <- as.numeric(eta - log_shape)
       omega <- matrix(pmax(BayesLogit::rpg(length(zeta), h, zeta), 1e-10), TT, k)
       gram <- crossprod(products, omega)
       weighted <- kappa + omega * log_shape
@@ -163,6 +174,7 @@ grid_study_chain_kernel <- function() {
       }
       if (iter > cfg$burn_mcmc && (iter - cfg$burn_mcmc) %% cfg$thin == 0L) {
         slot <- slot + 1L
+        if (sample_size) size_draw[slot] <- exp(log_size)
         alpha_draw[slot, ] <- coef[1L, ]
         gamma_draw[slot, , ] <- t(coef[seasons, , drop = FALSE])
         if (adaptive) {
@@ -191,7 +203,7 @@ grid_study_chain_kernel <- function() {
         progress_with_eta(sprintf("Static GLS chain=%d", chain_id), iter, cfg$n_iter, start)
     }
     draws <- if (disk) list(draw_chunks = .gls_draw_chunks(buffer)) else arrays()
-    metadata <- list(chain_id = chain_id, r_nb_t = r_nb, static_acceptance = 1,
+    metadata <- list(chain_id = chain_id, r_nb_t = if (!sample_size) r_nb, static_acceptance = 1,
       static_pcn_final_step = NA_real_, chi_acceptance = chi_accept/max(chi_propose, 1L),
       scale_acceptance = if (fixed) NA_real_ else scale_accept/max(scale_propose, 1L),
       scale_mean_abs_log_jump = if (fixed) NA_real_ else scale_total_jump/max(scale_accept, 1L),

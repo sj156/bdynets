@@ -57,7 +57,7 @@ saved_signal_scores <- function(folder, id, meta, panel, replicate) {
             identical(fit,arm$fit))
   observed <- arm$simulation$Y[arm$split$test,,drop=FALSE]
   forecasts <- lapply(arm$predictions[c("full","dss")],function(pred) {
-    f <- bdynets::gls_poisson_mixture_forecast(pred$lambda,observed,seed=meta$seed)
+    f <- bdynets::gls_count_mixture_forecast(pred$lambda,observed,nb_size=pred$nb_size,seed=meta$seed)
     s2_forecast_metrics(observed,f)
   })
   data.frame(study="signal",replicate=replicate,seed=meta$seed,case=id,model="adaptive",

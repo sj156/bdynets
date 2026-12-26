@@ -43,6 +43,7 @@
     stop("Cannot verify the compact result.")
   manifest <- readRDS(file.path(directory, "run.rds"))
   path <- manifest$store$path
+  if (.Platform$OS.type == "windows") path <- chartr("\\", "/", path)
   if (!identical(dirname(normalizePath(path, winslash = "/")), normalizePath(directory, winslash = "/")))
     stop("Draw store outside this run.")
   receipt <- file.path(directory, "retired.rds")

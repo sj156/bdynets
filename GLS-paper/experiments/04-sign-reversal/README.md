@@ -60,7 +60,7 @@ The report checks for missing fits before publishing averages.
 The four-metric forecast report uses count MAE, count RMSE, 90% predictive
 interval coverage and mean 90% interval width. Scores include all 2,250
 test counts in each panel, including zeros. GLS and GLSS use the 5th and
-95th quantiles of their posterior Poisson mixtures. sa-PGSS uses empirical
+95th quantiles of their posterior negative binomial mixtures. sa-PGSS uses empirical
 count quantiles from its predictive particles. PNAR and Poisson lasso use
 their fitted Poisson distributions. Graph WaveNet contributes MAE and RMSE,
 with unavailable interval metrics left blank.

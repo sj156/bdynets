@@ -117,8 +117,8 @@ grid_predictor <- function(fit, here, rolling, ids, seed,
     gamma <- matrix(fit$gamma[s,,,drop = TRUE], nrow = k)
     sweep(q %*% t(gamma), 2L, fit$alpha[s, ], "+")
   })
-  if (!static) {
-    native <- grid_native_forecast(here)
+  if (!static) native <- grid_native_forecast(here)
+  if (!static && is.null(fit$nb_size)) {
     shape <- rolling$grid_shape_schedule(fit$Y[seq_len(max(rows)), , drop = FALSE], fit$split$train, cfg)
     if (!is.null(fit$r_nb_t)) stopifnot(identical(as.double(fit$r_nb_t), shape[fit$split$train]))
     rn <- shape[rows]
@@ -137,7 +137,8 @@ grid_predictor <- function(fit, here, rolling, ids, seed,
         W <- rolling$grid_reference_variances(y, H, offset, fit$discount[s],
           fit$ref_m_T[s, 1L], fit$ref_C_T[s, 1L, 1L], cfg)
         set.seed(rolling$grid_forecast_draw_seed(seed, s))
-        result[,,i] <- .Call(native$roll, H, offset, y, rn, W,
+        result[,,i] <- .Call(native$roll, H, offset, y,
+          if (is.null(fit$nb_size)) rn else rep(fit$nb_size[s], n), W,
           c(fit$final_beta[s, 1L], cfg$intensity_lower, cfg$intensity_upper), native$pg)
       }
     }

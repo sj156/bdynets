@@ -4,7 +4,7 @@ s2_gls <- function(config, rep, study, meta, folder,
                    methods = s2_selected(config, study)) {
   source_root <- file.path(dirname(config$here), "directed-grid")
   data <- file.path(s2_folder(config$data_root, rep, study), "results")
-  key <- list(runtime = config$runtime, data = meta$hashes, profile = config$profile, seed = meta$seed)
+  key <- list(likelihood = "nb-sampled-v1", runtime = config$runtime, data = meta$hashes, profile = config$profile, seed = meta$seed)
   if (isTRUE(config$adaptive)) {
     if (!exists(".gls_study_collapsed_step",envir=asNamespace("bdynets"),inherits=FALSE))
       stop("Install the current bdynets checkout for adaptive intercepts and series-specific calendar coefficients.")

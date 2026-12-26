@@ -50,7 +50,8 @@ check <- function(model) {
   }
   resumed <- call(kernel, store)
   restored <- ns$.gls_read_chain_draws(resumed, store$path, cfg)
-  stopifnot(identical(call(kernel, store), resumed))
+  stopifnot(identical(call(kernel, store), resumed),length(restored$nb_size)==12L,
+            all(restored$nb_size>0),sd(restored$nb_size)>0)
   for (field in names(restored)) {
     if (!identical(restored[[field]], expected[[field]]))
       stop("Resume mismatch in ", model, " for ", field)

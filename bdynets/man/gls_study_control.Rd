@@ -16,7 +16,9 @@ gls_study_control(
 \item{sensitivity}{Optional named sensitivity preset. Use
 \code{\link[=gls_study_sensitivity_presets]{gls_study_sensitivity_presets()}} to list the available presets.}
 
-\item{...}{Named replacements for study settings. For rank one, set
+\item{...}{Named replacements for study settings. By default, fits sample a global
+negative binomial size with \code{nb_size_prior = c(median = 200, log_sd = 1.5)}.
+Set \code{nb_size_prior = NULL} for Poisson fits. For rank one, set
 \code{local_scale_mode = "independent"} to give the persistent coefficient and
 the loading separate local half-Cauchy scales. They retain a common global
 scale and affinity. The default \code{"shared"} uses one local scale per pair. Set

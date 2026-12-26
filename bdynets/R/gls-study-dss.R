@@ -4,7 +4,9 @@
   if (is.null(draw_ids)) draw_ids <- balanced_indices(fit$chain_id,
     cfg$predictive_draws, seed)
   pairs <- fit$pairs; k <- ncol(Y); r <- ncol(fit$final_beta)
-  sequence_rows <- c(conditioning_rows, rows); rn_all <- .gls_study_choose_r_nb_time(Y, cfg)
+  sequence_rows <- c(conditioning_rows, rows)
+  sizes <- fit$nb_size[draw_ids]
+  if (is.null(sizes)) rn_all <- .gls_study_choose_r_nb_time(Y, cfg)
   Xseq <- X[sequence_rows, , drop = FALSE]; Qseq <- Q[sequence_rows, , drop = FALSE]
   lambda <- if (return_draws) array(NA_real_, c(length(rows), k, length(draw_ids))) else NULL
   mean_lambda <- matrix(0, length(rows), k)
@@ -33,7 +35,7 @@
         mean_lambda[h, ] <- mean_lambda[h, ] + lam
         if (return_draws) lambda[h, , jj] <- lam
       }
-      rn <- rn_all[tt]
+      rn <- if (is.null(sizes)) rn_all[tt] else sizes[jj]
       omega <- pmax(BayesLogit::rpg(k, h = Y[tt, ] + rn,
         z = eta_predictive - log(rn)), 1e-10)
       ystar <- log(rn) + (Y[tt, ] - rn) / (2 * omega)
@@ -47,7 +49,7 @@
     }
   }
   mean_lambda <- mean_lambda / length(draw_ids)
-  list(mean = mean_lambda, lambda = lambda, draw_ids = draw_ids,
+  list(mean = mean_lambda, lambda = lambda, draw_ids = draw_ids, nb_size = sizes,
        deviance = mean(poisson_deviance(Y[rows, , drop = FALSE], mean_lambda)))
 }
 
@@ -113,7 +115,7 @@
   losses <- vapply(evaluate, function(j) {
     pred <- .gls_study_rolling_prediction(fit, X, Q, Y, validation,
       conditioning_rows, path$D[, j], draw_ids, common_seed, cfg)
-    gls_dss_validation_loss(Y[validation, , drop = FALSE], pred$lambda, criterion)
+    gls_dss_validation_loss(Y[validation, , drop = FALSE], pred$lambda, criterion, nb_size = pred$nb_size)
   }, numeric(length(validation)))
   dim(losses) <- c(length(validation), length(evaluate))
   choice <- gls_dss_one_se(losses, path$size[evaluate])

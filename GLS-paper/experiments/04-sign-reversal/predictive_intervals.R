@@ -1,4 +1,12 @@
 # Pointwise count quantiles for replaying the Study 4 fitted models.
+count_mixture_intervals <- function(lambda, probabilities, sizes) {
+  if (is.null(sizes)) return(poisson_mixture_intervals(lambda, probabilities))
+  shape <- dim(lambda)
+  stopifnot(length(sizes)==shape[3], all(is.finite(sizes) & sizes>0))
+  lim <- bdynets:::.gls_nb_intervals(matrix(lambda,ncol=shape[3]), sizes, probabilities)
+  list(lower=matrix(lim[,1],shape[1]),upper=matrix(lim[,2],shape[1]))
+}
+
 poisson_mixture_intervals <- function(lambda, probabilities=c(.05,.95)) {
   shape <- dim(lambda)
   stopifnot(length(shape)==3L,length(probabilities)==2L,

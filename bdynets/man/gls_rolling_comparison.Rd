@@ -9,7 +9,7 @@ gls_neural_forecast(method, panel, profile, seed, dir = NULL)
 gls_rolling_comparison(Y, graph, covariates = NULL,
   methods = c("gls", "pooled-pnar", "pnar1", "pnar2", "poisson-lasso",
     "sa-pgss", "stgcn", "graph-wavenet"),
-  validation_fraction = 0.2, control = gls_control(), seed = 1L,
+  validation_fraction = 0.2, control = gls_control(nb_size_prior = c(median = 200, log_sd = 1.5)), seed = 1L,
   neural_profile = c("full", "smoke"), sa_options = list(),
   lasso_options = list())
 }

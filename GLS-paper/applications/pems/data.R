@@ -3,7 +3,7 @@ pems_profile <- function(profile) {
   pilot <- c(39L,41L,80:84,112L,129:131,155L)
   switch(profile,
     smoke = list(sites=pilot, cells=3455L, iterations=24L, burn=12L, draws=12L),
-    pilot = list(sites=pilot, cells=3455L, iterations=1000L, burn=500L, draws=300L),
+    pilot = list(sites=pilot, cells=3455L, iterations=15000L, burn=5000L, draws=300L),
     full = list(sites=1:184, cells=51544L, iterations=20000L, burn=15000L, draws=800L),
     stop("Choose --profile=smoke, pilot or full."))
 }

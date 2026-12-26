@@ -184,8 +184,7 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
     if (sample_size) {
         # Dispersed starts across chains. The size used in every sweep is
         # updated before the first PG draw, including after a restart.
-        multiplier <- c(0.25, 1, 4)[(chain_id - 1L) %% 3L + 1L]
-        log_size <- log(cfg$nb_size_prior[["median"]] * multiplier)
+        log_size <- .gls_initial_log_size(cfg$nb_size_prior, chain_id)
         r_nb_t <- NULL
         RNB <- matrix(exp(log_size), TT, k)
     } else {

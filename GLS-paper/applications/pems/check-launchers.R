@@ -26,7 +26,7 @@ local({
     file.path(root,"tools","pems-gls.R"),"--profile=pilot-long","--action=plan",
     paste0("--results-dir=",file.path(parent,"long")))),stdout=TRUE)
   stopifnot(is.null(attr(long,"status")),
-    any(grepl("8 chains x 3500 iterations, 1000 warmup per chain, 20000 retained per model",long,fixed=TRUE)))
+    any(grepl("8 chains x 15000 iterations, 5000 warmup per chain, 80000 retained per model",long,fixed=TRUE)))
   invoke("competitors","plan")
   invoke("gls","data")
   invoke("gls","plan","--seed=7",fail=TRUE)
@@ -51,7 +51,7 @@ local({
   sizes <- bdynets::gls_read_general_draws(fit,"nb_size")$nb_size
   diag <- read.csv(file.path(job_path(out,"adaptive_gls"),"diagnostics.csv"))
   stopifnot(identical(fit$control$nb_size_prior,c(median=200,log_sd=1.5)),
-            is.null(readRDS(file.path(job_path(out,"gls"),"fit.rds"))$control$nb_size_prior),
+            identical(readRDS(file.path(job_path(out,"gls"),"fit.rds"))$control$nb_size_prior,fit$control$nb_size_prior),
             length(sizes)==36L,all(is.finite(sizes)),all(sizes>0),sd(sizes)>0,
             sum(diag$parameter=="nb_size")==1L,
             abs(diag$mean[diag$parameter=="nb_size"]-mean(sizes))<1e-8)
