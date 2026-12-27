@@ -105,7 +105,7 @@ schedule_panels <- function(shared, study, arm, entry, action, args) {
         sprintf("Conditions: %s\n", paste(conditions, collapse = ", ")),
         sprintf("Replicate IDs: %s\n", paste(reps, collapse = ", ")),
         sprintf("Methods: %s\n", paste(methods, collapse = ", ")),
-        if (arm == "gls") sprintf("Count model: %s (Fisher DSS weights)\n", bdynets:::.gls_launcher_model()),
+        if (arm == "gls") sprintf("Count model: %s, selection: %s\n", bdynets:::.gls_launcher_model(), bdynets:::.gls_launcher_selection()),
         if (arm == "gls") sprintf("MCMC: %d chains, %d iterations per chain including %d warmup, thin=%d, %d retained per chain\n",
             chain$n_chains, chain$n_iter, chain$burn_mcmc, chain$thin, (chain$n_iter - chain$burn_mcmc) %/% chain$thin),
         if (!is.null(grid)) sprintf("Discount grid (equal prior mass): %s\n",

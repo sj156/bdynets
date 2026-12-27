@@ -70,7 +70,7 @@ chicago_contrasts <- function(monthly,seed) {
   starts <- matrix(sample.int(12,40000L,replace=TRUE),nrow=10000L)
   indices <- do.call(cbind,lapply(0:2,function(h) (starts-1L+h)%%12L+1L))
   leave <- t(vapply(1:12,function(i) (1:12)[-i],integer(11)))
-  out <- lapply(c("Adaptive GLS","GLSS"),function(name) {
+  out <- lapply(intersect(c("Adaptive GLS","GLSS"),names(x)),function(name) {
     stopifnot(identical(x[[name]]$month,x$GLS$month),nrow(x$GLS)==12L)
     do.call(rbind,lapply(c("RMSE","MAE","NLPD"),function(metric) {
       a <- x[[name]][[metric]]
@@ -95,7 +95,7 @@ chicago_report <- function(data,root,settings,app,study) {
   v <- chicago_read("gls",data,root,settings,app,study)
   a <- chicago_read("adaptive_gls",data,root,settings,app,study)
   stopifnot(identical(v$forecasts$GLS$obs,a$forecasts[[1]]$obs))
-  labels <- c("GLS","Adaptive GLS","GLSS")
+  labels <- c("GLS","Adaptive GLS",if (!is.null(v$dss)) "GLSS")
   f <- c(v$forecasts,a$forecasts)[labels]
   checks <- c(v$identity,a$identity)[labels]
   bind <- function(z,k) do.call(rbind,lapply(z,"[[",k))
@@ -107,21 +107,27 @@ chicago_report <- function(data,root,settings,app,study) {
   for (k in c("diagnostics","discount","draws")) tables[[k]] <-
     rbind(data.frame(model="GLS",v[[k]]),data.frame(model="Adaptive GLS",a[[k]]))
   tables$influence <- chicago_influence(tables$identity_cells)
-  tables$dss <- v$dss$path
-  tables$dss_repeat <- v$secondary$path
-  tables$stability <- chicago_stability(v)
-  tables$terms <- v$dss$terms
-  tables$validation <- data.frame(month=data$dates[49:60],v$dss$loss)
-  colnames(tables$validation)[-1] <- paste0("candidate_",tables$dss$candidate)
-  stopifnot(nrow(tables$cells)==3L*24L*552L,!anyDuplicated(tables$cells[c("model","month","group")]),
-            all(tables$scores$cells==6624),all(tables$scores$observed==rep(c(5385,5359),3)),
-            all(abs(colMeans(v$dss$loss)-tables$dss$validation_loss)<1e-12))
+  if (is.null(v$dss)) {
+    tables$screen <- rbind(data.frame(model="GLS",v$screen),data.frame(model="Adaptive GLS",a$screen))
+  } else {
+    tables$dss <- v$dss$path
+    tables$dss_repeat <- v$secondary$path
+    tables$stability <- chicago_stability(v)
+    tables$terms <- v$dss$terms
+    tables$validation <- data.frame(month=data$dates[49:60],v$dss$loss)
+    colnames(tables$validation)[-1] <- paste0("candidate_",tables$dss$candidate)
+  }
+  stopifnot(nrow(tables$cells)==length(labels)*24L*552L,!anyDuplicated(tables$cells[c("model","month","group")]),
+            all(tables$scores$cells==6624),all(tables$scores$observed==rep(c(5385,5359),length(labels))),
+            is.null(v$dss) || all(abs(colMeans(v$dss$loss)-tables$dss$validation_loss)<1e-12))
   report <- file.path(root,"reports")
   dir.create(report,recursive=TRUE,showWarnings=FALSE)
   for (name in names(tables)) store_csv(tables[[name]],file.path(report,paste0(name,".csv")))
-  rmarkdown::render(file.path(study,"Chicago.Rmd"),output_dir=report,
+  template <- if (is.null(tables$screen)) file.path(study,"Chicago.Rmd") else
+    file.path(dirname(dirname(study)), "amplitude.Rmd")
+  rmarkdown::render(template,output_file="Chicago.html",output_dir=report,
     intermediates_dir=tempdir(),params=list(path=report),quiet=TRUE,
     envir=new.env(parent=globalenv()))
   print(subset(tables$scores,year==2015),row.names=FALSE)
-  message("Verified three methods. Open ",file.path(report,"Chicago.html"))
+  message("Verified results. Open ",file.path(report,"Chicago.html"))
 }

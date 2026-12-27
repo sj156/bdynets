@@ -23,16 +23,16 @@
   )
 }
 
-#' Compare the true and GLSS-selected neighborhood of one target edge
+#' Compare the true and selected neighborhood of one target edge
 #'
 #' For an ordered network pair `(a, b)`, `a` is the target edge and `b` is the
 #' source edge whose lag may affect it. This function fixes one target edge and
 #' displays its true source neighborhood beside the neighborhood retained by
-#' joint DSS (GLSS). In the GLSS panel, retained true sources, retained false
+#' amplitude screening or joint DSS (GLSS). In the estimated panel, retained true sources, retained false
 #' sources, and missed true sources are shown separately.
 #'
 #' @param selection Pair-level selection table. It must contain `target`,
-#'   `source`, `signal`, `is_active`, and `DSS_selected`; the table written as
+#'   `source`, `signal`, `is_active`, and `selected` (or legacy `DSS_selected`); the table written as
 #'   `tables/pair_selection.csv` by [gls_write_grid_study()] can be used
 #'   directly.
 #' @param graph A directed graph returned by [gls_grid()].
@@ -47,7 +47,9 @@ gls_plot_neighbor_recovery <- function(selection, graph, target_edge = 8L,
   if (!requireNamespace("ggplot2", quietly = TRUE)) {
     stop("Package 'ggplot2' is required for this figure.", call. = FALSE)
   }
-  required <- c("target", "source", "signal", "is_active", "DSS_selected")
+  if (is.null(selection$selected)) selection$selected <- selection$DSS_selected
+  method <- if (identical(unique(selection$selection_rule), "amplitude")) "Amplitude" else "GLSS"
+  required <- c("target", "source", "signal", "is_active", "selected")
   if (!is.data.frame(selection) || !all(required %in% names(selection))) {
     stop("selection must contain: ", paste(required, collapse = ", "),
          ".", call. = FALSE)
@@ -73,9 +75,9 @@ gls_plot_neighbor_recovery <- function(selection, graph, target_edge = 8L,
   z <- selection[selection$target == target_id, , drop = FALSE]
   z$signal <- as.numeric(z$signal)
   z$is_active <- as.logical(z$is_active)
-  z$DSS_selected <- as.logical(z$DSS_selected)
+  z$selected <- as.logical(z$selected)
   if (!nrow(z) || anyNA(z$signal) || anyNA(z$is_active) ||
-      anyNA(z$DSS_selected)) {
+      anyNA(z$selected)) {
     stop("The target-edge selection rows are missing or invalid.",
          call. = FALSE)
   }
@@ -105,18 +107,18 @@ gls_plot_neighbor_recovery <- function(selection, graph, target_edge = 8L,
   z$target_edge <- edges$name[match(z$target, edges$id)]
   z$source_edge <- edges$name[match(z$source, edges$id)]
   z$Recovery <- ifelse(
-    z$is_active & z$DSS_selected, "True positive",
-    ifelse(!z$is_active & z$DSS_selected, "False positive",
-      ifelse(z$is_active & !z$DSS_selected, "False negative",
+    z$is_active & z$selected, "True positive",
+    ifelse(!z$is_active & z$selected, "False positive",
+      ifelse(z$is_active & !z$selected, "False negative",
              "True negative"))
   )
   z <- z[order(z$signal, z$source), , drop = FALSE]
 
   recovery_summary <- do.call(rbind, lapply(signals, function(value) {
     w <- z[abs(z$signal - value) < 1e-10, , drop = FALSE]
-    tp <- sum(w$is_active & w$DSS_selected)
-    fp <- sum(!w$is_active & w$DSS_selected)
-    fn <- sum(w$is_active & !w$DSS_selected)
+    tp <- sum(w$is_active & w$selected)
+    fp <- sum(!w$is_active & w$selected)
+    fn <- sum(w$is_active & !w$selected)
     precision <- if (tp + fp) tp / (tp + fp) else NA_real_
     recall <- if (tp + fn) tp / (tp + fn) else NA_real_
     f1 <- if (is.finite(precision) && is.finite(recall) &&
@@ -126,12 +128,13 @@ gls_plot_neighbor_recovery <- function(selection, graph, target_edge = 8L,
     data.frame(
       signal = value, target_edge = edges$name[target_id],
       true_neighbors = sum(w$is_active),
-      GLSS_neighbors = sum(w$DSS_selected), TP = tp, FP = fp, FN = fn,
+      GLSS_neighbors = sum(w$selected), TP = tp, FP = fp, FN = fn,
       precision = precision, recall = recall, F1 = f1
     )
   }))
 
-  panels <- c("True neighborhood", "GLSS neighborhood")
+  if (method == "Amplitude") names(recovery_summary)[names(recovery_summary) == "GLSS_neighbors"] <- "selected_neighbors"
+  panels <- c("True neighborhood", paste(method, "neighborhood"))
   signal_levels <- sprintf("q = %.2f", signals)
   facet_key <- expand.grid(
     Signal = factor(signal_levels, levels = signal_levels),
@@ -148,7 +151,7 @@ gls_plot_neighbor_recovery <- function(selection, graph, target_edge = 8L,
   truth$Status <- "True neighbor"
   recovered <- z[z$Recovery != "True negative",
     c("signal", "source", "Recovery"), drop = FALSE]
-  recovered$Panel <- "GLSS neighborhood"
+  recovered$Panel <- paste(method, "neighborhood")
   recovered$Status <- recovered$Recovery
   recovered$Recovery <- NULL
   highlighted <- rbind(truth, recovered)
@@ -201,7 +204,7 @@ gls_plot_neighbor_recovery <- function(selection, graph, target_edge = 8L,
       subtitle = paste0(
         "Pair direction is source b -> target a. Black border marks target ",
         edges$name[target_id],
-        "; when present, dashed pink sources are true neighbors missed by GLSS."
+        "; when present, dashed pink sources are true neighbors missed by ", method, "."
       ),
       colour = NULL, linetype = NULL, x = NULL, y = NULL
     ) +

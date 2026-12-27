@@ -1,0 +1,34 @@
+---
+title: "Network forecasts and posterior amplitude screening"
+output: html_document
+params:
+  path: "."
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo=FALSE)
+read_result <- function(name) read.csv(file.path(params$path,paste0(name,".csv")))
+scores <- read_result("scores")
+screen <- read_result("screen")
+stopifnot(!anyNA(screen$selected),
+          all(screen$selected == (screen$exceedance_probability > screen$c_A)))
+```
+
+## Forecasts
+
+Both models use the entire fitted network for prediction. The score table uses the same held-out observations for each model.
+
+```{r}
+knitr::kable(scores, digits=4)
+```
+
+## Screened relationships
+
+Each source, target and lag has a separate decision. A term is retained when the
+posterior probability that its training RMS coefficient exceeds `delta_A`
+is greater than `c_A`. The full table in `screen.csv` includes each probability.
+
+```{r}
+screen$candidates <- 1L
+knitr::kable(aggregate(cbind(selected,candidates) ~ model + lag + delta_A + c_A, screen, sum))
+```

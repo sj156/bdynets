@@ -6,6 +6,23 @@ The package exposes reusable graph, chronological split, PNAR, static GLS, Poiss
 sa-PGSS and forecast-summary routines. General GLS supports per-chain checkpoints and
 selective reads from disk-backed draws.
 
+## Network summaries
+
+```r
+# A fitted GLS model with in-memory or disk-backed draws
+links <- gls_screen(fit)
+subset(links, selected)
+# Optional sensitivity analysis without refitting
+gls_screen(fit, delta_A = 0.025, c_A = 0.8)
+```
+
+The default `selection = "amplitude"` in both control constructors uses the
+training RMS of each coefficient trajectory. Each link is retained when
+`mean(amplitude > delta_A) > c_A` with defaults 0.01 and 0.5. Ties are omitted.
+The screen describes structure. Forecasts retain all terms. Use
+`selection = "dss"` in either bundled workflow for an additional sparse
+forecast or call `gls_dss()` explicitly. Paper launchers read `GLS_SELECTION`.
+
 On a fixed 224-series network with 584 directed connections, the median time to
 compute all directed hop distances fell from 0.827 s to 0.010 s across five local
 runs, with identical distances. In a second fixture with 320 retained draws,
@@ -15,7 +32,7 @@ These measurements cover graph construction and prediction on the indicated fixt
 The same guide identifies the separate archive for the Divvy 970-relation result.
 
 - **GLS** fits a continuous posterior over the candidate relationships.
-- **GLSS** uses validation data to select a sparse joint DSS summary of that posterior.
+- **Optional GLSS** uses validation data to select a sparse joint DSS summary of that posterior.
 
 Historical tables may contain `BDCN full`, `Revised BDCN continuous`, or
 `GLS full` for GLS, and `BDCN + DSS`, `Revised BDCN + joint DSS`, or
@@ -348,7 +365,7 @@ control <- gls_control(
   discount_grid = c(0.90, 0.95, 0.98, 0.995),
   discount_prior = rep(0.25, 4L),
   delta_A = 0.01,
-  pip_cutoff = 0.50,
+  c_A = 0.50,
   dss_weight = "intensity",
   dss_n_lambda = 100L,
   dss_validation_draws = 150L,
@@ -368,6 +385,8 @@ fit <- gls_fit_general(
 )
 
 diagnostics <- gls_diagnostics(fit)
+screen <- gls_screen(fit)
+# Optional projection for the additional GLSS forecast below
 dss <- gls_dss(fit, validation_rows = validation, control = control)
 
 prediction_gls <- predict(
@@ -402,7 +421,7 @@ saveRDS(
     pairs = pairs,
     fit = fit,
     diagnostics = diagnostics,
-    dss = dss,
+    screen = screen, dss = dss,
     prediction = list(GLS = prediction_gls, GLSS = prediction_glss)
   ),
   "gls_analysis.rds"
@@ -461,14 +480,12 @@ Current `gls_study_control("full")` settings are:
 | GLS prediction | 600 balanced posterior draws |
 | shrinkage | learned affinity dictionary; `c_ell=0.25`; global half-Cauchy prior scale 1; `chi ~ Gamma(1,1)` |
 | observation model | NB with a shared size and the Kowal prior. Poisson uses time-adaptive working sizes for fitting. |
-| PIP diagnostic | amplitude threshold `delta_A=0.01`; cutoff `c_A=0.5` |
-| GLSS path | Fisher-weighted, 100 penalties; min ratio `1e-4`; max 600 posterior draws |
-| GLSS validation | 150 draws; predictive tolerance `0.01`; every distinct support (`stride=1`) |
+| Default amplitude screen | amplitude threshold `delta_A=0.01`; cutoff `c_A=0.5` |
+| Optional GLSS path | Fisher-weighted, 100 penalties; min ratio `1e-4`; max 600 posterior draws |
+| Optional GLSS validation | 150 draws; predictive tolerance `0.01`; every distinct support (`stride=1`) |
 | convergence flags | split-`Rhat <= 1.01`; ESS `>=400` |
 
-`delta_A` and `c_A` define the marginal PIP diagnostic. They do **not** make
-the joint DSS path sparse. GLSS sparsity is chosen by validation predictive
-fidelity.
+The two cutoffs determine the default network summary. Optional GLSS uses its own validation criterion.
 
 ### 4.3 Existing manuscript result versus current default
 
@@ -493,7 +510,7 @@ control <- gls_study_control(
   burn_mcmc = 4000L,
   n_chains = 3L,
   signal_grid = c(0, 0.1, 0.15),
-  dss_predictive_tolerance = 0.007,
+  selection = "dss", dss_predictive_tolerance = 0.007,
   dss_path_eval_stride = 4L
 )
 gls_run_grid_study(
@@ -727,6 +744,7 @@ false positives and false negatives.
 | `gls_all_pairs()` | Build the complete ordered source-target dictionary |
 | `gls_fit_general()` | Fit GLS to arbitrary counts and known covariates |
 | `gls_diagnostics()` | Parameter-level split-`Rhat`, ESS and convergence flags |
+| `gls_screen()` | Report RMS exceedance probabilities and selection |
 | `gls_dss()` | Select the joint validation-controlled sparse summary |
 | `predict()` | Sequential one-step GLS or GLSS prediction |
 | `gls_score()` | Predictive scoring |
@@ -734,10 +752,10 @@ false positives and false negatives.
 | `gls_study_design()` | Freeze graph, affinity features and active truth |
 | `gls_simulate_grid()` | Generate one Simulation 1 scenario |
 | `gls_fit_study()` | Fit the Simulation 1 GLS model |
-| `gls_run_grid_scenario()` | Run GLS, GLSS and PNAR for one signal |
+| `gls_run_grid_scenario()` | Run GLS, optional GLSS and PNAR for one signal |
 | `gls_run_grid_study()` | Run all signals and export benchmark data |
 | `gls_write_grid_study()` | Write tables, figures and serialized results |
-| `gls_plot_neighbor_recovery()` | Compare true and GLSS source neighborhoods |
+| `gls_plot_neighbor_recovery()` | Compare true and selected source neighborhoods |
 
 ## 10. Output checklist
 

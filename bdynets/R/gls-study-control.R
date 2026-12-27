@@ -115,6 +115,7 @@
     r_nb_smoothing = 0.90,
     predictive_draws = if (mode == "smoke_check") 4L else
       if (mode == "quick") 80L else 600L,
+    selection = "amplitude",
     delta_A = 0.01,
     c_A = 0.50,
     dss_weight = "fisher",
@@ -189,6 +190,7 @@
 }
 
 .gls_study_validate_control <- function(cfg) {
+  cfg <- .gls_selection_control(cfg)
   if (is.null(cfg$backend)) cfg$backend <- "R"  # Legacy saved study controls
   if (!identical(cfg$backend, "cpp") && !identical(cfg$backend, "R"))
     stop("backend must be 'cpp' or 'R'.")

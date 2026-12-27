@@ -13,7 +13,7 @@ drivers <- c("experiments/methods.R", "experiments/study1-map.R",
 model_args <- function(expr) {
   if (!is.call(expr)) return(list())
   args <- as.list(expr)
-  keys <- c("backend", "nb_size_prior", "dss_weight")
+  keys <- c("backend", "selection", "nb_size_prior", "dss_weight")
   if (all(keys %in% names(args))) return(list(args[keys]))
   do.call(c, lapply(args, model_args))
 }
@@ -27,7 +27,7 @@ for (expr in parse(file.path(paper, "experiments/directed-grid/signal-strength/r
       identical(expr[[2]], quote(signal_fit_control))) eval(expr)
 }
 
-check_models <- function() {
+check_models <- function(rule) {
   old <- Sys.getenv("GLS_COUNT_MODEL", unset = NA_character_)
   on.exit(if (is.na(old)) Sys.unsetenv("GLS_COUNT_MODEL") else Sys.setenv(GLS_COUNT_MODEL = old))
   frozen <- bdynets::gls_study_control("smoke", backend = "R", nb_size_prior = c(median = 200, log_sd = 1.5))
@@ -37,7 +37,7 @@ check_models <- function() {
     prior <- if (model != "poisson") model
     stopifnot(identical(bdynets:::.gls_launcher_model(), model))
     check <- function(cfg) {
-      stopifnot(identical(cfg$backend, "cpp"), identical(cfg$nb_size_prior, prior), identical(cfg$dss_weight, "fisher"))
+      stopifnot(identical(cfg$selection, rule), identical(cfg$backend, "cpp"), identical(cfg$nb_size_prior, prior), identical(cfg$dss_weight, "fisher"))
     }
     for (args in settings) {
       opts <- c(list(profile = "smoke"), lapply(args, eval))
@@ -51,5 +51,10 @@ check_models <- function() {
   Sys.setenv(GLS_COUNT_MODEL = "unknown")
   stopifnot(inherits(try(bdynets:::.gls_launcher_prior(), silent = TRUE), "try-error"))
 }
-check_models()
+Sys.unsetenv("GLS_SELECTION")
+check_models("amplitude")
+Sys.setenv(GLS_SELECTION = "dss")
+check_models("dss")
+Sys.setenv(GLS_SELECTION = "unknown")
+stopifnot(inherits(try(bdynets:::.gls_launcher_selection(), silent = TRUE), "try-error"))
 message("Count model configuration checks passed.")

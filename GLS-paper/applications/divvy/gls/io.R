@@ -15,7 +15,7 @@ divvy_audit <- function(folder) {
 }
 case_key <- function(job,datadir) {
   f <- c("../gls/design.R","../gls/projection.R","july-selection.csv","../gls/annual.R","../gls/analysis.R")
-  obj_hash(list(schema=1L,count_model=bdynets:::.gls_launcher_model(),job=as.list(job),scripts=vapply(f,sha,""),package=package_sources(),
+  obj_hash(list(schema=1L,count_model=bdynets:::.gls_launcher_model(), selection=bdynets:::.gls_launcher_selection(),job=as.list(job),scripts=vapply(f,sha,""),package=package_sources(),
     inputs=unname(vapply(file.path(datadir,c("divvy-24-od-202511-202610-workdays.zip",
                                              "october-lag-history.csv")),sha,""))))
 }
@@ -31,6 +31,7 @@ check_result <- function(dir,key,job) {
   if(job$window=="annual") {
     stopifnot(nrow(result$edges)==408L,nrow(result$contrasts)==7L,
               nrow(result$monthly)==48L,nrow(result$by_chain)==7L*job$chains)
+    if(bdynets:::.gls_launcher_selection()=="amplitude") stopifnot(nrow(result$screen)==636L) else
     if(job$model=="dynamic-graph") stopifnot(sum(result$dss_path$chosen)==1L,
          nrow(result$dss_terms)==636L,nrow(result$dss_chain)==job$chains)
   } else {
@@ -70,9 +71,10 @@ divvy_run <- function(p,job,root,datadir,cores) {
   fit <- divvy_fit(s,job,file.path(path,"checkpoint"),cores,sha("../gls/design.R"))
   sampled <- Sys.time()
   z <- divvy_diagnostics(fit,s)
+  if (fit$control$selection=="amplitude") z$screen <- bdynets::gls_screen(fit)
   if(job$window=="annual") {
     z <- c(z,annual_summary(fit,s$pairs,s$d$times))
-    if(job$model=="dynamic-graph") z <- c(z,annual_dss(fit,s))
+    if(job$model=="dynamic-graph" && fit$control$selection=="dss") z <- c(z,annual_dss(fit,s))
   } else z <- c(z,divvy_predict(fit,s,job))
   z$acceptance <- do.call(rbind,lapply(fit$chains,function(x) data.frame(chain=x$chain_id,
     coefficients=x$covariance_acceptance,shift=x$factor_shift_acceptance,affinity=x$chi_acceptance)))

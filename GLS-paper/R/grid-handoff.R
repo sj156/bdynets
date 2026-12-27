@@ -44,6 +44,7 @@ check_grid_posterior <- function(path) {
 saved_signal_scores <- function(folder, id, meta, panel, replicate) {
   path <- file.path(folder,id)
   arm <- readRDS(file.path(path,"gls_arm.rds"))
+  dss <- bdynets:::.gls_launcher_selection()=="dss"
   settings <- readRDS(file.path(path,"arm_settings.rds"))
   fit <- check_grid_posterior(file.path(path,"fit.rds"))
   signal <- as.numeric(sub("^signal_","",id))
@@ -53,16 +54,17 @@ saved_signal_scores <- function(folder, id, meta, panel, replicate) {
             identical(fit$control,settings$control), identical(fit$control$seed,meta$seed),
             identical(fit$control$baseline_pooling,"adaptive"),fit$control$n_chains==4L,
             fit$control$n_iter==15000L,fit$control$burn_mcmc==5000L,fit$control$thin==1L,
-            identical(arm$dss$criterion,"mean_neg_log_prob"),
+            if (dss) identical(arm$dss$criterion,"mean_neg_log_prob") else
+              is.null(arm$dss) && !is.null(arm$screen),
             identical(fit,arm$fit))
   observed <- arm$simulation$Y[arm$split$test,,drop=FALSE]
-  forecasts <- lapply(arm$predictions[c("full","dss")],function(pred) {
+  forecasts <- lapply(arm$predictions[c("full",if (dss) "dss")],function(pred) {
     f <- bdynets::gls_count_mixture_forecast(pred$lambda,observed,nb_size=pred$nb_size,seed=meta$seed)
     s2_forecast_metrics(observed,f)
   })
   data.frame(study="signal",replicate=replicate,seed=meta$seed,case=id,model="adaptive",
-             specification="gls",decision=c("continuous","paired_1se"),
-             method=c("adaptive_gls","adaptive_glss"),do.call(rbind,forecasts),row.names=NULL)
+             specification="gls",decision=c("continuous",if (dss) "paired_1se"),
+             method=c("adaptive_gls",if (dss) "adaptive_glss"),do.call(rbind,forecasts),row.names=NULL)
 }
 
 grid_export <- function(paper, source, root) {

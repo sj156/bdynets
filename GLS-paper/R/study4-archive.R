@@ -14,6 +14,7 @@ s4_archive_entry <- function(group, entry, args) {
     Sys.setenv(BDYNETS_FLAT_STUDY_ROOT=path.expand(root))
     on.exit(if(is.na(flat)) Sys.unsetenv("BDYNETS_FLAT_STUDY_ROOT") else Sys.setenv(BDYNETS_FLAT_STUDY_ROOT=flat))
   }
+  if (group == "gls" && bdynets:::.gls_launcher_selection()=="amplitude") return(s4_main(group,entry,args))
   if (any(startsWith(args,"--model="))) return(s4_main(group,entry,args))
 
   sys.source(file.path(dirname(dirname(entry)),"experiments","04-sign-reversal","driver-options.R"),

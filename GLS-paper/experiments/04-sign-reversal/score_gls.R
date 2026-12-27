@@ -30,36 +30,51 @@ fit <- bdynets::gls_load_draws(compact_fit,draw_dir=draw_dir)
 cfg <- fit$control; tr <- fit$split$train; va <- fit$split$validation; te <- fit$split$test
 pairs <- fit$pairs
 study <- asNamespace("bdynets")
-path <- study$.gls_study_build_dss_path(fit, fit$X[tr,,drop=FALSE], fit$covariates[tr,,drop=FALSE],
-                                        fit$Y[tr,,drop=FALSE],0,cfg)
 seed <- function(label) bdynets::gls_study_seed(label,0,cfg)
-validation_id <- study$balanced_indices(fit$chain_id, cfg$dss_validation_draws,seed("DSS validation draws"))
-valid_fit <- fit
-valid_fit$split$test <- integer()
-validation_predict <- grid_predictor(valid_fit,scripts,environment(),validation_id,seed("DSS validation CRN"))
-by_chain <- split(seq_along(validation_id),fit$chain_id[validation_id])
-loss <- matrix(NA_real_,length(va),length(path$size))
-chain_loss <- lapply(by_chain,function(i) loss)
-for(j in seq_along(path$size)){
-  lambda <- validation_predict(path$D[,j])
-  loss[,j] <- rowMeans(study$poisson_deviance(fit$Y[va,,drop=FALSE],rowMeans(lambda,dims=2L)))
-  for(ch in names(by_chain)) {
-    mu <- rowMeans(lambda[,,by_chain[[ch]],drop=FALSE],dims=2L)
-    chain_loss[[ch]][,j] <- rowMeans(study$poisson_deviance(fit$Y[va,,drop=FALSE],mu))
+amplitude <- identical(cfg$selection, "amplitude")
+if (amplitude) {
+  screen <- bdynets::gls_screen(fit)
+  write.csv(screen, file.path(folder, "amplitude-screen.csv"), row.names=FALSE)
+  decision <- c(continuous=1L)
+  # Only the structural decisions use the mask. Forecasts use the full network.
+  path <- list(D=matrix(1,nrow(pairs),1L),support=matrix(screen$selected,ncol=1L))
+  chain_support <- vapply(split(seq_along(fit$chain_id),fit$chain_id), function(ix)
+    bdynets::gls_screen(fit$amplitude[ix,,drop=FALSE],cfg$delta_A,cfg$c_A)$selected,
+    logical(nrow(pairs)))
+} else {
+  path <- study$.gls_study_build_dss_path(fit, fit$X[tr,,drop=FALSE], fit$covariates[tr,,drop=FALSE],
+                                          fit$Y[tr,,drop=FALSE],0,cfg)
+  validation_id <- study$balanced_indices(fit$chain_id, cfg$dss_validation_draws,seed("DSS validation draws"))
+  valid_fit <- fit
+  valid_fit$split$test <- integer()
+  validation_predict <- grid_predictor(valid_fit,scripts,environment(),validation_id,seed("DSS validation CRN"))
+  by_chain <- split(seq_along(validation_id),fit$chain_id[validation_id])
+  loss <- matrix(NA_real_,length(va),length(path$size))
+  chain_loss <- lapply(by_chain,function(i) loss)
+  for(j in seq_along(path$size)){
+    lambda <- validation_predict(path$D[,j])
+    loss[,j] <- rowMeans(study$poisson_deviance(fit$Y[va,,drop=FALSE],rowMeans(lambda,dims=2L)))
+    for(ch in names(by_chain)) {
+      mu <- rowMeans(lambda[,,by_chain[[ch]],drop=FALSE],dims=2L)
+      chain_loss[[ch]][,j] <- rowMeans(study$poisson_deviance(fit$Y[va,,drop=FALSE],mu))
+    }
   }
+  select <- function(x) select_divvy_dss_path(x,path$size,block=8L)
+  rule <- select(loss)
+  full <- which(path$type=="continuous full")
+  stopifnot(length(full)==1L)
+  eligible <- which(rule$loss<=(1+cfg$dss_predictive_tolerance)*rule$loss[full])
+  sensitivity <- eligible[order(path$size[eligible],rule$loss[eligible],eligible)[1L]]
+  decision <- c(continuous=full,paired_1se=rule$pick,tolerance_007=sensitivity)
+  write.csv(data.frame(candidate=seq_along(path$size),n_selected=path$size,validation_deviance=rule$loss,
+                       paired_se=rule$paired_se,one_se_choice=seq_along(path$size)==rule$pick,
+                       tolerance_choice=seq_along(path$size)==sensitivity),
+            file.path(folder,"validation-path.csv"),row.names=FALSE)
+  rm(validation_predict,lambda,valid_fit); invisible(gc())
+  chain_choices <- vapply(chain_loss,function(x) select(x)$pick,integer(1))
+  chain_support <- path$support[,chain_choices,drop=FALSE]
+  colnames(chain_support) <- names(chain_choices)
 }
-select <- function(x) select_divvy_dss_path(x,path$size,block=8L)
-rule <- select(loss)
-full <- which(path$type=="continuous full")
-stopifnot(length(full)==1L)
-eligible <- which(rule$loss<=(1+cfg$dss_predictive_tolerance)*rule$loss[full])
-sensitivity <- eligible[order(path$size[eligible],rule$loss[eligible],eligible)[1L]]
-decision <- c(continuous=full,paired_1se=rule$pick,tolerance_007=sensitivity)
-write.csv(data.frame(candidate=seq_along(path$size),n_selected=path$size,validation_deviance=rule$loss,
-                     paired_se=rule$paired_se,one_se_choice=seq_along(path$size)==rule$pick,
-                     tolerance_choice=seq_along(path$size)==sensitivity),
-          file.path(folder,"validation-path.csv"),row.names=FALSE)
-rm(validation_predict,lambda,valid_fit); invisible(gc())
 test_id <- study$balanced_indices(fit$chain_id,cfg$predictive_draws,seed("protocol paired test draws"))
 test_predict <- grid_predictor(fit,scripts,environment(),test_id,seed("protocol paired test states"))
 positions <- length(va)+seq_along(te)
@@ -119,14 +134,13 @@ write.csv(do.call(rbind,scores),file.path(folder,"scores.csv"),row.names=FALSE)
 write.csv(do.call(rbind,detail),file.path(folder,"pairs.csv"),row.names=FALSE)
 diag <- bdynets::gls_diagnostics(fit)
 write.csv(diag,file.path(folder,"diagnostics.csv"),row.names=FALSE)
-chain_choices <- vapply(chain_loss,function(x) select(x)$pick,integer(1))
-agree <- combn(names(chain_choices),2L)
+agree <- combn(colnames(chain_support),2L)
 overlap <- apply(agree,2L,function(ch) {
-  supports <- path$support[,chain_choices[ch],drop=FALSE]
+  supports <- chain_support[,ch,drop=FALSE]
   safe_ratio(sum(rowSums(supports)==2L),sum(rowSums(supports)>0L))
 })
 write.csv(data.frame(chain1=agree[1,],chain2=agree[2,],jaccard=overlap),
           file.path(folder,"support-agreement.csv"),row.names=FALSE)
-saveRDS(list(panel_md5=compact_fit$input_md5, decisions=decision, predictions=forecasts,
+saveRDS(list(panel_md5=compact_fit$input_md5, selection=cfg$selection, decisions=decision, predictions=forecasts,
              train=tr,validation=va,test=te),file.path(folder,"scored.rds"))
 print(do.call(rbind,scores))

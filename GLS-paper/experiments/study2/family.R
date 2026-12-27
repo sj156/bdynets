@@ -1,4 +1,4 @@
-# Collect both decisions directly from the scored models, including archived
+# Collect the configured decisions from the scored models, including archived
 # workers whose compact score table retained only the validation-selected row.
 s2_family_scores <- function(config,rep,study,meta,
                              ids = s2_cases(study,config$profile),
@@ -18,6 +18,10 @@ s2_family_scores <- function(config,rep,study,meta,
         (!adaptive && !is.null(key$model)) || (!is.null(key$case) && !identical(key$case,id)) ||
         (!is.null(key$method) && !identical(key$method,method)))
       stop("Incompatible or incomplete GLS fit: ",record)
+    rule <- bdynets:::.gls_launcher_selection()
+    if (!identical(key$selection, rule) && !(is.null(key$selection) && rule == "dss"))
+      stop("Incompatible selection rule in ", record)
+    decisions <- c("continuous", if (rule == "dss") "paired_1se")
     signal <- study == "signal"
     fit_dir <- if (signal && !s2_flat(config)) id else ""
     files <- if (signal) c(file.path(fit_dir,"fit.rds"),file.path(fit_dir,"arm_settings.rds"),
@@ -28,13 +32,13 @@ s2_family_scores <- function(config,rep,study,meta,
     if (signal) {
       table <- read.csv(file.path(dest,files[3]))
       table <- table[sprintf("signal_%.2f",table$signal) == id,,drop=FALSE]
-      stopifnot(setequal(table$Model,c("GLS","GLSS")),nrow(table)==2L)
+      stopifnot(setequal(table$Model,c("GLS",if (rule == "dss") "GLSS")),nrow(table)==length(decisions))
       summary <- ifelse(table$Model=="GLS","continuous","paired_1se")
       values <- setNames(table[unname(s2_metric_names)],s2_primary_metrics)
     } else {
       table <- read.csv(file.path(dest,"scores.csv"))
       table <- table[table$summary %in% c("continuous","paired_1se"),,drop=FALSE]
-      stopifnot(setequal(table$summary,c("continuous","paired_1se")),nrow(table)==2L,
+      stopifnot(setequal(table$summary,decisions),nrow(table)==length(decisions),
                 all(table$method==method),all(table$case_id==id))
       summary <- table$summary; values <- table[s2_primary_metrics]
     }
@@ -74,5 +78,5 @@ s2_write_family <- function(rows,out) {
   save(s2_summary(rows,c(keys,"model","method"),s2_primary_metrics),"forecast_summary.csv")
   save(deltas,"adaptive_minus_vanilla_by_replicate.csv")
   save(s2_summary(deltas,keys,s2_primary_metrics),"adaptive_minus_vanilla_summary.csv")
-  message("GLS/GLSS family forecasts and matched differences: ",out)
+  message("GLS family forecasts and matched differences: ",out)
 }

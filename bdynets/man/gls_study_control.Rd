@@ -37,10 +37,15 @@ A validated \code{gls_study_control} object.
 \description{
 The study uses a static edge-specific baseline, Fourier seasonality, all
 ordered source-target pairs, learned affinity features, a covariance-discount
-state evolution, and validation-selected joint DSS. The \code{smoke} and \code{quick}
+state evolution, and amplitude screening with optional joint DSS. The \code{smoke} and \code{quick}
 profiles are workflow checks rather than inferential settings. Set
 \code{shrinkage_spec = "graph_laplace_fixed_tau"} to use the Appendix A.2
 Graph-Laplace score as the sole affinity feature and fix the common global
 scale at \code{fixed_tau}. The legacy value \code{"graph_laplace_tau1"} remains
 available for old saved configurations.
+}
+\details{
+The default \code{selection = "amplitude"} uses \code{\link[=gls_screen]{gls_screen()}} with
+\code{delta_A = 0.01} and \code{c_A = 0.5} for structural summaries. Set
+\code{selection = "dss"} to also fit the sparse projection in bundled workflows.
 }

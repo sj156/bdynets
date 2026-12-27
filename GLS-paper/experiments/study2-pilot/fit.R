@@ -25,7 +25,7 @@ pilot_control <- function(profile, replicate, case_id, model) {
   # Distinct chain streams across fits. Data seeds are separate and paired.
   seed <- 220000000L + 100000L * replicate + 10000L * match(case_id, pilot_cases) +
     1000L * match(model, pilot_models$model)
-  bdynets::gls_study_control("full", backend="cpp", nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher",
+  bdynets::gls_study_control("full", backend="cpp", selection=bdynets:::.gls_launcher_selection(), nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher",
     seed = seed, signal_grid = 0.15,
     n_total = 1800L, train_fraction = .4, validation_fraction = .1,
     local_scale_mode = if (spec$scales == "independent") "independent" else "shared",
@@ -123,10 +123,10 @@ pilot_score <- function(input, fit, scripts) {
   out$metrics$network_ESS <- diag$ESS[diag$ParameterType == "network_RMS"]
   out$metrics$elapsed_seconds <- sum(vapply(fit$chains, function(x) x$elapsed, numeric(1)))
   out$metrics$network_ESS_per_second <- out$metrics$network_ESS / out$metrics$elapsed_seconds
-  for (name in c("chains", "diagnostics", "chain_jaccard", "path", "chain_picks", "control"))
+  for (name in c("chains", "diagnostics", "chain_jaccard", "screen", "path", "chain_picks", "control"))
     out[[name]] <- score[[name]]
   out$acceptance <- lapply(fit$chains, function(x) x[grep("acceptance|elapsed", names(x))])
-  out$forecast <- lapply(score$predictions[c("continuous", "paired_1se")],
+  out$forecast <- lapply(score$predictions[intersect(c("continuous", "paired_1se"), names(score$predictions))],
     function(p) p[intersect(names(p), c("mean", "lower", "upper"))])
   out
 }

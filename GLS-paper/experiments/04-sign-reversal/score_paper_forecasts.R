@@ -15,6 +15,7 @@ strengths <- c(0.15, 0.20, 0.25, 0.30)
 labels <- c(GLS = "Full GLS", GLSS = "GLSS", "poisson-lasso" = "Poisson lasso",
             "graph-wavenet" = "Graph WaveNet", "pnar-1" = "PNAR(1)",
             "pnar-2" = "PNAR(2)", "sa-pgss" = "sa-PGSS")
+if (bdynets:::.gls_launcher_selection()=="amplitude") labels <- labels[names(labels)!="GLSS"]
 test_times <- 376:450
 by_time <- totals <- list()
 
@@ -74,7 +75,7 @@ for (rho in strengths) {
 }
 forecasts <- do.call(rbind, totals)
 by_time <- do.call(rbind, by_time)
-stopifnot(nrow(forecasts) == 28L, nrow(by_time) == 2100L)
+stopifnot(nrow(forecasts) == 4L*length(labels), nrow(by_time) == 300L*length(labels))
 out <- if (length(args) == 2L) args[2] else file.path(rep_dir, "paper-evaluation")
 dir.create(out, recursive=TRUE, showWarnings = FALSE)
 write.csv(forecasts, file.path(out, "forecasts.csv"), row.names = FALSE)

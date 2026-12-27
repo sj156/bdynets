@@ -58,18 +58,23 @@ pems_study_report <- function(root,panel,study,audit,settings) {
   source(file.path(dirname(study),"data.R"),local=TRUE)
   pilot <- pems_profile("pilot")$sites
   x <- panel$workday
-  ss <- pems_glss(root,panel,study)
-  fc <- list("GLS"=pems_parent(root,"gls"),"Adaptive GLS"=pems_parent(root,"adaptive_gls"),
-             "GLSS"=ss$forecast)
+  ss <- if (bdynets:::.gls_launcher_selection()=="dss") pems_glss(root,panel,study)
+  fc <- list("GLS"=pems_parent(root,"gls"),"Adaptive GLS"=pems_parent(root,"adaptive_gls"))
+  if (!is.null(ss)) fc$GLSS <- ss$forecast
   cases <- lapply(names(fc),function(name) pems_tables(fc[[name]],name,x,audit,pilot))
   dest <- pems_write_audit(root,audit,settings)
   tables <- lapply(names(cases[[1]]),function(k) do.call(rbind,lapply(cases,"[[",k)))
   names(tables) <- names(cases[[1]])
-  tables$dss <- ss$selection$path
-  tables$terms <- ss$selection$terms
-  tables$validation <- data.frame(timestamp=x$time_labels[x$split$validation],
-    valid=rowSums(x$quality_mask[x$split$validation,]),ss$selection$loss)
-  names(tables$validation)[-(1:2)] <- paste0("candidate_",tables$dss$candidate)
+  if (is.null(ss)) {
+    tables$screen <- do.call(rbind,lapply(c("gls","adaptive_gls"),function(id)
+      data.frame(model=id, read.csv(file.path(fit_path(root,id),"amplitude-screen.csv")))))
+  } else {
+    tables$dss <- ss$selection$path
+    tables$terms <- ss$selection$terms
+    tables$validation <- data.frame(timestamp=x$time_labels[x$split$validation],
+      valid=rowSums(x$quality_mask[x$split$validation,]),ss$selection$loss)
+    names(tables$validation)[-(1:2)] <- paste0("candidate_",tables$dss$candidate)
+  }
   frames <- lapply(c("gls","adaptive_gls"),function(id) {
     diag <- read.csv(file.path(fit_path(root,id),"diagnostics.csv"))
     diag$model <- if (id=="gls") "GLS" else "Adaptive GLS"
@@ -78,10 +83,12 @@ pems_study_report <- function(root,panel,study,audit,settings) {
   tables$diagnostics <- do.call(rbind,frames)
   tables$acceptance <- read.csv(file.path(fit_path(root,"adaptive_gls"),"acceptance.csv"))
   main <- subset(tables$scores,scope=="All")
-  stopifnot(all(main$cells==panel$config$cells),nrow(main)==3L,
-            max(abs(colMeans(ss$selection$loss)-tables$dss$validation_loss))<1e-10)
+  stopifnot(all(main$cells==panel$config$cells),nrow(main)==length(fc),
+            is.null(ss) || max(abs(colMeans(ss$selection$loss)-tables$dss$validation_loss))<1e-10)
   for (k in names(tables)) pems_csv(tables[[k]],file.path(dest,paste0(k,".csv")))
-  rmarkdown::render(file.path(study,"PeMS.Rmd"),output_dir=dest,
+  template <- if (is.null(tables$screen)) file.path(study,"PeMS.Rmd") else
+    file.path(dirname(dirname(study)), "amplitude.Rmd")
+  rmarkdown::render(template,output_file="PeMS.html",output_dir=dest,
     intermediates_dir=tempdir(),params=list(path=dest),quiet=TRUE,
     envir=new.env(parent=globalenv()))
   print(main,row.names=FALSE)

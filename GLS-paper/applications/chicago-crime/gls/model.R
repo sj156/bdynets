@@ -27,7 +27,7 @@ ij=which(A>0|diag(k)==1,arr.ind=TRUE)
 P=do.call(rbind,lapply(1:2,function(l)data.frame(target=ij[,1],source=ij[,2],lag=as.integer(l),affinity=1)))
 P$pair_id=seq_len(nrow(P));P$pair=paste(P$source,P$target,P$lag,sep="-");P=P[order(P$lag,P$target,P$source),];stopifnot(nrow(P)==6416)
 Q=if(model=="gls") Q0 else cbind(Q0,time=1:60)
-cfg=gls_control("quick",backend="cpp", nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher",n_iter=N,burn_mcmc=burn,n_chains=nc,parallel_chains=workers>1L,thin=thin,seed=seed,progress_every=if(N>=1000)500L else 0L,
+cfg=gls_control("quick",backend="cpp", selection=bdynets:::.gls_launcher_selection(), nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher",n_iter=N,burn_mcmc=burn,n_chains=nc,parallel_chains=workers>1L,thin=thin,seed=seed,progress_every=if(N>=1000)500L else 0L,
  fixed_tau=NULL,affinity_model="graph_laplace",discount_update="conditional",discount_grid=c(.9,.95,.98,.995),state_block_substeps=1L,predictive_draws=np)
 stopifnot(cfg$hybrid_sampler,cfg$graph_laplace_rho0==.9,cfg$static_network,cfg$factor_dim==1L,cfg$initialization=="baseline")
 source(file.path(sdir,"baseline.R"))
@@ -43,4 +43,6 @@ if(file.exists(fp)){fit=readRDS(fp)}else{
  stopifnot(all(fit$pairs$predictor==P$source+(P$lag-1L)*k),all(fit$lags==1:2))
  atomic(fit,fp)
 }
+if (cfg$selection=="amplitude") bdynets::bdynets_atomic_write(file.path(dest,"amplitude-screen.csv"),
+ function(path) write.csv(bdynets::gls_screen(fit),path,row.names=FALSE))
 source(file.path(sdir,"forecast.R"),local=TRUE)

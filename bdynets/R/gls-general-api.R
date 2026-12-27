@@ -309,6 +309,7 @@ print.gls_general_fit <- function(x, ...) {
 summary.gls_general_fit <- function(object, ...) {
   view <- .gls_general_diagnostic_view(object)
   diagnostics <- basic_convergence(view, object$signal, object$control)
+  object$amplitude <- view$amplitude
   diagnostics$Converged <- diagnostics$PassRhat & diagnostics$PassESS
   structure(list(
     label = object$label, series = ncol(object$Y),
@@ -316,6 +317,7 @@ summary.gls_general_fit <- function(object, ...) {
     training_times = length(object$train_rows),
     candidate_pairs = nrow(object$pairs), posterior_draws = length(view$chain_id),
     elapsed = object$elapsed,
+    screen = gls_screen(object),
     posterior_inclusion_probability = colMeans(
       view$amplitude > object$control$delta_A
     ),

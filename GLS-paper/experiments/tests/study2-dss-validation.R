@@ -4,7 +4,7 @@ library(bdynets)
 script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
 scripts <- file.path(dirname(dirname(normalizePath(script))), "directed-grid", "paired-panel", "scripts")
 source(file.path(scripts, "score_grid.R"))
-cfg <- gls_study_control("smoke", n_total = 80L, train_fraction = .4,
+cfg <- gls_study_control("smoke", selection = "dss", n_total = 80L, train_fraction = .4,
   validation_fraction = .1, n_chains = 2L, parallel_chains = FALSE,
   factor_dim = 1L, dss_predictive_tolerance = .007, dss_validation_draws = 4L, predictive_draws = 4L,
   startup_min_static_acceptance = 0, startup_min_static_accepts = 0L)
@@ -22,7 +22,7 @@ fit$Y <- input$Y
 second <- grid_score_fit(input, fit, scripts)
 stopifnot(nrow(first$validation_time_loss) == 8L,
           identical(first$validation_time_loss, second$validation_time_loss),
-          identical(first$selections, second$selections),
+          identical(first$pair_recovery$selected, second$pair_recovery$selected),
           !"test_deviance" %in% names(first$path),
           !identical(first$scores$count_MAE, second$scores$count_MAE))
 

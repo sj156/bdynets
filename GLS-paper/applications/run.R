@@ -114,10 +114,12 @@ main <- function() {
     diagnostics <- saved$diagnostics
     if (is.null(diagnostics)) diagnostics <- bdynets::gls_diagnostics(saved$fit)
     bdynets::bdynets_atomic_write(file.path(output, "MCMC_diagnostics.csv"), function(path) utils::write.csv(diagnostics, path, row.names = FALSE))
-    bdynets::bdynets_atomic_write(file.path(output, "DSS_selection.csv"), function(path)
+    if (!is.null(saved$screen)) bdynets::bdynets_atomic_write(file.path(output, "amplitude-screen.csv"),
+      function(path) utils::write.csv(saved$screen, path, row.names = FALSE))
+    if (!is.null(saved$dss)) bdynets::bdynets_atomic_write(file.path(output, "DSS_selection.csv"), function(path)
       utils::write.csv(data.frame(saved$fit$pairs, multiplier = saved$dss$d), path, row.names = FALSE))
     bdynets::bdynets_atomic_write(file.path(output, "configuration.R"), function(path) dput(unclass(saved$control), path))
-    cat("Exported saved prediction summaries, diagnostics and DSS selection to", output, "\n")
+    cat("Exported saved prediction summaries, diagnostics and selection to", output, "\n")
     return(invisible(NULL))
   }
   input_path <- option("input")
@@ -172,6 +174,7 @@ main <- function() {
     replacements["nb_size_prior"] <- list(bdynets:::.gls_launcher_prior())
     if (is.null(replacements$dss_weight)) replacements$dss_weight <- "fisher"
   }
+  if (is.null(replacements$selection)) replacements$selection <- bdynets:::.gls_launcher_selection()
   control <- do.call(bdynets::gls_control,
     c(list(profile = if (profile == "full") "default" else profile), replacements))
   physical <- suppressWarnings(parallel::detectCores(logical = FALSE))
@@ -181,6 +184,7 @@ main <- function() {
   cat("Action:", action, "| profile:", profile, "| input:", input_path, "\n")
   cat("Times:", nrow(Y), "| series:", ncol(Y), "| covariates:", ncol(Q),
       "| split sizes:", paste(vapply(split, length, integer(1)), collapse = "/"), "\n")
+  cat("Selection", control$selection, "\n")
   cat("Iterations per chain:", control$n_iter, "| warmup:", control$burn_mcmc,
       "| chains:", control$n_chains, "| chain workers:", workers, "\n")
   cat("Retained draws per chunk", chunk_size, "| draw directory",
@@ -233,10 +237,12 @@ main <- function() {
     if (all(vapply(fit$chains, function(chain) !is.null(chain$worker_pid), logical(1)))) {
       provenance$chain_worker_pids <- vapply(fit$chains, `[[`, integer(1), "worker_pid")
     }
-    dss <- bdynets::gls_dss(fit, split$validation)
+    screen <- bdynets::gls_screen(fit)
+    dss <- if (control$selection == "dss") bdynets::gls_dss(fit, split$validation)
     forecast <- function(d, label) stats::predict(fit, rows = split$test,
       conditioning_rows = split$validation, d = d, label = label)
-    projections <- list(continuous = NULL, selected = dss$d)
+    projections <- list(continuous = NULL)
+    if (!is.null(dss)) projections$selected <- dss$d
     labels <- c(continuous = "GLS continuous", selected = "GLS joint DSS")
     predictions <- list()
     frames <- list()
@@ -270,7 +276,7 @@ main <- function() {
         level = .95, log_score = if (is.null(b$logprob)) NA_real_ else as.vector(b$logprob))
     }
     list(schema = if (retention == "draws") "GLS-paper-application-v1" else "GLS-paper-application-v2",
-         fit = fit, dss = dss, predictions = predictions, forecast_summary = do.call(rbind, frames),
+         fit = fit, screen = screen, dss = dss, predictions = predictions, forecast_summary = do.call(rbind, frames),
          diagnostics = bdynets::gls_diagnostics(fit), control = control, split = split,
          case_id = input$case_id, provenance = provenance)
   }), error = function(e) {
@@ -297,6 +303,6 @@ main <- function() {
   stopifnot(identical(check$provenance$input_md5, input_md5),
             identical(check$control, control), inherits(check$fit, "gls_general_fit"),
             !is.null(check$fit$draw_store))
-  cat("Saved fit, DSS and predictions:", file.path(output, "application_results.rds"), "\n")
+  cat("Saved fit, selection and predictions:", file.path(output, "application_results.rds"), "\n")
 }
 main()

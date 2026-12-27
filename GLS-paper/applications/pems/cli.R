@@ -101,7 +101,7 @@ pems_arm_cli <- function(arm, entry, args) {
   if (arm=="gls") {
     cat("GLS lags 1 and 480. Adaptive GLS partially pools calendar slopes and shares one slope on the\n",
         "log1p of the mean at the same slot over five preceding workdays.\n",
-        "Count model:", bdynets:::.gls_launcher_model(), "with Fisher DSS weighting.\n",
+        "Count model:", bdynets:::.gls_launcher_model(), "selection", bdynets:::.gls_launcher_selection(), "\n",
         chains,"chains x",cfg$iterations,"iterations,",cfg$burn,"warmup per chain,",
         chains*(cfg$iterations-cfg$burn),"retained per model,",cfg$draws,
         "predictive draws, seed",seed,"with up to",workers,"chain workers.\n")
@@ -149,6 +149,7 @@ pems_arm_cli <- function(arm, entry, args) {
       identity$chains <- chains
       identity$backend <- "cpp"
       identity$count_model <- bdynets:::.gls_launcher_model()
+      identity$selection <- bdynets:::.gls_launcher_selection()
     }
     manifest <- file.path(dest,"manifest.rds")
     if (!file.exists(manifest)) publish(identity,manifest)

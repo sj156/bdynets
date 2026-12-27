@@ -119,7 +119,7 @@ M1 and M2 are static. M3 and M4 use separate local scales for persistent
 coefficients and factor loadings. M5 and M6 share a scale within each link.
 Odd-numbered models replace off-diagonal graph scores by their mean.
 Even-numbered models use the individual graph scores. All six models see
-the same counts within a panel. The sparse DSS decision uses validation data.
+the same counts within a panel. The default amplitude screen uses training draws. Optional DSS uses validation data.
 
 ## Completion and diagnostics
 

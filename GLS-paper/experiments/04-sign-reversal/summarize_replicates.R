@@ -16,6 +16,7 @@ strengths <- c(.15, .20, .25, .30)
 methods <- c(GLS="Full GLS", GLSS="GLSS", "poisson-lasso"="Poisson lasso",
              "graph-wavenet"="Graph WaveNet", "pnar-1"="PNAR(1)",
              "pnar-2"="PNAR(2)", "sa-pgss"="sa-PGSS")
+if (bdynets:::.gls_launcher_selection()=="amplitude") methods <- methods[names(methods)!="GLSS"]
 metrics <- c(deviance="Poisson deviance", MAE="Count MAE")
 sha256 <- function(path) {
   if ("sha256sum" %in% getNamespaceExports("tools")) return(unname(tools::sha256sum(path)))
@@ -44,12 +45,12 @@ read_replicate <- function(id) {
   compare <- function(x) all(x$replicate==id) && all(x$rho %in% strengths) &&
     all(x$method %in% names(methods)) &&
     all(vapply(x[names(metrics)],function(v) is.numeric(v) && all(is.finite(v) & v>=0),logical(1)))
-  require_condition(compare(scores) && nrow(scores)==28L &&
+  require_condition(compare(scores) && nrow(scores)==4L*length(methods) &&
     !anyDuplicated(scores[c("rho","method")]) && all(scores$test_cells==2250L),
-    "expected seven finite scores per strength, each from 2,250 held-out counts")
-  require_condition(compare(times) && nrow(times)==2100L &&
+    "expected finite scores for each method per strength, each from 2,250 held-out counts")
+  require_condition(compare(times) && nrow(times)==300L*length(methods) &&
     all(times$time %in% 376:450) && !anyDuplicated(times[c("rho","method","time")]),
-    "expected seven methods on the same 75 test times for every strength")
+    "expected all methods on the same 75 test times for every strength")
   hashes <- vapply(manifest$case, function(case) sha256(file.path(s4_case(dir,case),s4_data_name())), character(1))
   require_condition(all(hashes==manifest$panel_sha256), "frozen panel checksum mismatch")
   for (data in list(scores, times)) {

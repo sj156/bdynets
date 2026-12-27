@@ -2,7 +2,7 @@
 #'
 #' The study uses a static edge-specific baseline, Fourier seasonality, all
 #' ordered source-target pairs, learned affinity features, a covariance-discount
-#' state evolution, and validation-selected joint DSS. The `smoke` and `quick`
+#' state evolution, and amplitude screening with optional joint DSS. The `smoke` and `quick`
 #' profiles are workflow checks rather than inferential settings. Set
 #' `shrinkage_spec = "graph_laplace_fixed_tau"` to use the Appendix A.2
 #' Graph-Laplace score as the sole affinity feature and fix the common global
@@ -12,6 +12,9 @@
 #' @param profile One of `"full"`, `"quick"`, or `"smoke"`.
 #' @param sensitivity Optional named sensitivity preset. Use
 #'   [gls_study_sensitivity_presets()] to list the available presets.
+#' @details The default `selection = "amplitude"` uses [gls_screen()] with
+#'   `delta_A = 0.01` and `c_A = 0.5` for structural summaries. Set
+#'   `selection = "dss"` to also fit the sparse projection in bundled workflows.
 #' @param ... Named replacements for study settings. Defaults to
 #'   `likelihood = "nb"`, `nb_size_prior = "kowal"` and `dss_weight = "fisher"`.
 #'   Use `nb_size_prior = "epinow2"` for the half-normal alternative.
@@ -264,7 +267,7 @@ predict.gls_study_fit <- function(
 #' @param design A [gls_study_design()] object.
 #' @param control A [gls_study_control()] object.
 #' @inheritParams gls_fit_study
-#' @return A `gls_study_scenario` with simulation, fit, DSS, predictions,
+#' @return A `gls_study_scenario` with simulation, fit, selection, optional DSS, predictions,
 #'   PNAR benchmarks, diagnostics, and summary tables.
 #' @export
 gls_run_grid_scenario <- function(signal, design,
@@ -276,13 +279,13 @@ gls_run_grid_scenario <- function(signal, design,
   stored_fit <- gls_fit_study(simulation, design, control, draw_dir, chunk_size)
   fit <- gls_load_draws(stored_fit)
   split <- fit$split
-  dss <- gls_dss(fit, split$validation, control)
-  dss$table$signal <- signal
+  dss <- if (control$selection == "dss") gls_dss(fit, split$validation, control)
+  if (!is.null(dss)) dss$table$signal <- signal
   full <- predict(
     fit, split$test, split$validation, rep(1, nrow(design$pairs)),
     label = "GLS", control = control
   )
-  sparse <- predict(
+  sparse <- if (!is.null(dss)) predict(
     fit, split$test, split$validation, dss$d,
     label = "GLSS", control = control
   )
@@ -298,7 +301,7 @@ gls_run_grid_scenario <- function(signal, design,
     .gls_study_prediction_metrics(
       "GLS", full, fit$Y, simulation$lambda, split$test, signal
     ),
-    .gls_study_prediction_metrics(
+    if (!is.null(dss)) .gls_study_prediction_metrics(
       "GLSS", sparse, fit$Y, simulation$lambda, split$test,
       signal
     ),
@@ -311,23 +314,16 @@ gls_run_grid_scenario <- function(signal, design,
       signal
     )
   )
-  marginal <- .gls_study_marginal_pair_summary(fit, control)
   selection <- .gls_study_shrinkage_dss_summary(
     fit, fit$X[split$train, , drop = FALSE], dss, simulation, control
   )
   selection$signal <- signal
-  selection <- merge(
-    selection,
-    marginal[, c("pair_id", "exceedance_probability", "marginal_selected")],
-    by = "pair_id", all.x = TRUE, suffixes = c("", "_marginal"),
-    sort = FALSE
-  )
   structure(list(
     simulation = simulation, X = fit$X, covariates = fit$covariates,
     fit = stored_fit, dss = dss, performance = performance,
     selection = selection,
     convergence = gls_diagnostics(fit, control = control),
-    dss_amplitude_association =
+    dss_amplitude_association = if (!is.null(dss))
       .gls_study_dss_amplitude_association(selection, signal),
     split = split,
     predictions = list(full = full, dss = sparse,
@@ -436,14 +432,16 @@ gls_write_grid_study <- function(study, output_dir) {
     .gls_study_bind(scenarios, "convergence"),
     file.path(table_dir, "MCMC_convergence.csv"), row.names = FALSE
   )
-  utils::write.csv(
-    .gls_study_bind(scenarios, "dss_amplitude_association"),
-    file.path(table_dir, "DSS_amplitude_association.csv"), row.names = FALSE
-  )
-  utils::write.csv(
-    do.call(rbind, lapply(scenarios, function(x) x$dss$table)),
-    file.path(table_dir, "DSS_path.csv"), row.names = FALSE
-  )
+  if (!is.null(scenarios[[1]]$dss)) {
+    utils::write.csv(
+      .gls_study_bind(scenarios, "dss_amplitude_association"),
+      file.path(table_dir, "DSS_amplitude_association.csv"), row.names = FALSE
+    )
+    utils::write.csv(
+      do.call(rbind, lapply(scenarios, function(x) x$dss$table)),
+      file.path(table_dir, "DSS_path.csv"), row.names = FALSE
+    )
+  }
   utils::write.csv(
     data.frame(feature = colnames(design$affinity_features)),
     file.path(table_dir, "affinity_features.csv"), row.names = FALSE

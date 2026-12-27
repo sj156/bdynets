@@ -95,7 +95,10 @@ divvy_main <- function(group, root, args) {
   if (secondary) files <- c(files,list.files(file.path(root,"24h"),pattern="[.]R$",full.names=TRUE))
   stopifnot(all(file.exists(files)))
   spec <- list(mode=mode,seeds=seeds,hash=setNames(unname(tools::md5sum(files)),ifelse(dirname(files)==file.path(root,"24h"),paste0("24h/",basename(files)),basename(files))))
-  if (group=="glss") spec$count_model <- bdynets:::.gls_launcher_model()
+  if (group=="glss") {
+    spec$count_model <- bdynets:::.gls_launcher_model()
+    spec$selection <- bdynets:::.gls_launcher_selection()
+  }
   manifest <- file.path(out,paste0(group,"-configuration.rds"))
   # Known releases differ in scheduling and storage. Preserve the old
   # manifest for resumes and joint reports when every scientific input matches.

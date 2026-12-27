@@ -13,7 +13,7 @@ Q <- model.matrix(~factor(substr(ts,12,13))+factor(format(as.Date(ts),"%u")))[,-
 dimnames(A) <- list(ids,ids)
 graph <- gls_graph(data.frame(name=id),A)
 iters <- if (smoke) 20L else 50000L
-ctrl <- gls_control("quick",backend="cpp", nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher",n_iter=iters,burn_mcmc=iters%/%2L,n_chains=10L,thin=1L,
+ctrl <- gls_control("quick",backend="cpp", selection=bdynets:::.gls_launcher_selection(), nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher",n_iter=iters,burn_mcmc=iters%/%2L,n_chains=10L,thin=1L,
   parallel_chains=TRUE,seed=20260904L,fixed_tau=NULL,affinity_model="graph_laplace",
   discount_update="collapsed",predictive_draws=if(smoke) 10L else 450L)
 adaptive <- identical(args[5L], "adaptive")
@@ -33,6 +33,7 @@ fit <- fit_engine(Y[tr,],X[tr,],Q[tr,],pairs,means,0,ctrl,
   draw_store=store,affinity_features=aff,max_workers=as.integer(args[4]))
 fit$X <- X; fit$Y <- Y; fit$covariates <- Q; fit$train_rows <- tr; fit$signal <- 0; fit$control <- ctrl
 fit$label <- "summer"; class(fit) <- c("gls_general_fit","list")
+if (ctrl$selection=="amplitude") write.csv(bdynets::gls_screen(fit),"amplitude-screen.csv",row.names=FALSE)
 if (adaptive) {
   fit$graph <- graph
   fit$means <- means

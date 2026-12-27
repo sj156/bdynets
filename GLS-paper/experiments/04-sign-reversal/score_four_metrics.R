@@ -30,7 +30,7 @@ rho <- manifest$rho[manifest$case==s4_case_id(folder)]
 stopifnot(length(rho)==1L)
 panel_hash <- digest::digest(file=file.path(folder,s4_data_name()),algo="sha256")
 stopifnot(panel_hash==manifest$panel_sha256[manifest$case==s4_case_id(folder)])
-methods <- c("GLS","GLSS","poisson-lasso","graph-wavenet","pnar-1","pnar-2","sa-pgss")
+methods <- c("GLS",if (bdynets:::.gls_launcher_selection()=="dss") "GLSS","poisson-lasso","graph-wavenet","pnar-1","pnar-2","sa-pgss")
 old_scores <- read.csv(file.path(s4_rep_parent(folder),"paper-evaluation","forecasts.csv"))
 old_scores <- old_scores[old_scores$rho==rho,]
 gls_dir <- s4_gls_dir(folder,"methods")
@@ -60,14 +60,15 @@ fit <- bdynets::gls_load_draws(compact)
 cfg <- fit$control
 study <- asNamespace("bdynets")
 tr <- fit$split$train
-path <- study$.gls_study_build_dss_path(fit, fit$X[tr,,drop=FALSE],
+path <- if (identical(cfg$selection,"amplitude")) list(D=matrix(1,nrow(fit$pairs),1L)) else
+  study$.gls_study_build_dss_path(fit, fit$X[tr,,drop=FALSE],
    fit$covariates[tr,,drop=FALSE],fit$Y[tr,,drop=FALSE],0,cfg)
 seed <- function(label) bdynets::gls_study_seed(label,0,cfg)
 ids <- study$balanced_indices(fit$chain_id,cfg$predictive_draws,seed("protocol paired test draws"))
 predict <- grid_predictor(fit,scripts,environment(),ids,seed("protocol paired test states"))
 positions <- length(fit$split$validation)+seq_along(test)
 intervals <- forecasts <- list()
-for (key in c("GLS","GLSS")) {
+for (key in intersect(methods,c("GLS","GLSS"))) {
   decision <- if(key=="GLS") "continuous" else "paired_1se"
   j <- unname(saved$decisions[decision])
   if(key=="GLSS" && j==unname(saved$decisions["continuous"])) {

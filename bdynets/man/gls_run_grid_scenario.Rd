@@ -26,7 +26,7 @@ draws remain in RAM.}
 \item{chunk_size}{Maximum retained draws per chain per disk chunk.}
 }
 \value{
-A \code{gls_study_scenario} with simulation, fit, DSS, predictions,
+A \code{gls_study_scenario} with simulation, fit, selection, optional DSS, predictions,
 PNAR benchmarks, diagnostics, and summary tables.
 }
 \description{

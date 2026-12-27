@@ -10,7 +10,8 @@ first <- as.integer(args[2])
 last <- as.integer(args[3])
 stopifnot(first >= 1L, last >= first, last <= 100L)
 strengths <- c(.15, .20, .25, .30)
-methods <- c("Full GLS", "GLSS", "PDP")
+dss <- bdynets:::.gls_launcher_selection()=="dss"
+methods <- if (dss) c("Full GLS", "GLSS", "PDP") else c("GLS screen", "PDP")
 n_active <- 58L
 n_inactive <- 812L
 
@@ -20,7 +21,7 @@ read_fit <- function(id, strength) {
   gls_dir <- s4_gls_dir(case,Sys.getenv("BDYNETS_REVERSAL_METHODS","methods"))
   pairs <- read.csv(file.path(gls_dir, "pairs.csv"))
   scores <- read.csv(file.path(gls_dir, "scores.csv"))
-  decisions <- c("continuous", "paired_1se")
+  decisions <- c("continuous", if (dss) "paired_1se")
   gls <- lapply(seq_along(decisions), function(m) {
     edges <- pairs[pairs$decision == decisions[m] & pairs$source != pairs$target, ]
     active <- edges$true_pre != 0

@@ -57,6 +57,7 @@ prepare_signal_panel <- function(folder, seed, profile="full") {
 
 signal_fit_control <- function(saved) {
   cfg <- saved$control
+  cfg$selection <- bdynets:::.gls_launcher_selection()
   cfg["nb_size_prior"] <- list(bdynets:::.gls_launcher_prior())
   cfg$dss_weight <- "fisher"
   cfg$backend <- "cpp"
@@ -94,23 +95,23 @@ fit_signal_gls <- function(folder, saved, fit_model = bdynets::gls_fit_study, cr
     if(file.exists(result)) {
       scenario <- readRDS(result)
     }
-    if (!file.exists(result) || !identical(scenario$dss$criterion, criterion)) {
+    if (!file.exists(result) || (cfg$selection == "dss" && !identical(scenario$dss$criterion, criterion))) {
       fitfile <- file.path(dir,"fit.rds")
       if(file.exists(fitfile)) fit <- readRDS(fitfile) else {
         fit <- fit_model(sim,design,cfg,
           draw_dir=file.path(dir,"draws"),chunk_size=100L)
         save_result(fit,fitfile)
       }
-      dss <- bdynets::gls_dss(fit,split$validation,cfg,criterion = criterion)
+      dss <- if (cfg$selection == "dss") bdynets::gls_dss(fit,split$validation,cfg,criterion = criterion)
       full <- predict(fit,split$test,split$validation,rep(1,nrow(design$pairs)),label="GLS",control=cfg)
-      sparse <- predict(fit,split$test,split$validation,dss$d,label="GLSS",control=cfg)
+      sparse <- if (!is.null(dss)) predict(fit,split$test,split$validation,dss$d,label="GLSS",control=cfg)
       scenario <- list(simulation=sim,X=fit$X,covariates=fit$covariates,fit=fit,
-        dss=dss,split=split,convergence=bdynets::gls_diagnostics(fit),
+        screen=bdynets::gls_screen(fit),dss=dss,split=split,convergence=bdynets::gls_diagnostics(fit),
         predictions=list(full=full,dss=sparse))
       save_result(scenario,result)
     }
     observed <- scenario$simulation$Y[split$test, , drop = FALSE]
-    models <- c(full = "GLS", dss = "GLSS")
+    models <- c(full = "GLS", if (!is.null(scenario$dss)) c(dss = "GLSS"))
     performance[[i]] <- do.call(rbind, lapply(names(models), function(key) {
       pred <- scenario$predictions[[key]]
       f <- bdynets::gls_count_mixture_forecast(pred$lambda, observed, nb_size=pred$nb_size, seed = cfg$seed)
@@ -127,9 +128,9 @@ fit_signal_gls <- function(folder, saved, fit_model = bdynets::gls_fit_study, cr
     d <- s$convergence; d$signal <- s$simulation$signal; d
   })
   path_rows <- lapply(scenarios,function(s) {
-    d <- s$dss$table; d$signal <- s$simulation$signal; d
+    d <- if (cfg$selection == "dss") s$dss$table else s$screen; d$signal <- s$simulation$signal; d
   })
-  for (name in c("MCMC_convergence","DSS_path")) {
+  for (name in c("MCMC_convergence",if (cfg$selection == "dss") "DSS_path" else "amplitude-screen")) {
     rows <- if(name=="MCMC_convergence") diagnostic_rows else path_rows
     bdynets::bdynets_atomic_write(file.path(folder,"tables",paste0(name,".csv")),
       function(tmp) write.csv(do.call(rbind,rows),tmp,row.names=FALSE))

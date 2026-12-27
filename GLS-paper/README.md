@@ -2,7 +2,13 @@
 
 See the [Bay Area PeMS data and cleaning protocol](applications/pems/bay-area/README.md) for the 225-node directed freeway comparison.
 
-GLS estimates how past counts at one site help predict later counts at another. Adaptive GLS partially pools baseline coefficients across sites. GLSS uses decoupled shrinkage and selection (DSS) to summarize a fitted network with a subset of its lagged predictors. Selection can retain the entire network.
+GLS estimates how past counts at one site help predict later counts at another. Adaptive GLS partially pools baseline coefficients across sites. The default network summary screens posterior amplitudes. Optional GLSS uses decoupled shrinkage and selection (DSS) to summarize a fitted network with a subset of its lagged predictors. Selection can retain the entire network.
+
+## Network selection
+
+The default `GLS_SELECTION=amplitude` retains a source, target and lag when more than half of its training draws have a root mean square coefficient above 0.01. Squaring before averaging over time preserves associations that reverse sign. Forecasts always use the full fitted network. Validation observations update the forecasting state without tuning a selection path.
+
+Set `export GLS_SELECTION=dss` to request the additional GLSS projection and its validation or reconstruction tables. Keep the same selection and count model for planning, fitting, resuming and reporting. Use a fresh results directory for each configuration. Earlier published GLSS scores refer to DSS. Historical replay and publication scripts expect the archived schema.
 
 ## Likelihood and chain schedules
 
@@ -63,7 +69,7 @@ Rscript --vanilla GLS-paper/tools/pems-study.R --action=plan --profile=full --re
 | [Chicago burglaries](applications/chicago-crime/study/README.md) | Monthly forecasts for 552 census block groups. Select on 2014 and evaluate on 2015. | `results/chicago-crime/full/reports/Chicago.html` |
 | [PeMS](applications/pems/study/README.md) | Quarter-hour forecasts on the Orange County freeway network. The pilot uses 12 detectors and the full study fits 184. | `results/pems/full/pems/reports/study/PeMS.html` |
 
-Each task fits GLS and adaptive GLS. GLSS uses the vanilla GLS draws, giving six MCMC fits for Divvy and two each for Chicago and PeMS. The Divvy forecast tasks use a previously selected full network, so GLS and GLSS give identical forecasts at both horizons.
+Each task fits GLS and adaptive GLS. Optional GLSS uses the vanilla GLS draws, giving six MCMC fits for Divvy and two each for Chicago and PeMS. The historical Divvy forecast tasks use a previously selected full network, so GLS and GLSS give identical forecasts at both horizons.
 
 Follow the [formal Divvy workflow](applications/divvy/study/README.md#run-the-full-study) and check its fixed inputs with `--action=check`. [Chicago](applications/chicago-crime/study/README.md#run-the-pilot) and [PeMS](applications/pems/study/README.md#run-the-pilot) use `--action=data`. A Divvy plan can write a schedule, a Chicago plan only prints it, and a PeMS plan also prepares the panel and audit tables. Give each PeMS profile and seed a separate results parent.
 
@@ -105,12 +111,12 @@ The GLS simulation drivers accept `--model=vanilla` or `--model=adaptive` to sel
 
 ## Select lagged relationships and forecast counts
 
-This example simulates eight directed links around a square. It fits GLS, uses a validation window to select relationships for GLSS, and scores rolling forecasts on held-out counts.
+This example simulates eight directed links around a square. It fits GLS, screens relationships using training draws, and scores rolling forecasts on held-out counts.
 
 ```r
 library(bdynets)
 demo <- gls_run_multihop_example("smoke", side = 2L)
-sum(demo$dss$d > 0)  # Number of retained lagged relationships
+sum(demo$screen$selected)  # Number of retained lagged relationships
 demo$scores[, c("Model", "MAECount", "Coverage95")]
 ```
 
@@ -145,7 +151,7 @@ Rscript GLS-paper/applications/run.R --action=report --output="$RESULTS/$case_id
 Rscript GLS-paper/reports/render.R "$case_id" "$RESULTS/$case_id" "$RESULTS/reports"
 ```
 
-Use `--action=plan` to inspect settings before fitting. To restart an interrupted application, repeat its fit command with `--action=resume` and the same inputs and settings. The application fits the training window, selects the DSS projection on validation, and compares sequential one-step forecasts on the test window. Compact outputs include cell-wise predictive summaries, diagnostics, selection and provenance. `--retention=draws` additionally saves predictive draws. The historical [application launcher](run_application.R) retains its original output convention.
+Use `--action=plan` to inspect settings before fitting. To restart an interrupted application, repeat its fit command with `--action=resume` and the same inputs and settings. The application fits the training window, screens posterior amplitudes, optionally selects a DSS projection on validation, and compares sequential one-step forecasts on the test window. Compact outputs include cell-wise predictive summaries, diagnostics, selection and provenance. `--retention=draws` additionally saves predictive draws. The historical [application launcher](run_application.R) retains its original output convention.
 
 For Graph WaveNet, install R torch and LibTorch with `Rscript GLS-paper/setup_environment.R --neural`.
 

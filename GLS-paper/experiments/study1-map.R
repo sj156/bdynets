@@ -51,7 +51,7 @@ panel <- function(rep) {
 }
 configure <- function(seed) {
   # Match the original pre-hybrid blocked sampler and the manuscript chain budget.
-  do.call(bdynets::gls_control,c(list(profile="default",backend="cpp", nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher",seed=seed,parallel_chains=TRUE,
+  do.call(bdynets::gls_control,c(list(profile="default",backend="cpp", selection=bdynets:::.gls_launcher_selection(), nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher",seed=seed,parallel_chains=TRUE,
     progress_every=1000L,affinity_model="fixed",predictive_draws=600L,discount_grid=study1_paper_discounts,
     discount_update="collapsed",local_prior_refresh=TRUE,global_scale_interweave=TRUE,
     global_scale_transport=TRUE,hybrid_sampler=FALSE), experiment_chain_schedule(case,"full")))
@@ -96,12 +96,13 @@ run_one <- function(rep,arm="neutral",workers=4L) {
     # the discount evolution and the final reference mean and variance.
     stopifnot(identical(fit$control$factor_evolution, "discount"),
               all(vapply(index, function(x) x$n_saved == cfg$n_iter-cfg$burn_mcmc, logical(1))))
-    draws <- bdynets::gls_read_general_draws(fit,c("B","L","beta_path","amplitude"),
+    draws <- bdynets::gls_read_general_draws(fit,c("B","L","beta_path"),
       max_draws=600L,seed=z$seed)
     trajectory <- crossprod(draws$beta_path[,,1L],draws$L[,,1L])/nrow(draws$B)
     trajectory <- sweep(trajectory,2,colMeans(draws$B),"+")
-    prob <- colMeans(draws$amplitude>cfg$delta_A)
-    selected <- prob>.5
+    screen <- bdynets::gls_screen(fit)
+    prob <- screen$exceedance_probability
+    selected <- screen$selected
     pred <- predict(fit,p$split$test,conditioning_rows=p$split$validation,
       d=rep.int(1,nrow(pairs)),label="paired test forecast")
     fc <- bdynets::gls_count_mixture_forecast(pred$lambda,p$Y[p$split$test,],nb_size=pred$nb_size,draws=pred$y)

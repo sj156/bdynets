@@ -1,4 +1,4 @@
-# One fit supplies continuous GLS and validation-selected GLSS.
+# Continuous GLS forecasts with a training screen or optional validation-selected GLSS.
 s4_gls <- function(config,case) {
   type <- if (identical(config$model,"adaptive")) "adaptive" else "dynamic"
   s4_stage(config,case,config$methods,function() {
@@ -8,6 +8,6 @@ s4_gls <- function(config,case) {
     s4_script(config,"score_gls.R",c(file.path(case,s4_data_name()),type,profile),file.path(dest,"score.log"))
     s4_script(config,"audit_gls.R",c(s4_rep_parent(case),s4_case_id(case),type),file.path(dest,"audit.log"))
     file.path(substring(dest,nchar(case)+2L),c("fit.rds","scored.rds","pairs.csv","scores.csv",
-      "validation-path.csv","diagnostics.csv","chain-signs.csv","support-agreement.csv"))
+      if (bdynets:::.gls_launcher_selection() == "dss") "validation-path.csv" else "amplitude-screen.csv","diagnostics.csv","chain-signs.csv","support-agreement.csv"))
   })
 }

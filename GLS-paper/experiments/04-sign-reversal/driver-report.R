@@ -15,6 +15,9 @@ s4_report <- function(config) {
       job<-if(file.exists(file)) readRDS(file) else NULL
       status<-if(is.null(job)) "missing" else job$status
       if(status=="complete") {
+        if (method %in% c("gls","adaptive-gls") && !is.null(job$identity$selection) &&
+            !identical(job$identity$selection,bdynets:::.gls_launcher_selection()))
+          stop("Selection setting differs from saved scores in ", case)
         if(method %in% c("gls","adaptive-gls") && !is.null(job$identity$sampling) &&
            !identical(job$identity$sampling,s4_chain_schedule(config$profile)))
           stop("Changed GLS sampling settings: ",case,"; use a matching output root.")
@@ -41,7 +44,8 @@ s4_report <- function(config) {
             values <- updated
           }
           values <- values[values$decision %in% c("continuous","paired_1se"),,drop=FALSE]
-          stopifnot(nrow(values)==2L,!anyDuplicated(values$decision))
+          expected <- c("continuous", if (!identical(job$identity$selection,"amplitude")) "paired_1se")
+          stopifnot(setequal(values$decision,expected),!anyDuplicated(values$decision))
           values$model <- if(method=="gls") "vanilla" else "adaptive"
           values$method <- ifelse(values$decision=="continuous","GLS","GLSS")
           scores[[length(scores)+1L]] <- data.frame(replicate=rep,case=id,values)

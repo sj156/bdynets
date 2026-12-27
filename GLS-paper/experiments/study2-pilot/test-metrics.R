@@ -69,6 +69,15 @@ pilot_test_metrics <- function(here) {
   eq(m$trajectory_RMSE_active, 0)
   eq(m$false_variation_static, 0)
 
+  screened <- score
+  screened$screen <- bdynets::gls_screen(fit$amplitude)
+  screened$pair_recovery$selected[screened$pair_recovery$summary == "continuous"] <- screened$screen$selected
+  screened$predictions$paired_1se <- NULL
+  screened$scores <- subset(screened$scores, summary == "continuous")
+  primary <- pilot_metrics(input, fit, screened)
+  stopifnot(primary$metrics$amplitude_F1 == primary$metrics$screen_F1,
+            !any(startsWith(names(primary$metrics),"dss_")))
+
   # An empty sparse decision does not change the continuous estimates.
   empty <- make_score(fit, input, rep(FALSE, 9))
   z <- pilot_metrics(input, fit, empty)$metrics

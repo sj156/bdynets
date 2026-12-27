@@ -140,6 +140,10 @@ size likelihood. Use \code{backend = "R"} for the comparison implementations.
 The separate \code{reference_backend} selects the native C or R reference
 filter. The R reference uses the stepwise forecast loop.
 Small floating-point differences can change later seeded trajectories.
+
+The default \code{selection = "amplitude"} uses \code{\link[=gls_screen]{gls_screen()}} with
+\code{delta_A = 0.01} and \code{c_A = 0.5} for structural summaries. Set
+\code{selection = "dss"} to also fit the sparse projection in bundled workflows.
 }
 \examples{
 ctrl <- gls_control("smoke", n_iter = 40, burn_mcmc = 20)

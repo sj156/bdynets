@@ -56,7 +56,7 @@ pre{overflow:auto;font-size:.8em;padding:1em;background:#f6f9fa}
 
 > **`r toupper(profile)` · `r ok` of `r nrow(jobs)` requested fits verified.** `r if(profile=="publication") "Inspect chain agreement before interpreting estimates." else "Development run. Exclude from publication."`
 
-Do trips from Clark and Fairbanks predict later departures from Desplaines differently across seasons? A separate August evaluation asks how accurately GLS, its sparse summary GLSS and Adaptive GLS forecast departures. Adaptive GLS partially pools calendar coefficients across routes. The annual analysis uses the entire year for smoothing and cannot measure forecast performance.
+Do trips from Clark and Fairbanks predict later departures from Desplaines differently across seasons? A separate August evaluation asks how accurately GLS and Adaptive GLS forecast departures. Adaptive GLS partially pools calendar coefficients across routes. The annual analysis uses the entire year for smoothing and cannot measure forecast performance.
 
 The panel includes 770,335 departures on 24 directed routes across 260 weekdays from November 2025 through October 2026. Each trip enters one three-hour departure slot. A route can use its own history and histories of routes ending at its origin. The map gives 106 ordered pairs at each of six lags.
 
@@ -89,14 +89,18 @@ if(nrow(cn)) show_table(data.frame(Model=label(cn$model),Gap=unname(gap_names[cn
 
 The single factor imposes one common temporal curve with a separate loading for each association. A large winter gap alone does not establish a reversal, a recurring seasonal mechanism or the movement of individual bicycles.
 
-## How many terms reproduce the annual fit?
+## Which route and lag terms are retained?
 
 ```{r support, results='asis'}
 path <- read_table("dss_path")
 s <- read_table("dss_support")
 terms <- read_table("dss_terms")
 ch <- read_table("dss_chain")
-if(nrow(path) && nrow(s) && nrow(terms)) {
+screen <- read_table("screen")
+if(nrow(screen)) {
+  cat("The amplitude screen summarizes associations. All terms contribute to forecasts.\n\n")
+  show_table(aggregate(cbind(selected, candidates=rep(1,nrow(screen))) ~ job + lag, screen, sum))
+} else if(nrow(path) && nrow(s) && nrow(terms)) {
   choice <- path[path$chosen,]
   active <- terms[terms$retained & terms$source!=terms$target,]
   cross <- nrow(unique(active[c("source","target")]))
@@ -112,9 +116,13 @@ if(nrow(path) && nrow(s) && nrow(terms)) {
 } else cat("Annual DSS summaries are pending.\n")
 ```
 
-### Sensitivity to the reconstruction tolerance
+```{r optional-tolerance, results="asis"}
+if(nrow(path)) cat("### Sensitivity to the reconstruction tolerance\n\n")
+```
 
-The path uses intensity weights. The annual selection rule measures unweighted squared error for the lagged part of the log intensity, divided by its squared magnitude. The weighted column applies the same fitted-intensity weights as the path. The 5% row is the original rule. The other cutoffs show how much its choice matters.
+```{r optional-weights, results="asis"}
+if(nrow(path)) cat("The optional DSS analysis measures reconstruction error for the network contribution on the log scale. The original tolerance is 5%.\n")
+```
 
 ```{r tolerance, results='asis'}
 sens <- read_table("dss_sensitivity")

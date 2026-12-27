@@ -37,7 +37,7 @@ legacy_grid_main <- function(script) {
     cat("Rebuilt tables and figures from", saved, "\n")
     return(invisible(NULL))
   }
-  control <- bdynets::gls_study_control(profile, backend="cpp", nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher")
+  control <- bdynets::gls_study_control(profile, backend="cpp", selection=bdynets:::.gls_launcher_selection(), nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher")
   if (profile != "smoke" && tail(control$signal_grid, 1L) != 0.15)
     stop("Reinstall bdynets from this checkout to use the 0.15 directed-grid design.")
   if (!is.null(config$seed)) {

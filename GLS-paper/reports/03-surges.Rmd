@@ -87,12 +87,13 @@ if (nrow(events)) {
 }
 ```
 
-## Which directions did DSS select?
+## Which directions did the network summary select?
 
-Each designated forward direction is truly active only in the transmission-on conditions. Other cross-links include reverse directions and can end at unaffected targets. The table gives mean selected counts per completed panel for the primary DSS fit.
+Each designated forward direction is truly active only in the transmission-on conditions. Other cross-links include reverse directions and can end at unaffected targets. The table gives mean selected counts per completed panel for the training amplitude screen or, when present, the optional DSS projection.
 
 ```{r selected-directions, echo=FALSE}
-recovery <- directional_selection(subset(x$scores, method == "gls-dss"))
+chosen_method <- if ("gls-dss" %in% x$scores$method) "gls-dss" else "gls"
+recovery <- directional_selection(subset(x$scores, method == chosen_method))
 if (nrow(recovery)) {
   by_group <- aggregate(selected ~ scenario + pair_group, recovery, mean)
   by_condition <- reshape(by_group, idvar = "scenario", timevar = "pair_group", direction = "wide")

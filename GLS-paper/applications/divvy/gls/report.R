@@ -90,7 +90,7 @@ divvy_report <- function(p,jobs,root,datadir,parents) {
        system=m$machine[1],fit_or_resume_sec=m$dispatch_seconds,
        sum_chain_seconds=if(all(is.na(m$chain_seconds))) NA_real_ else sum(m$chain_seconds))
   }))
-  if(!is.null(tables$scores)) {
+  if(is.null(tables$screen) && !is.null(tables$scores)) {
     # The summer selection predated these fits. The identity projection gives
     # exactly the same distribution. Reuse GLS scores without new Monte Carlo noise.
     a <- tables$scores[tables$scores$model=="dynamic-graph",,drop=FALSE]

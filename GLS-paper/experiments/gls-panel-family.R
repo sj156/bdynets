@@ -54,7 +54,9 @@ verified_vanilla_jobs <- function(case, index, input, results, profile, seed, di
       if (length(files)) helpers$experiment_source_digest(helpers$source_dir, files))
     fit <- readRDS(file.path(folders[i], "fit.rds"))
     control <- fit$control
-    selected <- readRDS(file.path(folders[i], "dss.rds"))$d
+    rule <- bdynets:::.gls_launcher_selection()
+    if (!identical(rule, control$selection)) stop("Incompatible selection rule in ", folders[i])
+    selected <- if (rule == "dss") readRDS(file.path(folders[i], "dss.rds"))$d
     cached <- readRDS(file.path(folders[i], "scored-posterior.rds"))
     verified <- identical(job$record_id, digest::digest(job[setdiff(names(job),"record_id")], algo="sha256")) &&
       identical(job$fit_id, digest::digest(job$identity, algo="sha256")) && identical(job$identity$runtime, runtime) &&
@@ -62,7 +64,7 @@ verified_vanilla_jobs <- function(case, index, input, results, profile, seed, di
       identical(job$profile, profile) && identical(job$panel_md5, helpers$panel_identity(info)) && identical(job$method, method) &&
       identical(job$method_seed, panel_seed + match(method, catalog$methods)*311L) && identical(control$seed, job$method_seed) &&
       identical(unclass(control[names(expected)]), expected) && is.null(control$baseline_pooling) &&
-      all(c(method,paste0(method,"-dss")) %in% job$scores$method) &&
+      all(c(method,if (rule == "dss") paste0(method,"-dss")) %in% job$scores$method) &&
       identical(selected, cached$decisions$dss) &&
       (is.null(discount) || isTRUE(all.equal(control$discount_grid, discount, tolerance=1e-14)))
     if (!verified) stop("Saved vanilla fit differs from the requested panel, prior, MCMC schedule or scored record: ", folders[i])
@@ -104,7 +106,7 @@ run_panel_family <- function(study, entry, args) {
   index <- expand.grid(replicate=reps, scenario=scenarios, method=methods, stringsAsFactors=FALSE)
   discount <- if (study == 1L) study1_parse_discounts(args[grepl("^--discount-(grid|range)=", args)])
   checked <- verified_vanilla_jobs(case, index, input, results, profile, seed, discount, environment())
-  message("Vanilla GLS and GLSS: ",sum(checked)," verified fits, ",sum(!checked)," remaining.")
+  message("Vanilla GLS: ",sum(checked)," verified fits, ",sum(!checked)," remaining.")
   if (action == "plan") {
     study_scheduler(study, "gls", entry, args)
   } else if (any(!checked)) {
@@ -131,6 +133,6 @@ run_panel_family <- function(study, entry, args) {
       }
     }
   }
-  message("Adaptive GLS and adaptive GLSS")
+  message("Adaptive GLS")
   adaptive_study_entry(study,entry,args)
 }

@@ -138,6 +138,9 @@
 #' Small floating-point differences can change later seeded trajectories.
 #'
 #' @param profile One of `"default"`, `"quick"`, or `"smoke"`.
+#' @details The default `selection = "amplitude"` uses [gls_screen()] with
+#'   `delta_A = 0.01` and `c_A = 0.5` for structural summaries. Set
+#'   `selection = "dss"` to also fit the sparse projection in bundled workflows.
 #' @param ... Named settings replacing profile defaults. For each chain,
 #'   `n_iter` counts all iterations, including the first `burn_mcmc` warmup
 #'   iterations. The default profile uses `n_iter = 17000`,
@@ -236,7 +239,9 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...,
     static_prior_sd = 1,
     affinity_decay = 0.85,
     affinity_floor = 0.04,
+    selection = "amplitude",
     delta_A = 0.01,
+    c_A = 0.50,
     pip_cutoff = 0.50,
     dss_weight = "intensity",
     dss_n_lambda = if (profile == "smoke") 12L else 100L,
@@ -257,6 +262,11 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...,
   if (length(replacements) &&
       (is.null(names(replacements)) || any(!nzchar(names(replacements))))) {
     stop("All replacement control settings must be named.", call. = FALSE)
+  }
+  if ("pip_cutoff" %in% names(replacements)) {
+    if ("c_A" %in% names(replacements) && !identical(replacements$c_A, replacements$pip_cutoff))
+      stop("c_A and legacy pip_cutoff disagree.", call. = FALSE)
+    replacements$c_A <- replacements$pip_cutoff
   }
   replacements <- .gls_count_options(replacements)
   unknown <- setdiff(names(replacements), c(names(cfg), "baseline_pooling", "seasonal_pooling",
@@ -311,7 +321,24 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...,
   )
 }
 
+.gls_check_screen <- function(delta_A, c_A) {
+  scalar <- function(x) is.numeric(x) && length(x) == 1L && is.finite(x)
+  if (!scalar(delta_A) || delta_A <= 0 || !scalar(c_A) || c_A <= 0 || c_A >= 1)
+    stop("Require delta_A > 0 and 0 < c_A < 1.", call. = FALSE)
+}
+
+.gls_selection_control <- function(cfg) {
+  if (is.null(cfg$selection)) cfg$selection <- "amplitude"
+  if (is.null(cfg$c_A)) cfg$c_A <- if (is.null(cfg$pip_cutoff)) 0.5 else cfg$pip_cutoff
+  if (!is.null(cfg$pip_cutoff)) cfg$pip_cutoff <- cfg$c_A
+  if (!identical(cfg$selection, "amplitude") && !identical(cfg$selection, "dss"))
+    stop("selection must be 'amplitude' or 'dss'.", call. = FALSE)
+  .gls_check_screen(cfg$delta_A, cfg$c_A)
+  cfg
+}
+
 .validate_gls_control <- function(cfg) {
+  cfg <- .gls_selection_control(cfg)
   if (!is.null(cfg$seasonal_pooling) && (!identical(cfg$baseline_pooling, "adaptive") ||
       !any(vapply(c("hierarchical", "independent", "shared"),
           function(mode) identical(cfg$seasonal_pooling, mode), logical(1)))))
@@ -895,7 +922,7 @@ gls_score <- function(prediction, Y, truth = Y, signal = 0,
 #' Run the packaged sparse multi-hop example
 #'
 #' This convenience function performs simulation, posterior fitting, diagnostics,
-#' joint DSS, and continuous/DSS prediction with the same frozen preprocessing.
+#' amplitude screening and continuous prediction (optionally DSS) with the same frozen preprocessing.
 #' Smoke and quick profiles are computational checks, not scientific evidence.
 #'
 #' @param profile Control profile passed to [gls_control()].
@@ -904,7 +931,7 @@ gls_score <- function(prediction, Y, truth = Y, signal = 0,
 #' @param control Optional explicit control object. When supplied, `profile` is
 #'   ignored.
 #' @inheritParams gls_fit
-#' @return A `gls_example` bundle containing simulation, fit, diagnostics, DSS,
+#' @return A `gls_example` bundle containing simulation, fit, diagnostics, screen, optional DSS,
 #'   predictions, and score tables.
 #' @export
 #' @examples
@@ -930,21 +957,22 @@ gls_run_multihop_example <- function(profile = c("smoke", "quick", "default"),
   )
   posterior <- gls_load_draws(fit)
   diagnostics <- gls_diagnostics(posterior, design$long_pairs, control = control)
-  dss <- gls_dss(posterior, design$split$validation, control)
+  dss <- if (control$selection == "dss") gls_dss(posterior, design$split$validation, control)
   continuous <- predict(
     posterior, design$split$test, design$split$validation,
     label = "GLS", control = control
   )
-  sparse <- predict(
+  sparse <- if (!is.null(dss)) predict(
     posterior, design$split$test, design$split$validation, d = dss$d,
     label = "GLSS", control = control
   )
   scores <- rbind(
     gls_score(continuous, sim$Y, sim$lambda, signal, control),
-    gls_score(sparse, sim$Y, sim$lambda, signal, control)
+    if (!is.null(dss)) gls_score(sparse, sim$Y, sim$lambda, signal, control)
   )
   structure(
-    list(design = design, fit = fit, diagnostics = diagnostics, dss = dss,
+    list(design = design, fit = fit, diagnostics = diagnostics,
+         screen = gls_screen(posterior), dss = dss,
          predictions = list(continuous = continuous, dss = sparse),
          scores = scores),
     class = c("gls_example", "list")
@@ -973,9 +1001,9 @@ summary.gls_fit <- function(object, ...) {
     candidate_pairs = nrow(object$pairs),
     posterior_draws = nrow(object$alpha),
     elapsed = object$elapsed,
-    posterior_inclusion_probability = colMeans(
-      object$amplitude > object$control$delta_A
-    ),
+    screen = gls_screen(object),
+    # Compatibility with callers of the original summary API.
+    posterior_inclusion_probability = colMeans(object$amplitude > object$control$delta_A),
     convergence = convergence_summary(diagnostics, object$control),
     diagnostics = diagnostics
   ), class = c("summary.gls_fit", "list"))

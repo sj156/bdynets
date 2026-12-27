@@ -138,15 +138,16 @@
 }
 
 .gls_study_marginal_pair_summary <- function(fit, cfg) {
-  pip <- colMeans(fit$amplitude > cfg$delta_A)
+  screen <- gls_screen(fit, cfg$delta_A, cfg$c_A)
   affinity_draws <- if (ncol(fit$chi))
     t(apply(fit$chi, 1L, function(z) .gls_study_affinity_from_chi(fit$Fg, z))) else
       matrix(1, nrow(fit$alpha), nrow(fit$pairs))
-  data.frame(pair_id = fit$pairs$pair_id, posterior_amplitude = colMeans(fit$amplitude),
+  data.frame(pair_id = fit$pairs$pair_id, posterior_amplitude = screen$posterior_amplitude,
     posterior_mean_abs = colMeans(abs(fit$theta_average)),
     posterior_lambda = apply(fit$lambda_pair, 2L, median),
     posterior_affinity = apply(affinity_draws, 2L, median),
-    exceedance_probability = pip, marginal_selected = pip > cfg$c_A)
+    delta_A = cfg$delta_A, c_A = cfg$c_A,
+    exceedance_probability = screen$exceedance_probability, marginal_selected = screen$selected)
 }
 
 .gls_study_shrinkage_dss_summary <- function(fit, Xtrain, dss = NULL, truth = NULL, cfg) {
@@ -167,6 +168,8 @@
   z$dynamic_amplitude <- sqrt(dynamic_amplitude / length(draws))
   z$posterior_static_abs <- colMeans(abs(fit$theta_bar))
   z$unregularized_amplitude <- abs(fit$initial_theta_bar)
+  z$selection_rule <- if (is.null(dss)) "amplitude" else "dss"
+  z$selected <- if (is.null(dss)) z$marginal_selected else dss$selected
   z$DSS_d <- if (is.null(dss)) NA_real_ else dss$d
   z$DSS_selected <- if (is.null(dss)) NA else dss$selected
   if (!is.null(truth)) {

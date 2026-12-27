@@ -42,7 +42,7 @@ paired_improvement <- function(timing, manifest) {
       rows <- first[first$method == method_name & first$scenario == condition, ]
       rows$mae[match(ids, rows$replicate)]
     }
-    for (method in c("gls", "gls-dss")) {
+    for (method in intersect(c("gls", "gls-dss"), first$method)) {
       gain_off <- score("gls-own", conditions[1L]) - score(method, conditions[1L])
       gain_on <- score("gls-own", conditions[2L]) - score(method, conditions[2L])
       complete <- is.finite(gain_off) & is.finite(gain_on)

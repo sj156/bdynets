@@ -81,7 +81,7 @@ report_panels(x)
 
 ## Chain mixing
 
-GLS and its validation-selected sparse projection (GLSS) share one posterior fit. Within each completed fit, flags identify split R-hat above 1.01 or ESS below 400.
+GLS and its optional validation-selected sparse projection (GLSS) share one posterior fit. Within each completed fit, flags identify split R-hat above 1.01 or ESS below 400.
 
 ```{r mixing}
 done <- subset(x$jobs, status=="complete" & method=="gls")
@@ -157,7 +157,7 @@ if (nrow(available)) {
 
 ## Secondary forecast comparison
 
-### Predictive sparsification with DSS
+### Optional predictive sparsification with DSS
 
 DSS retains each site's own history in the revised Study 1 protocol. It projects the fitted network onto a smaller set of lag effects and selects a candidate using one-step validation deviance. The table shows how many cross-site links the selected projection uses and how its test deviance changes relative to the continuous forecast from the same fit. Values are means over matched panels. Lower deviance is better.
 

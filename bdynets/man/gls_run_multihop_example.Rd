@@ -29,12 +29,12 @@ creates a separate run subdirectory. With \code{NULL}, draws remain in RAM.}
 \item{chunk_size}{Maximum retained draws per chain per disk chunk.}
 }
 \value{
-A \code{gls_example} bundle containing simulation, fit, diagnostics, DSS,
+A \code{gls_example} bundle containing simulation, fit, diagnostics, screen, optional DSS,
 predictions, and score tables.
 }
 \description{
 This convenience function performs simulation, posterior fitting, diagnostics,
-joint DSS, and continuous/DSS prediction with the same frozen preprocessing.
+amplitude screening and continuous prediction (optionally DSS) with the same frozen preprocessing.
 Smoke and quick profiles are computational checks, not scientific evidence.
 }
 \examples{

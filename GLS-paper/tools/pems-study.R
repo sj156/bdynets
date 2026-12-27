@@ -49,7 +49,7 @@ if (action %in% c("plan","data")) {
   print(audit$network,row.names=FALSE)
   print(settings,row.names=FALSE)
   if (action=="plan") {
-    if (model!="adaptive") message("GLS plus GLSS selected on valid June 11, 12 and 15 counts.")
+    if (model!="adaptive") message("GLS selection ", bdynets:::.gls_launcher_selection())
     if (model!="vanilla") message("Adaptive GLS with same-slot history, hierarchical calendar coefficients and count model ", bdynets:::.gls_launcher_model(), ".")
     message("No model runs for plan. Output under ",root)
   }
@@ -57,7 +57,7 @@ if (action %in% c("plan","data")) {
 } else if (action=="run") {
   if (model!="adaptive") {
     arm("run","gls")
-    invisible(pems_glss(root,panel,study,run=TRUE))
+    if (bdynets:::.gls_launcher_selection() == "dss") invisible(pems_glss(root,panel,study,run=TRUE))
   }
   if (model!="vanilla")
     arm("run","adaptive_gls",if (.Platform$OS.type=="windows") "1" else cores)

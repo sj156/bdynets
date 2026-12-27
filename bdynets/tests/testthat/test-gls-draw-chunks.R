@@ -67,6 +67,7 @@ expect_gls_chunk_roundtrip <- function(memory, disk, parent) {
 
   seed_before <- .Random.seed
   loaded <- gls_load_draws(disk)
+  expect_identical(gls_screen(disk), gls_screen(memory))
   expect_identical(.Random.seed, seed_before)
   expect_identical(class(loaded), class(memory))
   expect_identical(loaded$chain_id, rep(seq_len(n_chains), each = 5L))

@@ -64,6 +64,7 @@ s4_stage <- function(config,case,method,work) {
   if(method %in% c("gls","adaptive-gls")) {
     identity$backend <- "cpp"
     identity$count_model <- bdynets:::.gls_launcher_model()
+    identity$selection <- bdynets:::.gls_launcher_selection()
     identity$sampling <- s4_chain_schedule(config$profile)
   }
   if(method=="adaptive-gls") identity$specification <- "adaptive-hierarchical-calendar-v3"

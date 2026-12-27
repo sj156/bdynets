@@ -50,7 +50,7 @@ divvy_adaptive <- function(root, args, published_archive=FALSE) {
     dir <- divvy_fit_path(out,"adaptive_gls",task=="annual")
     files <- file.path(root,c(generic, if(task=="24h") c("24h/glss.R","24h/data.R")))
     identity <- list(model="adaptive-hierarchical-calendar-v3", profile=mode, task=task,
-                     count_model=bdynets:::.gls_launcher_model(),
+                     count_model=bdynets:::.gls_launcher_model(), selection=bdynets:::.gls_launcher_selection(),
                      package_sources=package_id, data_and_code=hash(files,root))
     config <- file.path(dir,"configuration.rds")
     done <- file.path(dir,"complete.rds")

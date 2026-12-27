@@ -2,13 +2,13 @@
 % Please edit documentation in R/gls-study-visualization.R
 \name{gls_plot_neighbor_recovery}
 \alias{gls_plot_neighbor_recovery}
-\title{Compare the true and GLSS-selected neighborhood of one target edge}
+\title{Compare the true and selected neighborhood of one target edge}
 \usage{
 gls_plot_neighbor_recovery(selection, graph, target_edge = 8L, signals = NULL)
 }
 \arguments{
 \item{selection}{Pair-level selection table. It must contain \code{target},
-\code{source}, \code{signal}, \code{is_active}, and \code{DSS_selected}; the table written as
+\code{source}, \code{signal}, \code{is_active}, and \code{selected} (or legacy \code{DSS_selected}); the table written as
 \code{tables/pair_selection.csv} by \code{\link[=gls_write_grid_study]{gls_write_grid_study()}} can be used
 directly.}
 
@@ -27,6 +27,6 @@ a signal-level recovery summary, and the resolved target edge.
 For an ordered network pair \verb{(a, b)}, \code{a} is the target edge and \code{b} is the
 source edge whose lag may affect it. This function fixes one target edge and
 displays its true source neighborhood beside the neighborhood retained by
-joint DSS (GLSS). In the GLSS panel, retained true sources, retained false
+amplitude screening or joint DSS (GLSS). In the estimated panel, retained true sources, retained false
 sources, and missed true sources are shown separately.
 }

@@ -138,6 +138,7 @@ experiment_job_identity <- function(source_dir,spec,runtime,fit_sources) {
       upstream=if(method=="graph-wavenet") graph_wavenet_model_identity(output))
     if (startsWith(method, "gls")) {
       key$count_model <- bdynets:::.gls_launcher_model()
+      key$selection <- bdynets:::.gls_launcher_selection()
       key$backend <- "cpp"
     }
     list(id=digest::digest(key,algo="sha256"),details=key)
@@ -250,7 +251,7 @@ collect_experiment <- function(root,case,profile,spec,config,source_dir,planned=
   if (is.null(scores)) scores <- data.frame(case=character(),scenario=character(),
     replicate=integer(),method=character(),window=character(),metric=character(),value=numeric(),cells=integer())
   write_table(scores,file.path(tables,"comparison.csv"))
-  if(case=="02-sparse-grid") {
+  if(case=="02-sparse-grid" && bdynets:::.gls_launcher_selection()=="dss") {
     curves <- lapply(jobs,function(j) {
       if(j$status!="complete" || !j$method%in%c("gls","gls-flat")) return(NULL)
       path <- file.path(root,study_rep_path(case,j$scenario,j$replicate),j$method,"validation.csv")
@@ -450,7 +451,9 @@ run_experiment <- function(case,action,args,source_dir=NULL,runtime=NULL,planned
             data.frame(case=case,scenario=scenario,replicate=rep,method=label,ans[[label]])))
         }
         if(identical(status$status,"complete")) {
-          artifacts <- if(case=="02-sparse-grid" && method%in%c("gls","gls-flat")) "validation.csv" else character()
+          artifacts <- if (startsWith(method,"gls")) c("amplitude-screen.csv",
+            if (case=="02-sparse-grid" && method %in% c("gls","gls-flat") &&
+                bdynets:::.gls_launcher_selection()=="dss") "validation.csv") else character()
           status$artifact_hashes <- experiment_source_digest(method_dir,artifacts)
           status$record_id <- digest::digest(status,algo="sha256")
         }

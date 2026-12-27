@@ -43,6 +43,14 @@ check <- function(prior, static) {
   restored <- ns$.gls_read_chain_draws(run(kernel, restart), restart$path, cfg)
   stopifnot(length(restored) > 0, is.null(restored$nb_size) == is.null(prior))
   for (name in names(restored)) stopifnot(identical(restored[[name]], fit[[name]]))
+  # Assemble two chains for scoring on this synthetic fixture only.
+  cfg$n_chains <- 2L
+  cfg$dss_predictive_tolerance <- .007
+  second <- kernel(Y[tr,], X[tr,], Q[tr,], design$pairs, design$affinity_features,
+                   colMeans(Y[tr,]), .1, 2L, cfg)
+  fit <- ns$.gls_study_combine_chains(list(fit,second),design$pairs,design$affinity_features,cfg)
+  class(fit) <- "gls_study_fit"
+  fit$signal <- .1
   fit$method <- if (static) "static_physical" else "dynamic_physical"
   fit$X <- X
   fit$Y <- Y
@@ -51,6 +59,19 @@ check <- function(prior, static) {
   fit$control <- cfg
   fit$split <- list(train = tr, validation = 19:21, test = 22:24)
   fit$train_rows <- tr
+  sys.source(file.path(scripts, "score_grid.R"), env)
+  input <- list(Y=Y, split=fit$split, covariates=Q, pairs=fit$pairs, signal=.1,
+    case_id="fixture", truth_lambda=Y, truth_theta=matrix(0,nrow(fit$pairs),n))
+  input$truth_theta[1,] <- .02
+  scored <- env$grid_score_fit(input,fit,scripts)
+  stopifnot(identical(names(scored$predictions),"continuous"),
+    is.null(scored$path), is.null(scored$validation_time_loss),
+    identical(scored$pair_recovery$selected, colMeans(fit$amplitude > .01) > .5),
+    all(scored$scales$continuous == 1))
+  fit$control$selection <- "dss"
+  optional <- env$grid_score_fit(input,fit,scripts)
+  stopifnot("paired_1se" %in% optional$scores$summary, nrow(optional$path)>0,
+    identical(scored$predictions$continuous, optional$predictions$continuous))
   ids <- c(2L, 4L)
   d <- rep(1, nrow(fit$pairs))
   predict_rates <- rolling$grid_predictor(fit, scripts, rolling, ids, 312L)

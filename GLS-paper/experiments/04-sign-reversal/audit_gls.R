@@ -1,4 +1,4 @@
-# Examine chain agreement for full-edge GLS and its pooled DSS selection.
+# Examine chain agreement for full-edge GLS and its pooled structural decision.
 script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value=TRUE))
 source(file.path(dirname(normalizePath(gsub("~+~", " ", script, fixed=TRUE))), "driver-options.R"))
 args <- commandArgs(TRUE)
@@ -11,7 +11,8 @@ for (folder in cases) {
   stopifnot(file.exists(file.path(folder, "scored.rds")))
   fit <- bdynets::gls_load_draws(readRDS(file.path(folder, "fit.rds")))
   pooled <- read.csv(file.path(folder, "pairs.csv"))
-  pooled <- pooled[pooled$decision == "paired_1se", ]
+  amplitude <- identical(fit$control$selection, "amplitude")
+  pooled <- pooled[pooled$decision == (if (amplitude) "continuous" else "paired_1se"), ]
   pairs <- fit$pairs
   stopifnot(identical(pooled$target, pairs$target), identical(pooled$source, pairs$source))
   truth <- readRDS(file.path(if(s4_flat()) dirname(folder) else dirname(dirname(folder)), "truth.rds"))
@@ -39,7 +40,7 @@ for (folder in cases) {
         network_RMS_mean=mean(fit$network_rms[s]))
     }
     effects[[i]] <- rbind(do_decision(rep(TRUE,nrow(pairs)), "continuous"),
-                               do_decision(pooled$selected, "pooled_paired_1se"))
+                               do_decision(pooled$selected, if (amplitude) "pooled_amplitude" else "pooled_paired_1se"))
   }
   write.csv(do.call(rbind,effects), file.path(folder, "chain-signs.csv"),row.names=FALSE)
   rm(fit)

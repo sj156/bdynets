@@ -13,33 +13,39 @@ divvy_case_study <- function(fit, pairs, edges, times, counts, budget, groups) {
     mean_theta = colMeans(draws$theta_average), lower = interval(draws$theta_average, .025),
     upper = interval(draws$theta_average, .975), rms_theta = colMeans(draws$amplitude),
     prob_positive_average = colMeans(draws$theta_average > 0))
-  # Compare DSS solutions by their reconstruction of the smoothed network
-  # contribution. All tuning here is descriptive and confined to this fit.
-  cfg <- fit$control
-  cfg$dss_max_draws <- min(budget, cfg$dss_max_draws)
-  path <- bdynets:::run_general_dss(fit,fit$X,fit$covariates,fit$X,fit$covariates,
-    counts,integer(),0,cfg,path_only=TRUE)
-  D <- path$multipliers
-  loss <- numeric(ncol(D))
-  energy <- 0
-  evaluate <- unique(round(seq(1,length(take),length.out=min(40,length(take)))))
-  for (j in unique(pairs$target)) {
-    ix <- which(pairs$target==j)
-    for (s in evaluate) {
-      beta <- matrix(draws$beta_path[s,,],nrow=nrow(counts))
-      loading <- matrix(draws$L[s,ix,],nrow=length(ix))
-      U <- sweep(beta %*% t(loading),2,draws$B[s,ix],"+") * fit$X[,pairs$predictor[ix],drop=FALSE]
-      energy <- energy + sum(rowSums(U)^2)
-      loss <- loss + colSums((U %*% (1-D[ix,,drop=FALSE]))^2)
+  if (identical(fit$control$selection, "amplitude")) {
+    screen <- bdynets::gls_screen(fit)
+    neighbors$exceedance_probability <- screen$exceedance_probability
+    neighbors$retained <- screen$selected
+  } else {
+    # Compare DSS solutions by their reconstruction of the smoothed network
+    # contribution. All tuning here is descriptive and confined to this fit.
+    cfg <- fit$control
+    cfg$dss_max_draws <- min(budget, cfg$dss_max_draws)
+    path <- bdynets:::run_general_dss(fit,fit$X,fit$covariates,fit$X,fit$covariates,
+      counts,integer(),0,cfg,path_only=TRUE)
+    D <- path$multipliers
+    loss <- numeric(ncol(D))
+    energy <- 0
+    evaluate <- unique(round(seq(1,length(take),length.out=min(40,length(take)))))
+    for (j in unique(pairs$target)) {
+      ix <- which(pairs$target==j)
+      for (s in evaluate) {
+        beta <- matrix(draws$beta_path[s,,],nrow=nrow(counts))
+        loading <- matrix(draws$L[s,ix,],nrow=length(ix))
+        U <- sweep(beta %*% t(loading),2,draws$B[s,ix],"+") * fit$X[,pairs$predictor[ix],drop=FALSE]
+        energy <- energy + sum(rowSums(U)^2)
+        loss <- loss + colSums((U %*% (1-D[ix,,drop=FALSE]))^2)
+      }
     }
+    path$path$relative_squared_error <- loss/max(energy,.Machine$double.eps)
+    eligible <- which(path$path$relative_squared_error <= .05)
+    best <- eligible[which.min(path$path$n_selected[eligible])]
+    path$path$chosen <- seq_len(ncol(D))==best
+    write.csv(path$path,"projection-path.csv",row.names=FALSE)
+    neighbors$multiplier <- D[,best]
+    neighbors$retained <- D[,best]>cfg$dss_zero_tolerance
   }
-  path$path$relative_squared_error <- loss/max(energy,.Machine$double.eps)
-  eligible <- which(path$path$relative_squared_error <= .05)
-  best <- eligible[which.min(path$path$n_selected[eligible])]
-  path$path$chosen <- seq_len(ncol(D))==best
-  write.csv(path$path,"projection-path.csv",row.names=FALSE)
-  neighbors$multiplier <- D[,best]
-  neighbors$retained <- D[,best]>cfg$dss_zero_tolerance
   write.csv(aggregate(cbind(candidate=rep(1L,nrow(neighbors)), retained=as.integer(neighbors$retained)),
                       list(lag=neighbors$lag),sum),"support-by-lag.csv",row.names=FALSE)
   write.csv(neighbors, "neighbor-effects.csv", row.names = FALSE)

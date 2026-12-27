@@ -41,7 +41,7 @@ s2_report <- function(config) {
         stop("Results do not match frozen inputs: ", folder)
       if (status == "complete") {
         expected <- expand.grid(case = s2_cases(study, config$profile),
-          method = c(s2_methods(group, study, config$adaptive), if (group == "gls" && study == "signal")
+          method = c(s2_methods(group, study, config$adaptive), if (group == "gls" && study == "signal" && bdynets:::.gls_launcher_selection() == "dss")
             if (isTRUE(config$adaptive)) "adaptive_glss" else "glss"),
           stringsAsFactors = FALSE)
         value <- saved$scores

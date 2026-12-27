@@ -110,7 +110,7 @@ test_that("tau 0.001 sensitivity preset preserves the full-run schedule", {
 test_that("smoke study runs GLS, DSS, prediction, and PNAR", {
   skip_if_not_installed("BayesLogit")
   control <- gls_study_control(
-    "smoke", signal_grid = 0.1,
+    "smoke", selection = "dss", signal_grid = 0.1,
     startup_min_static_acceptance = 0,
     startup_min_static_accepts = 0L
   )

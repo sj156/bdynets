@@ -16,7 +16,7 @@ chicago_key <- function(id,settings,data,app,study) {
   scripts <- c(file.path(app,"gls",c("model.R","baseline.R","forecast.R")),
                file.path(study,c("design.R","analysis.R","identity.R")))
   if (id=="gls") scripts <- c(scripts,file.path(study,"projection.R"))
-  list(schema=1L,id=id,settings=settings,inputs=data$hashes,
+  list(schema=1L,id=id,selection=bdynets:::.gls_launcher_selection(),count_model=bdynets:::.gls_launcher_model(),settings=settings,inputs=data$hashes,
        package=gls_source_id(file.path(dirname(paper),"bdynets")),
        scripts=setNames(vapply(scripts,file_hash,"",USE.NAMES=FALSE),basename(scripts)))
 }
@@ -32,7 +32,8 @@ chicago_read <- function(id,data,root,settings,app,study) {
       !identical(meta$sha256,file_hash(fp)))
     stop("Compact result, source or settings mismatch in ",path)
   a <- readRDS(fp)
-  wanted <- if (id=="gls") c("GLS","GLSS") else "Adaptive GLS"
+  dss <- bdynets:::.gls_launcher_selection()=="dss"
+  wanted <- if (id=="gls") c("GLS",if (dss) "GLSS") else "Adaptive GLS"
   stopifnot(identical(names(a$forecasts),wanted),identical(names(a$identity),wanted))
   for (name in wanted) {
     z <- a$forecasts[[name]]
@@ -44,7 +45,7 @@ chicago_read <- function(id,data,root,settings,app,study) {
               check$log_error<1e-8,check$degree_one_error==0,
               max(abs(z$m-Reduce("+",z$means)/settings$chains))<1e-8)
   }
-  if (id=="gls") {
+  if (id=="gls" && dss) {
     decision <- a$dss
     stopifnot(sum(decision$path$one_se)==1L,identical(decision$validation_rows,37:48),
               nrow(decision$terms)==6416L,all(decision$d[decision$terms$own]==1),
@@ -128,7 +129,7 @@ chicago_run <- function(id,data,root,settings,workers,app,study) {
   label <- if (id=="gls") "GLS" else "Adaptive GLS"
   fc <- setNames(list(z),label)
   decision <- secondary <- NULL
-  if (id=="gls") {
+  if (id=="gls" && key$selection=="dss") {
     dest <- file.path(root,"gls","glss")
     dir.create(dest,recursive=TRUE,showWarnings=FALSE)
     guard <- file.path(dest,"input.rds")
@@ -160,7 +161,8 @@ chicago_run <- function(id,data,root,settings,workers,app,study) {
       checks[[name]] <- chicago_identity(fit,fc[[name]],name,d,data$raw)
     }
   }
-  ans <- list(forecasts=fc,identity=checks,dss=decision,secondary=secondary,draws=draws,
+  screen <- if (key$selection=="amplitude") bdynets::gls_screen(fit)
+  ans <- list(screen=screen,forecasts=fc,identity=checks,dss=decision,secondary=secondary,draws=draws,
               diagnostics=info$diagnostics,discount=info$discount)
   fp <- file.path(out,"result.rds")
   store_rds(ans,fp)

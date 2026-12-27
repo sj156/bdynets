@@ -100,9 +100,10 @@ pilot_metrics <- function(input, fit, score) {
   ids <- pilot_interval_ids(fit$chain_id)
   ci <- pilot_coefficient_intervals(fit, truth, active, ids)
 
-  # Score the original validation-selected DSS decision by its support flag,
+  # Score the configured structural decision by its support flag,
   # keeping it separate from all posterior rankings and coefficient estimates.
-  dss <- subset(score$pair_recovery, summary == "paired_1se")
+  amplitude <- !is.null(score$screen)
+  dss <- subset(score$pair_recovery, summary == (if (amplitude) "continuous" else "paired_1se"))
   stopifnot(nrow(dss) == n, all(dss$target == pairs$target), all(dss$source == pairs$source),
             !anyNA(dss$selected), all(dss$selected %in% c(0, 1)))
   selected <- as.logical(dss$selected)
@@ -127,7 +128,7 @@ pilot_metrics <- function(input, fit, score) {
   # Separate posterior screens for total and time-varying effects. For a
   # rank-one draw, centered RMS is |L| times the centered RMS of beta.
   # Use the same 0.01 effect cutoff as the manuscript amplitude screen.
-  cutoff <- 0.01
+  cutoff <- if (amplitude) score$screen$delta_A[1] else 0.01
   links$active_probability <- vapply(cross, function(j)
     mean(fit$amplitude[, j] > cutoff), numeric(1))
   if (fit$method == "dynamic_physical") {
@@ -137,7 +138,7 @@ pilot_metrics <- function(input, fit, score) {
       mean(abs(fit$L[, j, 1L]) * beta_rms > cutoff), numeric(1))
   } else links$dynamic_probability <- 0
   screen <- function(truth, prob, prefix) {
-    pick <- prob > .5
+    pick <- prob > (if (amplitude) score$screen$c_A[1] else .5)
     hits <- sum(truth & pick)
     denom <- sum(pick) + sum(truth)
     v <- data.frame(selected = sum(pick), FP = sum(!truth & pick),
@@ -201,6 +202,10 @@ pilot_metrics <- function(input, fit, score) {
   }
   metrics <- cbind(metrics, screen(links$active, links$active_probability, "screen_"),
     screen(links$dynamic, links$dynamic_probability, "dynamic_screen_"),
-    forecast("continuous", ""), forecast("paired_1se", "dss_"))
+    forecast("continuous", ""))
+  if (amplitude) {
+    names(metrics) <- sub("^dss_", "amplitude_", names(metrics))
+    names(links) <- sub("^dss_", "amplitude_", names(links))
+  } else metrics <- cbind(metrics, forecast("paired_1se", "dss_"))
   list(metrics = metrics, links = links)
 }

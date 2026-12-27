@@ -36,7 +36,7 @@ parents <- switch(model, both=c("gls","adaptive_gls"), vanilla="gls", adaptive="
 workers <- min(settings$chains, cores)
 message("Chicago ",profile," | ",root)
 print(settings, row.names=FALSE)
-if ("gls" %in% parents) message("GLS fit and GLSS projection using 2014 only for selection.")
+if ("gls" %in% parents) message("GLS selection ", bdynets:::.gls_launcher_selection())
 if ("adaptive_gls" %in% parents) message("Adaptive GLS fit with hierarchical calendar slopes and local history.")
 message("552 groups, 2011-2013 training, 2014 validation, 2015 evaluation. ",
         "Up to ",workers," chain workers per fit. Parents run sequentially.")

@@ -80,7 +80,7 @@ pilot_input <- function(config, row) {
 
 pilot_id <- function(config, row, hash) {
   list(replicate = row$replicate, case_id = row$case_id, model = row$model,
-    backend = "cpp", count_model = bdynets:::.gls_launcher_model(),
+    backend = "cpp", count_model = bdynets:::.gls_launcher_model(), selection=bdynets:::.gls_launcher_selection(),
     profile = config$profile, panel_hash = hash, runtime = config$runtime,
     checkpoint_every = config$every, retention = config$retention)
 }
@@ -96,7 +96,7 @@ pilot_read <- function(folder, identity, job = readRDS(file.path(folder, "job.rd
       nrow(result$metrics) != 1L || nrow(result$chains) != 4L ||
       !nrow(result$diagnostics) || length(result$indices) != 4L ||
       !all(is.finite(unlist(result$metrics[c("trajectory_RMSE_active", "trajectory_RMSE_inactive",
-        "count_MAE", "intensity_RMSE", "active_AP", "dss_F1")]))))
+        "count_MAE", "intensity_RMSE", "active_AP", if (identical(identity$selection,"amplitude")) "amplitude_F1" else "dss_F1")]))))
     stop("Incomplete pilot result in ", folder)
   result
 }

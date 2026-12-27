@@ -43,7 +43,7 @@ stopifnot(length(ids)>0L,!anyDuplicated(ids),all(ids %in% jobs$job))
 jobs <- jobs[match(ids,jobs$job),]
 if(action=="plan") {
   print(jobs,row.names=FALSE)
-  message(nrow(jobs)," parent fit(s). Annual GLSS is derived from GLS. Frozen August GLSS equals GLS.")
+  message(nrow(jobs)," parent fit(s). Selection ", bdynets:::.gls_launcher_selection())
   if(!is.null(opts[["results-dir"]])) {
     dir.create(base,showWarnings=FALSE,recursive=TRUE)
     write.csv(jobs,file.path(base,paste0("plan-",profile,".csv")),row.names=FALSE)

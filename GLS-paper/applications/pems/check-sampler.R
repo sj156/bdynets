@@ -46,7 +46,7 @@ local({
   graph <- gls_graph(data.frame(name=colnames(Y)),x$graph$A)
   tr <- x$split$train
   cfg <- gls_control("quick",n_chains=1L,parallel_chains=FALSE,n_iter=12L,
-    backend="cpp", nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher",
+    backend="cpp", selection=bdynets:::.gls_launcher_selection(), nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher",
     burn_mcmc=6L,thin=1L,initial_loading_sd=.0025,static_target_block_size=2L,
     static_pcn_initial_step=.25,discount_grid=(2:9)/10,discount_update="collapsed",
     factor_shift=TRUE,local_scale_transport=TRUE,interweave_steps=2L,affinity_model="graph_laplace",

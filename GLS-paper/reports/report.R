@@ -81,13 +81,13 @@ application_plot <- function(x) {
   Y <- x$fit$Y
   observed <- rowSums(Y)
   draws <- x$forecast_summary
-  chosen <- draws[draws$model == "GLS joint DSS", ]
+  chosen <- draws[draws$model == "GLS continuous", ]
   estimate <- tapply(chosen$mean_intensity, chosen$row, sum)
   graphics::plot(observed, type = "l", col = "#234b56", xlab = "Time bin",
     ylab = "Total count across included series", ylim = range(c(observed, estimate)))
   graphics::abline(v = c(x$split$validation[1], x$split$test[1]) - .5, lty = 3)
   graphics::lines(as.integer(names(estimate)), estimate, col = "#bf522e", lwd = 2)
-  graphics::legend("topleft", c("Observed", "DSS one step ahead"), col = c("#234b56", "#bf522e"),
+  graphics::legend("topleft", c("Observed", "GLS one step ahead"), col = c("#234b56", "#bf522e"),
     lty = 1, bty = "n", cex = .8)
 }
 
@@ -125,7 +125,7 @@ report_gls_family <- function(window, metrics) {
   if (length(unique(values$runtime)) == length(unique(values$model))) values$runtime <- NULL
   else values$runtime <- substr(values$runtime, 1, 10)
   print(knitr::kable(values, row.names=FALSE, digits=4,
-     caption="Mean panel scores for continuous GLS and its validation-selected sparse projection (GLSS)."))
+     caption="Mean panel scores for GLS forecasts. GLSS denotes the optional DSS projection."))
   paired <- utils::read.csv(file.path(root, "paired.csv"))
   take <- paired$window == window & paired$metric %in% metrics & paired$method %in% names(labels)
   paired <- paired[take, , drop=FALSE]

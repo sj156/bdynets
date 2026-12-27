@@ -17,7 +17,7 @@ run_model <- function() {
   source(file.path(here,"../results.R"),local=TRUE)
   dest <- fit_path(out,model)
   adaptive <- model=="adaptive_gls"
-  settings <- list(profile="quick", backend="cpp", nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher", n_iter=plan$iterations, burn_mcmc=plan$burn, n_chains=chains,
+  settings <- list(profile="quick", backend="cpp", selection=bdynets:::.gls_launcher_selection(), nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher", n_iter=plan$iterations, burn_mcmc=plan$burn, n_chains=chains,
     parallel_chains=TRUE, thin=1L, seed=panel$seed, initial_loading_sd=if (adaptive) .0025 else .05,
     progress_every=100L, fixed_tau=NULL, affinity_model="graph_laplace",
     discount_grid=(2:9)/10, state_block_substeps=if (adaptive) 2L else 1L,
@@ -47,6 +47,8 @@ run_model <- function() {
     resume=file.exists(file.path(cp,"run.rds")))
   stopifnot(all(fit$pairs$predictor==x$pairs$source+(x$pairs$lag==480L)*ncol(Y)))
   atomic_rds(fit,file.path(dest,"fit.rds"))
+  if (cfg$selection=="amplitude") bdynets::bdynets_atomic_write(file.path(dest,"amplitude-screen.csv"),
+    function(path) write.csv(bdynets::gls_screen(fit),path,row.names=FALSE))
 
   cid <- bdynets:::.gls_general_chain_ids(fit)
   # The trace stack and diagnostic matrix both follow the chain-major draw order.

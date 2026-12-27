@@ -4,7 +4,7 @@ s2_gls <- function(config, rep, study, meta, folder,
                    methods = s2_selected(config, study)) {
   source_root <- file.path(dirname(config$here), "directed-grid")
   data <- file.path(s2_folder(config$data_root, rep, study), "results")
-  key <- list(backend = "cpp", likelihood = bdynets:::.gls_launcher_model(), dss_weight = "fisher", runtime = config$runtime, data = meta$hashes, profile = config$profile, seed = meta$seed)
+  key <- list(backend = "cpp", likelihood = bdynets:::.gls_launcher_model(), selection=bdynets:::.gls_launcher_selection(), dss_weight = "fisher", runtime = config$runtime, data = meta$hashes, profile = config$profile, seed = meta$seed)
   if (isTRUE(config$adaptive)) {
     if (!exists(".gls_study_collapsed_step",envir=asNamespace("bdynets"),inherits=FALSE))
       stop("Install the current bdynets checkout for adaptive intercepts and series-specific calendar coefficients.")
@@ -67,7 +67,7 @@ s2_gls <- function(config, rep, study, meta, folder,
       s2_script(file.path(scripts, "score_grid.R"),
         c(input, file.path(out, "fit.rds"), file.path(out, "score.rds"), config$dss_loss), file.path(out, "score.log"))
       score <- readRDS(file.path(out, "score.rds"))$scores
-      score <- score[score$summary == "paired_1se", ]
+      score <- score[score$summary == (if (key$selection == "dss") "paired_1se" else "continuous"), ]
       stopifnot(nrow(score) == 1L)
       data.frame(case = id, method = method, score[s2_primary_metrics])
     })

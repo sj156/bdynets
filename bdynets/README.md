@@ -63,7 +63,7 @@ mixtures and forecasting, see `?gmde_dynamic_fit` and the
 ## GLS count-network module
 
 GLS provides edge-count shrinkage, static-plus-dynamic propagation, posterior
-diagnostics, joint DSS and sequential one-step prediction. Its current
+diagnostics, posterior amplitude screening, optional joint DSS and sequential one-step prediction. Its current
 directed-grid study, learned-affinity model and PNAR benchmark interfaces are
 preserved within bdynets.
 
