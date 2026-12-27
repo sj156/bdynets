@@ -9,7 +9,7 @@ annual_dss <- function(fit, s) {
             identical(sort(unique(pairs$lag)), c(1L, 2L, 3L, 4L, 8L, 56L)),
             identical(cfg$affinity_model, "graph_laplace"),
             !identical(cfg$baseline_pooling, "adaptive"),
-            cfg$dss_weight == "intensity", cfg$factor_dim == 1L)
+            cfg$dss_weight %in% c("fisher","intensity"), cfg$factor_dim == 1L)
   cid <- bdynets:::.gls_general_chain_ids(fit)
   blocks <- split(seq_along(cid), cid)
   per <- min(min(lengths(blocks)), 450L %/% length(blocks))
@@ -17,9 +17,10 @@ annual_dss <- function(fit, s) {
   take <- unlist(lapply(blocks, function(ii)
     ii[round(seq(1, length(ii), length.out = per))]), use.names = FALSE)
   draws <- bdynets:::.gls_general_draw_fields(fit, take,
-    c("B", "L", "beta_path", "theta_average", "amplitude", "alpha", "gamma"))
+    c("B", "L", "beta_path", "theta_average", "amplitude", "alpha", "gamma",
+      if (!is.null(cfg$nb_size_prior)) "nb_size"))
 
-  # The package constructs an intensity-weighted path. Choose a point by
+  # The package constructs the configured DSS path. Choose a point by
   # unweighted relative squared error in the fitted lagged log contribution.
   cfg$dss_max_draws <- min(120L, cfg$dss_max_draws, length(cid))
   path <- bdynets:::run_general_dss(fit, d$X, d$Q, d$X, d$Q, d$Y,
@@ -44,7 +45,7 @@ annual_dss <- function(fit, s) {
         U <- sweep(tcrossprod(beta, loading), 2L, draws$B[j, ii], "+") * X
         ynet <- rowSums(U)
         eta <- draws$alpha[j, a] + drop(d$Q %*% draws$gamma[j, a, ]) + ynet
-        w <- exp(pmax(-10, pmin(10, eta)))
+        w <- bdynets:::.gls_dss_weights(eta, cfg$dss_weight, draws$nb_size[j])
         energy[i] <- energy[i] + sum(ynet^2)
         weighted_energy[i] <- weighted_energy[i] + sum(w * ynet^2)
         G <- G + crossprod(U)

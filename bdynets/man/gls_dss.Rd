@@ -8,8 +8,8 @@ gls_dss(object, validation_rows, control = object$control,
   criterion = c("mean_neg_log_prob", "poisson_deviance"))
 }
 \arguments{
-\item{criterion}{Validation loss for paired one-standard-error selection. The default mixes Poisson probabilities across projected posterior draws.}
-\item{object}{A fitted \code{\link[=gls_fit]{gls_fit()}} object.}
+\item{criterion}{Validation loss. The default averages the fitted Poisson or NB probabilities across draws before taking the negative logarithm. Poisson deviance scores the predictive mean for either likelihood.}
+\item{object}{A \code{\link{gls_fit}}, \code{\link{gls_fit_general}} or \code{\link{gls_fit_study}} result.}
 
 \item{validation_rows}{Rows held out from posterior fitting.}
 

@@ -105,7 +105,7 @@
     interweave_min_sd = 5e-4,
     interweave_max_sd = 0.20,
     progress_every = if (mode == "smoke_check") 5L else 250L,
-    nb_size_prior = c(median = 200, log_sd = 1.5),
+    nb_size_prior = "kowal",
     r_nb_epsilon = 0.05,
     r_nb_quantile = 0.99,
     r_nb_min = 25,
@@ -116,7 +116,7 @@
       if (mode == "quick") 80L else 600L,
     delta_A = 0.01,
     c_A = 0.50,
-    dss_weight = "intensity",
+    dss_weight = "fisher",
     dss_n_lambda = if (mode == "smoke_check") 8L else 100L,
     dss_lambda_min_ratio = 1e-4,
     dss_zero_tolerance = 1e-8,
@@ -234,8 +234,8 @@
       any(cfg$discount_grid <= 0 | cfg$discount_grid >= 1) ||
       any(cfg$discount_prior <= 0))
     stop("Discount grid/prior is invalid.")
-  if (!cfg$dss_weight %in% c("intensity", "uniform"))
-    stop("dss_weight must be 'intensity' or 'uniform'.")
+  if (!cfg$dss_weight %in% c("intensity", "uniform", "fisher"))
+    stop("dss_weight must be 'intensity', 'fisher' or 'uniform'.")
   if (length(cfg$shrinkage_spec) != 1L ||
       !cfg$shrinkage_spec %in% c("learned_dictionary", "graph_laplace_fixed_tau",
                                  "graph_laplace_tau1"))

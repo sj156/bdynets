@@ -31,6 +31,7 @@ study1_discount_identity <- function(source_dir, spec, runtime, fit_sources) {
   function(method, profile, method_seed, controls, output) {
     identity <- original(method, profile, method_seed, controls, output)
     if (method %in% c("gls", "gls-restricted", "gls-flat")) {
+      identity$details$count_model <- bdynets:::.gls_launcher_model()
       identity$details$global_scale_interweave <- TRUE
       identity$details$global_scale_transport <- TRUE
       identity$details$dss_keep_own <- TRUE

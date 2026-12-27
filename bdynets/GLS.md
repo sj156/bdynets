@@ -159,6 +159,44 @@ unreachable pairs. Supply `pairs` to fit a restricted dictionary such as the
 projected Divvy self and one-hop links. The older `gls_fit()` interface models
 the local domain separately.
 
+### Choosing the observation model
+
+Use one of the following controls with `gls_fit_general()`. The same
+arguments work with `gls_study_control()` for `gls_fit_study()`.
+
+```r
+poisson <- gls_control(likelihood = "poisson", dss_weight = "fisher")
+kowal <- gls_control(likelihood = "nb", nb_size_prior = "kowal")
+epinow2 <- gls_control(likelihood = "nb", nb_size_prior = "epinow2")
+```
+
+The general control defaults to Poisson. The study control defaults to NB
+with the Kowal prior. Both use the same Poisson reference filter for state
+evolution. Poisson fitting uses finite working sizes for Gaussian augmentation
+and Poisson probabilities for prediction. The older `gls_fit()` interface
+only supports Poisson.
+
+For NB, the variance is `mu + mu^2/r`. The Kowal prior is half-Cauchy
+with scale 10 on the shared size `r`. The EpiNow2 alternative is half-normal
+with scale 0.25 on `1/sqrt(r)`. The sampler stores `nb_size` on the size
+scale for both choices. Pair each size with the corresponding intensity
+draw when computing predictive probabilities and intervals.
+
+Both named priors default to `dss_weight = "fisher"`. This weights
+log-mean reconstruction by `mu/(1 + mu/r)` for NB and by `mu` for Poisson.
+The software bounds the log mean before computing the weight. Use
+`"intensity"` to weight by `mu` under either model. Unit weights are
+`"equal"` for general fits and `"uniform"` for study fits. The default
+validation criterion scores the fitted predictive mixture separately from
+the quadratic reconstruction loss.
+
+The resolved control stores the family via `nb_size_prior`. NULL selects
+Poisson. An explicit `c(median = 200, log_sd = 1.5)` retains the earlier
+lognormal size prior and defaults to intensity weighting. Check launchers
+that set these arguments explicitly before comparing runs. Use a fresh
+fit for each likelihood or size prior.
+
+
 Since version 0.5.0, the general interface reuses Simulation 1's conditional
 Gaussian pCN target proposal. It accepts/rejects small target blocks separately,
 retains the full reference-covariance density correction, and adapts the pCN
@@ -411,9 +449,9 @@ Current `gls_study_control("full")` settings are:
 | retained draws | 1000 per chain, 3000 total before balanced subsampling |
 | GLS prediction | 600 balanced posterior draws |
 | shrinkage | learned affinity dictionary; `c_ell=0.25`; global half-Cauchy prior scale 1; `chi ~ Gamma(1,1)` |
-| negative-binomial approximation | time-adaptive `r_nb`; quantile 0.99; min 25; max 5000; rounded to 25 |
+| observation model | NB with a shared size and the Kowal prior. Poisson uses time-adaptive working sizes for fitting. |
 | PIP diagnostic | amplitude threshold `delta_A=0.01`; cutoff `c_A=0.5` |
-| GLSS path | intensity-weighted; 100 penalties; min ratio `1e-4`; max 600 posterior draws |
+| GLSS path | Fisher-weighted, 100 penalties; min ratio `1e-4`; max 600 posterior draws |
 | GLSS validation | 150 draws; predictive tolerance `0.01`; every distinct support (`stride=1`) |
 | convergence flags | split-`Rhat <= 1.01`; ESS `>=400` |
 

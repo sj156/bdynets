@@ -1,8 +1,29 @@
+# Resolve the likelihood once. The stored prior is the single source of truth
+# for fitting, prediction, parallel workers and checkpoint identities.
+.gls_count_options <- function(settings) {
+  if ("likelihood" %in% names(settings)) {
+    family <- settings$likelihood
+    if (!identical(family, "nb") && !identical(family, "poisson"))
+      stop("likelihood must be 'poisson' or 'nb'.", call. = FALSE)
+    if (!"nb_size_prior" %in% names(settings)) {
+      settings["nb_size_prior"] <- list(if (family == "nb") "kowal" else NULL)
+    } else if ((family == "nb") == is.null(settings$nb_size_prior)) {
+      stop("likelihood conflicts with nb_size_prior.", call. = FALSE)
+    }
+    settings$likelihood <- NULL
+  }
+  if (is.character(settings$nb_size_prior) && !"dss_weight" %in% names(settings))
+    settings$dss_weight <- "fisher"
+  settings
+}
+
 .gls_validate_size_prior <- function(prior) {
-  if (!is.null(prior) && (!is.numeric(prior) || length(prior) != 2L ||
+  if (is.null(prior) || identical(prior, "kowal") || identical(prior, "epinow2"))
+    return(invisible(prior))
+  if (!is.numeric(prior) || !is.null(dim(prior)) || length(prior) != 2L ||
       !setequal(names(prior), c("median", "log_sd")) ||
-      any(!is.finite(prior) | prior <= 0)))
-    stop("nb_size_prior must be a positive named vector c(median = ..., log_sd = ...).",
+      any(!is.finite(prior) | prior <= 0))
+    stop("nb_size_prior must be NULL, 'kowal', 'epinow2' or a positive named vector c(median = ..., log_sd = ...).",
          call. = FALSE)
   invisible(prior)
 }
@@ -14,11 +35,21 @@
 #' inferential recommendations.
 #'
 #' @details The default propagation coefficient is `B + L * beta_t`.
-#' In [gls_fit_general()], `nb_size_prior = c(median = 200, log_sd = 1.5)`
-#' enables a global negative binomial size with a log-normal prior. The
-#' conditional variance is `mu + mu^2 / size`. Size is updated before each
-#' Pólya-Gamma sweep and retained as `nb_size`. Omit this option to keep the
-#' existing Poisson forecasts and working sizes.
+#' For [gls_fit_general()], `likelihood = "poisson"` (default) uses finite
+#' working sizes in training and Poisson forecasts. `likelihood = "nb"`
+#' samples a common size r before each Polya-Gamma update and saves it as
+#' `nb_size`. Its variance function is mu + mu^2/r. The default NB prior
+#' `nb_size_prior = "kowal"` is half-Cauchy(0, 10) on r. The alternative
+#' `"epinow2"` is half-normal with scale 0.25 on 1/sqrt(r).
+#' The resolved control stores the prior alone. NULL means Poisson. Supplying
+#' a prior directly selects NB. Positive `c(median = ..., log_sd = ...)`
+#' vectors retain the previous lognormal prior and intensity weighting.
+#' The older [gls_fit()] interface supports Poisson only.
+#'
+#' For either named prior `dss_weight = "fisher"` uses mu/(1 + mu/r) with
+#' the size from the same draw. For Poisson this reduces to mu. The
+#' `"intensity"` option always uses mu and `"equal"` uses unit weights.
+#' Numerical bounds apply to the log mean before computing weights.
 #'
 #' `static_network = FALSE` removes `B`. `dynamic_loading_scale = 0.25`
 #' fixes the loading prior standard deviation relative to the static coefficient,
@@ -226,6 +257,7 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...,
       (is.null(names(replacements)) || any(!nzchar(names(replacements))))) {
     stop("All replacement control settings must be named.", call. = FALSE)
   }
+  replacements <- .gls_count_options(replacements)
   unknown <- setdiff(names(replacements), c(names(cfg), "baseline_pooling", "seasonal_pooling",
                                             "nb_size_prior"))
   if (length(unknown)) {
@@ -441,8 +473,8 @@ gls_control <- function(profile = c("default", "quick", "smoke"), ...,
     stop("Training and validation fractions must be positive and sum to less than one.",
          call. = FALSE)
   }
-  if (!cfg$dss_weight %in% c("intensity", "equal")) {
-    stop("dss_weight must be 'intensity' or 'equal'.", call. = FALSE)
+  if (!cfg$dss_weight %in% c("intensity", "equal", "fisher")) {
+    stop("dss_weight must be 'intensity', 'fisher' or 'equal'.", call. = FALSE)
   }
   if (!is.logical(cfg$static_network) || length(cfg$static_network) != 1L || is.na(cfg$static_network))
     stop("static_network must be TRUE or FALSE.", call. = FALSE)
@@ -742,8 +774,10 @@ gls_diagnostics <- function(object, truth_pairs = NULL,
 #' The posterior quadratic DSS path is built from the training period. A common
 #' sparsity level is selected by the smallest support within one paired standard error of the best rolling validation loss.
 #'
-#' @param criterion Validation loss, either marginal negative log predictive probability or Poisson deviance.
-#' @param object A fitted [gls_fit()] object.
+#' @param criterion Validation loss. The default averages the fitted Poisson
+#'   or NB probabilities across draws before taking the negative logarithm.
+#'   Poisson deviance scores the predictive mean for either likelihood.
+#' @param object A [gls_fit()], [gls_fit_general()] or [gls_fit_study()] result.
 #' @param validation_rows Rows held out from posterior fitting.
 #' @param control Optional replacement [gls_control()] object.
 #' @return A `gls_dss` object with the selected multipliers, support, and path.

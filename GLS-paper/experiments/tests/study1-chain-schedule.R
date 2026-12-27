@@ -34,7 +34,7 @@ check_schedule <- function() {
         kept <- (control$n_iter - control$burn_mcmc) %/% control$thin
         stopifnot(identical(id$details$chain_schedule, control),
                   kept == (if (profile=="pilot") 10000L else 15000L),
-                  identical(settings$nb_size_prior,c(median=200,log_sd=1.5)))
+                  identical(settings$nb_size_prior,bdynets:::.gls_launcher_prior()))
       }
     }
     stopifnot(identical(signature("pooled-pnar", profile, 123L, list(), root),

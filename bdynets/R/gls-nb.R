@@ -1,5 +1,35 @@
 .gls_initial_log_size <- function(prior, chain_id) {
-  log(prior[["median"]] * c(0.25, 1, 4)[(chain_id - 1L) %% 3L + 1L])
+  center <- if (identical(prior, "kowal")) 10 else if (identical(prior, "epinow2"))
+    (0.25 * stats::qnorm(0.75))^(-2) else prior[["median"]]
+  log(center * c(0.25, 1, 4)[(chain_id - 1L) %% 3L + 1L])
+}
+
+# Prior density on z = log(r), including the change of variables.
+.gls_log_size_prior <- function(z, prior) {
+  if (identical(prior, "kowal")) {
+    # log(2/pi) + x - log(1 + exp(2*x)), x = z - log(10)
+    a <- abs(z - log(10))
+    return(log(2 / pi) - a - log1p(exp(-2 * a)))
+  }
+  if (identical(prior, "epinow2")) {
+    # Half-normal on sigma = exp(-z/2); |d sigma/dz| = sigma/2.
+    return(stats::dnorm(exp(-z / 2), sd = 0.25, log = TRUE) - z / 2)
+  }
+  stats::dnorm(z, log(prior[["median"]]), prior[["log_sd"]], log = TRUE)
+}
+
+# eta and size must refer to the same posterior draw. No finite working
+# size from the Poisson augmentation enters the projection.
+.gls_dss_weights <- function(eta, mode, size = NULL, lower = -10, upper = 10,
+                             scale = 1) {
+  if (mode %in% c("uniform", "equal")) return(rep(1, length(eta)))
+  mu <- exp(clamp(eta, lower, upper))
+  if (mode == "fisher" && !is.null(size)) {
+    if (length(size) != 1L || !is.finite(size) || size <= 0)
+      stop("Fisher DSS requires one positive finite NB size per draw.")
+    mu <- mu / (1 + mu / size)
+  }
+  mu / scale
 }
 
 # Slice update on log(size), marginal over the previous PG variables. Keep the
@@ -9,7 +39,7 @@
         size <- exp(a)
         if (!is.finite(size) || size == 0) return(-Inf)
         sum(stats::dnbinom(y, size = size, mu = mu, log = TRUE)) +
-            stats::dnorm(a, log(prior[["median"]]), prior[["log_sd"]], log = TRUE)
+            .gls_log_size_prior(a, prior)
     }
     h <- logp(z) - stats::rexp(1L)
     if (!is.finite(h)) stop("Non-finite NB size log density.")
@@ -66,4 +96,18 @@
         }
     }
     limits
+}
+
+# Only paper launchers opt into this setting. Ordinary model calls remain
+# independent of the environment. Child Rscript processes inherit the choice.
+.gls_launcher_model <- function() {
+  model <- tolower(trimws(Sys.getenv("GLS_COUNT_MODEL", unset = "kowal")))
+  if (!model %in% c("kowal", "epinow2", "poisson"))
+    stop("GLS_COUNT_MODEL must be kowal, epinow2 or poisson.", call. = FALSE)
+  model
+}
+
+.gls_launcher_prior <- function() {
+  model <- .gls_launcher_model()
+  if (model != "poisson") model else NULL
 }

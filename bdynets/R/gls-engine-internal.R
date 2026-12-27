@@ -998,7 +998,7 @@ run_dss <- function(fit, X_train, time_covariate, season_covariate, X_all, time_
             Ls <- matrix(fit$L[s, ii, , drop = TRUE], nrow = m, ncol = ncol(fit$final_beta))
             U <- sweep(beta %*% t(Ls), 2L, if (is.null(fit$B)) rep(0, m) else fit$B[s, ii], "+") * X_train[, src, drop = FALSE]
             y <- rowSums(U)
-            w <- if (cfg$dss_weight == "intensity") 
+            w <- if (cfg$dss_weight %in% c("intensity", "fisher"))
                 exp(clamp(fit$alpha[s, a] + fit$trend_coef[s, 1L] * time_covariate + fit$season_coef[s, 1L] * season_covariate + 
                   fit$self_coef[s, a] * X_train[, a] + fit$w_coef[s, a] * WX_train[, a] + y, -10, 10))
             else rep(1, nrow(X_train))

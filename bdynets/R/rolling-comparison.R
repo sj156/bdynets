@@ -17,7 +17,7 @@ rolling_half_split <- function(n, validation_fraction = 0.2) {
 gls_rolling_comparison <- function(Y, graph, covariates = NULL,
     methods = c("gls", "pooled-pnar", "pnar1", "pnar2", "poisson-lasso",
                 "sa-pgss", "stgcn", "graph-wavenet"),
-    validation_fraction = 0.2, control = gls_control(nb_size_prior = c(median = 200, log_sd = 1.5)), seed = 1L,
+    validation_fraction = 0.2, control = gls_control(likelihood = "nb"), seed = 1L,
     neural_profile = c("full", "smoke"), sa_options = list(),
     lasso_options = list()) {
   Y <- .validate_count_matrix(Y)

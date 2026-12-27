@@ -13,7 +13,7 @@ Q <- model.matrix(~factor(substr(ts,12,13))+factor(format(as.Date(ts),"%u")))[,-
 dimnames(A) <- list(ids,ids)
 graph <- gls_graph(data.frame(name=id),A)
 iters <- if (smoke) 20L else 50000L
-ctrl <- gls_control("quick",nb_size_prior=c(median=200,log_sd=1.5),n_iter=iters,burn_mcmc=iters%/%2L,n_chains=10L,thin=1L,
+ctrl <- gls_control("quick",nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher",n_iter=iters,burn_mcmc=iters%/%2L,n_chains=10L,thin=1L,
   parallel_chains=TRUE,seed=20260904L,fixed_tau=NULL,affinity_model="graph_laplace",
   discount_update="collapsed",predictive_draws=if(smoke) 10L else 450L)
 adaptive <- identical(args[5L], "adaptive")
@@ -60,7 +60,8 @@ for (s in seq_along(indices)) {
       last <- last+1L
       h <- matrix(design$H[last,,],24,length(beta))
       step <- bdynets:::forecast_factor_step(beta,ref,discount,evolution,h,design$base[last,],
-             Y[last,],v$nb_size[s],ctrl$reference_backend)
+             Y[last,],if (is.null(v$nb_size)) bdynets:::r_nb_from_previous(Y[last-1L,],ctrl) else v$nb_size[s],
+             ctrl$reference_backend)
       beta <- step$beta
       ref <- step$ref
     }
@@ -84,7 +85,7 @@ stopifnot(length(unique(chain))==10L,all(table(chain)==iters%/%2L))
 if (adaptive) {
   divvy_adaptive_diagnostics(fit,chain)
 } else {
-  trace <- bdynets:::.gls_general_draw_fields(fit,seq_along(chain),c("tau","network_rms","nb_size"))
+  trace <- bdynets:::.gls_general_draw_fields(fit,seq_along(chain),c("tau","network_rms",if (!is.null(ctrl$nb_size_prior)) "nb_size"))
   diag <- do.call(rbind,lapply(names(trace)[names(trace)%in%c("tau","network_rms","nb_size")],function(nm) {
     mat <- do.call(cbind,split(trace[[nm]],chain))
     data.frame(quantity=nm,rhat=posterior::rhat(mat),bulk_ess=posterior::ess_bulk(mat))

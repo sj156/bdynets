@@ -15,7 +15,7 @@ divvy_audit <- function(folder) {
 }
 case_key <- function(job,datadir) {
   f <- c("../gls/design.R","../gls/projection.R","july-selection.csv","../gls/annual.R","../gls/analysis.R")
-  obj_hash(list(schema=1L,job=as.list(job),scripts=vapply(f,sha,""),package=package_sources(),
+  obj_hash(list(schema=1L,count_model=bdynets:::.gls_launcher_model(),job=as.list(job),scripts=vapply(f,sha,""),package=package_sources(),
     inputs=unname(vapply(file.path(datadir,c("divvy-24-od-202511-202610-workdays.zip",
                                              "october-lag-history.csv")),sha,""))))
 }

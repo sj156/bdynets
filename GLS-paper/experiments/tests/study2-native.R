@@ -57,6 +57,7 @@ paired_code <- new.env(parent = globalenv())
 sys.source(file.path(root, "experiments", "directed-grid", "paired-panel", "scripts", "generate_grid.R"),
            envir = paired_code)
 stopifnot(identical(paired_code$split_grid, list(train = 1:720, validation = 721:900, test = 901:1800)))
+full["nb_size_prior"] <- smoke_control["nb_size_prior"] <- list(bdynets:::.gls_launcher_prior())
 old <- full; old$n_chains <- 3L; old$n_iter <- 5000L; old$burn_mcmc <- 4000L
 stopifnot(identical(signal_code$signal_fit_control(list(profile = "full", control = old)), full),
           identical(signal_code$signal_fit_control(list(profile = "smoke", control = smoke_control)), smoke_control))

@@ -168,7 +168,10 @@ main <- function() {
   if (!is.list(replacements) || (length(replacements) &&
       (is.null(names(replacements)) || any(!nzchar(names(replacements))) || anyDuplicated(names(replacements)))))
     stop("Optional control must be a named list of gls_control settings.")
-  if (!"nb_size_prior" %in% names(replacements)) replacements$nb_size_prior <- c(median=200,log_sd=1.5)
+  if (!any(c("likelihood", "nb_size_prior") %in% names(replacements))) {
+    replacements["nb_size_prior"] <- list(bdynets:::.gls_launcher_prior())
+    if (is.null(replacements$dss_weight)) replacements$dss_weight <- "fisher"
+  }
   control <- do.call(bdynets::gls_control,
     c(list(profile = if (profile == "full") "default" else profile), replacements))
   physical <- suppressWarnings(parallel::detectCores(logical = FALSE))

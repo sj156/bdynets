@@ -63,7 +63,7 @@ test_that("NB forecasts integrate the paired size and intensity in the PMF and C
 
 test_that("study profiles sample size by default with explicit Poisson opt-out", {
   for (profile in c("smoke", "quick", "full"))
-    expect_equal(gls_study_control(profile)$nb_size_prior, c(median = 200, log_sd = 1.5))
+    expect_identical(gls_study_control(profile)$nb_size_prior, "kowal")
   expect_null(gls_study_control("smoke", nb_size_prior = NULL)$nb_size_prior)
   expect_error(gls_study_control("smoke", nb_size_prior = c(20, 1)), "nb_size_prior")
 })

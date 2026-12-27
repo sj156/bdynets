@@ -76,7 +76,7 @@ divvy_data <- function(p,window,horizon,model) {
 divvy_spec <- function(p,job) {
   m <- job$model
   d <- divvy_data(p,job$window,job$horizon,m)
-  ctrl <- bdynets::gls_control("quick",nb_size_prior=c(median=200,log_sd=1.5),seed=job$seed,n_iter=job$iterations,
+  ctrl <- bdynets::gls_control("quick",nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher",seed=job$seed,n_iter=job$iterations,
      burn_mcmc=job$warmup,n_chains=job$chains,parallel_chains=TRUE,thin=1L,
      baseline_pooling=if(m=="adaptive") "adaptive" else "independent",
      discount_grid=c(.90,.95,.98,.995),discount_prior=rep(.25,4L),

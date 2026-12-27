@@ -57,7 +57,8 @@ prepare_signal_panel <- function(folder, seed, profile="full") {
 
 signal_fit_control <- function(saved) {
   cfg <- saved$control
-  cfg$nb_size_prior <- c(median=200,log_sd=1.5)
+  cfg["nb_size_prior"] <- list(bdynets:::.gls_launcher_prior())
+  cfg$dss_weight <- "fisher"
   # Frozen panels retain their DGP and seed, but full fits use the current
   # sampling budget even when those panels were generated before the change.
   if (identical(saved$profile, "full")) {

@@ -75,9 +75,9 @@ The separate benchmark panel supplies standard PNAR(1), PNAR(2), sa-PGSS, Graph 
 
 ## Adaptive GLS sampling
 
-The [model driver](gls/model.R) sets `nb_size_prior = c(median = 200, log_sd = 1.5)` for both GLS models in every profile. Given intensity `mu`, the count variance is `mu + mu^2/r`. Each iteration updates log(r) by slice sampling under the full negative binomial likelihood, then refreshes the Pólya–Gamma variables. Chains start at 50, 200 and 800 in rotation. The Poisson Laplace reference covariance and single-sweep rolling state update are retained.
+The [model driver](gls/model.R) uses the same [count model](../../README.md#likelihood-and-chain-schedules) for both GLS models in every profile. The default is negative binomial with Kowal's prior. Set `GLS_COUNT_MODEL=epinow2` to change the size prior or `GLS_COUNT_MODEL=poisson` for Poisson forecasts without size draws. All options retain the Poisson Laplace reference covariance and single-sweep rolling state update.
 
-Each predictive draw uses its own sampled size for state updates and counts. Log scores average predictive masses before taking logs. Integer interval endpoints invert the mixture CDF. The `nb_size` row in `diagnostics.csv` includes posterior quantiles, R-hat and bulk and tail ESS. Read all retained sizes with `bdynets::gls_read_general_draws(fit, "nb_size")`. GLSS inherits the matched size draws from vanilla GLS.
+Under NB, each predictive draw uses its own sampled size for state updates and counts. Log scores average predictive masses before taking logs. Integer interval endpoints invert the mixture CDF. The `nb_size` row in `diagnostics.csv` includes posterior quantiles, R-hat and bulk and tail ESS. Read all retained sizes with `bdynets::gls_read_general_draws(fit, "nb_size")`. GLSS inherits the matched size draws from vanilla GLS.
 
 Install the package from the same checkout. Use a fresh results directory after changing sampler code. To run the extended check from the repository root, use
 

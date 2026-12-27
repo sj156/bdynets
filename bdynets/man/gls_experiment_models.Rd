@@ -10,7 +10,7 @@ gls_experiment_dss(fit, validation_rows, block_length = 8L,
   tolerance = .007, control = fit$control, keep_own = FALSE,
   criterion = c("mean_neg_log_prob", "poisson_deviance"))
 gls_static_forecast(Y, X, covariates, pairs, train_rows, test_rows,
-  control = gls_control(nb_size_prior = c(median = 200, log_sd = 1.5)),
+  control = gls_control(likelihood = "nb"),
   checkpoint_dir = NULL, chunk_size = 100L,
   checkpoint_every = 100L, resume = FALSE, cores = 1L, graph = NULL)
 }

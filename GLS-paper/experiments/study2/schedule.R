@@ -45,6 +45,7 @@ s2_plan <- function(config, tasks, cap) {
       cap$slots, cap$per, if (config$group == "gls" && config$action != "data") "chain workers" else "worker",
       cap$slots * cap$per, cap$budget - cap$slots * cap$per),
     "BLAS, OpenMP and torch threads per worker: 1\n",
+    if (config$group == "gls") sprintf("Count model: %s (Fisher DSS weights)\n", bdynets:::.gls_launcher_model()),
     if (config$group == "gls" && config$profile == "full") "MCMC: 4 chains, 15000 iterations, 5000 warm-up, thin=1; 10000 retained draws per chain\n",
     if (config$group == "gls" && config$profile == "smoke")
       "Smoke MCMC: 5.1 one chain, 14 iterations / 7 warm-up; 5.2 three chains, 40 / 20; thin=1\n",

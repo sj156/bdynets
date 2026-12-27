@@ -10,7 +10,7 @@ local({
   sys.source(entry,env)
   panels <- env$panel(1L)
   cfg <- env$configure(panels$seed)
-  stopifnot(identical(cfg$nb_size_prior,c(median=200,log_sd=1.5)),!cfg$hybrid_sampler,cfg$n_chains==4L,cfg$n_iter==17000L,cfg$burn_mcmc==2000L)
+  stopifnot(identical(cfg$nb_size_prior,bdynets:::.gls_launcher_prior()),!cfg$hybrid_sampler,cfg$n_chains==4L,cfg$n_iter==17000L,cfg$burn_mcmc==2000L)
   correct <- env$weights(panels$correct,FALSE)
   flat <- env$weights(panels$displaced,TRUE)
   self <- correct$target==correct$source

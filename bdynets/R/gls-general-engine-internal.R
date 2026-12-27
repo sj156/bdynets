@@ -836,9 +836,7 @@ run_general_dss <- function(fit, Xtrain, Qtrain, Xall, Qall, Y, validation, sign
             base <- fit$alpha[s, a] + if (ncol(Qtrain))
                 as.numeric(Qtrain %*% gamma)
             else 0
-            w <- if (cfg$dss_weight == "intensity")
-                exp(clamp(base + ynet, -10, 10))
-            else rep(1, nrow(Xtrain))
+            w <- .gls_dss_weights(base + ynet, cfg$dss_weight, fit$nb_size[s])
             Uw <- U * sqrt(w)
             yw <- ynet * sqrt(w)
             G <- G + crossprod(Uw)

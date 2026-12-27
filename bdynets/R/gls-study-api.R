@@ -12,9 +12,12 @@
 #' @param profile One of `"full"`, `"quick"`, or `"smoke"`.
 #' @param sensitivity Optional named sensitivity preset. Use
 #'   [gls_study_sensitivity_presets()] to list the available presets.
-#' @param ... Named replacements for study settings. By default, fits sample a global
-#' negative binomial size with `nb_size_prior = c(median = 200, log_sd = 1.5)`.
-#' Set `nb_size_prior = NULL` for Poisson fits. For rank one, set
+#' @param ... Named replacements for study settings. Defaults to
+#'   `likelihood = "nb"`, `nb_size_prior = "kowal"` and `dss_weight = "fisher"`.
+#'   Use `nb_size_prior = "epinow2"` for the half-normal alternative.
+#'   Use `likelihood = "poisson"` or `nb_size_prior = NULL` for Poisson.
+#'   See [gls_control()] for the parameterizations. The study calls unit
+#'   weighting `"uniform"`. For rank one, set
 #'   `local_scale_mode = "independent"` to give the persistent coefficient and
 #'   the loading separate local half-Cauchy scales. They retain a common global
 #'   scale and affinity. The default `"shared"` uses one local scale per pair. Set
@@ -32,6 +35,12 @@ gls_study_control <- function(profile = c("full", "quick", "smoke"),
       (is.null(names(replacements)) || any(!nzchar(names(replacements))))) {
     stop("All replacement study settings must be named.", call. = FALSE)
   }
+  # Preserve the unit-weight sensitivity preset unless explicitly overridden.
+  if (control$dss_weight == "uniform" && !"dss_weight" %in% names(replacements))
+    replacements$dss_weight <- "uniform"
+  if (is.numeric(replacements$nb_size_prior) && !"dss_weight" %in% names(replacements))
+    replacements$dss_weight <- "intensity"
+  replacements <- .gls_count_options(replacements)
   unknown <- setdiff(names(replacements), c(names(control), "baseline_pooling", "seasonal_pooling", "local_scale_mode"))
   if (length(unknown)) {
     stop("Unknown study setting(s): ", paste(unknown, collapse = ", "),
@@ -236,6 +245,8 @@ predict.gls_study_fit <- function(
     for (j in seq_along(ans$nb_size))
       ans$y[, , j] <- stats::rnbinom(length(rows) * ncol(object$Y),
         size = ans$nb_size[j], mu = ans$lambda[, , j])
+  } else {
+    ans$y <- array(stats::rpois(length(ans$lambda), ans$lambda), dim(ans$lambda))
   }
   ans$label <- label
   ans$rows <- rows

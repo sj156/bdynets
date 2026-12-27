@@ -8,7 +8,7 @@ chicago_dss <- function(fit,settings,folder) {
   cfg$dss_n_lambda <- settings$penalties
   P <- fit$pairs
   own <- P$target==P$source
-  stopifnot(sum(own)==1104L,sum(!own)==5312L,cfg$dss_weight=="intensity",
+  stopifnot(sum(own)==1104L,sum(!own)==5312L,cfg$dss_weight %in% c("fisher","intensity"),
             ncol(fit$covariates)==3L,identical(fit$train_rows,1:36))
   X <- fit$X
   Q <- fit$covariates

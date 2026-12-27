@@ -6,7 +6,7 @@
   pairs <- fit$pairs; k <- ncol(Y); r <- ncol(fit$final_beta)
   sequence_rows <- c(conditioning_rows, rows)
   sizes <- fit$nb_size[draw_ids]
-  if (is.null(sizes)) rn_all <- .gls_study_choose_r_nb_time(Y, cfg)
+  if (is.null(sizes)) rn_all <- .gls_study_choose_r_nb_time(Y, cfg, fit$train_rows)
   Xseq <- X[sequence_rows, , drop = FALSE]; Qseq <- Q[sequence_rows, , drop = FALSE]
   lambda <- if (return_draws) array(NA_real_, c(length(rows), k, length(draw_ids))) else NULL
   mean_lambda <- matrix(0, length(rows), k)
@@ -73,9 +73,8 @@
       U <- theta * Xtrain[, src, drop = FALSE]; ynet <- rowSums(U)
       gamma <- as.numeric(fit$gamma[s, a, ])
       base <- fit$alpha[s, a] + if (ncol(Qtrain)) as.numeric(Qtrain %*% gamma) else 0
-      w <- if (cfg$dss_weight == "intensity")
-        exp(clamp(base + ynet, cfg$intensity_lower, cfg$intensity_upper)) /
-          weight_scale else rep(1, nrow(Xtrain))
+      w <- .gls_dss_weights(base + ynet, cfg$dss_weight, fit$nb_size[s],
+                            cfg$intensity_lower, cfg$intensity_upper, weight_scale)
       Uw <- U * sqrt(w); yw <- ynet * sqrt(w)
       G <- G + crossprod(Uw); cv <- cv + as.numeric(crossprod(Uw, yw))
     }

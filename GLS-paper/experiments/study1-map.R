@@ -51,7 +51,7 @@ panel <- function(rep) {
 }
 configure <- function(seed) {
   # Match the original pre-hybrid blocked sampler and the manuscript chain budget.
-  do.call(bdynets::gls_control,c(list(profile="default",nb_size_prior=c(median=200,log_sd=1.5),seed=seed,parallel_chains=TRUE,
+  do.call(bdynets::gls_control,c(list(profile="default",nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher",seed=seed,parallel_chains=TRUE,
     progress_every=1000L,affinity_model="fixed",predictive_draws=600L,discount_grid=study1_paper_discounts,
     discount_update="collapsed",local_prior_refresh=TRUE,global_scale_interweave=TRUE,
     global_scale_transport=TRUE,hybrid_sampler=FALSE), experiment_chain_schedule(case,"full")))
@@ -123,8 +123,8 @@ run_one <- function(rep,arm="neutral",workers=4L) {
   x <- stored$value
   stopifnot(identical(sha(x),stored$hash),identical(x$identity,identity),
     nrow(x$scores)==28L,all(is.finite(x$scores$value[x$scores$window=="all"])),
-    nrow(x$diagnostics)==1223L + as.integer(arm!="replay"),
-    ("nb_size" %in% x$diagnostics$Parameter)==(arm!="replay"),all(is.finite(x$forecast$mean)),nrow(x$screen)==400L)
+    nrow(x$diagnostics)==1223L + as.integer(!is.null(cfg$nb_size_prior)),
+    ("nb_size" %in% x$diagnostics$Parameter)==(!is.null(cfg$nb_size_prior)),all(is.finite(x$forecast$mean)),nrow(x$screen)==400L)
   if(fresh) stopifnot(identical(record,x))
   if (arm=="replay" && rep==1L) {
     saved <- subset(arch,scenario=="T50-error0" & replicate==1 & method=="gls")
@@ -139,7 +139,7 @@ run_one <- function(rep,arm="neutral",workers=4L) {
 if(action=="plan") {
   panel(1L)
   print(table(weights(panel(1L)$correct, TRUE)$affinity))
-  message(3L*length(reps)," NB fits (correct, displaced, neutral), four chains of 17,000, 2,000 warmup.")
+  message(3L*length(reps)," ", bdynets:::.gls_launcher_model(), " fits (correct, displaced, neutral), four chains of 17,000, 2,000 warmup.")
 } else if(action=="check") {
   run_one(1L,"replay",min(cores,4L))
   a <- subset(arch,scenario=="T50-error0" & replicate==1 & method=="gls")
@@ -192,6 +192,6 @@ if(action=="plan") {
          diagnostics=do.call(rbind,lapply(fits,`[[`,"diagnostics")))
   })
   records <- Filter(Negate(is.null),records)
-  if(!length(records)) stop("No complete NB map comparisons.")
+  if(!length(records)) stop("No complete GLS map comparisons.")
   map_report(do.call(rbind,lapply(records,`[[`,"matched")),records,file.path(out,"reports"))
 }

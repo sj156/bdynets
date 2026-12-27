@@ -25,7 +25,8 @@ pilot_control <- function(profile, replicate, case_id, model) {
   # Distinct chain streams across fits. Data seeds are separate and paired.
   seed <- 220000000L + 100000L * replicate + 10000L * match(case_id, pilot_cases) +
     1000L * match(model, pilot_models$model)
-  bdynets::gls_study_control("full", seed = seed, signal_grid = 0.15,
+  bdynets::gls_study_control("full", nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher",
+    seed = seed, signal_grid = 0.15,
     n_total = 1800L, train_fraction = .4, validation_fraction = .1,
     local_scale_mode = if (spec$scales == "independent") "independent" else "shared",
     n_chains = 4L, n_iter = if (smoke) 24L else 15000L,

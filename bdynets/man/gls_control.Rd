@@ -39,11 +39,21 @@ inferential recommendations.
 }
 \details{
 The default propagation coefficient is \code{B + L * beta_t}.
-In \code{\link{gls_fit_general}}, \code{nb_size_prior = c(median = 200, log_sd = 1.5)}
-enables a global negative binomial size with a log-normal prior. The
-conditional variance is \code{mu + mu^2 / size}. Size is updated before each
-Pólya-Gamma sweep and retained as \code{nb_size}. Omit this option to keep the
-existing Poisson forecasts and working sizes.
+For \code{\link[=gls_fit_general]{gls_fit_general()}}, \code{likelihood = "poisson"} (default) uses finite
+working sizes in training and Poisson forecasts. \code{likelihood = "nb"}
+samples a common size r before each Polya-Gamma update and saves it as
+\code{nb_size}. Its variance function is mu + mu^2/r. The default NB prior
+\code{nb_size_prior = "kowal"} is half-Cauchy(0, 10) on r. The alternative
+\code{"epinow2"} is half-normal with scale 0.25 on 1/sqrt(r).
+The resolved control stores the prior alone. NULL means Poisson. Supplying
+a prior directly selects NB. Positive \code{c(median = ..., log_sd = ...)}
+vectors retain the previous lognormal prior and intensity weighting.
+The older \code{\link[=gls_fit]{gls_fit()}} interface supports Poisson only.
+
+For either named prior \code{dss_weight = "fisher"} uses mu/(1 + mu/r) with
+the size from the same draw. For Poisson this reduces to mu. The
+\code{"intensity"} option always uses mu and \code{"equal"} uses unit weights.
+Numerical bounds apply to the log mean before computing weights.
 
 \code{static_network = FALSE} removes \code{B}. \code{dynamic_loading_scale = 0.25}
 fixes the loading prior standard deviation relative to the static coefficient,

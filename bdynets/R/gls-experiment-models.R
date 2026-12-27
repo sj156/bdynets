@@ -99,7 +99,7 @@ gls_experiment_dss <- function(fit, validation_rows, block_length = 8L,
 # Static count regression. Elliptical slice sampling conditions on
 # horseshoe scales; the half-Cauchy scales use inverse-gamma auxiliary updates.
 gls_static_forecast <- function(Y, X, covariates, pairs, train_rows, test_rows,
-                                control = gls_control(nb_size_prior = c(median = 200, log_sd = 1.5)),
+                                control = gls_control(likelihood = "nb"),
                                 checkpoint_dir = NULL,
                                 chunk_size = 100L, checkpoint_every = 100L,
                                 resume = FALSE, cores = 1L, graph = NULL) {

@@ -38,7 +38,7 @@ pems_dss <- function(fit,x,settings,folder) {
   X <- fit$X
   Q <- fit$covariates
   stopifnot(identical(tr,fit$train_rows),identical(va,769:1056),all(fit$Y==x$Y),
-            identical(fit$lags,c(1L,480L)),ncol(Q)==8L,cfg$dss_weight=="intensity",
+            identical(fit$lags,c(1L,480L)),ncol(Q)==8L,cfg$dss_weight %in% c("fisher","intensity"),
             sum(own)==2L*ncol(x$Y),all(P$predictor==P$source+(P$lag==480)*ncol(x$Y)))
   path <- bdynets:::run_general_dss(fit,X[tr,],Q[tr,],X,Q,fit$Y,va,fit$signal,cfg,
                                     path_only=TRUE,keep_own=TRUE)

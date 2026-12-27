@@ -6,9 +6,19 @@ GLS estimates how past counts at one site help predict later counts at another. 
 
 ## Likelihood and chain schedules
 
-Studies 1–4 and the Divvy, Chicago and PeMS drivers fit GLS models with a negative binomial likelihood. Each fit samples one global size `r` with a normal prior on `log(r)` of mean `log(200)` and standard deviation 1.5. Conditional count variance is `mu + mu^2/r`. Forecasts and GLSS projections pair each intensity with its posterior size draw. The simulation generators and external benchmarks keep their original distributions.
+The GLS launchers for Studies 1–4, Divvy, Chicago and PeMS default to negative binomial (NB) counts with Kowal's half-Cauchy prior on the shared size `r`. Set `GLS_COUNT_MODEL` in the shell before using the commands below. Child R processes inherit it.
 
-Pilot profiles run 15,000 iterations per chain including 5,000 warmup. Thinning and prediction subsampling are separate settings. Full and smoke budgets are unchanged. Install the package from this checkout and use a fresh results directory for NB fits. Archived Poisson results are kept for reproducibility.
+| Shell setting | Likelihood | Prior |
+| --- | --- | --- |
+| `export GLS_COUNT_MODEL=kowal` (default when unset) | NB | Half-Cauchy with scale 10 on `r` |
+| `export GLS_COUNT_MODEL=epinow2` | NB | Half-normal with scale 0.25 on `1/sqrt(r)` |
+| `export GLS_COUNT_MODEL=poisson` | Poisson | No size parameter |
+
+Install `bdynets` from this revision. Keep the same setting for planning, fitting, resuming and reporting. Use a separate results directory for each choice. Simulation generators, external benchmarks and historical replay checks retain their original specifications.
+
+For NB, forecasts pair each intensity `mu` with its size draw. The conditional variance is `mu + mu^2/r` and the DSS Fisher weight is `mu/(1 + mu/r)`. Poisson uses working sizes during fitting and a Poisson predictive distribution. Its DSS weight is `mu`. Both use the Poisson reference filter. See the [package guide](../bdynets/GLS.md) for implementation details.
+
+Pilot profiles run 15,000 iterations per chain including 5,000 warmup. Thinning and prediction subsampling are separate settings. Full and smoke budgets are unchanged. Archived Poisson results are kept for reproducibility.
 
 | Task | Start here |
 | --- | --- |

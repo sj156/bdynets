@@ -95,6 +95,7 @@ divvy_main <- function(group, root, args) {
   if (secondary) files <- c(files,list.files(file.path(root,"24h"),pattern="[.]R$",full.names=TRUE))
   stopifnot(all(file.exists(files)))
   spec <- list(mode=mode,seeds=seeds,hash=setNames(unname(tools::md5sum(files)),ifelse(dirname(files)==file.path(root,"24h"),paste0("24h/",basename(files)),basename(files))))
+  if (group=="glss") spec$count_model <- bdynets:::.gls_launcher_model()
   manifest <- file.path(out,paste0(group,"-configuration.rds"))
   # Known releases differ in scheduling and storage. Preserve the old
   # manifest for resumes and joint reports when every scientific input matches.
@@ -130,6 +131,7 @@ divvy_main <- function(group, root, args) {
     cat(sprintf("Divvy %s (%s): %d cores requested, %d peak compute workers.\n",group,mode,cores,peak))
     cat(sprintf("%d of %d jobs pending in %s.\n",length(jobs),total,out))
     if (group=="glss") {
+      cat("GLS count model:",spec$count_model,"\n")
       for (job in jobs) cat(sprintf("  %s: %s concurrent chains out of 10.\n",job[[4]][2],job[[4]][4]))
       if (length(jobs)>workers) cat("Fits run sequentially.\n")
     } else cat(sprintf("%d single-core jobs run concurrently; remaining jobs queue.\n",workers))

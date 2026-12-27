@@ -113,7 +113,7 @@ fit_experiment_method <- function(method,panel,profile,seed,dir,cores,checkpoint
   if (method=="gls-restricted") pairs <- pairs[pairs$hop<=1,,drop=FALSE]
   if (method=="gls-own") pairs <- pairs[pairs$target==pairs$source,,drop=FALSE]
   if (method=="gls-flat") pairs$affinity <- 1
-  settings <- list(nb_size_prior=c(median=200,log_sd=1.5),profile=if(profile=="smoke") "smoke" else "default",
+  settings <- list(nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher",profile=if(profile=="smoke") "smoke" else "default",
     seed=seed, parallel_chains=cores>1L, progress_every=0L,
     # The replicated grid learns the same graph weight in static and dynamic fits.
     affinity_model=if ((case=="02-sparse-grid" && method %in% c("gls","gls-static")) ||

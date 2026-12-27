@@ -17,7 +17,7 @@ run_model <- function() {
   source(file.path(here,"../results.R"),local=TRUE)
   dest <- fit_path(out,model)
   adaptive <- model=="adaptive_gls"
-  settings <- list(profile="quick", nb_size_prior=c(median=200,log_sd=1.5), n_iter=plan$iterations, burn_mcmc=plan$burn, n_chains=chains,
+  settings <- list(profile="quick", nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher", n_iter=plan$iterations, burn_mcmc=plan$burn, n_chains=chains,
     parallel_chains=TRUE, thin=1L, seed=panel$seed, initial_loading_sd=if (adaptive) .0025 else .05,
     progress_every=100L, fixed_tau=NULL, affinity_model="graph_laplace",
     discount_grid=(2:9)/10, state_block_substeps=if (adaptive) 2L else 1L,
@@ -51,10 +51,13 @@ run_model <- function() {
   cid <- bdynets:::.gls_general_chain_ids(fit)
   # The trace stack and diagnostic matrix both follow the chain-major draw order.
   stopifnot(identical(as.integer(cid),rep(seq_len(chains),each=plan$iterations-plan$burn)))
-  dr <- gls_read_general_draws(fit,c("tau","chi","network_rms","discount","nb_size"))
+  dr <- gls_read_general_draws(fit,c("tau","chi","network_rms","discount", if (!is.null(cfg$nb_size_prior)) "nb_size"))
   dm <- cbind(tau=dr$tau,graph=dr$chi,network_rms=dr$network_rms,discount=dr$discount)
-  stopifnot(identical(dr$chain_id,cid),all(is.finite(dr$nb_size)),all(dr$nb_size>0))
-  dm <- cbind(dm,nb_size=dr$nb_size)
+  stopifnot(identical(dr$chain_id,cid))
+  if (!is.null(cfg$nb_size_prior)) {
+    stopifnot(length(dr$nb_size)==length(cid),all(is.finite(dr$nb_size)),all(dr$nb_size>0))
+    dm <- cbind(dm,nb_size=dr$nb_size)
+  }
   if (adaptive) {
     retained <- seq.int(plan$burn+1L,plan$iterations)
     traces <- do.call(rbind,lapply(seq_len(chains),function(i)
@@ -89,7 +92,7 @@ run_model <- function() {
   fc <- engine$predict_general_gls(fit,fit$X,fit$covariates,fit$Y,post,integer(),NULL,
                                    "formal",fit$signal,cfg)
   fc$rows <- post
-  stopifnot(length(fc$nb_size)==dim(fc$lambda)[3L])
+  if (!is.null(cfg$nb_size_prior)) stopifnot(length(fc$nb_size)==dim(fc$lambda)[3L])
   fc$label <- model
   z <- gls_forecast_summary(fc,Y,level=.95,quantile_type=1L)
   idx <- cbind(z$row,z$series)

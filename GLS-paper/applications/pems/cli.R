@@ -101,7 +101,7 @@ pems_arm_cli <- function(arm, entry, args) {
   if (arm=="gls") {
     cat("GLS lags 1 and 480. Adaptive GLS partially pools calendar slopes and shares one slope on the\n",
         "log1p of the mean at the same slot over five preceding workdays.\n",
-        "Both models sample a global negative binomial size with log(r) ~ N(log(200), 1.5^2).\n",
+        "Count model:", bdynets:::.gls_launcher_model(), "with Fisher DSS weighting.\n",
         chains,"chains x",cfg$iterations,"iterations,",cfg$burn,"warmup per chain,",
         chains*(cfg$iterations-cfg$burn),"retained per model,",cfg$draws,
         "predictive draws, seed",seed,"with up to",workers,"chain workers.\n")
@@ -145,7 +145,10 @@ pems_arm_cli <- function(arm, entry, args) {
     dest <- job_path(out,job)
     dir.create(dest,recursive=TRUE,showWarnings=FALSE)
     identity <- list(job=job,hash=fingerprint(c(datafile,files,file.path(scripts,"evaluation.R"))))
-    if (arm=="gls") identity$chains <- chains
+    if (arm=="gls") {
+      identity$chains <- chains
+      identity$count_model <- bdynets:::.gls_launcher_model()
+    }
     manifest <- file.path(dest,"manifest.rds")
     if (!file.exists(manifest)) publish(identity,manifest)
     if (!identical(readRDS(manifest),identity)) stop("Inputs or engine changed for ",job,". Choose a new results directory.")

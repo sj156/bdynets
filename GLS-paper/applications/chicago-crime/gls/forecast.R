@@ -9,7 +9,7 @@ if(file.exists(outpath)){
 }else{
 cid=bdynets:::.gls_general_chain_ids(fit)
 stopifnot(all(table(cid)==(N-burn)/thin),length(unique(cid))==nc)
-dr=gls_read_general_draws(fit,c("tau","chi","network_rms","discount","nb_size"))
+dr=gls_read_general_draws(fit,c("tau","chi","network_rms","discount",if (!is.null(cfg$nb_size_prior)) "nb_size"))
 dm=cbind(nb_size=dr$nb_size,tau=dr$tau,graph=dr$chi,network_rms=dr$network_rms,discount=dr$discount)
 if(model!="gls"){
  ts=seq.int(burn+thin,N,by=thin);tt=do.call(rbind,lapply(seq_len(nc),function(i)readRDS(file.path(dest,paste0("trace-",i,".rds")))[ts,,drop=FALSE]));dm=cbind(dm,tt[,c("level","trend","sin","cos","rho","sd_level")])
@@ -28,7 +28,7 @@ lam=fc$lambda;yy=fc$y;obs=Y[post,];rownames(obs)=as.character(dates[post])
 ids=bdynets:::.gls_general_draw_indices(cid,np,bdynets:::method_seed("general prediction",paste(name,fit$signal),cfg))
 chainid=cid[ids];stopifnot(all(table(chainid)==np/nc),identical(dim(lam),c(24L,k,np)),all(is.finite(lam)))
 stopifnot(identical(fc$nb_size,dr$nb_size[ids]))
-summary_nb=bdynets::gls_count_mixture_forecast(lam,obs,nb_size=fc$nb_size)
+summary_nb=bdynets::gls_count_mixture_forecast(lam,obs,nb_size=fc$nb_size,draws=yy)
 m=summary_nb$mean;lp=summary_nb$logprob;lo=summary_nb$lower;hi=summary_nb$upper
 tq=apply(apply(yy,c(1,3),sum),1,quantile,c(.025,.975),type=1)
 cm=lapply(seq_len(nc),function(ch){b=apply(lam[,,chainid==ch,drop=FALSE],1:2,mean);dimnames(b)=dimnames(obs);b})

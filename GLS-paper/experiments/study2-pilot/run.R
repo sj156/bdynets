@@ -80,6 +80,7 @@ pilot_input <- function(config, row) {
 
 pilot_id <- function(config, row, hash) {
   list(replicate = row$replicate, case_id = row$case_id, model = row$model,
+    count_model = bdynets:::.gls_launcher_model(),
     profile = config$profile, panel_hash = hash, runtime = config$runtime,
     checkpoint_every = config$every, retention = config$retention)
 }

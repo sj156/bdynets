@@ -25,8 +25,8 @@
        center = center, scale = scale)
 }
 
-.gls_study_choose_r_nb_time <- function(Y, cfg) {
-  TT <- nrow(Y); k <- ncol(Y); smooth <- pmax(colMeans(Y), 1); out <- numeric(TT)
+.gls_study_choose_r_nb_time <- function(Y, cfg, initial_rows = seq_len(nrow(Y))) {
+  TT <- nrow(Y); k <- ncol(Y); smooth <- pmax(colMeans(Y[initial_rows, , drop = FALSE]), 1); out <- numeric(TT)
   for (t in seq_len(TT)) {
     q <- as.numeric(quantile(smooth, cfg$r_nb_quantile, type = 8))
     raw <- ceiling(q / cfg$r_nb_epsilon)
