@@ -32,14 +32,31 @@
   mu / scale
 }
 
-# Slice update on log(size), marginal over the previous PG variables. Keep the
-# gamma normalisation in dnbinom because it depends on the proposed size.
-.gls_log_size_step <- function(z, y, mu, prior, width = 0.06) {
+# Cache counts above each positive integer once per chain. A dense table is
+# wasteful for a sparse panel with very large counts. NULL selects dnbinom.
+.gls_nb_tail <- function(y, backend = "cpp") {
+    if (!identical(backend, "cpp") || !length(y) || any(!is.finite(y)) ||
+        any(y < 0 | y != floor(y))) return(NULL)
+    top <- max(y)
+    if (top > min(1e6, max(1024, 2 * length(y)))) return(NULL)
+    if (top < 2) return(numeric())
+    freq <- tabulate(as.integer(y), nbins = top)
+    rev(cumsum(rev(as.double(freq))))[-1L]
+}
+
+# Slice update on log(size), marginal over the previous PG variables. The
+# integer gamma ratio gives sum_j tail[j] log1p(j/r) after cancelling y log r.
+.gls_log_size_step <- function(z, y, mu, prior, width = 0.06, tail_counts = NULL) {
+    # Choose one representation for the entire slice, including stepping out.
+    # The two log densities differ by a constant. Never mix them within a move.
+    grouped <- !is.null(tail_counts) && abs(z) + 32 * width < 200 &&
+        all(is.finite(mu) & mu > 0 & mu < 1e100)
     logp <- function(a) {
         size <- exp(a)
         if (!is.finite(size) || size == 0) return(-Inf)
-        sum(stats::dnbinom(y, size = size, mu = mu, log = TRUE)) +
-            .gls_log_size_prior(a, prior)
+        likelihood <- if (grouped) .count_nb_kernel(y, mu, tail_counts, size) else
+            sum(stats::dnbinom(y, size = size, mu = mu, log = TRUE))
+        likelihood + .gls_log_size_prior(a, prior)
     }
     h <- logp(z) - stats::rexp(1L)
     if (!is.finite(h)) stop("Non-finite NB size log density.")

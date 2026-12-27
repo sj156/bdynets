@@ -43,7 +43,10 @@ grid_study_chain_kernel <- function() {
     scale_log_sd <- log(cfg$scale_move_initial_sd)
     scale_accept <- scale_propose <- scale_total_jump <- chi_accept <- chi_propose <- 0
     sample_size <- !is.null(cfg$nb_size_prior)
-    if (sample_size) log_size <- .gls_initial_log_size(cfg$nb_size_prior, chain_id)
+    if (sample_size) {
+      tail_counts <- .gls_nb_tail(Y, cfg$backend)
+      log_size <- .gls_initial_log_size(cfg$nb_size_prior, chain_id)
+    }
     r_nb <- if (sample_size) exp(log_size) else .gls_study_choose_r_nb_time(Y, cfg)
     RNB <- matrix(r_nb, TT, k)
     h <- as.numeric(Y + RNB)
@@ -95,7 +98,8 @@ grid_study_chain_kernel <- function() {
     for (iter in seq.int(resume$iteration + 1L, cfg$n_iter)) {
       eta <- Z %*% coef
       if (sample_size) {
-        log_size <- .gls_log_size_step(log_size, as.numeric(Y), exp(as.numeric(eta)), cfg$nb_size_prior)
+        log_size <- .gls_log_size_step(log_size, as.numeric(Y), exp(as.numeric(eta)), cfg$nb_size_prior,
+          tail_counts = tail_counts)
         h <- as.numeric(Y + exp(log_size))
         kappa <- (Y - exp(log_size))/2
         log_shape <- log_size

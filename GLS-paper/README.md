@@ -14,7 +14,7 @@ The GLS launchers for Studies 1–4, Divvy, Chicago and PeMS default to negative
 | `export GLS_COUNT_MODEL=epinow2` | NB | Half-normal with scale 0.25 on `1/sqrt(r)` |
 | `export GLS_COUNT_MODEL=poisson` | Poisson | No size parameter |
 
-Install `bdynets` from this revision. Keep the same setting for planning, fitting, resuming and reporting. Use a separate results directory for each choice. Simulation generators, external benchmarks and historical replay checks retain their original specifications.
+Install `bdynets` from this revision on each machine. The launchers use the package's compiled count kernels by default. The grid workers no longer build local C libraries. Use fresh output directories when changing the package or backend. Keep the same setting for planning, fitting, resuming and reporting. Use a separate results directory for each choice. Simulation generators, external benchmarks and historical replay checks retain their original specifications.
 
 For NB, forecasts pair each intensity `mu` with its size draw. The conditional variance is `mu + mu^2/r` and the DSS Fisher weight is `mu/(1 + mu/r)`. Poisson uses working sizes during fitting and a Poisson predictive distribution. Its DSS weight is `mu`. Both use the Poisson reference filter. See the [package guide](../bdynets/GLS.md) for implementation details.
 

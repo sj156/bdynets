@@ -134,10 +134,11 @@ General fits record per-iteration counts and step sizes in
 \code{coefficient_trace}, and stop on a failed startup movement/stability check.
 \code{progress_every} is the iteration interval for chain progress messages.
 Set it to zero to disable these messages.
-\code{backend = "cpp"} (default) uses shared Rcpp rank-one FFBS for the main and
-general fits; \code{backend = "R"} uses their original FFBS. The separate
-\code{reference_backend} control retains the existing native C or R reference
-filter. Directed-grid study filtering and FFBS keep their own implementations.
+\code{backend = "cpp"} (default) uses shared rank-one FFBS. General fits also
+use compiled DSS Gram matrices, rolling prediction and the grouped NB
+size likelihood. Use \code{backend = "R"} for the comparison implementations.
+The separate \code{reference_backend} selects the native C or R reference
+filter. The R reference uses the stepwise forecast loop.
 Small floating-point differences can change later seeded trajectories.
 }
 \examples{

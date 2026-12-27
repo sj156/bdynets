@@ -3,6 +3,7 @@
   mode <- match.arg(mode)
   cfg <- list(
     experiment = "GLS directed-grid simulation",
+    backend = "cpp",
     # First complete panel on replicate 1's prespecified redraw sequence for each profile.
     seed = switch(mode, full = 30261311L, quick = 25261161L, smoke_check = 20261011L),
     mode = mode,
@@ -188,6 +189,9 @@
 }
 
 .gls_study_validate_control <- function(cfg) {
+  if (is.null(cfg$backend)) cfg$backend <- "R"  # Legacy saved study controls
+  if (!identical(cfg$backend, "cpp") && !identical(cfg$backend, "R"))
+    stop("backend must be 'cpp' or 'R'.")
   .gls_validate_size_prior(cfg$nb_size_prior)
   if (identical(cfg$local_scale_mode, "shared")) cfg$local_scale_mode <- NULL
   if (!is.null(cfg$local_scale_mode) &&

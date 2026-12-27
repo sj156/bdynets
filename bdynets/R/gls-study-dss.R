@@ -6,6 +6,8 @@
   pairs <- fit$pairs; k <- ncol(Y); r <- ncol(fit$final_beta)
   sequence_rows <- c(conditioning_rows, rows)
   sizes <- fit$nb_size[draw_ids]
+  native <- .gls_scalar_cpp(cfg, r)
+  if (native) counts_seq <- Y[sequence_rows, , drop = FALSE]
   if (is.null(sizes)) rn_all <- .gls_study_choose_r_nb_time(Y, cfg, fit$train_rows)
   Xseq <- X[sequence_rows, , drop = FALSE]; Qseq <- Q[sequence_rows, , drop = FALSE]
   lambda <- if (return_draws) array(NA_real_, c(length(rows), k, length(draw_ids))) else NULL
@@ -22,6 +24,15 @@
     discount <- fit$discount[s]
     all_comp <- .gls_study_pair_components(Xseq, pairs, theta_bar, L, k, r, d)
     all_offset <- .gls_study_baseline_matrix(alpha, gamma, Qseq) + all_comp$static
+    if (native) {
+      shape <- if (is.null(sizes)) rn_all[sequence_rows] else sizes[jj]
+      rates <- .gls_study_roll(counts_seq, all_comp$H, all_offset, shape, beta_previous,
+                               ref_m, ref_C, discount, cfg)
+      rates <- rates[length(conditioning_rows) + seq_along(rows), , drop = FALSE]
+      mean_lambda <- mean_lambda + rates
+      if (return_draws) lambda[, , jj] <- rates
+      next
+    }
     for (pos in seq_along(sequence_rows)) {
       tt <- sequence_rows[pos]
       comp <- list(H = matrix(all_comp$H[pos, , ], k, r))
@@ -61,26 +72,10 @@
 .gls_study_build_dss_path <- function(fit, Xtrain, Qtrain, Ytrain, signal, cfg) {
   draws <- balanced_indices(fit$chain_id, cfg$dss_max_draws,
                             .gls_study_seed("DSS path", signal, cfg))
-  pairs <- fit$pairs; k <- ncol(Xtrain); P <- nrow(pairs); r <- ncol(fit$final_beta)
-  objective <- vector("list", k); weight_scale <- max(mean(Ytrain), 1)
-  for (a in seq_len(k)) {
-    ii <- which(pairs$target == a); src <- pairs$source[ii]; m <- length(ii)
-    G <- matrix(0, m, m); cv <- numeric(m)
-    for (s in draws) {
-      beta <- matrix(fit$beta_path[s, -1L, , drop = TRUE], nrow(Xtrain), r)
-      Ls <- matrix(fit$L[s, ii, , drop = TRUE], m, r)
-      theta <- sweep(beta %*% t(Ls), 2L, fit$theta_bar[s, ii], "+")
-      U <- theta * Xtrain[, src, drop = FALSE]; ynet <- rowSums(U)
-      gamma <- as.numeric(fit$gamma[s, a, ])
-      base <- fit$alpha[s, a] + if (ncol(Qtrain)) as.numeric(Qtrain %*% gamma) else 0
-      w <- .gls_dss_weights(base + ynet, cfg$dss_weight, fit$nb_size[s],
-                            cfg$intensity_lower, cfg$intensity_upper, weight_scale)
-      Uw <- U * sqrt(w); yw <- ynet * sqrt(w)
-      G <- G + crossprod(Uw); cv <- cv + as.numeric(crossprod(Uw, yw))
-    }
-    n <- length(draws) * nrow(Xtrain)
-    objective[[a]] <- list(ii = ii, G = G / n, cv = cv / n)
-  }
+  pairs <- fit$pairs; k <- ncol(Xtrain); P <- nrow(pairs)
+  objective <- .gls_projection_objective(fit, Xtrain, Qtrain, draws, pairs$source, k,
+    cfg, fit$theta_bar, time_zero = TRUE, lower = cfg$intensity_lower,
+    upper = cfg$intensity_upper, scale = max(mean(Ytrain), 1))
   lmax <- max(vapply(objective, function(z) max(2 * z$cv), numeric(1)), 1e-10)
   penalties <- exp(seq(log(lmax), log(lmax * cfg$dss_lambda_min_ratio),
                        length.out = cfg$dss_n_lambda))

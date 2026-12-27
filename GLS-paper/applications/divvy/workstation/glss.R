@@ -38,7 +38,7 @@ if (annual) {
 dimnames(A) <- list(id,id)
 graph <- gls_graph(data.frame(name=id),A)
 iters <- if(smoke) 20L else 50000L
-ctrl <- gls_control("quick",nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher",n_iter=iters,burn_mcmc=iters%/%2L,n_chains=10L,thin=1L,
+ctrl <- gls_control("quick",backend="cpp", nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher",n_iter=iters,burn_mcmc=iters%/%2L,n_chains=10L,thin=1L,
   parallel_chains=TRUE,seed=20260904L,fixed_tau=NULL,affinity_model="graph_laplace",
   discount_update="collapsed",predictive_draws=if(smoke) 10L else 450L)
 adaptive <- identical(args[5L], "adaptive")

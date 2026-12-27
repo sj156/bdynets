@@ -6,7 +6,6 @@ grid_score_fit <- function(input, stored_fit, here, criterion = c("mean_neg_log_
   source_local(file.path(here, "..", "..", "..", "study2", "metrics.R"))
   source_local(file.path(here, "grid_recovery.R"))
   source_local(file.path(here, "grid_forecast.R"))
-  source_local(file.path(here, "study_rank_one.R"))
   source_local(file.path(here, "select_dss.R"))
   study <- asNamespace("bdynets")
   tr <- input$split$train; va <- input$split$validation; te <- input$split$test

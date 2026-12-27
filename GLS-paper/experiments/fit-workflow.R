@@ -136,7 +136,10 @@ experiment_job_identity <- function(source_dir,spec,runtime,fit_sources) {
     key <- list(method=method,profile=profile,seed=method_seed,runtime=runtime_id,
       code=common,external=external[[method]],controls=controls,
       upstream=if(method=="graph-wavenet") graph_wavenet_model_identity(output))
-    if (startsWith(method, "gls")) key$count_model <- bdynets:::.gls_launcher_model()
+    if (startsWith(method, "gls")) {
+      key$count_model <- bdynets:::.gls_launcher_model()
+      key$backend <- "cpp"
+    }
     list(id=digest::digest(key,algo="sha256"),details=key)
   }
 }

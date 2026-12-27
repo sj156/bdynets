@@ -51,7 +51,7 @@ panel <- function(rep) {
 }
 configure <- function(seed) {
   # Match the original pre-hybrid blocked sampler and the manuscript chain budget.
-  do.call(bdynets::gls_control,c(list(profile="default",nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher",seed=seed,parallel_chains=TRUE,
+  do.call(bdynets::gls_control,c(list(profile="default",backend="cpp", nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher",seed=seed,parallel_chains=TRUE,
     progress_every=1000L,affinity_model="fixed",predictive_draws=600L,discount_grid=study1_paper_discounts,
     discount_update="collapsed",local_prior_refresh=TRUE,global_scale_interweave=TRUE,
     global_scale_transport=TRUE,hybrid_sampler=FALSE), experiment_chain_schedule(case,"full")))

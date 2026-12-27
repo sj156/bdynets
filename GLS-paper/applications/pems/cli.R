@@ -126,7 +126,7 @@ pems_arm_cli <- function(arm, entry, args) {
     if (!requireNamespace("bdynets",quietly=TRUE) ||
         !"lag_counts" %in% names(formals(bdynets::gls_fit_general)) ||
         !all(c("factor_shift","local_scale_transport") %in% names(bdynets::gls_control())) ||
-        !exists(".gls_log_size_step",asNamespace("bdynets"),inherits=FALSE) ||
+        !exists(".count_roll",asNamespace("bdynets"),inherits=FALSE) ||
         !requireNamespace("posterior",quietly=TRUE))
       stop("Install the checkout's main bdynets package and posterior. See GLS-paper/setup_environment.R.")
     pkg <- find.package("bdynets")
@@ -147,6 +147,7 @@ pems_arm_cli <- function(arm, entry, args) {
     identity <- list(job=job,hash=fingerprint(c(datafile,files,file.path(scripts,"evaluation.R"))))
     if (arm=="gls") {
       identity$chains <- chains
+      identity$backend <- "cpp"
       identity$count_model <- bdynets:::.gls_launcher_model()
     }
     manifest <- file.path(dest,"manifest.rds")

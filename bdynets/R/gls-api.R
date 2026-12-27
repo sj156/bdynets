@@ -130,10 +130,11 @@
 #' `coefficient_trace`, and stop on a failed startup movement/stability check.
 #' `progress_every` is the iteration interval for chain progress messages.
 #' Set it to zero to disable these messages.
-#' `backend = "cpp"` (default) uses shared Rcpp rank-one FFBS for the main and
-#' general fits; `backend = "R"` uses their original FFBS. The separate
-#' `reference_backend` control retains the existing native C or R reference
-#' filter. Directed-grid study filtering and FFBS keep their own implementations.
+#' `backend = "cpp"` (default) uses shared rank-one FFBS. General fits also
+#' use compiled DSS Gram matrices, rolling prediction and the grouped NB
+#' size likelihood. Use `backend = "R"` for the comparison implementations.
+#' The separate `reference_backend` selects the native C or R reference
+#' filter. The R reference uses the stepwise forecast loop.
 #' Small floating-point differences can change later seeded trajectories.
 #'
 #' @param profile One of `"default"`, `"quick"`, or `"smoke"`.

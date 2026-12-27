@@ -325,6 +325,7 @@
   beta <- ref$m
   sample_size <- !is.null(cfg$nb_size_prior)
   if (sample_size) {
+    tail_counts <- .gls_nb_tail(Y, cfg$backend)
     log_size <- .gls_initial_log_size(cfg$nb_size_prior, chain_id)
     r_nb_t <- NULL
     RNB <- matrix(exp(log_size), TT, k)
@@ -403,7 +404,8 @@
     for (j in seq_len(r)) net_dynamic <- net_dynamic + comp$H[, , j] * beta[-1L, j]
     eta <- offset + net_dynamic
     if (sample_size) {
-      log_size <- .gls_log_size_step(log_size, as.numeric(Y), exp(as.numeric(eta)), cfg$nb_size_prior)
+      log_size <- .gls_log_size_step(log_size, as.numeric(Y), exp(as.numeric(eta)), cfg$nb_size_prior,
+        tail_counts = tail_counts)
       RNB[] <- exp(log_size)
     }
     zeta <- as.numeric(eta) - log(as.numeric(RNB))
@@ -420,7 +422,9 @@
       ref <- refs[[grid$index]]
       beta <- grid$beta
     } else {
-      beta <- .gls_study_ffbs_factor_discount(ystar, omega, offset, comp$H, ref$W)
+      beta <- if (.gls_scalar_cpp(cfg, r))
+        .gls_study_ffbs_cpp(ystar, omega, offset, comp$H, ref$W) else
+        .gls_study_ffbs_factor_discount(ystar, omega, offset, comp$H, ref$W)
     }
 
     lambda2 <- pmax(u_tau * u_local * g^2, 1e-14)

@@ -111,14 +111,24 @@ standard-library normal distributions or across R and C++ RNGs.
 
 ## Model adapters and bdynets
 
-The GLS adapter inside bdynets includes the shared header and sets its own initial
-conditions, unit transitions and legacy jitter for main/general FFBS. These
-Gaussian calculations are maintained once in the shared header. The latest
-GLS safeguarded-Newton C reference filter and directed-grid study FFBS/reference
-implementations are preserved separately, together with their numerical
-settings, covariance Metropolis correction, priors and shrinkage updates.
-`backend = "cpp"` selects shared FFBS; `reference_backend = "native"` selects
-the existing C reference filter. Their R comparisons are selected separately.
+The standalone [count_kernels.h](inst/include/bdynets/count_kernels.h)
+header includes `scalar_state_space.h`. It requires C++17 and has no R
+dependency. All views use column-major storage and caller-owned buffers.
+
+| Function | Inputs and contract |
+| --- | --- |
+| `poisson_newton_path` | Counts, loadings and offsets are time by series. Returns the innovation variances before assimilation and the posterior reference means and variances after each update. |
+| `rolling_pg_scalar` | Supply one working shape per time or a single posterior size, a variance path, a standard normal generator and a callback that fills a vector of Pólya–Gamma draws. Output is a time by series array of issued rates. |
+| `projection_gram` | For one target, supply time by predictor and time by covariate matrices. Rows of coefficients, loadings, states and calendar effects index posterior draws. Output is the unnormalized symmetric weighted Gram matrix. An empty size vector selects Poisson information. |
+| `nb_size_log_kernel` | Supply nonnegative integer counts, positive means, size and a histogram with entry j−1 equal to the number of counts greater than j. The result omits terms constant in size and is suitable for comparing sizes conditional on the same counts and means. |
+
+The R adapters in `src/count-kernels.cpp` and `R/gls-count-kernels.R` provide
+the model settings and RNG callbacks. The general engine uses the existing
+safeguarded C reference. The study uses the bounded Newton path and adjusts
+the shared FFBS time-zero innovation for its covariance jitter convention.
+The R callback uses the public `BayesLogit::rpg` interface. Every time step
+draws the forecast innovation, the PG variables and the state innovation
+in that order. No worker needs to compile an extra shared library at runtime.
 
 The static graphMoDE sampler caches the whitened design Gram matrix once
 per fit. Its dynamic sampler updates the multivariate state with one scalar

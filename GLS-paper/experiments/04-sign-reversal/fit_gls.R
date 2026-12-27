@@ -27,7 +27,7 @@ rep_id <- if (grepl("^rep-[0-9]{3}$", rep_label)) as.integer(sub("^rep-", "", re
 if (formal && (is.na(rep_id) || rep_id < 1L)) stop("Formal panels require a rep-NNN parent directory")
 if (is.na(rep_id)) rep_id <- 1L
 sampler_seed <- 927114L + (rep_id - 1L) * 1009L
-control <- bdynets::gls_study_control("full", nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher",
+control <- bdynets::gls_study_control("full", backend="cpp", nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher",
     seed=sampler_seed, factor_dim=1L, n_total=450L,
   train_fraction=2/3, validation_fraction=1/6, fitted_fourier_order=0L,
   shrinkage_spec="learned_dictionary", graph_laplace_rho0=0.9, n_chains=sampling$n_chains,

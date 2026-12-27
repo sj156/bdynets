@@ -24,7 +24,7 @@ fit_grid <- function(input_path, directory, method, profile = "formal", tau = "l
     identical(as.integer(unlist(input$split)), seq_len(nrow(input$Y))))
   pairs <- bdynets::gls_all_pairs(input$graph)
   stopifnot(nrow(pairs) == 576L, identical(pairs[c("target","source")], input$pairs[c("target","source")]))
-  cfg <- bdynets::gls_study_control("full", nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher",
+  cfg <- bdynets::gls_study_control("full", backend="cpp", nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher",
     seed = input$metadata$seed, factor_dim = 1L,
     n_total = nrow(input$Y), train_fraction = length(input$split$train)/nrow(input$Y),
     validation_fraction = length(input$split$validation)/nrow(input$Y), fitted_fourier_order = 2L,

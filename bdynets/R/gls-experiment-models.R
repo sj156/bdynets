@@ -206,6 +206,7 @@ gls_static_forecast <- function(Y, X, covariates, pairs, train_rows, test_rows,
   start <- 1L
   sample_size <- !is.null(control$nb_size_prior)
   if (sample_size) {
+    tail_counts <- .gls_nb_tail(inputs$Y, control$backend)
     log_size <- .gls_initial_log_size(control$nb_size_prior, id)
     size_draws <- numeric(buffer$capacity)
   }
@@ -227,7 +228,8 @@ gls_static_forecast <- function(Y, X, covariates, pairs, train_rows, test_rows,
   if(start<=control$n_iter) for(iter in seq.int(start,control$n_iter)) {
     if (sample_size) {
       eta <- unlist(Map(function(z, b) drop(z %*% b), inputs$Z, theta), use.names = FALSE)
-      log_size <- .gls_log_size_step(log_size, as.numeric(inputs$Y), exp(eta), control$nb_size_prior)
+      log_size <- .gls_log_size_step(log_size, as.numeric(inputs$Y), exp(eta), control$nb_size_prior,
+        tail_counts = tail_counts)
       inputs$r_nb <- exp(log_size)
     }
     b <- numeric(p)

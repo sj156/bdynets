@@ -12,7 +12,7 @@ pilot_guard <- function(folder, min_free) {
 pilot_script_files <- function(here, scripts) {
   c(file.path(here, c("design.R", "fit.R", "metrics.R", "run.R")),
     file.path(scripts, c("generate_grid.R", "grid_forecast.R", "grid_recovery.R",
-      "grid_static_kernel.R", "rolling_grid.c", "score_grid.R", "select_dss.R", "study_rank_one.R")),
+      "grid_static_kernel.R", "score_grid.R", "select_dss.R", "study_rank_one.R")),
     file.path(dirname(here), "study2", "metrics.R"))
 }
 
@@ -80,7 +80,7 @@ pilot_input <- function(config, row) {
 
 pilot_id <- function(config, row, hash) {
   list(replicate = row$replicate, case_id = row$case_id, model = row$model,
-    count_model = bdynets:::.gls_launcher_model(),
+    backend = "cpp", count_model = bdynets:::.gls_launcher_model(),
     profile = config$profile, panel_hash = hash, runtime = config$runtime,
     checkpoint_every = config$every, retention = config$retention)
 }

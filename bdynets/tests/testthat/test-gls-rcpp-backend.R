@@ -116,7 +116,7 @@ test_that("both GLS samplers reproduce paired R chains with native reference unc
 test_that("study FFBS retains its distinct multidimensional path and controls", {
   study <- gls_study_control("smoke", factor_dim = 2L)
   expect_identical(study$factor_dim, 2L)
-  expect_false("backend" %in% names(study))
+  expect_identical(study$backend, "cpp")
   expect_equal(study$reference_newton_tolerance, 1e-8)
   expect_equal(study$reference_newton_max_iterations, 30L)
   expect_equal(study$reference_eta_limit, 30)

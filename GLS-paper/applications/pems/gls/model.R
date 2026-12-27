@@ -17,7 +17,7 @@ run_model <- function() {
   source(file.path(here,"../results.R"),local=TRUE)
   dest <- fit_path(out,model)
   adaptive <- model=="adaptive_gls"
-  settings <- list(profile="quick", nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher", n_iter=plan$iterations, burn_mcmc=plan$burn, n_chains=chains,
+  settings <- list(profile="quick", backend="cpp", nb_size_prior=bdynets:::.gls_launcher_prior(), dss_weight="fisher", n_iter=plan$iterations, burn_mcmc=plan$burn, n_chains=chains,
     parallel_chains=TRUE, thin=1L, seed=panel$seed, initial_loading_sd=if (adaptive) .0025 else .05,
     progress_every=100L, fixed_tau=NULL, affinity_model="graph_laplace",
     discount_grid=(2:9)/10, state_block_substeps=if (adaptive) 2L else 1L,

@@ -198,6 +198,12 @@
     H <- comp$H
     offset <- .gls_study_baseline_matrix(alpha, gamma, Q) + comp$static
   }
+  if (.gls_scalar_cpp(cfg, r)) {
+    path <- .gls_study_newton(Y, H, offset, discount, cfg)
+    return(list(m = matrix(c(0, path$mean), ncol = 1L),
+      C = array(c(1, path$variance), c(1L, 1L, TT + 1L)),
+      W = array(path$W, c(1L, 1L, TT)), offset = offset, H = H))
+  }
   m <- matrix(0, TT + 1L, r); C <- array(0, c(r, r, TT + 1L))
   W <- array(0, c(r, r, TT)); C[, , 1L] <- diag(1, r)
   for (t in seq_len(TT)) {

@@ -20,6 +20,9 @@ gls_study_control(
 \code{likelihood = "nb"}, \code{nb_size_prior = "kowal"} and \code{dss_weight = "fisher"}.
 Use \code{nb_size_prior = "epinow2"} for the half-normal alternative.
 Use \code{likelihood = "poisson"} or \code{nb_size_prior = NULL} for Poisson.
+The default \code{backend = "cpp"} uses compiled rank-one study filtering,
+state sampling, DSS and rolling prediction. Use \code{backend = "R"} for the
+comparison implementations. Higher ranks retain the matrix recursions.
 See \code{\link[=gls_control]{gls_control()}} for the parameterizations. The study calls unit
 weighting \code{"uniform"}. For rank one, set
 \code{local_scale_mode = "independent"} to give the persistent coefficient and

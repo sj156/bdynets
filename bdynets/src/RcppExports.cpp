@@ -10,6 +10,77 @@ Rcpp::Rostream<true>&  Rcpp::Rcout = Rcpp::Rcpp_cout_get();
 Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
+// count_nb_kernel
+double count_nb_kernel(Rcpp::NumericVector y, Rcpp::NumericVector mu, Rcpp::NumericVector tail, double size);
+RcppExport SEXP _bdynets_count_nb_kernel(SEXP ySEXP, SEXP muSEXP, SEXP tailSEXP, SEXP sizeSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type y(ySEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type mu(muSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type tail(tailSEXP);
+    Rcpp::traits::input_parameter< double >::type size(sizeSEXP);
+    rcpp_result_gen = Rcpp::wrap(count_nb_kernel(y, mu, tail, size));
+    return rcpp_result_gen;
+END_RCPP
+}
+// count_newton_path
+Rcpp::List count_newton_path(Rcpp::NumericMatrix y, Rcpp::NumericVector H, Rcpp::NumericMatrix offset, double discount, double m, double C, double limit, double tolerance, int iterations);
+RcppExport SEXP _bdynets_count_newton_path(SEXP ySEXP, SEXP HSEXP, SEXP offsetSEXP, SEXP discountSEXP, SEXP mSEXP, SEXP CSEXP, SEXP limitSEXP, SEXP toleranceSEXP, SEXP iterationsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type y(ySEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type H(HSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type offset(offsetSEXP);
+    Rcpp::traits::input_parameter< double >::type discount(discountSEXP);
+    Rcpp::traits::input_parameter< double >::type m(mSEXP);
+    Rcpp::traits::input_parameter< double >::type C(CSEXP);
+    Rcpp::traits::input_parameter< double >::type limit(limitSEXP);
+    Rcpp::traits::input_parameter< double >::type tolerance(toleranceSEXP);
+    Rcpp::traits::input_parameter< int >::type iterations(iterationsSEXP);
+    rcpp_result_gen = Rcpp::wrap(count_newton_path(y, H, offset, discount, m, C, limit, tolerance, iterations));
+    return rcpp_result_gen;
+END_RCPP
+}
+// count_roll
+Rcpp::NumericMatrix count_roll(Rcpp::NumericMatrix y, Rcpp::NumericVector H, Rcpp::NumericMatrix offset, std::vector<double> shape, std::vector<double> W, double beta, double lower, double upper, double innovation_jitter, Rcpp::Function rpg);
+RcppExport SEXP _bdynets_count_roll(SEXP ySEXP, SEXP HSEXP, SEXP offsetSEXP, SEXP shapeSEXP, SEXP WSEXP, SEXP betaSEXP, SEXP lowerSEXP, SEXP upperSEXP, SEXP innovation_jitterSEXP, SEXP rpgSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type y(ySEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type H(HSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type offset(offsetSEXP);
+    Rcpp::traits::input_parameter< std::vector<double> >::type shape(shapeSEXP);
+    Rcpp::traits::input_parameter< std::vector<double> >::type W(WSEXP);
+    Rcpp::traits::input_parameter< double >::type beta(betaSEXP);
+    Rcpp::traits::input_parameter< double >::type lower(lowerSEXP);
+    Rcpp::traits::input_parameter< double >::type upper(upperSEXP);
+    Rcpp::traits::input_parameter< double >::type innovation_jitter(innovation_jitterSEXP);
+    Rcpp::traits::input_parameter< Rcpp::Function >::type rpg(rpgSEXP);
+    rcpp_result_gen = Rcpp::wrap(count_roll(y, H, offset, shape, W, beta, lower, upper, innovation_jitter, rpg));
+    return rcpp_result_gen;
+END_RCPP
+}
+// count_projection_gram
+Rcpp::NumericMatrix count_projection_gram(Rcpp::NumericMatrix X, Rcpp::NumericMatrix B, Rcpp::NumericMatrix L, Rcpp::NumericMatrix beta, Rcpp::NumericMatrix Q, Rcpp::NumericMatrix gamma, std::vector<double> alpha, std::vector<double> sizes, std::string weight, double lower, double upper, double scale);
+RcppExport SEXP _bdynets_count_projection_gram(SEXP XSEXP, SEXP BSEXP, SEXP LSEXP, SEXP betaSEXP, SEXP QSEXP, SEXP gammaSEXP, SEXP alphaSEXP, SEXP sizesSEXP, SEXP weightSEXP, SEXP lowerSEXP, SEXP upperSEXP, SEXP scaleSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type X(XSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type B(BSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type L(LSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type beta(betaSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type Q(QSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type gamma(gammaSEXP);
+    Rcpp::traits::input_parameter< std::vector<double> >::type alpha(alphaSEXP);
+    Rcpp::traits::input_parameter< std::vector<double> >::type sizes(sizesSEXP);
+    Rcpp::traits::input_parameter< std::string >::type weight(weightSEXP);
+    Rcpp::traits::input_parameter< double >::type lower(lowerSEXP);
+    Rcpp::traits::input_parameter< double >::type upper(upperSEXP);
+    Rcpp::traits::input_parameter< double >::type scale(scaleSEXP);
+    rcpp_result_gen = Rcpp::wrap(count_projection_gram(X, B, L, beta, Q, gamma, alpha, sizes, weight, lower, upper, scale));
+    return rcpp_result_gen;
+END_RCPP
+}
 // gls_reference_path_native
 SEXP gls_reference_path_native(SEXP Y, SEXP H, SEXP offset, SEXP discount, SEXP state, SEXP keep_mean);
 RcppExport SEXP _bdynets_gls_reference_path_native(SEXP YSEXP, SEXP HSEXP, SEXP offsetSEXP, SEXP discountSEXP, SEXP stateSEXP, SEXP keep_meanSEXP) {
@@ -335,6 +406,10 @@ END_RCPP
 RcppExport SEXP urban_fullscore_transition(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 
 static const R_CallMethodDef CallEntries[] = {
+    {"_bdynets_count_nb_kernel", (DL_FUNC) &_bdynets_count_nb_kernel, 4},
+    {"_bdynets_count_newton_path", (DL_FUNC) &_bdynets_count_newton_path, 9},
+    {"_bdynets_count_roll", (DL_FUNC) &_bdynets_count_roll, 10},
+    {"_bdynets_count_projection_gram", (DL_FUNC) &_bdynets_count_projection_gram, 12},
     {"_bdynets_gls_reference_path_native", (DL_FUNC) &_bdynets_gls_reference_path_native, 6},
     {"_bdynets_gls_ffbs_rank1_cpp", (DL_FUNC) &_bdynets_gls_ffbs_rank1_cpp, 4},
     {"_bdynets_gls_pair_product_cpp", (DL_FUNC) &_bdynets_gls_pair_product_cpp, 5},

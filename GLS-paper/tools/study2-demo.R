@@ -8,7 +8,7 @@ if (file.exists(file.path(root, "library", "pilot-source.rds")))
 here <- file.path(root, "GLS-paper", "experiments", "study2-pilot")
 scripts <- file.path(dirname(here), "directed-grid", "paired-panel", "scripts")
 for (name in c("design", "fit", "run", "metrics")) source(file.path(here, paste0(name, ".R")))
-for (name in c("grid_recovery", "study_rank_one", "grid_forecast"))
+for (name in c("grid_recovery", "grid_forecast"))
   source(file.path(scripts, paste0(name, ".R")))
 args <- commandArgs(TRUE)
 # Preserve the original OUTPUT_DIR [cores] calls for existing demo bundles.

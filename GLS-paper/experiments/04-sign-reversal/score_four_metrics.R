@@ -7,7 +7,7 @@ here <- dirname(normalizePath(gsub("~+~", " ", file_arg, fixed=TRUE)))
 scripts <- if (length(args)==3L) args[3] else
   file.path(here, "..", "directed-grid", "paired-panel", "scripts")
 scripts <- normalizePath(scripts, mustWork=TRUE)
-for (name in c("fit_panel.R","grid_recovery.R","grid_forecast.R","study_rank_one.R","select_dss.R"))
+for (name in c("fit_panel.R","grid_recovery.R","grid_forecast.R","select_dss.R"))
   sys.source(file.path(scripts,name), envir=environment())
 source(file.path(here, "predictive_intervals.R"))
 source(file.path(here, "..", "..", "..", "bdynets", "R", "forecast-metrics.R"))
@@ -45,7 +45,7 @@ identity <- list(panel_sha256=panel_hash, fit_md5=unname(tools::md5sum(file.path
   sa_fit_md5=unname(tools::md5sum(file.path(s4_methods(folder),"sa-pgss","fit.rds"))),
   code_md5=unname(layout_legacy_ids(tools::md5sum(c(file.path(here,"score_four_metrics.R"),
     file.path(here,"predictive_intervals.R"),file.path(scripts,
-    c("grid_forecast.R","rolling_grid.c","study_rank_one.R","fit_panel.R","select_dss.R")))),dirname(here))),
+    c("grid_forecast.R","fit_panel.R","select_dss.R")))),dirname(here))),
   level=.90, gwn_intervals="unavailable")
 if(file.exists(output)) {
   old <- readRDS(output)

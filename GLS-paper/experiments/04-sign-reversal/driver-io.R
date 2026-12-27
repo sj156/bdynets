@@ -62,6 +62,7 @@ s4_stage <- function(config,case,method,work) {
     torch=if(method=="graph-wavenet") s4_neural_code(config)$study1_torch_runtime(),
     glmnet=if(method %in% c("poisson-lasso","pdp")) as.character(utils::packageVersion("glmnet")))
   if(method %in% c("gls","adaptive-gls")) {
+    identity$backend <- "cpp"
     identity$count_model <- bdynets:::.gls_launcher_model()
     identity$sampling <- s4_chain_schedule(config$profile)
   }

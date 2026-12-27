@@ -9,7 +9,7 @@ here <- dirname(dirname(normalizePath(gsub("~+~"," ",file_arg,fixed=TRUE))))
 source(file.path(here,"driver-options.R"))
 scripts <- normalizePath(Sys.getenv("BDYNETS_GRID_SCRIPTS", file.path(here,
   "..", "directed-grid", "paired-panel", "scripts")),winslash="/", mustWork=TRUE)
-for(s in c("fit_panel.R","grid_recovery.R","grid_forecast.R","study_rank_one.R","select_dss.R"))
+for(s in c("fit_panel.R","grid_recovery.R","grid_forecast.R","select_dss.R"))
   sys.source(file.path(scripts,s), envir=environment())
 data_file <- normalizePath(args[1L],winslash="/",mustWork=TRUE)
 folder <- s4_gls_dir(dirname(data_file),"methods","adaptive")

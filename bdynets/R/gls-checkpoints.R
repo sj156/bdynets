@@ -41,6 +41,10 @@
   if (identical(inputs$control$discount_update, "conditional")) inputs$control$discount_update <- NULL
   if (identical(inputs$control$baseline_pooling, "adaptive") && !is.null(inputs$covariates) && ncol(inputs$covariates) > 0L)
     inputs$baseline_specification <- "adaptive-hierarchical-calendar-v3"
+  # A grouped log likelihood can change a slice decision at floating-point
+  # precision. Do not continue a legacy NB chain with the new kernel.
+  if (!is.null(inputs$control$nb_size_prior) && identical(inputs$control$backend, "cpp"))
+    inputs$size_kernel <- "grouped-v1"
   settings <- list(format = 1L, data_control = digest::digest(inputs, algo = "sha256"),
     chunk_size = as.numeric(chunk_size), every = as.numeric(every),
     runtime = list(R.version$version.string, R.version$platform, RNGkind(),

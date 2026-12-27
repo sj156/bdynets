@@ -182,6 +182,7 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
     attr(beta, "initial") <- rep(0, r)
     sample_size <- !is.null(cfg$nb_size_prior)
     if (sample_size) {
+        tail_counts <- .gls_nb_tail(Y, cfg$backend)
         # Dispersed starts across chains. The size used in every sweep is
         # updated before the first PG draw, including after a restart.
         log_size <- .gls_initial_log_size(cfg$nb_size_prior, chain_id)
@@ -335,7 +336,7 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
         eta <- offset + network_contribution(H, beta)
         if (sample_size) {
             log_size <- .gls_log_size_step(log_size, as.numeric(Y), exp(as.numeric(eta)),
-                                           cfg$nb_size_prior)
+                                           cfg$nb_size_prior, tail_counts = tail_counts)
             RNB[] <- exp(log_size)
             if (interweave_tau) log_RNB <- log(RNB)
         }
@@ -717,6 +718,8 @@ predict_general_gls <- function(fit, X, Q, Y, rows, conditioning_rows = integer(
     sequential <- c(conditioning_rows, rows)
     Xseq <- X[sequential, , drop = FALSE]; Qseq <- Q[sequential, , drop = FALSE]
     sizes <- fit$nb_size[ids]
+    native <- .gls_scalar_cpp(cfg, r) && !identical(cfg$reference_backend, "R")
+    if (native) counts_seq <- Y[sequential, , drop = FALSE]
     if (is.null(sizes)) rn <- vapply(sequential, function(tt)
         r_nb_from_previous(Y[max(1L, tt - 1L), ], cfg), numeric(1L))
     set.seed(method_seed("general factor forecast", paste(label, signal), cfg))
@@ -735,6 +738,12 @@ predict_general_gls <- function(fit, X, Q, Y, rows, conditioning_rows = integer(
             L <- matrix(L, ncol = 1L)
         design <- .gls_general_prediction_design(Xseq, Qseq, fit$pairs, alpha,
             gamma, if (is.null(fit$B)) NULL else fit$B[s, ], L, d)
+        if (native) {
+            rates <- .gls_general_roll(counts_seq, design, if (is.null(sizes)) rn else sizes[jj],
+                                       beta, ref, discount, evolution)
+            lam[, , jj] <- rates[length(conditioning_rows) + seq_along(rows), , drop = FALSE]
+            next
+        }
         for (pos in seq_along(sequential)) {
             tt <- sequential[pos]
             Ht <- matrix(design$H[pos, , ], k, r)
@@ -765,6 +774,8 @@ validation_general_loss <- function(fit, X, Q, Y, rows, d, draw_ids, seed, cfg =
     lambda <- array(NA_real_, c(length(rows), k, length(draw_ids)))
     Xseq <- X[rows, , drop = FALSE]; Qseq <- Q[rows, , drop = FALSE]
     sizes <- fit$nb_size[draw_ids]
+    native <- .gls_scalar_cpp(cfg, r) && !identical(cfg$reference_backend, "R")
+    if (native) counts_seq <- Y[rows, , drop = FALSE]
     if (is.null(sizes)) rn <- vapply(rows, function(tt)
         r_nb_from_previous(Y[max(1L, tt - 1L), ], cfg), numeric(1L))
     set.seed(seed)
@@ -783,6 +794,11 @@ validation_general_loss <- function(fit, X, Q, Y, rows, d, draw_ids, seed, cfg =
             L <- matrix(L, ncol = 1L)
         design <- .gls_general_prediction_design(Xseq, Qseq, fit$pairs, alpha,
             gamma, if (is.null(fit$B)) NULL else fit$B[s, ], L, d)
+        if (native) {
+            lambda[, , i] <- .gls_general_roll(counts_seq, design, if (is.null(sizes)) rn else sizes[i],
+                                                 beta, ref, discount, evolution)
+            next
+        }
         for (h in seq_along(rows)) {
             tt <- rows[h]
             Ht <- matrix(design$H[h, , ], k, r)
@@ -819,43 +835,8 @@ run_general_dss <- function(fit, Xtrain, Qtrain, Xall, Qall, Y, validation, sign
     sources <- .gls_general_design_pairs(fit$pairs)$source
     P <- nrow(fit$pairs)
     fixed <- keep_own & fit$pairs$source == fit$pairs$target
-    objective <- vector("list", k)
-    for (a in seq_len(k)) {
-        ii <- which(fit$pairs$target == a)
-        src <- sources[ii]
-        m <- length(ii)
-        G <- matrix(0, m, m)
-        cv <- numeric(m)
-        yy <- 0
-        for (s in draws) {
-            beta <- matrix(fit$beta_path[s, , , drop = TRUE], nrow(Xtrain), ncol(fit$final_beta))
-            Ls <- matrix(fit$L[s, ii, , drop = TRUE], m, ncol(fit$final_beta))
-            U <- sweep(beta %*% t(Ls), 2L, if (is.null(fit$B)) rep(0, m) else fit$B[s, ii], "+") * Xtrain[, src, drop = FALSE]
-            ynet <- rowSums(U)
-            gamma <- fit$gamma[s, a, , drop = TRUE]
-            base <- fit$alpha[s, a] + if (ncol(Qtrain))
-                as.numeric(Qtrain %*% gamma)
-            else 0
-            w <- .gls_dss_weights(base + ynet, cfg$dss_weight, fit$nb_size[s])
-            Uw <- U * sqrt(w)
-            yw <- ynet * sqrt(w)
-            G <- G + crossprod(Uw)
-            cv <- cv + as.numeric(crossprod(Uw, yw))
-            yy <- yy + sum(yw^2)
-        }
-        if (any(fixed[ii])) {
-            # The own-history contribution appears on both sides of the
-            # projection with multiplier one. The residual target is the sum
-            # of the cross-site columns. Weights still use the full intensity.
-            free <- !fixed[ii]
-            ii <- ii[free]
-            G <- G[free, free, drop = FALSE]
-            cv <- rowSums(G)
-            yy <- sum(G)
-        }
-        n <- length(draws) * nrow(Xtrain)
-        objective[[a]] <- list(ii = ii, G = G/n, cv = cv/n, yy = yy/n)
-    }
+    objective <- .gls_projection_objective(fit, Xtrain, Qtrain, draws, sources, k,
+                                             cfg, fit$B, fixed)
     lmax <- max(2 * unlist(lapply(objective, `[[`, "cv"), use.names = FALSE), 1e-10)
     lambdas <- exp(seq(log(lmax), log(lmax * cfg$dss_lambda_min_ratio), length.out = cfg$dss_n_lambda))
     D <- matrix(0, P, length(lambdas))

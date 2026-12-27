@@ -82,15 +82,26 @@ Windows or the usual R C/C++ build tools on Linux/macOS. No GPU or system BLAS
 change is required. Current bdynets traffic and networking dependencies are
 retained.
 
-For `gls_fit()` and `gls_fit_general()`, `gls_control(backend = "cpp")` selects
-compiled scalar FFBS by default; `backend = "R"` selects its R reference. This
-is separate from `reference_backend`, which continues to select the existing
-C Newton (`"native"`) or R reference filter. To request both R references, use
-`gls_control(backend = "R", reference_backend = "R")`.
-The study sampler's FFBS and reference recursion are unchanged. The reusable
-`poisson_discount_filter()` exposes a separate generic Brent-based Laplace
-filter and does not replace the GLS C reference implementation. See
-[CPP-KERNELS.md](CPP-KERNELS.md) for independent R/C++ reuse.
+Both `gls_control()` and `gls_study_control()` default to `backend = "cpp"`.
+The general and directed-grid engines share rank-one state sampling, DSS
+Gram matrices, rolling prediction and a grouped NB size likelihood. For the
+corresponding R comparisons, set `backend = "R"`. General fits select the
+reference filter separately. The default `reference_backend = "native"`
+uses the safeguarded C filter. Selecting `"R"` also switches prediction to
+the stepwise R loop. The study uses its own bounded Newton reference
+update and time-zero variance convention. Multi-factor study fits retain
+their matrix recursions. Old study controls without a backend use R.
+
+Each NB chain caches the number of training counts above each positive
+integer. The integer gamma ratio in the log likelihood can then be summed
+once per count level for every proposed size. The slice update keeps the
+same prior and Jacobian. Large count ranges and extreme parameters use
+`dnbinom` for the entire slice. Histogram caches are rebuilt from training
+data on restart. Poisson working sizes never enter the DSS weights.
+
+Install the package on each worker before running the launchers. Keep the
+same package revision and backend when resuming a chain. See the
+[shared C++ kernels](CPP-KERNELS.md) for the independent interfaces.
 
 The [migration record](../MIGRATION.md) identifies the revision used for the
 historical package check.

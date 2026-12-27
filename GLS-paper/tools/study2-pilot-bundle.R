@@ -33,7 +33,7 @@ copy(c("bdynets/DESCRIPTION", "bdynets/NAMESPACE", "bdynets/LICENSE",
     full.names = TRUE, pattern = "[.](R|h|hpp|c|cpp|Rd|py|md)$|^Makevars([.]win)?$|^LICENSE$"),
   list.files(here, pattern = "[.](R|Rmd|md)$", full.names = TRUE),
   file.path(scripts, c("generate_grid.R", "grid_forecast.R", "grid_recovery.R",
-    "grid_static_kernel.R", "rolling_grid.c", "score_grid.R", "select_dss.R", "study_rank_one.R")),
+    "grid_static_kernel.R", "score_grid.R", "select_dss.R", "study_rank_one.R")),
   file.path("GLS-paper/experiments/study2", c("io.R", "metrics.R")),
   "GLS-paper/tools/study2-demo.R",
   file.path("GLS-paper/tools", paste0("study2-pilot", c("", "-machine", "-collect"), ".R"))))
