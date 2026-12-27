@@ -56,6 +56,8 @@ pre{overflow:auto;font-size:.8em;padding:1em;background:#f6f9fa}
 
 > **`r toupper(profile)` · `r ok` of `r nrow(jobs)` requested fits verified.** `r if(profile=="publication") "Inspect chain agreement before interpreting estimates." else "Development run. Exclude from publication."`
 
+The fitted count model is **`r switch(bdynets:::.gls_launcher_model(), kowal="negative binomial with the Kowal prior", epinow2="negative binomial with the EpiNow2 prior", poisson="Poisson")`**.
+
 Do trips from Clark and Fairbanks predict later departures from Desplaines differently across seasons? A separate August evaluation asks how accurately GLS and Adaptive GLS forecast departures. Adaptive GLS partially pools calendar coefficients across routes. The annual analysis uses the entire year for smoothing and cannot measure forecast performance.
 
 The panel includes 770,335 departures on 24 directed routes across 260 weekdays from November 2025 through October 2026. Each trip enters one three-hour departure slot. A route can use its own history and histories of routes ending at its origin. The map gives 106 ordered pairs at each of six lags.
@@ -99,7 +101,9 @@ ch <- read_table("dss_chain")
 screen <- read_table("screen")
 if(nrow(screen)) {
   cat("The amplitude screen summarizes associations. All terms contribute to forecasts.\n\n")
-  show_table(aggregate(cbind(selected, candidates=rep(1,nrow(screen))) ~ job + lag, screen, sum))
+  screen$relation <- ifelse(screen$source==screen$target, "Own", "Incoming")
+  screen$candidates <- 1L
+  show_table(aggregate(cbind(selected, candidates) ~ job + relation, screen, sum))
 } else if(nrow(path) && nrow(s) && nrow(terms)) {
   choice <- path[path$chosen,]
   active <- terms[terms$retained & terms$source!=terms$target,]
@@ -134,7 +138,7 @@ if(nrow(sens)) show_table(data.frame(Tolerance=pct(100*sens$tolerance),
 
 ## August forecasts
 
-The two horizons use separate regressions fitted on June–July weekdays. Both forecast the same 4,032 counts. Lags use the full calendar, including weekends. The 24-hour fit uses only histories available at issuance. The archived late-July decision retained all 636 terms, so GLSS and GLS share identical forecasts at both horizons.
+The two horizons use separate regressions fitted on June–July weekdays. Both forecast the same 4,032 counts. Lags use the full calendar, including weekends. The 24-hour fit uses only histories available at issuance. The forecasts use the full network. The optional GLSS rows reproduce the archived decision to keep all 636 terms.
 
 ```{r scores, results='asis'}
 sc <- subset_models(read_table("scores"))
@@ -169,10 +173,10 @@ The publication design uses ten chains of 50,000 iterations with 25,000 warm-up 
 
 ```{r diagnostics, results='asis'}
 dg <- subset_models(read_table("diagnostics"))
-dg <- dg[dg$quantity=="network_rms",]
+dg <- dg[dg$quantity %in% c("network_rms","nb_size","tau"),]
 if(nrow(dg)) show_table(data.frame(Model=label(dg$model),
       Analysis=ifelse(dg$window=="annual","Annual",paste("August",dg$horizon,"h")),
-      "Network RMS R-hat"=fmt(dg$rhat),"Bulk ESS"=fmt(dg$ess_bulk,0),"Tail ESS"=fmt(dg$ess_tail,0),check.names=FALSE))
+      Quantity=dg$quantity,Mean=fmt(dg$mean),"R-hat"=fmt(dg$rhat),"Bulk ESS"=fmt(dg$ess_bulk,0),"Tail ESS"=fmt(dg$ess_tail,0),check.names=FALSE))
 full <- read_table("history/divvy-full")
 if(nrow(full)) {
   x <- subset(full,block==0 & model %in% c("Adaptive GLS/GLSS","GLSS"))

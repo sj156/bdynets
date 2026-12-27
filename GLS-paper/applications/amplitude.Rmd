@@ -14,11 +14,27 @@ stopifnot(!anyNA(screen$selected),
           all(screen$selected == (screen$exceedance_probability > screen$c_A)))
 ```
 
+```{r run-summary, results="asis"}
+chicago <- "year" %in% names(scores)
+if (chicago) {
+  s <- read_result("settings")
+  family <- switch(bdynets:::.gls_launcher_model(), kowal="negative binomial with the Kowal prior",
+                   epinow2="negative binomial with the EpiNow2 prior", poisson="Poisson")
+  cat(sprintf("The fitted count model is **%s**.\n\n", family))
+  cat(sprintf("**Chicago burglaries, %s**. Each fit uses %d chains of %d iterations with %d warmup iterations. The 2014 observations update the forecasting state. The 2015 evaluation covers 552 groups over 12 months.\n\n",
+              s$profile, s$chains, s$iterations, s$warmup))
+  if (s$profile != "full") cat("**Development run.** Use the estimates to check the workflow only.\n")
+}
+```
+
 ## Forecasts
 
 Both models use the entire fitted network for prediction. The score table uses the same held-out observations for each model.
 
 ```{r}
+if (chicago) {
+  scores <- scores[c("model","year","cells","RMSE","MAE","NLPD","coverage95","width95")]
+}
 knitr::kable(scores, digits=4)
 ```
 
@@ -30,5 +46,15 @@ is greater than `c_A`. The full table in `screen.csv` includes each probability.
 
 ```{r}
 screen$candidates <- 1L
-knitr::kable(aggregate(cbind(selected,candidates) ~ model + lag + delta_A + c_A, screen, sum))
+screen$relation <- ifelse(screen$source==screen$target, "Own", "Incoming")
+knitr::kable(aggregate(cbind(selected,candidates) ~ model + relation + lag + delta_A + c_A, screen, sum))
+```
+
+```{r diagnostics, results="asis"}
+if (chicago) {
+  d <- read_result("diagnostics")
+  d <- d[d$what %in% c("nb_size","tau","network_rms"),c("model","what","mean","rhat","ess","ess_tail")]
+  cat("## Chain diagnostics\n\n")
+  print(knitr::kable(d, digits=3, row.names=FALSE))
+}
 ```

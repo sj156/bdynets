@@ -51,6 +51,35 @@ Run setup once per machine. It installs missing R dependencies and builds the lo
 
 For a custom library, pass the same `--library=/absolute/path` to setup and each application command. For simulation scripts that use the R search path, include that directory in `R_LIBS`. [Platform prerequisites](REPLICATION.md#environment)
 
+## Local checks and formal application runs
+
+From the repository root, use the `short` profile to check both applications locally.
+Each model uses four chains with 400 iterations and 200 warmup iterations per
+chain. Both scripts check the inputs, run the fits and render the reports.
+Use these short chains for testing only.
+
+```sh
+bash GLS-paper/tools/divvy-batch.sh short "$PWD/results/check-divvy" 4
+bash GLS-paper/tools/chicago-batch.sh short "$PWD/results/check-chicago" 4
+```
+
+For formal inference, run one command per Mac mini. Use a fresh results
+directory on a volume with room for draws and checkpoints. Divvy alone
+requires about 40 GiB for draws. The final argument limits concurrent chains.
+Each batch uses the current checkout and can be restarted with the same command.
+The defaults are NB with the Kowal prior and posterior amplitude screening.
+
+```sh
+bash GLS-paper/tools/divvy-batch.sh publication "$PWD/results/divvy-nb-amplitude" 10
+bash GLS-paper/tools/chicago-batch.sh full "$PWD/results/chicago-nb-amplitude" 10
+```
+
+The reports are `publication/reports/Divvy.html` and
+`chicago-crime/full/reports/Chicago.html` under the respective results
+directories. Inspect the chain diagnostics and `screen.csv` before
+interpreting individual links. To use an isolated package library, set
+`DIVVY_LIBRARY` or `CHICAGO_LIBRARY` to an absolute path.
+
 ## Reproduce the application case studies
 
 See [application results](applications/RESULTS.md) for the common folder layout, competitor commands and restart instructions.
@@ -66,7 +95,7 @@ Rscript --vanilla GLS-paper/tools/pems-study.R --action=plan --profile=full --re
 | Application and commands | What runs | Full report under the repository root |
 | --- | --- | --- |
 | [Divvy](applications/divvy/study/README.md) | Annual smoothing, then three-hour and direct 24-hour forecasts on 24 routes. Use `--jobs=all` with `--action=run`. | `results/divvy-study/publication/reports/Divvy.html` |
-| [Chicago burglaries](applications/chicago-crime/study/README.md) | Monthly forecasts for 552 census block groups. Select on 2014 and evaluate on 2015. | `results/chicago-crime/full/reports/Chicago.html` |
+| [Chicago burglaries](applications/chicago-crime/study/README.md) | Monthly forecasts for 552 census block groups. Update states through 2014 and evaluate on 2015. | `results/chicago-crime/full/reports/Chicago.html` |
 | [PeMS](applications/pems/study/README.md) | Quarter-hour forecasts on the Orange County freeway network. The pilot uses 12 detectors and the full study fits 184. | `results/pems/full/pems/reports/study/PeMS.html` |
 
 Each task fits GLS and adaptive GLS. Optional GLSS uses the vanilla GLS draws, giving six MCMC fits for Divvy and two each for Chicago and PeMS. The historical Divvy forecast tasks use a previously selected full network, so GLS and GLSS give identical forecasts at both horizons.
