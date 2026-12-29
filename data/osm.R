@@ -63,6 +63,19 @@ write.csv(n[c("segment_id","longitude","latitude","matched_osm_way","osm_node")]
           out("orange-county-stations.csv"), row.names = FALSE)
 write.csv(e[c("source_segment_id","target_segment_id","distance_m","osm_way_path")],
           out("orange-county-links.csv"), row.names = FALSE)
-paths <- lapply(seq_len(nrow(e)), function(i)
-  as.matrix(n[c(e$source[i], e$target[i]), c("longitude", "latitude")]))
-draw("orange-county", "los-angeles", n, paths, "Orange County station links (schematic)")
+v <- read.csv("data/demo/pems/orange-county.csv.gz")
+key <- paste(e$source_segment_id, e$target_segment_id)
+link <- match(paste(v$source, v$target), key)
+stopifnot(!anyNA(link), !anyDuplicated(key), all(seq_along(key) %in% link))
+paths <- lapply(seq_along(key), function(i) {
+  rows <- v[link == i, ]
+  stopifnot(nrow(rows) >= 2, all(rows$position == seq_len(nrow(rows))))
+  xy <- as.matrix(rows[c("longitude", "latitude")])
+  lat <- xy[, 2] * pi / 180
+  dx <- diff(xy[, 1]) * cos((lat[-1] + lat[-length(lat)]) / 2)
+  metres <- 111195 * sum(sqrt(dx^2 + diff(xy[, 2])^2))
+  stopifnot(abs(metres - e$distance_m[i]) < 5)
+  xy
+})
+write.csv(v, out("orange-county-vertices.csv"), row.names = FALSE)
+draw("orange-county", "los-angeles", n, paths, "Orange County freeway links and stations")
