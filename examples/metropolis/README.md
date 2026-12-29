@@ -1,14 +1,16 @@
 # City-traffic-M source method
 
+**[Local setup required](../../data/raw/).** A full road attributes file and 288 time rows of original volumes from October 18, 2024. The [simulated map](../../data/Metropolis-Scale%20Road%20Network%20Datasets/processed/) is a separate example. [File inventory](../../data/raw/metropolis/source-manifest.csv) · [All examples](../) · [Copyright and removal requests](../../README.md#demo-data-and-removal-requests)
+
 Open the [08:00 map](maps/metropolis-flow.png).
 
-Install the accompanying `bdynets` R package once. Run the commands and report blocks from this example directory. All case scripts and source samples are included here. `prepare.R` converts this case’s source data. `scripts/prepare-input.R` aligns the road and time tables and writes the prepared RDS files. `run.R` builds the report and handles exports.
+Install the accompanying `bdynets` R package once. Run the commands and report blocks from this example directory. Keep the [raw samples](../../data/raw/) in the same checkout. `prepare.R` converts this case’s source data. `scripts/prepare-input.R` aligns the road and time tables and writes the prepared RDS files. `run.R` builds the report and handles exports.
 
-The report converts original-format City Traffic Benchmarks v4 Parquet records for Yekaterinburg into a prepared Flow series of 96 frames. The visible R blocks run in order from a fresh session in this directory and trace road 21263 from five-minute observations to its 08:00 map value. [City-traffic-M report](metropolis-traffic-report.html)
+The report converts original-format City Traffic Benchmarks v4 Parquet records for Yekaterinburg into a prepared Flow series of 96 frames. The visible R blocks run in order from a fresh session in this directory and trace road 21263 from five-minute observations to its 08:00 map value. `metropolis-traffic-report.html` (local)
 
 ## Prepare the source and map input
 
-Use the two Parquets in `data/raw/`. The static file gives the original road attributes and coordinates. The supplied volume file keeps all source columns for the 288 timestamps on 18 October 2024. The reader checks the date and uses every timestamp. The supplied `data/selected-roads.csv` carries the fixed 720-road list from the original Yekaterinburg case. A `road_id` gives a zero-based static row and the suffix of the matching `node_<id>` column. [Supplied-file manifest](data/raw/source-manifest.csv)
+Use the two Parquets in `../../data/raw/metropolis/`. The static file gives the original road attributes and coordinates. The supplied volume file keeps all source columns for the 288 timestamps on 18 October 2024. The reader checks the date and uses every timestamp. The supplied `data/selected-roads.csv` carries the fixed 720-road list from the original Yekaterinburg case. A `road_id` gives a zero-based static row and the suffix of the matching `node_<id>` column. [Supplied-file manifest](../../data/raw/metropolis/source-manifest.csv)
 
 Preparation requires the static and volume Parquets and complete five-minute
 volume observations for the selected roads. It preserves observed zeros and

@@ -1,5 +1,7 @@
 # Hong Kong road speed around Victoria Harbour
 
+**External inputs required to rebuild.** [All examples](../)
+
 Open the [Monday map](maps/hong-kong-speed-monday.png),
 [Sunday map](maps/hong-kong-speed-sunday.png) or
 [corridor speed curves](maps/hong-kong-corridor-speed.png).

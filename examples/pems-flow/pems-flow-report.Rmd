@@ -58,19 +58,19 @@ In an interactive R session, set the working directory to the folder containing 
 
 The expandable code blocks in the following steps show the definitions from the same scripts used by this report. The regular R blocks load those scripts, call the functions in order and show the resulting data. The detector and event readers are in `scripts/read-source.R`.
 The local `scripts/prepare-input.R` aligns the road and time tables and writes the prepared RDS files.
-`scripts/street-context.R` reads the local background, and
-`scripts/report-export.R` saves the prepared data and static maps when export is requested.
+`../pems-common/street-context.R` reads the local background, and
+`../pems-common/report-export.R` saves the prepared data and static maps when export is requested.
 
 ```{r start}
 library(bdynets)
 source("scripts/prepare-input.R", local = TRUE)
 source("prepare.R", local = TRUE)
-source("scripts/report-export.R", local = TRUE)
-source("scripts/street-context.R", local = TRUE)
+source("../pems-common/report-export.R", local = TRUE)
+source("../pems-common/street-context.R", local = TRUE)
 if (!exists("params", inherits = FALSE)) {
   params <- rmarkdown::yaml_front_matter("pems-flow-report.Rmd")$params
 }
-data_dir <- "data"
+data_dir <- pems_data_root(".")
 work <- tempfile("pems-flow-report-")
 dir.create(work)
 ```
@@ -83,14 +83,14 @@ The supplied files include Caltrans Station 5-Minute records from districts 04, 
 even though the source filename contains `month`. The detail file contains
 messages linked to those IDs, including messages posted after midnight. Preparation applies the two regional bounds to the supplied event coordinates.
 
-The project reference files define the study roads and identify the detector positions used by the published series. The June flow manifest identifies active positions. The LA volume HTML maps each position to a detector ID. The [source manifest](data/raw/source-manifest.csv) records both names.
+The project reference files define the study roads and identify the detector positions used by the published series. The June flow manifest identifies active positions. The LA volume HTML maps each position to a detector ID. The [source manifest](../../data/raw/pems/source-manifest.csv) records both names.
 Use the **Path in this example** column below to locate the files supplied
 with the example. **Upstream file** identifies the original source.
 
 ```{r source-files}
 register_file <- file.path(data_dir, "case-register.rds")
-raw <- file.path(data_dir, "raw")
-files <- pems_files(file.path(raw, "caltrans"), file.path(raw, "reference"))
+raw <- pems_raw_root(".")
+files <- pems_files(raw, raw, "flow")
 source_manifest <- read.csv(file.path(raw, "source-manifest.csv"))
 source_manifest <- source_manifest[match(names(files), source_manifest$role), ]
 knitr::kable(data.frame(
@@ -102,7 +102,7 @@ knitr::kable(data.frame(
 
 ### Inspect the case register and station links
 
-The [case register](data/case-register.rds) for 16 June 2026 stores the LA links whose endpoint order and geometry need to be reversed together, the selected D04 directed endpoint pairs, the event coordinate bounds and category lookup, and the 24 hour starts.
+The [case register](../../data/demo/pems/case-register.rds) for 16 June 2026 stores the LA links whose endpoint order and geometry need to be reversed together, the selected D04 directed endpoint pairs, the event coordinate bounds and category lookup, and the 24 hour starts.
 
 LA road geometry comes from the project volume HTML configuration. D04 road geometry connects the two endpoint coordinates from the dated Caltrans metadata, with the two detectors on the same freeway and direction. The D04 station-map CSV identifies the stations selected for the Bay Area. Match its `station_id` and the register’s endpoint IDs to `ID` in the station metadata.
 
@@ -338,7 +338,7 @@ The 08:00 tables in the preparation section illustrate the conversion with a fix
 Load the two supplied OpenStreetMap backgrounds, one for Los Angeles and one for the Bay Area. The GeoJSON files were prepared from OpenFreeMap vector tiles. Their roads, water and place names provide context for the freeway measurements and CHP starts.
 
 ```{r load-streets}
-street_paths <- c("data/basemap-cache/los-angeles.geojson.gz", "data/basemap-cache/bay-area.geojson.gz")
+street_paths <- c("../../data/demo/pems/los-angeles.geojson.gz", "../../data/demo/pems/bay-area.geojson.gz")
 basemap <- if (isTRUE(params$basemap)) read_case_streets(street_paths)
 ```
 

@@ -24,3 +24,29 @@ graphMoDE_*.tar.gz
 /results/divvy-summer/
 /results/divvy-summer-24h/
 /results-divvy-full-*/
+
+# Local example exports and additional source downloads
+/examples/*/output/
+/examples/*/prepared/
+/data/raw/*/*
+!/data/raw/*/source-manifest.csv
+
+# Local source files, archived bundles and regenerated reports
+/GLS-paper/reports/pems.html
+/data/Beijing Data/data_process.html
+/data/Beijing Data/map/saturation_dynamic_leaflet_osm_osmgeom.html
+/data/Beijing Data/processed/beijing-visualization.json.gz
+/data/Divvy_bike/EDA.pdf
+/data/Divvy_bike/divvy_multi_scale.html
+/data/Metropolis-Scale Road Network Datasets/map/city_traffic_M_osm_congestion_sample.html
+/data/Paris_road_data/Paris-Road-Traffic-Conditions-2023.pdf
+/data/Paris_road_data/paris_detectors_osm_map.html
+/data/PeMS-Datasets/PeMS_2026_05_06_local.zip
+/data/demo/pems/case-register.rds
+/examples/DivvyBike/divvy-od-report.html
+/examples/beijing/beijing-traffic-report.html
+/examples/metropolis/metropolis-traffic-report.html
+/examples/pems-flow/pems-flow-report.html
+/examples/pems-speed/pems-speed-report.html
+/examples/traffic-reference/beijing/beijing-traffic-maps.html
+/gls-linux.tar.gz

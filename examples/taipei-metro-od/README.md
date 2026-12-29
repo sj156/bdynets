@@ -1,5 +1,7 @@
 # Taipei Metro OD
 
+**External inputs required to rebuild.** [All examples](../)
+
 Draw a morning and evening comparison for one day of Taipei Metro passenger journeys.
 
 From the project root, run `R CMD INSTALL bdynets`. Place the files listed in the [data guide](data/README.md) under this example’s `data/` directory. Then run `Rscript run.R` in this directory with rmarkdown,

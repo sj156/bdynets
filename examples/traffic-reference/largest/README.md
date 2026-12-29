@@ -1,9 +1,15 @@
 # LargeST traffic maps with offline OpenStreetMap context
 
-Install `bdynets`, `jsonlite`, `rmarkdown` and `knitr`, then from the repository root:
+[Saved HTML report](largest-traffic-maps.html) · [All examples](../../)
+
+The [local snapshot and map layers](data/) include 288 five-minute frames for July 31, 2019 and OpenStreetMap extracts.
+
+## Archived workflow
+
+The commands below require an earlier version of `bdynets` with `read_traffic_data()` and `traffic_frame()`. The current package does not export those functions. Run from the repository root only with a compatible version.
 
 ```sh
-Rscript -e 'rmarkdown::render("examples/largest/largest-traffic-maps.Rmd")'
+Rscript -e 'rmarkdown::render("examples/traffic-reference/largest/largest-traffic-maps.Rmd")'
 ```
 
 Open `largest-traffic-maps.html` for both regional maps at 08:00. Rendering is

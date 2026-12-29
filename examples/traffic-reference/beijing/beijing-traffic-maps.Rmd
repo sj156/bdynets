@@ -2,7 +2,7 @@
 title: "Beijing: reproduce the saved traffic-map figures"
 output: html_document
 params:
-  snapshot: "../../data/Beijing Data/processed/beijing-visualization.json.gz"
+  snapshot: "../../../data/Beijing Data/processed/beijing-visualization.json.gz"
 ---
 
 This tutorial reproduces the **data layers** in the existing Beijing traffic

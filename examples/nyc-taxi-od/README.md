@@ -1,5 +1,7 @@
 # NYC Yellow Taxi OD
 
+**External inputs required to rebuild.** [All examples](../)
+
 Read the [HTML report](nyc-taxi-od-report.html) or open the
 [morning map](maps/nyc-od-morning.png), [evening map](maps/nyc-od-evening.png)
 and direction matrices for [morning](maps/nyc-od-directions.png) and

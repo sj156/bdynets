@@ -6,6 +6,7 @@ if (sys.nframe() == 0L) {
   pems_script <- tail(Filter(Negate(is.null), lapply(sys.frames(), function(frame) frame$ofile)), 1L)[[1L]]
 }
 pems_base <- dirname(normalizePath(pems_script, mustWork = TRUE))
+source(file.path(pems_base, "../pems-common/inputs.R"), local = TRUE)
 source(file.path(pems_base, "scripts/read-source.R"), local = TRUE)
 
 # Flow totals use the V10 whole count for each observed five-minute slot.
@@ -117,10 +118,10 @@ write_pems_flow <- function(native, input, output_dir, sources) {
 }
 
 prepare_example <- function(base = ".", output_dir = file.path(base, "prepared"),
-                            raw_root = file.path(pems_data_root(base), "raw", "caltrans"),
-                            reference_root = file.path(pems_data_root(base), "raw", "reference"),
+                            raw_root = pems_raw_root(base),
+                            reference_root = raw_root,
                             register_file = file.path(pems_data_root(base), "case-register.rds")) {
-  files <- pems_files(raw_root, reference_root)
+  files <- pems_files(raw_root, reference_root, "flow")
   pems_prepare_metric(output_dir, register_file, files, pems_flow_input, write_pems_flow)
 }
 

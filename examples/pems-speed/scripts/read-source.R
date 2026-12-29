@@ -172,31 +172,6 @@ pems_incidents <- function(summary, files, scopes) {
   list(summaries = events, details = list(records = sum(nmsg), events_with_detail = sum(nmsg > 0L)))
 }
 
-pems_data_root <- function(base) file.path(base, "data")
-
-pems_files <- function(raw_root, reference_root) {
-  map <- file.path(reference_root, "PeMS_2020_2026_maps", "map")
-  chp <- file.path(raw_root, "chp", "2026", "2026_06")
-  districts <- c("04", "07", "08", "12")
-  detectors <- setNames(file.path(raw_root, "5min", paste0("D", districts),
-    "2026", "2026_06", paste0("d", districts, "_text_station_5min_2026_06_16.txt")),
-    paste0("detector", districts))
-  shared <- c(detectors,
-    metadata = file.path(raw_root, "metadata", "D04", "d04_text_meta_2026_04_08.txt"),
-    incidents = file.path(chp, "all_text_chp_incidents_month_2026_06.txt"),
-    details = file.path(chp, "all_text_chp_incident_det_month_2026_06.txt"),
-    station_map = file.path(reference_root, "processing_runtime", "clean_data_update", "mapping_cache",
-      "2026-06_d04", "station_maps", "snapshot_d04_2026-04-08.csv"),
-    flow_geometry = file.path(map, "la_area_freeway_volume_2020_01_to_2026_06.html"),
-    annotations = file.path(reference_root, "CHP_full_English_2026_10_21", "all_months",
-      ".work", "2026-06", "events.csv"))
-  c(shared,
-    speed_manifest = file.path(map, "data", "speed", "manifest.json"),
-    speed_geometry = file.path(map, "la_area_freeway_speeds_2020_01_to_2026_06.html"),
-    legacy_geometry = file.path(reference_root, "PeMS_2years", "map",
-      "la_area_freeway_speeds_2024_07_to_2026_06.html"))
-}
-
 pems_selection <- function(register_file, files) {
   register <- readRDS(register_file)
   if (!identical(register$schema, "pems-links-and-rules-v1")) {

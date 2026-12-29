@@ -6,7 +6,7 @@ here <- dirname(normalizePath(gsub("~+~", " ", entry, fixed = TRUE)))
 source(file.path(dirname(here), "prepare-common.R"))
 opts <- preparation_options(c("output", "input", "date"))
 repo <- dirname(dirname(dirname(here)))
-raw_file <- if (is.null(opts$input)) file.path(repo, "examples/DivvyBike/data/raw/202601-divvy-tripdata.csv") else opts$input
+raw_file <- if (is.null(opts$input)) file.path(repo, "data/raw/divvy/202601-divvy-tripdata.csv") else opts$input
 if (!file.exists(raw_file)) stop("Divvy source file is unavailable: ", raw_file)
 
 if (grepl("\\.rds$", raw_file, ignore.case = TRUE)) {

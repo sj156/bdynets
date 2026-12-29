@@ -1,5 +1,7 @@
 # Structured global–local shrinkage for dynamic count networks
 
+**Study inputs.** The checkout includes prepared [Divvy route counts](applications/divvy/), [Chicago burglary counts](applications/chicago-crime/) and [PeMS freeway panels](applications/pems/). The simulation studies generate their own counts. See [panel dimensions and file links](../data/).
+
 See the [Bay Area PeMS data and cleaning protocol](applications/pems/bay-area/README.md) for the 225-node directed freeway comparison.
 
 GLS estimates how past counts at one site help predict later counts at another. Adaptive GLS partially pools baseline coefficients across sites. The default network summary screens posterior amplitudes. Optional GLSS uses decoupled shrinkage and selection (DSS) to summarize a fitted network with a subset of its lagged predictors. Selection can retain the entire network.
@@ -131,13 +133,13 @@ The first line after fitting counts the retained lagged relationships. The table
 <details>
 <summary>Run the PeMS walkthrough from the raw data</summary>
 
-For a sparse checkout, add the input directories for the cases you want to run. The full repository archive already contains them.
+This earlier walkthrough uses [local mapping inputs](../data/raw/). The compact paper panels above are included.
 
 ```sh
-git sparse-checkout add examples/pems-flow/data/raw
+python3 data/setup.py pems --from-dir /path/to/authorized-copy
 ```
 
-The preparation reads the repository’s raw example files, chooses series using the training period, and writes a prepared count panel and a count plot. The default competitors are PNAR(1) and PNAR(2). The example also requests sa-PGSS and Graph WaveNet.
+The preparation reads the local source files, chooses series using the training period, and writes a prepared count panel and a count plot. The default competitors are PNAR(1) and PNAR(2). The example also requests sa-PGSS and Graph WaveNet.
 
 ```sh
 case_id=pems

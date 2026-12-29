@@ -1,5 +1,7 @@
 # Standalone beijing visualization data
 
+The original snapshot and rendered report are local files. See [input setup](../../raw/).
+
 `beijing-visualization.json.gz` contains real saved visualization data extracted losslessly from
 `../map/saturation_dynamic_leaflet_osm_osmgeom.html`. It is not simulated data. Raw input files are not reconstructed.
 The version-1 JSON document has `source`, `provenance` and `payload` fields.

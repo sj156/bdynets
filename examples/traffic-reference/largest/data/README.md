@@ -25,3 +25,5 @@ The extract script is `../download_osm.py`. It is only needed for explicit
 refreshes, not knitting. Upstream daily archives may expire; these saved extracts
 and checksums preserve the exact inputs used here. All required rendering inputs
 are committed directly rather than stored as Git LFS pointers.
+
+Traffic values adapted from [LargeST by Xu Liu et al.](https://github.com/liuxu77/LargeST) under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). The snapshot selects and reformats July 31, 2019 for display. [Attribution and reuse](../../../../data/RIGHTS.md)

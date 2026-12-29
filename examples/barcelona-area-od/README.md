@@ -1,5 +1,7 @@
 # Barcelona area OD
 
+**External inputs required to rebuild.** [All examples](../)
+
 [Open the report](barcelona-area-od-report.html) or see the [input dictionary](data/README.md).
 
 On 17 September 2024 the busiest morning hour was 08:00–09:00 and the

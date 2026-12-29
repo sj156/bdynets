@@ -13,3 +13,5 @@ All decoded payload values were compared with the source JSON. Numbers retain
 the saved display precision. Beijing absent entries follow the viewer's zero
 convention. LargeST nulls remain missing and its links are display connections,
 not asserted model adjacency. The source HTML remains unchanged.
+
+Traffic values adapted from [LargeST by Xu Liu et al.](https://github.com/liuxu77/LargeST) under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). The snapshot selects and reformats July 31, 2019 for display. [Attribution and reuse](../../RIGHTS.md)

@@ -1,5 +1,7 @@
 # EIA-930 electricity interchange
 
+**External inputs required to rebuild.** [All examples](../)
+
 Open the [HTML report](network-research-report-electricity.html) for the data, code and figures.
 The [data guide](data/README.md) documents the local inputs and fields.
 Figures include [06:00 UTC](maps/eia930-0600-utc.png) · [18:00 UTC](maps/eia930-1800-utc.png) · [24-hour series](maps/eia930-ontario-new-york.png).

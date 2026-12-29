@@ -75,11 +75,11 @@ The [prepared input guide](../../bdynets/inst/INPUT-FORMAT.md) describes the fin
 
 ## Read the supplied data
 
-Start with the two files in `data/raw/`. The [static Parquet](data/raw/city-traffic-M-raw-static-features.parquet)
-contains the source road attributes and coordinates. The [volume Parquet](data/raw/city-traffic-M-raw-volume.parquet)
+Start with the two files in `../../data/raw/metropolis/`. The [static Parquet](../../data/raw/metropolis/city-traffic-M-raw-static-features.parquet)
+contains the source road attributes and coordinates. The [volume Parquet](../../data/raw/metropolis/city-traffic-M-raw-volume.parquet)
 contains all 288 five-minute timestamps from 18 October 2024 and retains
 the original volume columns. The source clock has no declared timezone.
-The [supplied-file manifest](data/raw/source-manifest.csv) describes these
+The [supplied-file manifest](../../data/raw/metropolis/source-manifest.csv) describes these
 inputs. The [upstream register](data/original-sources.csv) records provenance,
 including the upstream volume file before the daily sample was made.
 
@@ -111,7 +111,7 @@ cat(c("```python", readLines("read_parquet.py"), "```"), sep = "\n")
 </details>
 
 ```{r read-original}
-raw_directory <- "data/raw"
+raw_directory <- "../../data/raw/metropolis"
 selection_file <- "data/selected-roads.csv"
 print(head(read.csv(selection_file, colClasses = "character"), 3L))
 day_source <- read_metropolis_raw(

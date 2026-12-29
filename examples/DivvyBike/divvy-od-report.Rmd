@@ -76,7 +76,7 @@ The [prepared input guide](../../bdynets/inst/INPUT-FORMAT.md) describes the fin
 
 ## Read the supplied data
 
-Start with the [supplied one-day CSV](data/raw/202601-divvy-tripdata.csv). It contains 1,950 departures on 1 January 2026 and all 13 input columns in their supplied order. The setup’s `day` value is the expected date of this file. The [source manifest](data/raw/source-manifest.csv) records the file and its checksum.
+Start with the [supplied one-day CSV](../../data/raw/divvy/202601-divvy-tripdata.csv). It contains 1,950 departures on 1 January 2026 and all 13 input columns in their supplied order. The setup’s `day` value is the expected date of this file. The [source manifest](../../data/raw/divvy/source-manifest.csv) records the file and its checksum.
 
 Read the entire one-day CSV as text to preserve source IDs, timestamps and trailing spaces. The table shows the first row and the ride `5004926658EA27AE` traced through the rest of the report.
 
@@ -89,7 +89,7 @@ Read the entire one-day CSV as text to preserve source IDs, timestamps and trail
 </details>
 
 ```{r read-raw}
-raw_file <- "data/raw/202601-divvy-tripdata.csv"
+raw_file <- "../../data/raw/divvy/202601-divvy-tripdata.csv"
 raw_trips <- read_divvy_csv(raw_file)
 preview_fields <- c("ride_id", "started_at", "ended_at", "start_station_id", "end_station_id")
 worked_row <- match(worked_ride_id, raw_trips$ride_id)
@@ -342,7 +342,7 @@ Rscript run.R 00:00 --offline --export
 
 Replace `00:00` with another prepared frame start to draw that frame. The default destination is a new `output/` directory. To use a different new directory, add `--output-dir NEW_DIRECTORY`.
 
-The command saves the selected map at `output/maps/divvy-od.png`. `output/prepared-data/od-frames.rds` contains all prepared frames and can be passed to the same plotting function to draw another frame. The `station/` and `spatial-1500m/` subdirectories hold the intermediate OD data. Each has a `source-files.csv` listing the input to that preparation step. The original trip CSV stays in `data/raw/`.
+The command saves the selected map at `output/maps/divvy-od.png`. `output/prepared-data/od-frames.rds` contains all prepared frames and can be passed to the same plotting function to draw another frame. The `station/` and `spatial-1500m/` subdirectories hold the intermediate OD data. Each has a `source-files.csv` listing the input to that preparation step. The original trip CSV stays in `../../data/raw/divvy/`.
 
 ```{r export-results, include=FALSE}
 if (params$export) {

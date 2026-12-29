@@ -1,9 +1,11 @@
 # GP-LPR: no-GP Poisson latent-position pilot
 
+**Demo data.** The [recovery example](../README.md#lpr) simulates pairwise counts and compares estimated positions with the simulated truth. No external dataset is required.
+
 The authoritative implementation is the existing **bdynets** R package in
 `../bdynets`. This study folder contains thin entrypoints and intended reports;
 it does not contain another sampler or a duplicate package. The GP component
-is deferred. Work is local and uncommitted; no GitHub push has been made.
+is deferred.
 
 ## Layout and installation
 

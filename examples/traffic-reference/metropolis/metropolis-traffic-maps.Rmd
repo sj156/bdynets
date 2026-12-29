@@ -2,7 +2,7 @@
 title: "Metropolis traffic figures: schema-compatible simulated example"
 output: html_document
 params:
-  dataset: "../../data/Metropolis-Scale Road Network Datasets/processed/metropolis-simulated.json.gz"
+  dataset: "../../../data/Metropolis-Scale Road Network Datasets/processed/metropolis-simulated.json.gz"
 ---
 
 **These figures use simulated data, not the original Metropolis observations.**

@@ -11,7 +11,7 @@ run_example_report <- function(base, report, args = commandArgs(TRUE)) {
     return(invisible(NULL))
   }
 
-  source(file.path(base, "scripts", "report-export.R"), local = TRUE)
+  source(file.path(base, "..", "pems-common", "report-export.R"), local = TRUE)
   export_dir <- file.path(base, "output")
   output_option <- grep("^--output-dir($|=)", args)
   if (length(output_option) > 1L) invalid("Supply --output-dir at most once.")

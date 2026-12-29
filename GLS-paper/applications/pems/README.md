@@ -1,5 +1,7 @@
 # California PeMS
 
+**Included data.** The [Orange County archive](workstation/pems-orange-county-workdays.zip) contains prepared counts and adjacency for 184 detectors. The [Bay Area panel](bay-area/network225.rds) covers 225 groups. The [mapping tutorials](../../../data/raw/) require separate local inputs.
+
 The [Bay Area study](bay-area/README.md) uses 225 monitored road groups. Its README documents selection, zero screening, directed interchanges and data checks.
 
 ## Earlier Orange County analysis
@@ -69,7 +71,7 @@ Adaptive GLS partially pools detector intercepts and all eight detector-specific
 R[i,t] = log1p(mean(Y[i,t-96], Y[i,t-192], Y[i,t-288], Y[i,t-384], Y[i,t-480])) - center
 ```
 
-Here mean denotes the average of those five values. The center is the global mean of the transformed predictor over training rows only. The first five workdays of history come from the bundled May lag-480 records. Forecasts use earlier observed workdays, including earlier test days as they become available. Each harmonic has its own learned mean and between-detector variance. Use [model.R](model.R) and its private sampler for prediction so that the last design column indexes the history matrix correctly.
+Here mean denotes the average of those five values. The center is the global mean of the transformed predictor over training rows only. The first five workdays of history come from the bundled May lag-480 records. Forecasts use earlier observed workdays, including earlier test days as they become available. Each harmonic has its own learned mean and between-detector variance. Use [model.R](gls/model.R) and its private sampler for prediction so that the last design column indexes the history matrix correctly.
 
 The separate benchmark panel supplies standard PNAR(1), PNAR(2), sa-PGSS, Graph WaveNet and STGCN. None receives the five-workday mean. Pilot sa-PGSS uses 80 tuning and 500 forecast particles, and each neural model uses 12 past intervals with a 45-epoch cap and patience 8. Full uses the original 300/2,000 particles and 180/24 schedule. The probability scores for PNAR and the neural networks use Poisson distributions at their predicted means.
 
@@ -136,3 +138,5 @@ the GLS and competitor launchers for any subsequent comparisons.
 Rscript GLS-paper/tools/pems-gls.R --profile=clean --action=data --results-dir="$PWD/quality-review"
 Rscript GLS-paper/applications/pems/check-clean.R
 ```
+
+[Replication inputs and provider terms](../../../data/RIGHTS.md)

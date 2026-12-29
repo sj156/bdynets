@@ -1,4 +1,4 @@
-# Rscript examples/metropolis/run.R standalone.json.gz /path/to/new/output
+# Rscript examples/traffic-reference/metropolis/run.R standalone.json.gz /path/to/new/output
 args <- commandArgs(trailingOnly=TRUE)
 if(length(args)!=2L) stop('Supply standalone dataset and new output directory')
 library(bdynets)

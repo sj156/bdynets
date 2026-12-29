@@ -1,5 +1,7 @@
 # BTS T-100 domestic flights
 
+**External inputs required to rebuild.** [All examples](../)
+
 Open the [HTML report](network-research-report-aviation.html) for the data, code and figures.
 The [data guide](data/README.md) documents the local inputs and fields.
 Figures include [JFK departures](maps/bts-t100-jfk.png).

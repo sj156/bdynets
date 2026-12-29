@@ -1,5 +1,7 @@
 # graphMoDE studies
 
+**Demo data.** Load the [prepared Divvy panel](applications/divvy/input/panel.rds) with `readRDS()` for 100 stations and 744 hourly observations. The urban simulation studies generate synthetic networks. See the [data guide](../data/) for a short R example.
+
 ## Chicago bicycle sharing
 
 [Divvy pilot and replication guide](applications/divvy/) · [Station panel](applications/divvy/input/README.md) · [graphMoDE](applications/divvy/tools/divvy-mode.R) · [MoDE](applications/divvy/tools/divvy-competitors.R) · [Comparison](applications/divvy/tools/divvy-compare.R)

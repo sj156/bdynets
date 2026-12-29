@@ -1,6 +1,6 @@
 # Barcelona area trip data
 
-The [Spanish Ministry of Transport mobility study](https://www.transportes.gob.es/ministerio/proyectos-singulares/estudio-de-movilidad-con-big-data)
+The [Spanish Ministry of Transport mobility study](https://mitma-movilidad-v2.s3.eu-west-1.amazonaws.com/index.html)
 publishes [trip estimates for 17 September 2024](https://mitma-movilidad-v2.s3.eu-west-1.amazonaws.com/estudios_basicos/por-distritos/viajes/ficheros-diarios/2024-09/20240917_Viajes_distritos.csv.gz) from mobile network data. See the [methodology](https://cdn.transportes.gob.es/portal-web-transportes/ministerio/bigdata/a3_informe_metodologico_resumen_v3.pdf).
 
 ## Trip records

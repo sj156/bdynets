@@ -1,5 +1,7 @@
 # Washington State Ferries
 
+**External inputs required to rebuild.** [All examples](../)
+
 Compare WSDOT quarterly ridership on a common set of ferry terminal pairs in Puget Sound and the San Juan Islands.
 
 From the project root, run `R CMD INSTALL bdynets`. Place the files listed in the [data guide](data/README.md) under this example’s `data/` directory. Then run `Rscript run.R` in this directory with rmarkdown,

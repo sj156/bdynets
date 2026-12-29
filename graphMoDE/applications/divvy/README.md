@@ -71,3 +71,5 @@ Rscript --vanilla check-spike.R
 ## Attribution
 
 The City of Chicago owns the [Divvy data](https://divvybikes.com/system-data). This noncommercial study includes derived station counts and geographic summaries as source material under the [Divvy Data License Agreement](https://divvybikes.com/data-license-agreement). The [MIT code licence](../../LICENSE-CODE.md) excludes the data. The shared trigamma header retains its [original notice](include/LICENSE).
+
+[Replication inputs and provider terms](../../../data/RIGHTS.md)

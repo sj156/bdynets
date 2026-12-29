@@ -1,5 +1,7 @@
 # Seoul road flow and Hangang Bridge
 
+**External inputs required to rebuild.** [All examples](../)
+
 [Read the Seoul road flow report](seoul-flow-report.html). The maps compare
 three hours on September 16, 2026 (Seoul local time, KST). They share 215
 official directional links and the same flow classes with boundaries every

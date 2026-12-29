@@ -1,5 +1,7 @@
 # Chicago burglary benchmarks
 
+**Included data.** The [data directory](data/) includes 72 months of aggregated counts for 552 groups, adjacency matrices and a smaller 144-group panel. See [source and attribution](provenance/source.json).
+
 **Adaptive GLS** is recommended. See the [GLS family code](gls/) and [shared results guide](../RESULTS.md).
 
 For the current three-method comparison, use the [552-group study](study/README.md) and [chicago-study.R](../../tools/chicago-study.R). It reports GLS, adaptive GLS and GLSS.
@@ -52,4 +54,6 @@ The analysis uses 2010 for lag history, 2011–2013 for training, 2014 for valid
 
 The standard PNAR competitors use pooled or block-specific coefficients at orders 1 and 2. Two additional pooled variants include the same trailing-year predictor as adaptive GLS. The report compares both GLS specifications with the validation-selected PNAR model from each family and includes individual candidate scores. The PNAR output records numerical instability when fitting sparse blocks.
 
-The archived counts, graph, earlier small-panel runs and data provenance are in the [Chicago data and EDA archive](../README.md).
+See the [archived counts and graph](data/) and [data provenance](provenance/).
+
+[Replication inputs and provider terms](../../../data/RIGHTS.md)

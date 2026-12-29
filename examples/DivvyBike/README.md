@@ -1,14 +1,16 @@
 # Divvy individual station departures
 
+**[Local setup required](../../data/raw/).** 1,950 original trip records from January 1, 2026. The preparation script cleans station names and identifies valid endpoints. [File inventory](../../data/raw/divvy/source-manifest.csv) · [All examples](../) · [Copyright and removal requests](../../README.md#demo-data-and-removal-requests)
+
 Open the [00:00–03:00 map](maps/divvy-od.png) of Chicago departures.
 
-Install the accompanying `bdynets` R package once. Run the commands and report blocks from this example directory. All case scripts and source samples are included here. `prepare.R` converts this case’s source data. `scripts/prepare-input.R` assembles the OD pairs and writes the station and group tables. `run.R` builds the report and handles exports.
+Install the accompanying `bdynets` R package once. Run the commands and report blocks from this example directory. Keep the [raw samples](../../data/raw/) in the same checkout. `prepare.R` converts this case’s source data. `scripts/prepare-input.R` assembles the OD pairs and writes the station and group tables. `run.R` builds the report and handles exports.
 
-The report uses `data/raw/202601-divvy-tripdata.csv`, the supplied file of 1,950 departures on 1 January 2026, for its worked ride. The file keeps its supplied name and column layout. The report follows one trip through the station-level OD input, the 1,500 m grouping and its arrow in the default 00:00–03:00 Chicago-time map. The prepared drawing input includes all eight three-hour windows. Run the displayed blocks in order from this example directory. [Divvy station departures report](divvy-od-report.html)
+The report uses `../../data/raw/divvy/202601-divvy-tripdata.csv`, the supplied file of 1,950 departures on 1 January 2026, for its worked ride. The file keeps its supplied name and column layout. The report follows one trip through the station-level OD input, the 1,500 m grouping and its arrow in the default 00:00–03:00 Chicago-time map. The prepared drawing input includes all eight three-hour windows. Run the displayed blocks in order from this example directory. `divvy-od-report.html` (local)
 
 ## Clean the supplied day and build the station input
 
-The report and standalone preparation read every row in the supplied one-day CSV. Both use `prepare_divvy_day()` to check that all departures are on the requested day, remove trailing ASCII spaces from the two station-name columns, and deduplicate exact rows after cleaning. The bundled day has 13 origin name changes and 11 destination name changes. The other source values are preserved, including fractional seconds in the departure clocks. The input file and its checksum are recorded in `data/raw/source-manifest.csv`.
+The report and standalone preparation read every row in the supplied one-day CSV. Both use `prepare_divvy_day()` to check that all departures are on the requested day, remove trailing ASCII spaces from the two station-name columns, and deduplicate exact rows after cleaning. The bundled day has 13 origin name changes and 11 destination name changes. The other source values are preserved, including fractional seconds in the departure clocks. The input file and its checksum are recorded in `../../data/raw/divvy/source-manifest.csv`.
 
 `divvy_fields` maps the source roles. Station conversion uses the median coordinates of valid endpoint pairs and the most frequent nonblank recorded name for each station. It retains 1,230 departures across 512 located stations, including 85 within-station rides, and records exclusions by missing endpoint. In the saved station RDS, each departure's `origin_id` and `destination_id` join `nodes$node_id`.
 
@@ -59,7 +61,7 @@ field dictionary, metadata, a source inventory and checksums. The grouped
 
 With `--export`, `run.R` saves the complete ordered drawing input at
 `output/prepared-data/od-frames.rds`, the station and grouped data under
-`output/prepared-data/`, and copies the report’s map to `output/maps/divvy-od.png`. The export includes source inventories. The original trip CSV stays in `data/raw/`.
+`output/prepared-data/`, and copies the report’s map to `output/maps/divvy-od.png`. The export includes source inventories. The original trip CSV stays in `../../data/raw/divvy/`.
 Use `--output-dir` to select a new export directory.
 
 ## Use the prepared drawing input

@@ -1,5 +1,7 @@
 # Census job-to-job flows
 
+**External inputs required to rebuild.** [All examples](../)
+
 Open the [HTML report](network-research-report-jobs.html) for the data, code and figures.
 The [data guide](data/README.md) documents the local inputs and fields.
 Figures include [California outbound moves](maps/j2jod-california.png).

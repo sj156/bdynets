@@ -100,7 +100,7 @@ read_metropolis_raw <- function(base, raw_dir, selection_file = file.path(base, 
 }
 
 prepare_example <- function(base = '.', output_dir = file.path(base, 'prepared'), raw_dir = NULL, python = 'python3') {
-  if (is.null(raw_dir)) raw_dir <- file.path(base, 'data', 'raw')
+  if (is.null(raw_dir)) raw_dir <- file.path(base, '..', '..', 'data', 'raw', 'metropolis')
   selection_file <- file.path(base, 'data', 'selected-roads.csv')
   write_metropolis_prepared(
     read_metropolis_raw(base, raw_dir, selection_file = selection_file, python = python),

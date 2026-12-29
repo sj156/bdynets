@@ -1,5 +1,7 @@
 # bdynets: one package, multiple analysis modules
 
+**Demo data.** Run the [simulated GLSS example](../README.md#select-lagged-relationships-with-glss) after installation. For real observations, use a repository checkout and open the [prepared panels](../data/) or [mapping examples](../examples/).
+
 This directory is the installable package. Graph-informed mixtures (graphMoDE),
 structured global-local shrinkage and selection (GLS), historical count
 mixtures, network and traffic interfaces, and shared numerical kernels use one

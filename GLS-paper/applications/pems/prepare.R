@@ -5,9 +5,9 @@ here <- dirname(normalizePath(gsub("~+~", " ", entry, fixed = TRUE)))
 source(file.path(dirname(here), "prepare-common.R"))
 opts <- preparation_options(c("output", "input", "metadata"))
 repo <- dirname(dirname(dirname(here)))
-raw <- file.path(repo, "examples/pems-flow/data/raw/caltrans")
-flow_file <- if (is.null(opts$input)) file.path(raw, "5min/D04/2026/2026_06/d04_text_station_5min_2026_06_16.txt") else opts$input
-meta_file <- if (is.null(opts$metadata)) file.path(raw, "metadata/D04/d04_text_meta_2026_04_08.txt") else opts$metadata
+raw <- file.path(repo, "data/raw/pems")
+flow_file <- if (is.null(opts$input)) file.path(raw, "d04_text_station_5min_2026_06_16.txt") else opts$input
+meta_file <- if (is.null(opts$metadata)) file.path(raw, "d04_text_meta_2026_04_08.txt") else opts$metadata
 if (!file.exists(flow_file) || !file.exists(meta_file)) stop("Supply District 4 daily five-minute station and metadata files with --input and --metadata.")
 
 # Restrict I/O to the source fields needed for this panel. V10 is total flow.

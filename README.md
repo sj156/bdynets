@@ -1,9 +1,19 @@
 # bdynets
 
-`bdynets` is an R package for Bayesian network analysis. GLS uses earlier
-counts to predict later counts across a network. graphMODE groups series
-observed on a graph. LPR estimates latent node positions from counts
-observed on pairs of nodes.
+`bdynets` is an R package for Bayesian network analysis. Use GLS to forecast counts from past observations across a network, graphMODE to group time series observed on a graph, or LPR to estimate latent node positions from pairwise counts.
+
+[Install](#install) · [Run a GLSS example](#select-lagged-relationships-with-glss) · [Examples](examples/) · [Public sources](dataset-index/)
+
+## Where to start
+
+| Goal | Open |
+| --- | --- |
+| Install or develop the R package | [bdynets](bdynets/) |
+| Try a demo or inspect a map | [Examples by input requirement](examples/) · [Saved maps and data](data/) |
+| Reproduce a study | [GLS](GLS-paper/) · [graphMoDE](graphMoDE/) · [GP-LPR](GP-LPR/) |
+| Find the original provider | [Public dataset index](dataset-index/) |
+
+The package demo below generates its own data. The compact inputs accompany the papers for replication. [Mapping examples](data/raw/) use separately obtained source records. For a small real-data example, try the [100-station Divvy panel](graphMoDE/applications/divvy/input/).
 
 <a id="install"></a>
 
@@ -84,7 +94,19 @@ sapply(study$cases, function(x) lpr_recovery(x$fits, x$truth)$position_rmse)
 - **Paper simulation.** The manuscript figure compares position recovery at exposures 1 and 10. The study guide explains how to run the R pilot and how to regenerate the figure from the archived draws. [Study guide](GP-LPR/README.md) · [Manuscript figure](GP-LPR/reports/aligned_positions.pdf)
 - **Paper application.** TODO — link the planned PeMS freeway accident analysis when available.
 
-## Traffic data, numerical kernels and package development
+## Find data for an analysis
+
+The [dataset index](dataset-index/README.md) links to external providers. Start with [road traffic](dataset-index/README.md#transportationroad-traffic) for detector counts or [bike share](dataset-index/README.md#transportationbike-share) for trip records.
+
+For the paper applications, follow the study guides above to match the published preprocessing and forecast windows. The [data guide](data/) distinguishes prepared study inputs from saved visualizations.
+
+## Demo data and removal requests
+
+See [source attribution and terms](data/RIGHTS.md) and [local input setup](data/raw/). The [demo guide](data/demo/) lists prepared study panels and map inputs. Third-party datasets remain subject to their providers’ terms. Check those terms before reusing or redistributing the data.
+
+If you believe a demo file may infringe copyright, [contact the package maintainer](mailto:jiangsheng@cuhk.edu.cn) with the file path and a description of the concern. We will promptly remove the affected data from the repository while we review the request. Where possible, we will replace the file with a link to the provider or instructions for obtaining it.
+
+## Data preparation, numerical kernels and package development
 
 - Prepare traffic flow, speed and origin–destination maps, or draw network topology and time series. [Examples](examples/) · [Prepared inputs and plotting](bdynets/inst/INPUT-FORMAT.md)
 - Reuse the scalar Gaussian state-space sampler and Poisson filtering kernels from R or C++. [Numerical kernel guide](bdynets/CPP-KERNELS.md)

@@ -2,3 +2,6 @@
 * text=auto
 
 /gls-linux.tar.gz filter=lfs diff=lfs merge=lfs -text
+
+# Preserve original sample bytes for source-manifest verification.
+/data/raw/*/** -text whitespace=cr-at-eol

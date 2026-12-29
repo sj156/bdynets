@@ -156,7 +156,7 @@ spatial_od_input <- function(input,radius_m=1500) {
   result
 }
 
-prepare_example <- function(base='.',output_dir=file.path(base,'prepared'),source_file=file.path(base,'data','raw','202601-divvy-tripdata.csv'),
+prepare_example <- function(base='.',output_dir=file.path(base,'prepared'),source_file=file.path(base,'..','..','data','raw','divvy','202601-divvy-tripdata.csv'),
                             day='2026-01-01',timezone='America/Chicago',bin_seconds=NULL,fields=divvy_fields) {
   raw<-read_divvy_csv(source_file,fields)
   write_divvy_station_input(ride_input(raw,day,timezone,bin_seconds,fields),output_dir,source_file)
@@ -251,7 +251,7 @@ divvy_frame_inputs <- function(spatial_input, windows) {
 }
 
 prepare_all_example <- function(base='.',output_dir=file.path(base,'prepared'),
-                                source_file=file.path(base,'data','raw','202601-divvy-tripdata.csv'),
+                                source_file=file.path(base,'..','..','data','raw','divvy','202601-divvy-tripdata.csv'),
                                 day='2026-01-01',timezone='America/Chicago',radius_m=1500,fields=divvy_fields,
                                 start_clock=NULL,end_clock=NULL) {
   if (xor(is.null(start_clock), is.null(end_clock))) stop('Supply both --start and --end.')
