@@ -9,7 +9,7 @@
 | Goal | Open |
 | --- | --- |
 | Install or develop the R package | [bdynets](bdynets/) |
-| Try a demo or inspect a map | [Examples by input requirement](examples/) · [Saved maps and data](data/) |
+| Try a demo or inspect a map | [Examples by input requirement](examples/) · [Saved maps and data](data/) · [Offline OSM graphs](data/demo/#offline-osm-graphs) |
 | Reproduce a study | [GLS](GLS-paper/) · [graphMoDE](graphMoDE/) · [GP-LPR](GP-LPR/) |
 | Find the original provider | [Public dataset index](dataset-index/) |
 
