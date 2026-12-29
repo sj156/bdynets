@@ -23,7 +23,7 @@ Y <- matrix(rpois(60, 3), 20, 3)
 A <- matrix(c(0,1,0, 0,0,1, 0,0,0), 3)
 graph <- gls_graph(data.frame(name = letters[1:3]), A)
 # Short workflow check. Increase the budget for inference.
-cfg <- gls_adaptive_control(n_iter = 160, burn_mcmc = 80, n_chains = 2)
+cfg <- gls_adaptive_control(n_iter = 160, burn_mcmc = 80)
 fit <- gls_fit_adaptive(Y, graph, train_rows = 2:16, control = cfg)
 fit$graph[c("contrast", "delta", "rate")]
 gls_diagnostics(fit)
@@ -70,7 +70,26 @@ are outside this fitting interface.
 Pass a fresh `checkpoint_dir` for disk-backed draws, and repeat the call
 with `resume = TRUE` after interruption. The snapshot includes the RNG
 state. Save the directory with the fit or use `gls_load_draws(fit)` to
-materialize all draws. For parallel chains use `max_workers` on Unix.
+materialize all draws.
+
+### Independent chains on multiple cores
+
+Adaptive GLS starts four chains per fit by default and schedules one
+chain per worker. A worker runs its C++ transitions sequentially. The
+available physical cores, scheduler and R worker limits can reduce
+concurrency without reducing chain count. To share a machine, set
+`max_workers = 2L` for two workers or `max_workers = 1L` when an outer
+loop already distributes fits. Use `control = gls_adaptive_control(n_chains = 2)`
+to reproduce historical two-chain pilots. Worker count can change on resume.
+
+`predict()` inherits the fitting cap, accepts its own `max_workers`, and
+uses the same draw-specific streams regardless of scheduling. Inspect
+`fit$max_workers` and `vapply(fit$chains, function(x) x$worker_pid, integer(1))`
+to check the worker pool. These are processes, not CPU affinity settings.
+Unix uses forks and Windows uses local socket workers. Worker thread limits
+avoid nested BLAS/OpenMP parallelism. If the parent already loaded threaded
+BLAS on Unix, install optional `RhpcBLASctl` or set the BLAS thread count
+to one before starting R.
 
 Inspect split Rhat and bulk and tail ESS across chains. In particular
 compare `network_rms`, `common_rms`, `state_rms` and graph persistence

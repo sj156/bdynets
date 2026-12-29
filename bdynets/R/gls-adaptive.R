@@ -119,7 +119,7 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
 #'
 #' The model combines a common AR level, a centered graph AR field and a
 #' single dynamic factor in the lag coefficients. Every ordered pair has
-#' a static coefficient B and a loading L, with slope B + L * beta[t].
+#' a static coefficient B and a loading L, with slope `B + L * beta[t]`.
 #' The Poisson sampler uses the count likelihood directly. The optional NB
 #' extension draws a common size and fresh gamma exposures each sweep.
 #'
@@ -150,7 +150,13 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
 #' @param graph_scores Optional finite target-by-source matrix. Higher scores
 #'   favor weaker cross-lag shrinkage. The diagonal is ignored.
 #' @param control List of options from [gls_adaptive_control()].
-#' @param max_workers Maximum concurrent chains. Windows runs sequentially.
+#' @param max_workers Maximum concurrent chain workers. By default, use up
+#'   to one per chain (four chains by default), respecting detected physical
+#'   cores, scheduler limits and the mc.cores option. Set 1 for serial
+#'   execution or when running independent fits in parallel. Unix uses
+#'   forked processes, Windows uses local socket workers. Workers request
+#'   one BLAS/OpenMP thread. On Unix install RhpcBLASctl or set BLAS thread
+#'   limits to one before starting R if using a multithreaded BLAS.
 #' @param checkpoint_dir Optional empty directory for resumable chains and
 #'   disk-backed draws. Keep it with the fit or use [gls_load_draws()].
 #' @param checkpoint_every Sweeps per checkpoint.
@@ -175,13 +181,13 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
 #' @export
 gls_fit_adaptive <- function(Y, graph, covariates = NULL, train_rows = NULL,
                              pre_history = NULL, graph_scores = NULL,
-                             control = gls_adaptive_control(), max_workers = 1L,
+                             control = gls_adaptive_control(), max_workers = NULL,
                              checkpoint_dir = NULL, checkpoint_every = 100L,
                              resume = FALSE) {
   Y <- .validate_count_matrix(Y)
   k <- ncol(Y)
   cfg <- do.call(gls_adaptive_control, control)
-  max_workers <- .agls_integer(max_workers, "max_workers", 1L)
+  workers <- .agls_worker_count(cfg$n_chains, max_workers)
   if (is.null(train_rows))
     train_rows <- seq.int(if (is.null(pre_history)) 2L else 1L, nrow(Y))
   if (!is.numeric(train_rows) || length(train_rows) < 3L || any(!is.finite(train_rows)) ||
@@ -226,13 +232,11 @@ gls_fit_adaptive <- function(Y, graph, covariates = NULL, train_rows = NULL,
     store <- .gls_checkpoint_store(path, NULL, checkpoint_every, checkpoint_every, resume, inputs)
   }
   ids <- seq_len(cfg$n_chains)
-  run <- function(id) .agls_chain(d, cfg, id, store)
-  if (max_workers > 1L && .Platform$OS.type != "windows") {
-    chains <- parallel::mclapply(ids, run, mc.cores = min(max_workers, cfg$n_chains),
-                                mc.set.seed = FALSE, mc.preschedule = FALSE)
-  } else chains <- lapply(ids, run)
+  shared <- list(d = d, cfg = cfg, store = store)
+  chains <- .agls_map(ids, .agls_train_job, shared, workers)
   .gls_check_chains(chains, ids)
   fit <- list(chains = chains, control = cfg, train_rows = tr, Y = Y, covariates = Q,
+              max_workers = workers,
               lags = lags, constant = constant, series = series, graph = prior,
               pairs = prior$pairs, draw_store = store)
   if (is.null(store)) fit$amplitude <- do.call(rbind, lapply(chains, "[[", "amplitude"))

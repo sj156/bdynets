@@ -10,6 +10,7 @@
   draws = NULL,
   seed = object$control$seed,
   next_covariates = NULL,
+  max_workers = object$max_workers,
   ...
 )
 }
@@ -27,6 +28,10 @@ chain then sweep. The default uses all draws.}
 
 \item{next_covariates}{Known calendar values for one time beyond the
 supplied panel, required for that row if the model has covariates.}
+
+\item{max_workers}{Maximum concurrent chains, defaulting to the cap
+used for fitting. Forecasts process each chain's selected draws in
+order, using the same random streams across worker counts.}
 
 \item{...}{Reserved for future extensions.}
 }

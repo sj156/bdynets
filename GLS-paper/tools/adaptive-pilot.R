@@ -1,9 +1,10 @@
-# One matched panel, two chains per seed and one sampler comparison arm.
+# One matched panel, four chains per seed and one sampler comparison arm.
+# Use --chains=2 for the historical pilot or --cores=1 to run serially.
 # Rscript --vanilla GLS-paper/tools/adaptive-pilot.R --panel=s4-common-001 \
 #   --sampler=centered --seed=662000 --out=results/s4-common-001/centered
 # Study 1 uses s1-{correct,displaced}-00{1,2,3}; Study 3 uses
 # s3-local-{off,on}-transmit-{off,on}; Study 4 uses s4-{common,partial}-001.
-# Use --runs=6 for the pooled Study 4 diagnostics (the default is one run).
+# Use --chains=2 --runs=6 to reproduce the original 12-chain diagnostics.
 # The optional --keep argument changes the retained draws per chain (default 80).
 # For a quick workflow check use --keep=8. Warmup always lasts 80 sweeps.
 suppressPackageStartupMessages(library(bdynets))
@@ -98,11 +99,13 @@ pilot_metrics <- function(p, fit, pred) {
 
 pilot_run <- function(args, experiments) {
   keys <- sub("^--([^=]+)=.*$", "\\1", args)
-  if (!all(grepl("^--(panel|sampler|seed|out|keep|runs)=.+$", args)) || anyDuplicated(keys) ||
+  if (!all(grepl("^--(panel|sampler|seed|out|keep|runs|chains|cores)=.+$", args)) || anyDuplicated(keys) ||
       !all(c("panel", "sampler", "out") %in% keys))
-    stop("Use --panel=KEY --sampler=original|centered --out=DIR [--seed=N] [--keep=N] [--runs=N].")
+    stop("Use --panel=KEY --sampler=original|centered --out=DIR [--seed=N] [--keep=N] [--runs=N] [--chains=N] [--cores=N].")
   opt <- as.list(setNames(sub("^--[^=]+=", "", args), keys))
   if (!opt$sampler %in% c("original", "centered")) stop("Choose original or centered.")
+  chains <- if (is.null(opt$chains)) 4L else as.numeric(opt$chains)
+  cores <- if (is.null(opt$cores)) NULL else as.numeric(opt$cores)
   runs <- if (is.null(opt$runs)) 1L else as.numeric(opt$runs)
   if (!is.finite(runs) || runs < 1 || runs != floor(runs) || runs > 10000)
     stop("Supply a positive integer number of runs up to 10000.")
@@ -116,15 +119,16 @@ pilot_run <- function(args, experiments) {
   results <- diagnostics <- traces <- vector("list", runs)
   for (i in seq_len(runs)) {
     current <- seed + (i - 1L) * 100000
-    cfg <- gls_adaptive_control(n_chains = 2L, seed = current, n_iter = 80L + keep,
+    cfg <- gls_adaptive_control(n_chains = chains, seed = current, n_iter = 80L + keep,
       burn_mcmc = 80L, likelihood = "poisson", interweave = centered,
       center_sweeps = if (centered) 30L else 0L,
       discount_grid = if (startsWith(opt$panel, "s1")) (90:99)/100 else c(.90, .95, .98, .995))
     fit <- gls_fit_adaptive(p$Y, p$graph, train_rows = p$train, graph_scores = p$scores,
-                            control = cfg)
+                            control = cfg, max_workers = cores)
     # predict() assimilates intervening validation responses before the test rows.
     pred <- predict(fit, rows = p$test, seed = current)
     run <- data.frame(panel = opt$panel, sampler = opt$sampler, seed = current, keep = keep,
+                      chains = chains, workers = fit$max_workers,
                       bdynets = as.character(packageVersion("bdynets")))
     results[[i]] <- cbind(run, pilot_metrics(p, fit, pred))
     diagnostics[[i]] <- data.frame(run, gls_diagnostics(fit), row.names = NULL)

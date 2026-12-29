@@ -70,6 +70,8 @@ effects to a pooled regression with dynamic lag coefficients. Each own
 lag has a separate local scale and shares its global scale with the other
 own lags. Graph scores affect only cross-lag shrinkage. Use
 `gls_diagnostics()`, `gls_screen()` and `predict()` to inspect the fit.
+Fitting and prediction distribute the default four chains across up to
+four worker processes. Use `max_workers = 1L` for serial execution.
 
 ### Earlier working models
 

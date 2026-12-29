@@ -18,7 +18,10 @@ Rscript --vanilla GLS-paper/tools/adaptive-pilot.R --panel=s4-common-001 --sampl
 ```
 
 Each call reconstructs the panel and writes `metrics.csv` and `diagnostics.csv`
-to a fresh output directory. Both arms use two chains with 80 warm-up
+to a fresh output directory. Both arms use four chains by default, with
+one process per chain when four cores are available. Use `--cores=2` to
+run four chains on two workers, or `--cores=1` for serial execution. Set
+`--chains=2` to reproduce the archived two-chain pilots. Each chain uses 80 warm-up
 and 80 retained sweeps, direct Poisson counts and the same rank-one model.
 The centered arm combines joint updates with 30 initial centering sweeps.
 The original arm switches both changes off. No constraints persist into
@@ -31,9 +34,9 @@ retained draws. A shorter `--keep=8` is available for workflow checks.
 | 4 | `s4-{common,partial}-001` | 662000 | Cell MAE and total MAE by reversal pattern |
 
 Choose one value in each set of braces. The rank-one pilot used the
-original arm with three seed pairs, incrementing the first seed by 100000
-each time. Study 4 compared both arms with six seed pairs. Pass `--runs=3` or
-`--runs=6` to repeat automatically from the first seed, keeping the
+original arm with `--chains=2` and three seed pairs, incrementing the first seed by 100000
+each time. Study 4 compared both arms with six seed pairs. Pass `--chains=2 --runs=3` or
+`--chains=2 --runs=6` to repeat automatically from the first seed, keeping the
 panel fixed. In addition to the per-seed diagnostics, repeated calls with
 this option write `pooled-diagnostics.csv`. The Study 4 stability table
 uses all twelve chains within each panel and arm. Compute the mean and

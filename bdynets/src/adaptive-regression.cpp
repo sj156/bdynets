@@ -159,6 +159,7 @@ struct Guide {
   int p;
   V F, T, L, v, z;
   std::array<double, bins> w{};
+  std::array<double, bins + 1> cut{};
   double logdet;
   explicit Guide(int k) : p(k), F(p * p), T(p), L(p * p), v(p), z(p) {}
   double factor(double s) {
@@ -193,11 +194,17 @@ struct Guide {
       w[i] = std::exp(std::max(-10., std::min(limit, value)));
     }
   }
+  // The forward and reverse guides use the same cut points. Only their
+  // curvature weights change when the two coefficients move.
+  void breaks(double a, const Grid &grid) {
+    for (int j = 1; j < bins; j++)
+      cut[j] = std::atan2(a, grid.raw[j]);
+    cut[bins] = pi2;
+  }
   // If inverse, map the input quantile into a local multiplier.
-  double angle(double a, const Grid &grid, double &lambda, double &prob, bool inverse) const {
-    std::array<double, bins + 1> cut{}, mass{};
+  double angle(double &lambda, double &prob, bool inverse) const {
+    std::array<double, bins + 1> mass{};
     for (int j = 0; j < bins; j++) {
-      cut[j + 1] = j == bins - 1 ? pi2 : std::atan2(a, grid.raw[j + 1]);
       mass[j + 1] = mass[j] + (cut[j + 1] - cut[j]) * w[j];
     }
     int j;
@@ -239,12 +246,12 @@ struct Data {
   // once per receiver would require 2 * n * k^2 additional doubles.
   std::vector<NumericMatrix> design;
   std::vector<const double *> x;
-  V eta, mu, y, base, trial;
+  V eta, mu, y, base, trial, trial_mu;
   std::vector<Group> groups;
   Data(List X, NumericMatrix Y, NumericMatrix B, IntegerVector membership, NumericVector g,
        int count)
       : n(Y.nrow()), k(Y.ncol()), m(membership.size()), x(m), eta(Y.size()), mu(Y.size()),
-        y(Y.begin(), Y.end()), base(B.begin(), B.end()), trial(n), groups(count) {
+        y(Y.begin(), Y.end()), base(B.begin(), B.end()), trial(n), trial_mu(n), groups(count) {
     if (n < 1 || k < 1 || m < 1 || count < 1 || X.size() != k || B.nrow() != n ||
         B.ncol() != k || g.size() != count)
       stop("inconsistent shapes");
@@ -284,31 +291,43 @@ struct Data {
     }
   }
   void quadratic(Guide &q, const Group &gr, const V &b, bool proposed = false) const {
-    std::fill(q.F.begin(), q.F.end(), 0.);
-    std::fill(q.T.begin(), q.T.end(), 0.);
+    // Each checked group holds exactly a static coefficient and a loading.
+    // Keep the lower triangle and both scores in registers. Reuse the trial
+    // intensities from the log ratio for reverse curvature and acceptance.
+    const double *x0 = x[gr.idx[0]], *x1 = x[gr.idx[1]];
+    const double *wt = proposed ? trial_mu.data() : mu.data() + gr.i * n;
+    const double *response = y.data() + gr.i * n;
+    double t0 = 0., t1 = 0., f00 = 0., f10 = 0., f11 = 0.;
     for (int t = 0; t < n; t++) {
-      int h = gr.i * n + t;
-      double wt = proposed ? std::exp(trial[t]) : mu[h];
-      for (int i = 0; i < q.p; i++) {
-        double a = x[gr.idx[i]][t];
-        q.T[i] += a * (y[h] - wt);
-        for (int j = 0; j <= i; j++)
-          q.F[i * q.p + j] += a * wt * x[gr.idx[j]][t];
-      }
+      const double u = response[t] - wt[t];
+      t0 += x0[t] * u;
+      t1 += x1[t] * u;
+      f00 += x0[t] * wt[t] * x0[t];
+      f10 += x1[t] * wt[t] * x0[t];
+      f11 += x1[t] * wt[t] * x1[t];
     }
+    q.F[0] = f00;
+    q.F[2] = f10;
+    q.F[3] = f11;
+    q.T[0] = t0;
+    q.T[1] = t1;
     for (int i = 0; i < q.p; i++)
       for (int j = 0; j < q.p; j++)
         q.T[i] += q.F[std::max(i, j) * q.p + std::min(i, j)] * b[gr.idx[j]];
   }
   double change(const Group &gr, const V &b, const V &prop) {
     double out = 0.;
+    const int j0 = gr.idx[0], j1 = gr.idx[1];
+    const double *x0 = x[j0], *x1 = x[j1];
+    const double d0 = prop[j0] - b[j0], d1 = prop[j1] - b[j1];
     for (int t = 0; t < n; t++) {
-      double delta = 0.;
       int h = gr.i * n + t;
-      for (int j : gr.idx)
-        delta += x[j][t] * (prop[j] - b[j]);
+      double delta = 0.;
+      delta += x0[t] * d0;
+      delta += x1[t] * d1;
       trial[t] = eta[h] + delta;
-      out += y[h] * delta + mu[h] - std::exp(trial[t]);
+      trial_mu[t] = std::exp(trial[t]);
+      out += y[h] * delta + mu[h] - trial_mu[t];
     }
     return out;
   }
@@ -316,7 +335,7 @@ struct Data {
     for (int t = 0; t < n; t++) {
       int h = gr.i * n + t;
       eta[h] = trial[t];
-      mu[h] = std::exp(trial[t]);
+      mu[h] = trial_mu[t];
     }
   }
 };
@@ -339,6 +358,7 @@ List agls_pairMove(List X, NumericMatrix Y, NumericMatrix base, IntegerVector me
   Grid grid(slab);
   Data d(X, Y, base, membership, graph, G);
   V bp(b);
+  Guide q(2);
   d.reset(b);
   int local = 0;
   int k = Y.ncol();
@@ -347,9 +367,8 @@ List agls_pairMove(List X, NumericMatrix Y, NumericMatrix base, IntegerVector me
     for (int v = 0; v < k; v++) {
       int e = k * i + order[v] - 1;
       const Group &gr = d.groups[e];
-      int p = gr.idx.size();
       double raw = gr.weight;
-      Guide q(p);
+      q.breaks(raw, grid);
       // Propose one angle and all coefficients. Recompute the reverse
       // Gaussian and angle guide at the proposed position.
 
@@ -357,7 +376,7 @@ List agls_pairMove(List X, NumericMatrix Y, NumericMatrix base, IntegerVector me
       double angle = a[e], rank = unif_rand(), propq = 0., oldq = 0.;
 
       q.weights(grid, 22.);
-      propq = q.angle(raw, grid, angle, rank, true);
+      propq = q.angle(angle, rank, true);
       double sd = raw * angle, oldsd = raw * a[e];
       for (double &u : q.z)
         u = norm_rand();
@@ -368,7 +387,7 @@ List agls_pairMove(List X, NumericMatrix Y, NumericMatrix base, IntegerVector me
       d.quadratic(q, gr, bp, true);
 
       q.weights(grid, 22.);
-      oldq = q.angle(raw, grid, a[e], rank, false);
+      oldq = q.angle(a[e], rank, false);
       oldq += q.normal(gr, b, oldsd, false);
       if (accept(change + oldq - propq + gr.lprior(bp, sd) - gr.lprior(b, oldsd))) {
         for (int j : gr.idx)

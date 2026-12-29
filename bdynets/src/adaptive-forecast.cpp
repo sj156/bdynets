@@ -109,6 +109,7 @@ List agls_rollingLevel(NumericMatrix off, NumericMatrix Y, IntegerVector cut, Nu
     if (!(uQu[t] > 0))
       stop("invalid null direction");
   }
+  std::vector<double> cond(k);
   int last = 0;
   auto get = [&](int t, int j) { return t < 0 ? initial[j] : z(t, j); };
   auto level = [&](int t) { return t < 0 ? h0 : h[t]; };
@@ -147,9 +148,10 @@ List agls_rollingLevel(NumericMatrix off, NumericMatrix Y, IntegerVector cut, Nu
           };
           beta[t] = level_slice(beta[t], 3. / std::sqrt(curvature), factor_ll);
           double d = t == last ? 1. : 1 + rho * rho;
-          auto cond = [&](int j) {
-            return rho * (get(t - 1, j) + (t == last ? 0 : z(t + 1, j))) / d;
-          };
+          // These bridge means depend only on adjacent times. Recompute
+          // once per time sweep, while using live z(t, s) for every neighbor.
+          for (int j = 0; j < k; j++)
+            cond[j] = rho * (get(t - 1, j) + (t == last ? 0 : z(t + 1, j))) / d;
           double pt = ph[t], next = t == last ? 0. : ph[t + 1];
           const double prec = pt + phi * phi * next;
           double center =
@@ -187,9 +189,9 @@ List agls_rollingLevel(NumericMatrix off, NumericMatrix Y, IntegerVector cut, Nu
           const double a = h[t] - avg[t];
           for (int b = 0; b < k; b++) {
             int j = l % 2 ? b : k - b - 1;
-            double c = cond(j);
+            double c = cond[j];
             for (int s : nb[j])
-              c -= Q(j, s) * (z(t, s) - cond(s)) / Q(j, j);
+              c -= Q(j, s) * (z(t, s) - cond[s]) / Q(j, j);
             double w = A(t, j), s = w / k, old = z(t, j), pw = Q(j, j) * d / v;
             double p = pw + prec * s * s;
             double m = old + (pw * (c - old) + prec * s * (center - h[t])) / p;
@@ -204,7 +206,7 @@ List agls_rollingLevel(NumericMatrix off, NumericMatrix Y, IntegerVector cut, Nu
           // At fixed h the null move changes no projected likelihood term.
           double score = 0;
           for (int j = 0; j < k; j++)
-            score += Qu(t, j) * (z(t, j) - cond(j));
+            score += Qu(t, j) * (z(t, j) - cond[j]);
           double delta = R::rnorm(-score / uQu[t], std::sqrt(v / (uQu[t] * d)));
           avg[t] += delta * shiftmean[t];
           for (int j = 0; j < k; j++)

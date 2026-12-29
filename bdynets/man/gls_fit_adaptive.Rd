@@ -12,7 +12,7 @@ gls_fit_adaptive(
   pre_history = NULL,
   graph_scores = NULL,
   control = gls_adaptive_control(),
-  max_workers = 1L,
+  max_workers = NULL,
   checkpoint_dir = NULL,
   checkpoint_every = 100L,
   resume = FALSE
@@ -38,7 +38,13 @@ favor weaker cross-lag shrinkage. The diagonal is ignored.}
 
 \item{control}{List of options from \code{\link[=gls_adaptive_control]{gls_adaptive_control()}}.}
 
-\item{max_workers}{Maximum concurrent chains. Windows runs sequentially.}
+\item{max_workers}{Maximum concurrent chain workers. By default, use up
+to one per chain (four chains by default), respecting detected physical
+cores, scheduler limits and the mc.cores option. Set 1 for serial
+execution or when running independent fits in parallel. Unix uses
+forked processes, Windows uses local socket workers. Workers request
+one BLAS/OpenMP thread. On Unix install RhpcBLASctl or set BLAS thread
+limits to one before starting R if using a multithreaded BLAS.}
 
 \item{checkpoint_dir}{Optional empty directory for resumable chains and
 disk-backed draws. Keep it with the fit or use \code{\link[=gls_load_draws]{gls_load_draws()}}.}
@@ -59,7 +65,7 @@ over the training rows. Use \code{\link[=gls_screen]{gls_screen()}} for directed
 \description{
 The model combines a common AR level, a centered graph AR field and a
 single dynamic factor in the lag coefficients. Every ordered pair has
-a static coefficient B and a loading L, with slope B + L * beta\link{t}.
+a static coefficient B and a loading L, with slope \code{B + L * beta[t]}.
 The Poisson sampler uses the count likelihood directly. The optional NB
 extension draws a common size and fresh gamma exposures each sweep.
 }
