@@ -1,5 +1,7 @@
 # Study 4 — Recovery after a sign reversal
 
+In this workflow `--model=adaptive` selects **Pooled GLS**, the simplified working model.
+
 Can full-edge GLS recover relationships that reverse sign, and can GLSS remove
 inactive edges while retaining the reversal and forecast accuracy? Study 4 uses
 Wang et al.'s Setting (a), with 30 series and 450 responses. Two source series
@@ -9,7 +11,7 @@ validation and testing contain 300, 75 and 75 observations.
 
 ## Matched reversal experiment
 
-For the [publication run](experiments/04-sign-reversal/publication/README.md), compare a common reversal with a partial reversal at strength 0.25. This needs 50 matched pairs, one adaptive fit per panel and no separate GLSS fits. A fresh run works with an empty output directory. The plan checks all strengths. By default only the 100 matched fits are required.
+For the [publication run](experiments/04-sign-reversal/publication/README.md), compare a common reversal with a partial reversal at strength 0.25. This needs 50 matched pairs, one Pooled GLS fit per panel and no separate GLSS fits. A fresh run works with an empty output directory. The plan checks all strengths. By default only the 100 matched fits are required.
 
 ```sh
 Rscript --vanilla GLS-paper/setup_environment.R
@@ -147,13 +149,13 @@ The original scientific generator, samplers, scoring and C++ solver remain separ
 
 ## GLS family
 
-On a fresh run, the standard GLS launcher fits both vanilla and adaptive GLS on each frozen sign-reversal panel. An output root registered by the verified `provenance/published-gls/` reference reuses the published vanilla results for replicates 1–50. The launcher checks the count, truth and RNG files before scheduling only adaptive fits on those panels. Explicit `--model=both` and `--model=vanilla` retain their usual behavior. Adaptive GLS pools series intercepts toward a common level. The models use the same rank-one network, all 900 lag pairs, forecast windows, MCMC budget and DSS rule. Each posterior supplies its continuous forecast and validation-selected GLSS forecast. Verified completed vanilla posteriors can be reused with the current launcher.
+On a fresh run, the standard GLS launcher fits both vanilla GLS and Pooled GLS on each frozen sign-reversal panel. An output root registered by the verified `provenance/published-gls/` reference reuses the published vanilla results for replicates 1–50. The launcher checks the count, truth and RNG files before scheduling only Pooled GLS fits on those panels. Explicit `--model=both` and `--model=vanilla` retain their usual behavior. Pooled GLS shrinks series intercepts toward a common level. The models use the same rank-one network, all 900 lag pairs, forecast windows, MCMC budget and DSS rule. Each posterior supplies its continuous forecast and validation-selected GLSS forecast. Verified completed vanilla posteriors can be reused with the current launcher.
 
 ~~~sh
 Rscript GLS-paper/tools/study4-gls.R --action=run --results-dir=/Volumes/MCMC/GLS --cores=12
 Rscript GLS-paper/tools/study4-gls.R --action=report --results-dir=/Volumes/MCMC/GLS --cores=1
 ~~~
 
-For a registered archive, the standard report waits for the selected adaptive fits. With all 50 replicates it writes `published-comparison-forecasts.csv` and `published-comparison-structure.csv` in the adaptive report directory. These compare published and adaptive means and between-panel standard deviations. Subset reports summarize the selected adaptive panels.
+For a registered archive, the standard report waits for the selected Pooled GLS fits. With all 50 replicates it writes `published-comparison-forecasts.csv` and `published-comparison-structure.csv` in the Pooled GLS report directory. These compare published and Pooled GLS means and between-panel standard deviations. Subset reports summarize the selected Pooled GLS panels.
 
-The `gls-family/` report for runs with both raw fit records lists forecasts, recovery scores and adaptive-minus-vanilla comparisons by replicate. Forecast scores include MAE, RMSE, mean negative log predictive probability and the empirical coverage and width of exact 90% negative binomial mixture intervals. Fit draws and diagnostics use separate method directories. Use `--model=vanilla` or `--model=adaptive` for one baseline.
+The `gls-family/` report for runs with both raw fit records lists forecasts, recovery scores and comparisons of Pooled GLS with vanilla GLS by replicate. Forecast scores include MAE, RMSE, mean negative log predictive probability and the empirical coverage and width of exact 90% negative binomial mixture intervals. Fit draws and diagnostics use separate method directories. Use `--model=vanilla` or `--model=adaptive` for one baseline.

@@ -11,7 +11,8 @@
 #' over training times. Squaring before averaging preserves sign reversals.
 #' Select a link if the fraction of draws strictly exceeding `delta_A` is
 #' strictly greater than `c_A`. This structural summary leaves forecasts
-#' unchanged. Use [gls_dss()] for an optional sparse predictive projection.
+#' unchanged. This includes [gls_fit_adaptive()] results. The older GLS
+#'   fitting engines also offer [gls_dss()] for a sparse predictive projection.
 #'
 #' @param fit A GLS fit or a numeric matrix of nonnegative RMS amplitudes
 #'   with draws in rows and candidate links in columns.
@@ -29,7 +30,7 @@ gls_screen <- function(fit, delta_A = NULL, c_A = NULL) {
     pairs <- data.frame(pair_id = seq_len(ncol(a)))
     cfg <- list()
   } else {
-    if (!inherits(fit, c("gls_fit", "gls_study_fit", "gls_general_fit")))
+    if (!inherits(fit, c("gls_fit", "gls_study_fit", "gls_general_fit", "gls_adaptive_fit")))
       stop("Expected a GLS fit or amplitude matrix.", call. = FALSE)
     cfg <- fit$control
     pairs <- fit$pairs

@@ -31,6 +31,12 @@ pak::pak("sj156/bdynets/bdynets")
 library(bdynets)
 ```
 
+## Fit adaptive GLS
+
+Use [`gls_fit_adaptive()`](bdynets/GLS.md#adaptive-gls) to separate lagged associations from a common shock and graph-correlated deviations. The model estimates distinct own- and cross-lag scales and a rank-one change in lag coefficients. [Short Poisson pilots](GLS-paper/README.md#adaptive-gls-pilots) cover Studies 1, 3 and 4. The common-reversal forecasts became more stable across seeds, but the latent components still mix poorly.
+
+The earlier specification is **Pooled GLS**, a simplified working model. To reproduce those fits, keep `gls_fit_general()` with `gls_control(baseline_pooling = "adaptive")`. Its historical option and saved labels retain their meaning.
+
 ## Select lagged relationships with GLSS
 
 GLSS is part of `bdynets`. This short example fits GLS to eight simulated road links, selects lagged relationships on a validation window, and forecasts held-out counts.
@@ -43,7 +49,7 @@ demo$scores[, c("Model", "MAECount", "Coverage95")]
 
 ## Reproduce the GLS experiments and applications
 
-The [GLS replication guide](GLS-paper/README.md) covers setup, study runs and reports. The three applications compare GLS, adaptive GLS and GLSS. Each task fits two models and derives GLSS from the vanilla GLS draws.
+The [GLS replication guide](GLS-paper/README.md) covers setup, study runs and reports. The three historical applications compare GLS, Pooled GLS and GLSS. Each task fits two models and derives GLSS from the vanilla GLS draws.
 
 | Application | Forecast task | Driver |
 | --- | --- | --- |

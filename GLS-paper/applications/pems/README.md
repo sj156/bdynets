@@ -6,9 +6,11 @@ The [Bay Area study](bay-area/README.md) uses 225 monitored road groups. Its REA
 
 ## Earlier Orange County analysis
 
-**GLS and Adaptive GLS** now fit negative binomial counts with a sampled global size parameter in both Orange County launchers. See the [GLS family code](gls/) and [shared results guide](../RESULTS.md).
+The Orange County driver uses `adaptive_gls` for **Pooled GLS**, the simplified working model.
 
-Use the [three-method study](study/README.md) to forecast 15-minute freeway counts with GLS, adaptive GLS and GLSS. The [R driver](../../tools/pems-study.R) runs on CPUs, selects GLSS using quality-checked observations from the validation days and reports 95% predictive intervals.
+**GLS and Pooled GLS** fit negative binomial counts with a sampled global size parameter in both Orange County launchers. See the [GLS family code](gls/) and [shared results guide](../RESULTS.md).
+
+Use the [three-method study](study/README.md) to forecast 15-minute freeway counts with GLS, Pooled GLS and GLSS. The [R driver](../../tools/pems-study.R) runs on CPUs, selects GLSS using quality-checked observations from the validation days and reports 95% predictive intervals.
 
 | Task | Guide |
 | --- | --- |
@@ -40,7 +42,7 @@ Rscript GLS-paper/tools/pems-competitors.R --action=run --profile=pilot --result
 Rscript GLS-paper/tools/pems-gls.R --action=report --profile=pilot --results-dir="$RESULTS" --cores=1
 ```
 
-Use --model=adaptive_gls for just the adaptive fit or --model=gls for vanilla GLS. The default runs both in sequence. Planning is the default action and prepares missing data. The results parent must be absolute. Use a separate parent per profile and seed. Both arms can run concurrently. Repeat the original run command to verify completed jobs and resume missing jobs from checkpoints. Keep the package, code and absolute paths stable.
+Use `--model=adaptive_gls` for just Pooled GLS or `--model=gls` for vanilla GLS. The default runs both in sequence. Planning is the default action and prepares missing data. The results parent must be absolute. Use a separate parent per profile and seed. Both arms can run concurrently. Repeat the original run command to verify completed jobs and resume missing jobs from checkpoints. Keep the package, code and absolute paths stable.
 
 Resume with the same device, settings and code. Use a new results directory when switching trainers or devices.
 
@@ -65,7 +67,7 @@ The GLS seed defaults to 20260904. If overriding --seed, use the same value for 
 
 The packaged workday panel has 1,344 rows of 15-minute counts. It uses eight training days, three validation days and three test days (June 16–18, 2026). Both GLS models use one factor, self and directed neighbor terms at workday lags 1 and 480, a graph-Laplace prior and an equal-weight discount grid from 0.2 through 0.9. Both fit the supplied working counts with causal imputations. Scoring uses the original valid observations. Vanilla GLS retains loading initialization SD 0.05 and conditional discount updates.
 
-Adaptive GLS partially pools detector intercepts and all eight detector-specific Fourier slopes. Its single shared history slope multiplies
+Pooled GLS partially pools detector intercepts and all eight detector-specific Fourier slopes. Its single shared history slope multiplies
 
 ```
 R[i,t] = log1p(mean(Y[i,t-96], Y[i,t-192], Y[i,t-288], Y[i,t-384], Y[i,t-480])) - center
@@ -75,7 +77,9 @@ Here mean denotes the average of those five values. The center is the global mea
 
 The separate benchmark panel supplies standard PNAR(1), PNAR(2), sa-PGSS, Graph WaveNet and STGCN. None receives the five-workday mean. Pilot sa-PGSS uses 80 tuning and 500 forecast particles, and each neural model uses 12 past intervals with a 45-epoch cap and patience 8. Full uses the original 300/2,000 particles and 180/24 schedule. The probability scores for PNAR and the neural networks use Poisson distributions at their predicted means.
 
-## Adaptive GLS sampling
+<a id="adaptive-gls-sampling"></a>
+
+## Pooled GLS sampling
 
 The [model driver](gls/model.R) uses the same [count model](../../README.md#likelihood-and-chain-schedules) for both GLS models in every profile. The default is negative binomial with Kowal's prior. Set `GLS_COUNT_MODEL=epinow2` to change the size prior or `GLS_COUNT_MODEL=poisson` for Poisson forecasts without size draws. All options retain the Poisson Laplace reference covariance and single-sweep rolling state update.
 
@@ -95,7 +99,7 @@ The training-only start uses alternating weighted ridge fits to log counts with 
 
 Only the local detector blocks tune the pCN step during warmup. Each sweep groups consecutive detectors into blocks of size ceiling(K/6), giving two detectors per block in the pilot. The sampler uses two state updates and two loading rescalings per iteration, a factor translation with compensating static coefficients, collapsed discount sampling, global-scale interweaving and transport. The hybrid sampler already refreshes selected local scales and edges.
 
-Adaptive GLS also enables `local_scale_transport`. This adds a Pólya–Gamma sweep. It integrates each target's static and loading coefficients out of the Gaussian likelihood, proposes local scales and maps the same standardized Gaussian draw back to the coefficients. A reference-density correction follows. Additional global and graph updates hold the total prior variance of each edge fixed. The package defaults for both `factor_shift` and `local_scale_transport` are off.
+Pooled GLS also enables `local_scale_transport`. This adds a Pólya–Gamma sweep. It integrates each target's static and loading coefficients out of the Gaussian likelihood, proposes local scales and maps the same standardized Gaussian draw back to the coefficients. A reference-density correction follows. Additional global and graph updates hold the total prior variance of each edge fixed. The package defaults for both `factor_shift` and `local_scale_transport` are off.
 
 Read `reports/acceptance.csv` alongside the chain diagnostics. The joint and detector acceptance columns cover retained iterations, and `shift_all` includes warmup. The optional discount check writes `gls/adaptive/discount_weights.csv` using up to ten retained states per chain and fresh Pólya–Gamma weights. Concentration on a grid boundary can make the sampled discount constant. The conditional weights describe only the states visited.
 

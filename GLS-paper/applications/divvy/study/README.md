@@ -1,6 +1,8 @@
 # Divvy route histories and weekday forecasts
 
-The [Divvy driver](../../../tools/divvy-study.R) analyzes 24 Chicago bicycle routes. It fits GLS and adaptive GLS for each of three tasks and derives GLSS from vanilla GLS. The [experimental design](DESIGN.md) explains the forecast origins, seasonal contrasts and selection rules.
+Job IDs ending in `-adaptive` run **Pooled GLS**, the simplified working model.
+
+The [Divvy driver](../../../tools/divvy-study.R) analyzes 24 Chicago bicycle routes. It fits GLS and Pooled GLS for each of three tasks and screens route–lag coefficients by their posterior training amplitudes. Forecasts use all eligible lags. The [experimental design](DESIGN.md) explains the forecast origins, seasonal contrasts and selection rules.
 
 ## Setup
 
@@ -15,6 +17,17 @@ Skip this step if the current checkout already has a verified build. For an isol
 The driver reads the two small data archives and lag history directly from the checkout. No manual extraction or results export is required. Preserve Git line endings because the input checks use exact byte hashes.
 
 [Completed benchmark and publication files](../README.md)
+
+## Local test
+
+```sh
+bash GLS-paper/tools/divvy-batch.sh short "$PWD/results/check-divvy" 4
+```
+
+This tests all six fits and builds `short/reports/Divvy.html`. The short
+chains are for workflow checks. The existing `pilot` profile uses 15,000
+iterations per chain. For the full batch change `short` to `publication`
+and specify the output path and worker limit for the fitting machine.
 
 ## Run the full study
 
@@ -32,20 +45,22 @@ Rscript --vanilla GLS-paper/tools/divvy-study.R --action=report --profile=public
 
 Open `$RESULTS/publication/reports/Divvy.html`. The driver runs the jobs sequentially. The core budget limits simultaneous chains within a job.
 
-## Three methods, two parent fits per task
+## Two fits per task and optional DSS
 
-| Order | Task | GLS | Adaptive GLS | GLSS |
+| Order | Task | GLS | Pooled GLS | Optional GLSS |
 |---|---|---|---|---|
 | 1 | Annual smoothing | annual-gls | annual-adaptive | Project annual GLS draws with DSS. |
 | 2 | Three hours ahead | 3h-gls | 3h-adaptive | Reuse GLS under the frozen full-support decision. |
 | 3 | Direct 24 hours ahead | 24h-gls | 24h-adaptive | Use the same full-support decision. |
 
-Use `--jobs=all` with the run action to fit the six jobs in order. Both forecast tasks retain the full GLS network under the frozen validation decision. Their GLSS rows therefore reproduce the GLS forecasts. Annual smoothing uses a separate DSS reconstruction.
+Use `--jobs=all` with the run action to fit the six jobs in order. The default screen retains terms with posterior probability above 0.5 of a training RMS coefficient above 0.01. The report separates incoming and own terms. Set `GLS_SELECTION=dss` for the optional projection. In that mode the archived validation decision retains all terms for both forecast horizons. Annual smoothing uses a separate DSS reconstruction.
 
 ## Publication settings and restart
 
 | Profile | Chains | Iterations per chain | Warm-up | Forecast draws | Checkpoint interval |
 |---|---:|---:|---:|---:|---:|
+| short | 4 | 400 | 200 | 240 | 40 |
+| pilot | 4 | 15,000 | 5,000 | 240 | 40 |
 | publication | 10 | 50,000 | 25,000 | 4,500 | 100 |
 
 Repeat the same run command to resume. Keep the revision, library and absolute results path fixed. No thinning is applied. All posterior draws are retained in chunks to support chain and projection checks. A completed job validates its compact output on reuse. Resume of an unfinished job also verifies the package checkpoint manifest, runtime and committed draw chunks. Keep the original draws and checkpoints on the fitting machine. The package records its control settings and the driver stores per-job session information and signatures. Exact Monte Carlo draws can differ with the runtime and numerical libraries.

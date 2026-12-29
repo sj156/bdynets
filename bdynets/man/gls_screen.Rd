@@ -24,7 +24,8 @@ Each draw is the root mean square of the full coefficient trajectory
 over training times. Squaring before averaging preserves sign reversals.
 Select a link if the fraction of draws strictly exceeding \code{delta_A} is
 strictly greater than \code{c_A}. This structural summary leaves forecasts
-unchanged. Use \code{\link[=gls_dss]{gls_dss()}} for an optional sparse predictive projection.
+unchanged. This includes \code{\link[=gls_fit_adaptive]{gls_fit_adaptive()}} results. The older GLS
+fitting engines also offer \code{\link[=gls_dss]{gls_dss()}} for a sparse predictive projection.
 }
 \examples{
 gls_screen(cbind(weak = c(0, 0.02), strong = c(0.02, 0.03)))

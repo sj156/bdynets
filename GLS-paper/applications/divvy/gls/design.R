@@ -1,7 +1,8 @@
 divvy_plan <- function(profile) {
-  budget <- switch(profile,smoke=c(4,24,12,24,6),pilot=c(4,15000,5000,240,40),
+  budget <- switch(profile,smoke=c(4,24,12,24,6),short=c(4,400,200,240,40),
+             pilot=c(4,15000,5000,240,40),
              diagnostic=c(4,3000,1500,800,100),publication=c(10,50000,25000,4500,100),
-             stop("Choose smoke, pilot, diagnostic or publication"))
+             stop("Choose smoke, short, pilot, diagnostic or publication"))
   cfg <- as.data.frame(as.list(setNames(as.integer(budget),
        c("chains","iterations","warmup","pred","checkpoint"))))
   model <- rep(c("dynamic-graph","adaptive"),3)
@@ -119,5 +120,6 @@ divvy_fit <- function(s,job,cp,cores,version) {
   }
   bdynets:::.gls_check_chains(chains,ids)
   stopifnot(identical(vapply(chains,function(x)x$chain_id,integer(1)),ids))
-  list(chains=chains,draw_store=store,pairs=s$pairs,control=s$ctrl)
+  structure(list(chains=chains,draw_store=store,pairs=s$pairs,control=s$ctrl),
+            class=c("gls_general_fit","list"))
 }

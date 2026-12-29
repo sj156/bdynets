@@ -1,6 +1,8 @@
 # Orange County PeMS freeway forecasts
 
-The [PeMS driver](../../../tools/pems-study.R) compares GLS, adaptive GLS and GLSS at 15-minute forecast horizons. It fits two models and selects GLSS from vanilla GLS draws using valid observations only. The checked-in Orange County archive opens automatically. The three methods run on CPUs.
+The archived label `adaptive` identifies **Pooled GLS**, the simplified working model.
+
+The [PeMS driver](../../../tools/pems-study.R) compares GLS, Pooled GLS and GLSS at 15-minute forecast horizons. It fits two models and selects GLSS from vanilla GLS draws using valid observations only. The checked-in Orange County archive opens automatically. The three methods run on CPUs.
 
 ## Setup
 
@@ -46,14 +48,14 @@ Open `$RESULTS/pems/reports/study/PeMS.html`. Use `--profile=full` or its alias 
 | pilot-long | 12 | 8 | 15,000 | 5,000 | 300 | 400 | 240 | 50 |
 | full | 184 | 10 | 20,000 | 15,000 | 800 | 1,000 | 400 | 100 |
 
-Use `--model=vanilla` to fit GLS and derive GLSS, or `--model=adaptive` for adaptive GLS alone. Omit `--model` to run both parents or build the joint report. The default order is GLS, GLSS postprocessing, then adaptive GLS.
+Use `--model=vanilla` to fit GLS and derive GLSS, or `--model=adaptive` for Pooled GLS alone. Omit `--model` to run both parents or build the joint report. The default order is GLS, GLSS postprocessing, then Pooled GLS.
 
-Repeat the same run command to resume. Keep the checkout, package build, worker settings and absolute results path fixed for unfinished fits. Completed validation candidates can be reused. The worker budget limits concurrent chains. The sampler falls back to serial execution when it cannot detect physical cores. On Windows the adaptive fit runs serially to preserve the custom calendar update.
+Repeat the same run command to resume. Keep the checkout, package build, worker settings and absolute results path fixed for unfinished fits. Completed validation candidates can be reused. The worker budget limits concurrent chains. The sampler falls back to serial execution when it cannot detect physical cores. On Windows the Pooled GLS fit runs serially to preserve the custom calendar update.
 
 ## What this application measures
 
 1. Forecast the next retained 15-minute count, with the 06:00–08:45 slots as a secondary morning comparison. Estimate parameters on June 1–10, 2026 (eight workdays), choose the projection on June 11, 12 and 15, and evaluate on June 16–18. The filter assimilates each working count after forecasting. Lags 1 and 480 follow the workday clock, so Friday 23:45 precedes Monday 00:00. Daily and weekly calendar regressors use calendar time.
-2. Compare the two parent models with the same directed graph, lags and forecast origins. Adaptive GLS partially pools intercepts and eight Fourier slopes and adds a shared slope on log(1 + mean of the last five same-slot workday counts). Both use the selected count model. Under NB (Kowal by default, EpiNow2 optional), each forecast pairs the size and intensity from the same draw. Poisson forecasts omit the size. See [sampling and diagnostics](../README.md#adaptive-gls-sampling). Under NB, GLSS uses the size draws from vanilla GLS.
+2. Compare the two parent models with the same directed graph, lags and forecast origins. Pooled GLS partially pools intercepts and eight Fourier slopes and adds a shared slope on log(1 + mean of the last five same-slot workday counts). Both use the selected count model. Under NB (Kowal by default, EpiNow2 optional), each forecast pairs the size and intensity from the same draw. Poisson forecasts omit the size. See [sampling and diagnostics](../README.md#pooled-gls-sampling). Under NB, GLSS uses the size draws from vanilla GLS.
 3. Define GLSS by an intensity-weighted nonnegative projection of the vanilla training draws. Protect all own lags. Use the sparsest candidate within one paired standard error of the best validation NLPD, including own-only and full endpoints. Sum cell losses within slots and scale to reproduce pooled loss per valid count. Use circular blocks of 96 retained slots, and show what happens when each validation day's losses are omitted. Prediction draws use the parent seed and draw order. The selected weights stay fixed while the filter updates through validation and test.
 4. Compare all three methods on the same raw valid targets. The pilot has 3,455 valid test cells. The full panel has 52,127 valid validation cells and 51,544 valid test cells. Only 181 of 184 detectors have test observations. Preserve the three unavailable sites with zero observations and missing scores. Their absence cannot count as a win. Report interval coverage and width alongside RMSE, MAE and NLPD. The short time span limits generalization across days.
 

@@ -1,10 +1,54 @@
-# Structured global–local shrinkage for dynamic count networks
+# Adaptive global–local shrinkage for dynamic count networks
 
 **Study inputs.** The checkout includes prepared [Divvy route counts](applications/divvy/), [Chicago burglary counts](applications/chicago-crime/) and [PeMS freeway panels](applications/pems/). The simulation studies generate their own counts. See [panel dimensions and file links](../data/).
 
 See the [Bay Area PeMS data and cleaning protocol](applications/pems/bay-area/README.md) for the 225-node directed freeway comparison.
 
-GLS estimates how past counts at one site help predict later counts at another. Adaptive GLS partially pools baseline coefficients across sites. The default network summary screens posterior amplitudes. Optional GLSS uses decoupled shrinkage and selection (DSS) to summarize a fitted network with a subset of its lagged predictors. Selection can retain the entire network.
+GLS estimates how past counts at one site help predict later counts at another. Adaptive GLS combines separate own- and cross-lag shrinkage, a shared dynamic lag factor and common and graph-correlated disturbances. The default network summary screens posterior amplitudes. Optional GLSS uses decoupled shrinkage and selection (DSS) to summarize a fitted network with a subset of its lagged predictors. Selection can retain the entire network.
+
+## Adaptive GLS pilots
+
+Install this checkout of `bdynets` and run from the repository root. See
+the [package guide](../bdynets/GLS.md#adaptive-gls) for new panels.
+
+```sh
+R CMD INSTALL bdynets
+Rscript --vanilla GLS-paper/tools/adaptive-pilot.R --panel=s4-common-001 --sampler=original --seed=662000 --out=results/s4-common-001/original
+Rscript --vanilla GLS-paper/tools/adaptive-pilot.R --panel=s4-common-001 --sampler=centered --seed=662000 --out=results/s4-common-001/centered
+```
+
+Each call reconstructs the panel and writes `metrics.csv` and `diagnostics.csv`
+to a fresh output directory. Both arms use two chains with 80 warm-up
+and 80 retained sweeps, direct Poisson counts and the same rank-one model.
+The centered arm combines joint updates with 30 initial centering sweeps.
+The original arm switches both changes off. No constraints persist into
+retained draws. A shorter `--keep=8` is available for workflow checks.
+
+| Study | Panel keys | First seed | Reported comparison |
+| --- | --- | --- | --- |
+| 1 | `s1-{correct,displaced}-00{1,2,3}` | 632000 + 100 times replicate | Test MAE averaged over three panels for each map |
+| 3 | `s3-local-{off,on}-transmit-{off,on}` | 652000 | `event_mae` over 40 first downstream responses per setting |
+| 4 | `s4-{common,partial}-001` | 662000 | Cell MAE and total MAE by reversal pattern |
+
+Choose one value in each set of braces. The rank-one pilot used the
+original arm with three seed pairs, incrementing the first seed by 100000
+each time. Study 4 compared both arms with six seed pairs. Pass `--runs=3` or
+`--runs=6` to repeat automatically from the first seed, keeping the
+panel fixed. In addition to the per-seed diagnostics, repeated calls with
+this option write `pooled-diagnostics.csv`. The Study 4 stability table
+uses all twelve chains within each panel and arm. Compute the mean and
+sample standard deviation across the six rows of `metrics.csv`.
+The centered arm stabilized common-reversal forecasts, but graph
+persistence and component amplitudes still mixed poorly. Neither the
+directed grid in Study 2 nor the applications have a rank-one result here.
+
+## Earlier working models
+
+The simplified pooled specification is called **Pooled GLS**. The existing
+drivers below still map `--model=adaptive`, `baseline_pooling = "adaptive"`
+and archived adaptive rows to Pooled GLS. Historical files and checksums
+retain those labels. The launchers below reproduce the earlier analyses.
+Use the pilot runner above for the new model.
 
 ## Network selection
 
@@ -53,6 +97,35 @@ Run setup once per machine. It installs missing R dependencies and builds the lo
 
 For a custom library, pass the same `--library=/absolute/path` to setup and each application command. For simulation scripts that use the R search path, include that directory in `R_LIBS`. [Platform prerequisites](REPLICATION.md#environment)
 
+## Local checks and formal application runs
+
+From the repository root, use the `short` profile to check both applications locally.
+Each model uses four chains with 400 iterations and 200 warmup iterations per
+chain. Both scripts check the inputs, run the fits and render the reports.
+Use these short chains for testing only.
+
+```sh
+bash GLS-paper/tools/divvy-batch.sh short "$PWD/results/check-divvy" 4
+bash GLS-paper/tools/chicago-batch.sh short "$PWD/results/check-chicago" 4
+```
+
+For formal inference, run one command per Mac mini. Use a fresh results
+directory on a volume with room for draws and checkpoints. Divvy alone
+requires about 40 GiB for draws. The final argument limits concurrent chains.
+Each batch uses the current checkout and can be restarted with the same command.
+The defaults are NB with the Kowal prior and posterior amplitude screening.
+
+```sh
+bash GLS-paper/tools/divvy-batch.sh publication "$PWD/results/divvy-nb-amplitude" 10
+bash GLS-paper/tools/chicago-batch.sh full "$PWD/results/chicago-nb-amplitude" 10
+```
+
+The reports are `publication/reports/Divvy.html` and
+`chicago-crime/full/reports/Chicago.html` under the respective results
+directories. Inspect the chain diagnostics and `screen.csv` before
+interpreting individual links. To use an isolated package library, set
+`DIVVY_LIBRARY` or `CHICAGO_LIBRARY` to an absolute path.
+
 ## Reproduce the application case studies
 
 See [application results](applications/RESULTS.md) for the common folder layout, competitor commands and restart instructions.
@@ -68,22 +141,22 @@ Rscript --vanilla GLS-paper/tools/pems-study.R --action=plan --profile=full --re
 | Application and commands | What runs | Full report under the repository root |
 | --- | --- | --- |
 | [Divvy](applications/divvy/study/README.md) | Annual smoothing, then three-hour and direct 24-hour forecasts on 24 routes. Use `--jobs=all` with `--action=run`. | `results/divvy-study/publication/reports/Divvy.html` |
-| [Chicago burglaries](applications/chicago-crime/study/README.md) | Monthly forecasts for 552 census block groups. Select on 2014 and evaluate on 2015. | `results/chicago-crime/full/reports/Chicago.html` |
+| [Chicago burglaries](applications/chicago-crime/study/README.md) | Monthly forecasts for 552 census block groups. Update states through 2014 and evaluate on 2015. | `results/chicago-crime/full/reports/Chicago.html` |
 | [PeMS](applications/pems/study/README.md) | Quarter-hour forecasts on the Orange County freeway network. The pilot uses 12 detectors and the full study fits 184. | `results/pems/full/pems/reports/study/PeMS.html` |
 
-Each task fits GLS and adaptive GLS. Optional GLSS uses the vanilla GLS draws, giving six MCMC fits for Divvy and two each for Chicago and PeMS. The historical Divvy forecast tasks use a previously selected full network, so GLS and GLSS give identical forecasts at both horizons.
+Each task fits GLS and Pooled GLS. Optional GLSS uses the vanilla GLS draws, giving six MCMC fits for Divvy and two each for Chicago and PeMS. The historical Divvy forecast tasks use a previously selected full network, so GLS and GLSS give identical forecasts at both horizons.
 
 Follow the [formal Divvy workflow](applications/divvy/study/README.md#run-the-full-study) and check its fixed inputs with `--action=check`. [Chicago](applications/chicago-crime/study/README.md#run-the-pilot) and [PeMS](applications/pems/study/README.md#run-the-pilot) use `--action=data`. A Divvy plan can write a schedule, a Chicago plan only prints it, and a PeMS plan also prepares the panel and audit tables. Give each PeMS profile and seed a separate results parent.
 
 Use `--action=run` to fit and `--action=report` to render. Repeat the original run command to resume. Keep the revision, installation and results paths fixed. The core budget limits concurrent workers. Review chain diagnostics and predictive coverage before interpreting the results.
 
-Start with **Adaptive GLS**, the recommended member of the GLS family. The [application guide](applications/RESULTS.md) covers vanilla GLS, GLSS projections, competitors and the shared results layout for Divvy, Chicago crime and PeMS.
+The [application guide](applications/RESULTS.md) covers vanilla GLS, GLSS projections, competitors and the shared results layout for Divvy, Chicago crime and PeMS.
 
 ## Reproduce the experiments
 
 Use the simulation guides for experiment-specific commands, competitor jobs and reports. Each study shares its simulated panels across methods.
 
-| Experiment | Design | Additional adaptive fits in the full schedule |
+| Experiment | Design | Additional Pooled GLS fits in the full schedule |
 | --- | --- | ---: |
 | [Study 1 · Graph error](study1-README.md) | Compare correct and displaced maps on 50 panels. | 100 |
 | [Study 2 · Directed grid](study2-README.md) | Vary signal strength, propagation distance and coefficient dynamics. | 30 + 240 |
@@ -109,7 +182,7 @@ Use the same results parent for the GLS and competitor drivers. Add `--directed-
 
 ### Fit the GLS family
 
-The GLS simulation drivers accept `--model=vanilla` or `--model=adaptive` to select one model. For the historical comparisons, the launchers can use saved vanilla fits or summaries alongside new adaptive fits. The original Study 1 vanilla fits used an earlier sampler. Preserve that installation when resuming old checkpoints. See [Studies 2–4 on Linux](remote-README.md) for the frozen transfer workflow.
+The GLS simulation drivers accept `--model=vanilla` or `--model=adaptive` to select one model. For the historical comparisons, the launchers can use saved vanilla fits or summaries alongside new Pooled GLS fits. The original Study 1 vanilla fits used an earlier sampler. Preserve that installation when resuming old checkpoints. See [Studies 2–4 on Linux](remote-README.md) for the frozen transfer workflow.
 
 ## Select lagged relationships and forecast counts
 

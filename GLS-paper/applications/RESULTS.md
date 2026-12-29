@@ -7,8 +7,14 @@ results parent. Existing runs should finish with the checkout that created
 them. These commands never require a separate indexing service or symbolic
 links.
 
-**Adaptive GLS is recommended.** Vanilla GLS is the baseline.
-GLSS is a sparse projection of fitted draws. Chicago and PeMS studies
+These benchmarks compare vanilla GLS with **Pooled GLS**, the simplified working model. The scripts and archived results retain the label `adaptive` for Pooled GLS.
+The [application batches](../README.md#local-checks-and-formal-application-runs) use
+posterior amplitude screening for the network and continuous GLS for
+forecasting. Run these batches for Divvy and Chicago when comparing the
+two parent models. The competitor commands below serve the separate
+benchmark workflow.
+
+Optional GLSS is a sparse projection of fitted draws. Chicago and PeMS studies
 store this comparison in `gls/glss/`. Divvy keeps projections with
 their parent fit. Each application shares code across variants in `gls/`.
 

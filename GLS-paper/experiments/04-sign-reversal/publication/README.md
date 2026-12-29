@@ -1,6 +1,8 @@
 # Study 4 on Linux
 
-Can a rank-one GLS model recover a shared reversal without inventing reversals on steady links? The default comparison uses 50 matched pairs at signal strength 0.25. Each panel gets one adaptive GLS fit. Continuous GLS and validation-selected GLSS share that fit. Starting empty costs **100 fits**, or 400 chains. The study needs no external competitors or saved MCMC results.
+The archived label `adaptive` identifies **Pooled GLS**, the simplified working model.
+
+Can a rank-one GLS model recover a shared reversal without inventing reversals on steady links? The default comparison uses 50 matched pairs at signal strength 0.25. Each panel gets one Pooled GLS fit. Continuous GLS and validation-selected GLSS share that fit. Starting empty costs **100 fits**, or 400 chains. The study needs no external competitors or saved MCMC results.
 
 ## Start from a checkout
 
@@ -15,7 +17,7 @@ Rscript --vanilla GLS-paper/tools/study4-publication.R --action=run --results-di
 Rscript --vanilla GLS-paper/tools/study4-publication.R --action=report --results-dir="$RESULTS" --cores=1
 ```
 
-Planning works on an empty directory. It checks all 200 original adaptive jobs and 50 mixed jobs and writes `study4-sign-reversal/publication/inventory.csv` below the results parent. Only rows marked `required` count toward completion. The data action regenerates or verifies requested inputs offline. Running does this automatically, finishes outstanding work, and exports the report. Use the report action alone to regenerate the export without fitting.
+Planning works on an empty directory. It checks all 200 original Pooled GLS jobs and 50 mixed jobs and writes `study4-sign-reversal/publication/inventory.csv` below the results parent. Only rows marked `required` count toward completion. The data action regenerates or verifies requested inputs offline. Running does this automatically, finishes outstanding work, and exports the report. Use the report action alone to regenerate the export without fitting.
 
 Add `--grid=full` to each command to include all four original strengths plus the mixed panels (250 fits from scratch). The two grids share their 100 common jobs. Additional strengths appear in the CSVs. The main table always compares matched panels at 0.25. The original [multi-method benchmark](../../../study4-README.md#run-study-4) remains available separately.
 

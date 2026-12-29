@@ -10,6 +10,285 @@ Rcpp::Rostream<true>&  Rcpp::Rcout = Rcpp::Rcpp_cout_get();
 Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
+// agls_siteScales
+List agls_siteScales(NumericMatrix f, NumericMatrix off, NumericMatrix Y, NumericVector amp, NumericVector z0, double tau, double cap, double r, NumericMatrix precision, IntegerVector order, NumericVector h, double phi, NumericVector qt);
+RcppExport SEXP _bdynets_agls_siteScales(SEXP fSEXP, SEXP offSEXP, SEXP YSEXP, SEXP ampSEXP, SEXP z0SEXP, SEXP tauSEXP, SEXP capSEXP, SEXP rSEXP, SEXP precisionSEXP, SEXP orderSEXP, SEXP hSEXP, SEXP phiSEXP, SEXP qtSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type f(fSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type off(offSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type Y(YSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type amp(ampSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type z0(z0SEXP);
+    Rcpp::traits::input_parameter< double >::type tau(tauSEXP);
+    Rcpp::traits::input_parameter< double >::type cap(capSEXP);
+    Rcpp::traits::input_parameter< double >::type r(rSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type precision(precisionSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type order(orderSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type h(hSEXP);
+    Rcpp::traits::input_parameter< double >::type phi(phiSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type qt(qtSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_siteScales(f, off, Y, amp, z0, tau, cap, r, precision, order, h, phi, qt));
+    return rcpp_result_gen;
+END_RCPP
+}
+// agls_globalKernel
+List agls_globalKernel(double tau, NumericVector raw, NumericVector diagonal, IntegerVector row, IntegerVector col, NumericVector value);
+RcppExport SEXP _bdynets_agls_globalKernel(SEXP tauSEXP, SEXP rawSEXP, SEXP diagonalSEXP, SEXP rowSEXP, SEXP colSEXP, SEXP valueSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< double >::type tau(tauSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type raw(rawSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type diagonal(diagonalSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type row(rowSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type col(colSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type value(valueSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_globalKernel(tau, raw, diagonal, row, col, value));
+    return rcpp_result_gen;
+END_RCPP
+}
+// agls_nullRefresh
+NumericMatrix agls_nullRefresh(NumericMatrix Z, NumericMatrix Q, NumericVector d, double rho, NumericVector noise);
+RcppExport SEXP _bdynets_agls_nullRefresh(SEXP ZSEXP, SEXP QSEXP, SEXP dSEXP, SEXP rhoSEXP, SEXP noiseSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type Z(ZSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type Q(QSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type d(dSEXP);
+    Rcpp::traits::input_parameter< double >::type rho(rhoSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type noise(noiseSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_nullRefresh(Z, Q, d, rho, noise));
+    return rcpp_result_gen;
+END_RCPP
+}
+// agls_centeredField
+List agls_centeredField(NumericMatrix Z, NumericMatrix Q, NumericVector d0, double rho, NumericVector score, double tau, double cap, IntegerVector order, NumericVector test);
+RcppExport SEXP _bdynets_agls_centeredField(SEXP ZSEXP, SEXP QSEXP, SEXP d0SEXP, SEXP rhoSEXP, SEXP scoreSEXP, SEXP tauSEXP, SEXP capSEXP, SEXP orderSEXP, SEXP testSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type Z(ZSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type Q(QSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type d0(d0SEXP);
+    Rcpp::traits::input_parameter< double >::type rho(rhoSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type score(scoreSEXP);
+    Rcpp::traits::input_parameter< double >::type tau(tauSEXP);
+    Rcpp::traits::input_parameter< double >::type cap(capSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type order(orderSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type test(testSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_centeredField(Z, Q, d0, rho, score, tau, cap, order, test));
+    return rcpp_result_gen;
+END_RCPP
+}
+// agls_pathScale
+List agls_pathScale(NumericMatrix Z, NumericMatrix Q, NumericVector d0, double rho, NumericVector v0, double tau, double cap, NumericVector h0, double phi, NumericVector qt, NumericMatrix off, NumericMatrix Y, IntegerVector order, NumericVector test);
+RcppExport SEXP _bdynets_agls_pathScale(SEXP ZSEXP, SEXP QSEXP, SEXP d0SEXP, SEXP rhoSEXP, SEXP v0SEXP, SEXP tauSEXP, SEXP capSEXP, SEXP h0SEXP, SEXP phiSEXP, SEXP qtSEXP, SEXP offSEXP, SEXP YSEXP, SEXP orderSEXP, SEXP testSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type Z(ZSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type Q(QSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type d0(d0SEXP);
+    Rcpp::traits::input_parameter< double >::type rho(rhoSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type v0(v0SEXP);
+    Rcpp::traits::input_parameter< double >::type tau(tauSEXP);
+    Rcpp::traits::input_parameter< double >::type cap(capSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type h0(h0SEXP);
+    Rcpp::traits::input_parameter< double >::type phi(phiSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type qt(qtSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type off(offSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type Y(YSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type order(orderSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type test(testSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_pathScale(Z, Q, d0, rho, v0, tau, cap, h0, phi, qt, off, Y, order, test));
+    return rcpp_result_gen;
+END_RCPP
+}
+// agls_projectedSweep
+NumericMatrix agls_projectedSweep(NumericMatrix F, NumericMatrix Y, NumericMatrix off, NumericMatrix Q, double r, double s, double rho, IntegerVector order, NumericVector h, double phi, NumericVector qt, NumericMatrix A);
+RcppExport SEXP _bdynets_agls_projectedSweep(SEXP FSEXP, SEXP YSEXP, SEXP offSEXP, SEXP QSEXP, SEXP rSEXP, SEXP sSEXP, SEXP rhoSEXP, SEXP orderSEXP, SEXP hSEXP, SEXP phiSEXP, SEXP qtSEXP, SEXP ASEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type F(FSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type Y(YSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type off(offSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type Q(QSEXP);
+    Rcpp::traits::input_parameter< double >::type r(rSEXP);
+    Rcpp::traits::input_parameter< double >::type s(sSEXP);
+    Rcpp::traits::input_parameter< double >::type rho(rhoSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type order(orderSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type h(hSEXP);
+    Rcpp::traits::input_parameter< double >::type phi(phiSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type qt(qtSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type A(ASEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_projectedSweep(F, Y, off, Q, r, s, rho, order, h, phi, qt, A));
+    return rcpp_result_gen;
+END_RCPP
+}
+// agls_arTransport
+List agls_arTransport(NumericMatrix F, NumericMatrix offset, NumericMatrix Y, double r, double rho, double step, NumericMatrix A);
+RcppExport SEXP _bdynets_agls_arTransport(SEXP FSEXP, SEXP offsetSEXP, SEXP YSEXP, SEXP rSEXP, SEXP rhoSEXP, SEXP stepSEXP, SEXP ASEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type F(FSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type offset(offsetSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type Y(YSEXP);
+    Rcpp::traits::input_parameter< double >::type r(rSEXP);
+    Rcpp::traits::input_parameter< double >::type rho(rhoSEXP);
+    Rcpp::traits::input_parameter< double >::type step(stepSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type A(ASEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_arTransport(F, offset, Y, r, rho, step, A));
+    return rcpp_result_gen;
+END_RCPP
+}
+// agls_forms
+NumericVector agls_forms(NumericMatrix f, NumericMatrix Q);
+RcppExport SEXP _bdynets_agls_forms(SEXP fSEXP, SEXP QSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type f(fSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type Q(QSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_forms(f, Q));
+    return rcpp_result_gen;
+END_RCPP
+}
+// agls_rollingLevel
+List agls_rollingLevel(NumericMatrix off, NumericMatrix Y, IntegerVector cut, NumericMatrix Q, NumericMatrix noise, NumericVector initial, NumericMatrix A, double rho, int sweeps, int window, double h0, NumericVector q, NumericVector level_noise, double phi, NumericMatrix projected_var, NumericMatrix H, double beta0, NumericVector W, NumericVector beta_noise, double size);
+RcppExport SEXP _bdynets_agls_rollingLevel(SEXP offSEXP, SEXP YSEXP, SEXP cutSEXP, SEXP QSEXP, SEXP noiseSEXP, SEXP initialSEXP, SEXP ASEXP, SEXP rhoSEXP, SEXP sweepsSEXP, SEXP windowSEXP, SEXP h0SEXP, SEXP qSEXP, SEXP level_noiseSEXP, SEXP phiSEXP, SEXP projected_varSEXP, SEXP HSEXP, SEXP beta0SEXP, SEXP WSEXP, SEXP beta_noiseSEXP, SEXP sizeSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type off(offSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type Y(YSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type cut(cutSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type Q(QSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type noise(noiseSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type initial(initialSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type A(ASEXP);
+    Rcpp::traits::input_parameter< double >::type rho(rhoSEXP);
+    Rcpp::traits::input_parameter< int >::type sweeps(sweepsSEXP);
+    Rcpp::traits::input_parameter< int >::type window(windowSEXP);
+    Rcpp::traits::input_parameter< double >::type h0(h0SEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type q(qSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type level_noise(level_noiseSEXP);
+    Rcpp::traits::input_parameter< double >::type phi(phiSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type projected_var(projected_varSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type H(HSEXP);
+    Rcpp::traits::input_parameter< double >::type beta0(beta0SEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type W(WSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type beta_noise(beta_noiseSEXP);
+    Rcpp::traits::input_parameter< double >::type size(sizeSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_rollingLevel(off, Y, cut, Q, noise, initial, A, rho, sweeps, window, h0, q, level_noise, phi, projected_var, H, beta0, W, beta_noise, size));
+    return rcpp_result_gen;
+END_RCPP
+}
+// agls_regMoves
+List agls_regMoves(List X, NumericMatrix Y, NumericMatrix offset, NumericVector sd, NumericVector B, double r, double step);
+RcppExport SEXP _bdynets_agls_regMoves(SEXP XSEXP, SEXP YSEXP, SEXP offsetSEXP, SEXP sdSEXP, SEXP BSEXP, SEXP rSEXP, SEXP stepSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< List >::type X(XSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type Y(YSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type offset(offsetSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type sd(sdSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type B(BSEXP);
+    Rcpp::traits::input_parameter< double >::type r(rSEXP);
+    Rcpp::traits::input_parameter< double >::type step(stepSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_regMoves(X, Y, offset, sd, B, r, step));
+    return rcpp_result_gen;
+END_RCPP
+}
+// agls_pairMove
+List agls_pairMove(List X, NumericMatrix Y, NumericMatrix base, IntegerVector membership, NumericVector graph, double slab, List state);
+RcppExport SEXP _bdynets_agls_pairMove(SEXP XSEXP, SEXP YSEXP, SEXP baseSEXP, SEXP membershipSEXP, SEXP graphSEXP, SEXP slabSEXP, SEXP stateSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< List >::type X(XSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type Y(YSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type base(baseSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type membership(membershipSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type graph(graphSEXP);
+    Rcpp::traits::input_parameter< double >::type slab(slabSEXP);
+    Rcpp::traits::input_parameter< List >::type state(stateSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_pairMove(X, Y, base, membership, graph, slab, state));
+    return rcpp_result_gen;
+END_RCPP
+}
+// agls_rwMove
+List agls_rwMove(NumericMatrix Y, NumericMatrix base, NumericMatrix H, NumericMatrix Ws, NumericVector beta, int index);
+RcppExport SEXP _bdynets_agls_rwMove(SEXP YSEXP, SEXP baseSEXP, SEXP HSEXP, SEXP WsSEXP, SEXP betaSEXP, SEXP indexSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type Y(YSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type base(baseSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type H(HSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type Ws(WsSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type beta(betaSEXP);
+    Rcpp::traits::input_parameter< int >::type index(indexSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_rwMove(Y, base, H, Ws, beta, index));
+    return rcpp_result_gen;
+END_RCPP
+}
+// agls_rwSlice
+NumericVector agls_rwSlice(NumericMatrix Y, NumericMatrix base, NumericMatrix H, NumericVector W, NumericVector beta);
+RcppExport SEXP _bdynets_agls_rwSlice(SEXP YSEXP, SEXP baseSEXP, SEXP HSEXP, SEXP WSEXP, SEXP betaSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type Y(YSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type base(baseSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type H(HSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type W(WSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type beta(betaSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_rwSlice(Y, base, H, W, beta));
+    return rcpp_result_gen;
+END_RCPP
+}
+// agls_coupledMove
+List agls_coupledMove(NumericMatrix Y, NumericMatrix base, NumericMatrix H, NumericVector W, NumericVector beta, NumericVector h, double phi, double q, double step);
+RcppExport SEXP _bdynets_agls_coupledMove(SEXP YSEXP, SEXP baseSEXP, SEXP HSEXP, SEXP WSEXP, SEXP betaSEXP, SEXP hSEXP, SEXP phiSEXP, SEXP qSEXP, SEXP stepSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type Y(YSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type base(baseSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type H(HSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type W(WSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type beta(betaSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type h(hSEXP);
+    Rcpp::traits::input_parameter< double >::type phi(phiSEXP);
+    Rcpp::traits::input_parameter< double >::type q(qSEXP);
+    Rcpp::traits::input_parameter< double >::type step(stepSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_coupledMove(Y, base, H, W, beta, h, phi, q, step));
+    return rcpp_result_gen;
+END_RCPP
+}
+// agls_levelUpdate
+NumericVector agls_levelUpdate(NumericVector level, NumericMatrix rate, NumericMatrix Y, NumericVector q, double r, int sweeps, double phi);
+RcppExport SEXP _bdynets_agls_levelUpdate(SEXP levelSEXP, SEXP rateSEXP, SEXP YSEXP, SEXP qSEXP, SEXP rSEXP, SEXP sweepsSEXP, SEXP phiSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericVector >::type level(levelSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type rate(rateSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type Y(YSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type q(qSEXP);
+    Rcpp::traits::input_parameter< double >::type r(rSEXP);
+    Rcpp::traits::input_parameter< int >::type sweeps(sweepsSEXP);
+    Rcpp::traits::input_parameter< double >::type phi(phiSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_levelUpdate(level, rate, Y, q, r, sweeps, phi));
+    return rcpp_result_gen;
+END_RCPP
+}
 // count_nb_kernel
 double count_nb_kernel(Rcpp::NumericVector y, Rcpp::NumericVector mu, Rcpp::NumericVector tail, double size);
 RcppExport SEXP _bdynets_count_nb_kernel(SEXP ySEXP, SEXP muSEXP, SEXP tailSEXP, SEXP sizeSEXP) {
@@ -406,6 +685,21 @@ END_RCPP
 RcppExport SEXP urban_fullscore_transition(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 
 static const R_CallMethodDef CallEntries[] = {
+    {"_bdynets_agls_siteScales", (DL_FUNC) &_bdynets_agls_siteScales, 13},
+    {"_bdynets_agls_globalKernel", (DL_FUNC) &_bdynets_agls_globalKernel, 6},
+    {"_bdynets_agls_nullRefresh", (DL_FUNC) &_bdynets_agls_nullRefresh, 5},
+    {"_bdynets_agls_centeredField", (DL_FUNC) &_bdynets_agls_centeredField, 9},
+    {"_bdynets_agls_pathScale", (DL_FUNC) &_bdynets_agls_pathScale, 14},
+    {"_bdynets_agls_projectedSweep", (DL_FUNC) &_bdynets_agls_projectedSweep, 12},
+    {"_bdynets_agls_arTransport", (DL_FUNC) &_bdynets_agls_arTransport, 7},
+    {"_bdynets_agls_forms", (DL_FUNC) &_bdynets_agls_forms, 2},
+    {"_bdynets_agls_rollingLevel", (DL_FUNC) &_bdynets_agls_rollingLevel, 20},
+    {"_bdynets_agls_regMoves", (DL_FUNC) &_bdynets_agls_regMoves, 7},
+    {"_bdynets_agls_pairMove", (DL_FUNC) &_bdynets_agls_pairMove, 7},
+    {"_bdynets_agls_rwMove", (DL_FUNC) &_bdynets_agls_rwMove, 6},
+    {"_bdynets_agls_rwSlice", (DL_FUNC) &_bdynets_agls_rwSlice, 5},
+    {"_bdynets_agls_coupledMove", (DL_FUNC) &_bdynets_agls_coupledMove, 9},
+    {"_bdynets_agls_levelUpdate", (DL_FUNC) &_bdynets_agls_levelUpdate, 7},
     {"_bdynets_count_nb_kernel", (DL_FUNC) &_bdynets_count_nb_kernel, 4},
     {"_bdynets_count_newton_path", (DL_FUNC) &_bdynets_count_newton_path, 9},
     {"_bdynets_count_roll", (DL_FUNC) &_bdynets_count_roll, 10},

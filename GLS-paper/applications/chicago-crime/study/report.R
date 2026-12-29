@@ -108,6 +108,9 @@ chicago_report <- function(data,root,settings,app,study) {
     rbind(data.frame(model="GLS",v[[k]]),data.frame(model="Adaptive GLS",a[[k]]))
   tables$influence <- chicago_influence(tables$identity_cells)
   if (is.null(v$dss)) {
+    for (x in list(v$screen,a$screen))
+      stopifnot(is.data.frame(x), nrow(x)==6416L, !anyDuplicated(x[c("source","target","lag")]),
+                all(is.finite(x$exceedance_probability)),all(x$selected==(x$exceedance_probability > x$c_A)))
     tables$screen <- rbind(data.frame(model="GLS",v$screen),data.frame(model="Adaptive GLS",a$screen))
   } else {
     tables$dss <- v$dss$path

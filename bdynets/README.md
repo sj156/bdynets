@@ -64,6 +64,19 @@ mixtures and forecasting, see `?gmde_dynamic_fit` and the
 
 ## GLS count-network module
 
+For [adaptive GLS](GLS.md#adaptive-gls), use `gls_adaptive_control()` and
+`gls_fit_adaptive()`. The model adds common and centered graph random
+effects to a pooled regression with dynamic lag coefficients. Each own
+lag has a separate local scale and shares its global scale with the other
+own lags. Graph scores affect only cross-lag shrinkage. Use
+`gls_diagnostics()`, `gls_screen()` and `predict()` to inspect the fit.
+
+### Earlier working models
+
+The historical `baseline_pooling = "adaptive"` option of `gls_control()`
+selects the simplified **Pooled GLS** working model in `gls_fit_general()`.
+The workflows below retain their original fitting and prediction rules.
+
 GLS provides edge-count shrinkage, static-plus-dynamic propagation, posterior
 diagnostics, posterior amplitude screening, optional joint DSS and sequential one-step prediction. Its current
 directed-grid study, learned-affinity model and PNAR benchmark interfaces are

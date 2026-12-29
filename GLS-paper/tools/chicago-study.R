@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-# Three-method Chicago analysis. A plan never starts a fit.
+# Chicago GLS and adaptive GLS with optional GLSS. A plan never starts a fit.
 script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
 if (!file.exists(script)) script <- gsub("~+~", " ", script, fixed = TRUE)
 script <- normalizePath(script, mustWork = TRUE)
@@ -19,7 +19,7 @@ profile <- option("profile","pilot")
 if (profile == "publication") profile <- "full"
 model <- option("model","both")
 if (!action %in% c("plan","data","run","report")) stop("Choose plan, data, run or report.")
-if (!profile %in% c("smoke","pilot","full")) stop("Choose smoke, pilot or full.")
+if (!profile %in% c("smoke","short","pilot","full")) stop("Choose smoke, short, pilot or full.")
 if (!model %in% c("both","vanilla","adaptive")) stop("Choose both, vanilla or adaptive.")
 if (action == "report" && model != "both") stop("Report both parents together. Omit --model.")
 cores <- option("cores", if (profile == "full") "10" else "4")
@@ -36,7 +36,8 @@ parents <- switch(model, both=c("gls","adaptive_gls"), vanilla="gls", adaptive="
 workers <- min(settings$chains, cores)
 message("Chicago ",profile," | ",root)
 print(settings, row.names=FALSE)
-if ("gls" %in% parents) message("GLS selection ", bdynets:::.gls_launcher_selection())
+message("Count model ", Sys.getenv("GLS_COUNT_MODEL","kowal"),
+        ", selection ", Sys.getenv("GLS_SELECTION","amplitude"))
 if ("adaptive_gls" %in% parents) message("Adaptive GLS fit with hierarchical calendar slopes and local history.")
 message("552 groups, 2011-2013 training, 2014 validation, 2015 evaluation. ",
         "Up to ",workers," chain workers per fit. Parents run sequentially.")

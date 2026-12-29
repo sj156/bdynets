@@ -28,11 +28,17 @@ check_result <- function(dir,key,job) {
   result <- readRDS(file.path(dir,"result.rds"))
   stopifnot(all(c("diagnostics","chain_segments") %in% names(result)),
             nrow(result$chain_segments)==3L*job$chains)
+  screened <- bdynets:::.gls_launcher_selection()=="amplitude"
+  if (screened) {
+    z <- result$screen
+    stopifnot(is.data.frame(z),nrow(z)==636L,!anyDuplicated(z[c("target","source","lag")]),
+              all(is.finite(z$exceedance_probability)),
+              all(z$selected==(z$exceedance_probability > z$c_A)),is.null(result$dss_path))
+  }
   if(job$window=="annual") {
     stopifnot(nrow(result$edges)==408L,nrow(result$contrasts)==7L,
               nrow(result$monthly)==48L,nrow(result$by_chain)==7L*job$chains)
-    if(bdynets:::.gls_launcher_selection()=="amplitude") stopifnot(nrow(result$screen)==636L) else
-    if(job$model=="dynamic-graph") stopifnot(sum(result$dss_path$chosen)==1L,
+    if(!screened && job$model=="dynamic-graph") stopifnot(sum(result$dss_path$chosen)==1L,
          nrow(result$dss_terms)==636L,nrow(result$dss_chain)==job$chains)
   } else {
     x <- result$forecasts

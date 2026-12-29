@@ -1,5 +1,7 @@
 # Study 2 — Directed-grid forecasting and relationship recovery
 
+In this workflow `--model=adaptive` selects **Pooled GLS**, the simplified working model.
+
 ## Four-fit demonstration
 
 Start with [one simulated network](experiments/study2-pilot/demo.md) and four fits.
@@ -82,7 +84,7 @@ R/package environment. New runs write under `study2-directed-grid/` in the selec
   Both neural methods use the package trainer and the same zero floor for
   Poisson rates as the general rolling comparison.
 
-For 10 replicates, plan prints **110 condition panels**, **270 vanilla and 270 adaptive GLS fits** and
+For 10 replicates, plan prints **110 condition panels**, **270 vanilla GLS fits and 270 Pooled GLS fits** and
 **770 competitor fits**. Each GLSS decision reuses its corresponding GLS fit. Each group has
 20 scheduling tasks, one replicate and subsection per task. With the budgets
 above, GLS runs up to three tasks with four chain workers each. The competitor
@@ -180,13 +182,13 @@ For selection by Poisson deviance at the predictive mean, pass
 
 ## GLS family
 
-The standard GLS command fits vanilla and adaptive models to the same frozen panels. Both use the study’s four Fourier covariates. Adaptive GLS pools the intercepts toward an estimated common level and estimates a separate slope for each series under a common normal distribution for each Fourier term. Each posterior supplies continuous GLS and its validation-selected GLSS forecast. The signal study adds 30 adaptive fits. The paired grid adds 240 adaptive fits across the static physical, dynamic physical and dynamic constant-affinity specifications. The static fit uses its rank-zero network prior with the same adaptive intercept and hierarchical calendar prior.
+The standard GLS command fits vanilla GLS and Pooled GLS to the same frozen panels. Both use the study’s four Fourier covariates. Pooled GLS shrinks the intercepts toward an estimated common level and estimates a separate slope for each series under a common normal distribution for each Fourier term. Each posterior supplies continuous GLS and its validation-selected GLSS forecast. The signal study adds 30 Pooled GLS fits. The paired grid adds 240 Pooled GLS fits across the static physical, dynamic physical and dynamic constant-affinity specifications. The static fit uses its rank-zero network prior with the same pooled intercept and hierarchical calendar priors.
 
-On the MCMC volume the standard command recognizes the historical split-root layout and verifies the archived vanilla fits and scores before fitting pending adaptive models.
+On the MCMC volume the standard command recognizes the historical split-root layout and verifies the archived vanilla fits and scores before fitting pending Pooled GLS models.
 
 ~~~sh
 Rscript GLS-paper/tools/study2-gls.R --action=run --results-dir=/Volumes/MCMC/GLS --cores=12
 Rscript GLS-paper/tools/study2-gls.R --action=report --results-dir=/Volumes/MCMC/GLS --cores=1
 ~~~
 
-The `gls-family/` report contains the forecasts for both decisions and both models plus paired adaptive-minus-vanilla differences. In the split layout it is written under `study2-gls/mean_neg_log_prob/`. The report action also collects the existing competitor and recovery summaries when complete. Use `--model=vanilla` or `--model=adaptive` for one model. Reinstall this checkout before the first adaptive run.
+The `gls-family/` report contains the forecasts for both decisions and both models plus paired differences between Pooled GLS and vanilla GLS. In the split layout it is written under `study2-gls/mean_neg_log_prob/`. The report action also collects the existing competitor and recovery summaries when complete. Use `--model=vanilla` or `--model=adaptive` for one model. Reinstall this checkout before the first Pooled GLS run.
