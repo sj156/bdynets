@@ -8,13 +8,15 @@ selective reads from disk-backed draws.
 
 ## Adaptive GLS
 
-`gls_fit_adaptive()` fits a one-lag model over all ordered pairs, including
-own lags. Each log mean contains a pooled intercept, optional known calendar
+By default, `gls_fit_adaptive()` uses lag one for all ordered pairs, including
+own lags. Supply `lags` for a complete multi-lag design or `pairs` to restrict
+the model to specific receiver, source and lag combinations. Each log mean contains a pooled intercept, optional known calendar
 terms, the lagged predictor, a common AR level, and a centered graph AR field.
 Lag coefficients evolve as `B + L * beta[t]`. Standardization of log-count
 lags uses training rows only. A constant training lag stays zero. Supply
-calendar terms on a known scale without an intercept. Include a count row
-before training or pass `pre_history` when training starts at row one.
+calendar terms on a known scale without an intercept. For ordinary row lags,
+leave at least the largest lag in rows before training, or pass those preceding
+counts in `pre_history`.
 
 ```r
 library(bdynets)
@@ -32,14 +34,110 @@ pred <- predict(fit, rows = 19:20)  # Automatically assimilates rows 17 and 18
 gls_score(pred, Y)
 ```
 
+The optional `graph_ar` and `level_ar` arguments to `gls_adaptive_control()`
+fix the graph and common-level AR coefficients separately. Each defaults to
+`NULL` for estimation. Setting `graph_ar = 0` retains contemporaneous graph
+dependence and removes carryover in that field. Fixed coefficients are
+excluded from convergence summaries. The [Divvy working forecast](../GLS-paper/tools/adaptive-applications/divvy/README.md)
+pairs this choice with slot-specific demand predictors and an online
+adjustment to point forecasts. The adjustment does not modify posterior draws.
+
+### A total and a conditional allocation
+
+Use `gls_adaptive_control(likelihood = "split", graph_ar = 0)` and pass
+`total = list(slot = slot, x = X, penalty = weights, size = 12, huber = .20)`
+to `gls_fit_adaptive()` to fit the Divvy working likelihood. The
+[Divvy runner](../GLS-paper/tools/adaptive-applications/divvy/README.md)
+builds the complete application design. Existing Poisson and NB defaults
+are unchanged.
+
+The negative binomial total has a positive mean from a separate regression
+within each stratum. Its mean is 0.01 plus the stratum training scale times
+`log(1 + exp(5 * eta)) / 5`. The scale is the training mean with a minimum of
+0.5. Supply the stratum labels and a finite time-by-predictor matrix, with no
+intercept. Each stratum needs three or more training rows. The inputs are
+centered within strata on training rows. Penalty weights are positive, in
+column order. The intercept penalty is 0.01 around one. Each other penalty
+is centered at zero. The loss for a total is negative NB log mass divided
+by size, or, when `huber` is supplied, the Huber loss of the residual divided
+by the training scale (apply the scaling before taking the loss). Each
+penalty adds half its weight times the squared deviation. An optional
+`decay` in (0, 1] geometrically downweights older responses. The default
+is one. Coefficients are point estimates and update from earlier observations
+during rolling prediction. Supply all desired forecast rows and their
+predictors in the panel. The extra one-step interface beyond the supplied
+panel is unavailable for this likelihood.
+
+Conditional on that total, the route counts are multinomial with softmax
+probabilities from the adaptive logit predictors. Each positive training total
+induces one auxiliary gamma draw with shape equal to that total and rate
+equal to the sum of exponentiated logits. This gives Poisson conditional
+kernels for the existing adaptive lag and graph updates. A zero total has
+constant allocation likelihood. A shared shift is auxiliary and cancels in
+the probabilities. The discount reference uses multinomial curvature
+from earlier outcomes, so it also cancels common logit shifts. Its precision
+increment is the observed total times the variance of route loadings under
+the reference probabilities at the updated mode. Do not interpret the
+shared intercept or shift as demand.
+
+`predict(fit)$mean` averages demand times route probabilities with
+antithetic innovations. `total_mean` contains the demand means. The
+`lambda` array holds conditional marginal means with one probability
+sample per draw. A shared gamma shock followed by Poisson simulation
+generates joint count draws in `y`. This gives the stated NB total and
+conditional multinomial exactly given the forecast probabilities.
+`gls_forecast_summary()` uses the NB marginal mixtures. The rolling
+allocation filter is approximate. Intervals exclude uncertainty in
+the fitted demand parameters.
+
+### Application predictors
+
+The [pilot launcher](../GLS-paper/tools/adaptive-applications/README.md)
+builds each panel from archived counts. The forecast target is one step ahead.
+The clock used to build the predictors can include rows omitted from the
+response panel.
+
+| Application | Lagged counts | Additional history |
+| --- | --- | --- |
+| Divvy weekday departures | 1, 2, 3, 4, 8 and 56 three-hour calendar slots | Weekend counts enter the lag calculation |
+| Orange County PeMS | 1 and 480 workday quarter hours | Mean at that slot over the last five workdays |
+| Chicago burglaries | 1 and 2 months | Mean over the preceding 12 months |
+
+Each pilot includes own and incoming links at the specified lags. Supply raw
+lagged counts as a named list, one time-by-series matrix per lag. The package
+applies `log1p` and training-only scaling. The optional `history` matrix is
+used as supplied, with a single shared standard normal slope. The pilots
+apply `log1p` to their recent means and subtract a training-only grand mean.
+Build all predictors using information available at each forecast origin.
+
+```r
+# Use two consecutive row lags on the preceding example.
+ij <- which(A > 0 | diag(nrow(A)) == 1, arr.ind = TRUE)
+pairs <- expand.grid(edge = seq_len(nrow(ij)), lag = c(1L, 2L))
+pairs$target <- ij[pairs$edge, 1]
+pairs$source <- ij[pairs$edge, 2]
+fit2 <- gls_fit_adaptive(Y, graph, train_rows = 3:16, pairs = pairs, control = cfg)
+fit2$pairs
+predict(fit2, rows = 17:20)$mean
+```
+
+The rows of `fit$pairs` are ordered by target, lag and source. Each receiver
+has an intercept followed by its static coefficients in the saved `b` block.
+The `ell` and `amplitude` columns follow the dictionary directly. For an
+additional time beyond the supplied response panel, pass `next_lag_counts`
+as a named list of raw count vectors when the fitted lag blocks were aligned
+externally. If using history, pass `next_history` on the fitted scale.
+
+### Priors and sampling
+
 The graph plays two roles. The binary symmetrized adjacency S gives a
 correlation K by standardizing the inverse of `diag(1 + degree) - 0.9 * S`.
 K governs the field and its local scale copula. Cross-lag scores default
 to K. For directional information pass `graph_scores[target, source]`,
 with larger scores favoring larger prior standard deviations. The score
-is centered and divided by its RMS over cross pairs only.
+is centered and divided by its RMS over the admitted cross-lag terms.
 
-- A pair shares its local half-Cauchy scale across B and L. The loading SD
+- Each source, target and lag combination shares its local half-Cauchy scale across B and L. The loading SD
   is 0.25 times the static SD by default. The own and cross groups have
   independent half-Cauchy global scales.
 - The cross-pair SD also contains `exp(chi * score)`. For a 90th minus 10th
@@ -50,14 +148,25 @@ is centered and divided by its RMS over cross pairs only.
   `graph_weighting = FALSE`, chi is fixed at zero and K remains active.
 - The common level starts at zero with a half-normal prior of scale 0.10
   on its innovation SD. The graph field sums to zero at each time.
-  The sampler temporarily centers loading rows for at most the first
-  30 warm-up sweeps by default. Every retained draw uses unrestricted L.
+  For complete single-lag designs the sampler temporarily centers loading
+  rows for at most the first 30 warm-up sweeps by default. Sparse and
+  multi-lag designs omit that constraint and the common source translation.
+  Retained draws use unrestricted loadings on the admitted terms.
 
 The default likelihood is direct Poisson. The NB option
 `gls_adaptive_control(likelihood = "nb")` updates size marginally, then
 draws gamma exposures. Calendar effects use per-column hierarchical
-pooling. The rank-one pilot results cover Poisson fits without calendar
-terms. Both extensions have software tests.
+pooling.
+
+For calendar, history, sparse or multi-lag designs the default sampler
+initializes the baseline using training observations only. It jointly updates
+calendar and lag terms and moves between centered and noncentered parameters
+for the intercept and the two lag groups. Each change to the reference
+variance includes its density correction. Set `expanded = FALSE` to disable
+these additional moves. Extreme proposal curvature triggers a stacked QR
+factorization. Small common-scale tail probabilities use log probabilities.
+Use fresh checkpoint directories for this version. The sampler refuses
+earlier checkpoints with a different transition or layout.
 
 The point forecast integrates the next three Gaussian innovations.
 The rolling filter refreshes up to four recent states with seven sweeps

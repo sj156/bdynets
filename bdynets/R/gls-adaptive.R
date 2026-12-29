@@ -6,19 +6,33 @@
 #' @param seed Nonnegative base seed.
 #' @param center_sweeps Number of initial warm-up sweeps that remove
 #'   receiver averages from the loading rows before updating them. Set zero
-#'   for unrestricted initialization. This cannot extend beyond warm-up.
+#'   for unrestricted initialization. This applies only to a complete
+#'   single-lag design and cannot extend beyond warm-up.
 #' @param interweave Include the joint level and factor, common lag shift
-#'   and noncentered level transitions. FALSE with center_sweeps = 0
-#'   reproduces the original unrestricted rank-one pilot sampler.
+#'   and noncentered level transitions. The common lag shift requires
+#'   a complete single-lag design. Controls for expanded moves are separate.
 #' @param discount_grid Distinct discounts strictly between zero and one,
 #'   with equal prior mass.
 #' @param dynamic_loading_scale Positive prior SD ratio of the loading
 #'   to the static coefficient within a pair.
 #' @param graph_weighting Learn a cross-lag graph gradient. Setting FALSE
 #'   retains the graph random effects and both lag scales.
-#' @param likelihood Observation distribution, Poisson or negative binomial.
+#' @param likelihood Observation distribution, Poisson, negative binomial or
+#'   "split" for a negative binomial total with multinomial allocation.
+#'   Split fits require a total design in [gls_fit_adaptive()].
 #' @param nb_size_prior For NB, "kowal", "epinow2", or a named vector
 #'   with positive median and log_sd as in [gls_control()].
+#' @param expanded Use training-only starts, a joint calendar and lag update,
+#'   common calendar shifts and noncentered scale updates where applicable.
+#'   NULL enables these for calendar, history, multi-lag and sparse models.
+#'   FALSE disables the additional moves and uses a direct history update.
+#' @param graph_ar,level_ar Optional fixed AR(1) coefficients for the graph
+#'   field and common level, respectively. NULL estimates each coefficient
+#'   on (-0.98, 0.98). A zero coefficient retains contemporaneous innovations
+#'   while removing temporal persistence of that component. Fixed values
+#'   are stored in each draw and excluded from convergence diagnostics.
+#'   In split models level_ar is always zero. The common shift used during
+#'   augmentation has no effect on probabilities or the total forecast.
 #' @param progress_every Report progress at this interval, or zero for silence.
 #' @return Validated options for [gls_fit_adaptive()]. The iteration defaults
 #'   do not guarantee convergence. Inspect [gls_diagnostics()] across chains.
@@ -28,9 +42,10 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
                                  center_sweeps = min(30L, burn_mcmc %/% 2L),
                                  interweave = TRUE, discount_grid = c(.90, .95, .98, .995),
                                  dynamic_loading_scale = .25, graph_weighting = TRUE,
-                                 likelihood = c("poisson", "nb"),
+                                 likelihood = c("poisson", "nb", "split"),
                                  nb_size_prior = if (likelihood == "nb") "kowal" else NULL,
-                                 progress_every = 0L) {
+                                 progress_every = 0L, expanded = NULL,
+                                 graph_ar = NULL, level_ar = NULL) {
   likelihood <- match.arg(likelihood)
   cfg <- list(n_iter = n_iter, burn_mcmc = burn_mcmc, thin = thin, n_chains = n_chains,
               seed = seed, center_sweeps = center_sweeps, progress_every = progress_every)
@@ -51,10 +66,24 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
     stop("graph_weighting must be TRUE or FALSE.")
   if (!is.logical(interweave) || length(interweave) != 1L || is.na(interweave))
     stop("interweave must be TRUE or FALSE.")
+  if (!is.null(expanded) && (!is.logical(expanded) || length(expanded) != 1L || is.na(expanded)))
+    stop("expanded must be NULL, TRUE or FALSE.")
+  for (ar in list(graph_ar, level_ar)) {
+    if (!is.null(ar) && (!is.numeric(ar) || length(ar) != 1L || !is.null(dim(ar)) ||
+                         !is.finite(ar) || abs(ar) >= .98))
+      stop("graph_ar and level_ar must be NULL or scalars strictly inside (-0.98, 0.98).")
+  }
+  if (likelihood == "split") {
+    if (!is.null(level_ar) && level_ar != 0)
+      stop("The split model uses the total design instead of a common AR level.")
+    level_ar <- 0
+  }
   .gls_validate_size_prior(nb_size_prior)
   if ((likelihood == "nb") == is.null(nb_size_prior))
     stop("likelihood conflicts with nb_size_prior.")
-  c(cfg, list(interweave = interweave, discount_grid = as.numeric(discount_grid),
+  c(cfg, if (!is.null(graph_ar)) list(graph_ar = as.numeric(graph_ar)),
+      if (!is.null(level_ar)) list(level_ar = as.numeric(level_ar)),
+      list(expanded = expanded, interweave = interweave, discount_grid = as.numeric(discount_grid),
               dynamic_loading_scale = unname(dynamic_loading_scale),
               graph_weighting = graph_weighting, likelihood = likelihood,
               nb_size_prior = nb_size_prior))
@@ -69,7 +98,7 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
 
 # The correlation is shared by the Gaussian field and the scale copula.
 # Scores for ordered lag pairs may be asymmetric even though K is symmetric.
-.agls_graph <- function(graph, series, scores, weighting) {
+.agls_graph <- function(graph, series, scores, weighting, pairs = NULL) {
   graph <- .validate_gls_graph(graph)
   A <- graph$A
   k <- length(series)
@@ -91,14 +120,13 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
   if (!is.numeric(scores) || !identical(dim(scores), c(k, k)) || any(!is.finite(scores)))
     stop("graph_scores must be a finite target-by-source matrix matching the graph.")
   check_names(scores)
-  pairs <- data.frame(pair_id = seq_len(k * k), target = rep(seq_len(k), each = k),
-                      source = rep(seq_len(k), k), lag = 1L)
+  if (is.null(pairs)) pairs <- .agls_dictionary(k, 1L, NULL)
   cross <- pairs$target != pairs$source
-  feature <- numeric(k * k)
+  feature <- numeric(nrow(pairs))
   x <- scores[cbind(pairs$target, pairs$source)][cross]
-  if (weighting && diff(range(x)) > 1e-10)
+  if (weighting && length(x) && diff(range(x)) > 1e-10)
     feature[cross] <- (x - mean(x)) / sqrt(mean((x - mean(x))^2))
-  delta <- unname(diff(quantile(feature[cross], c(.1, .9))))
+  delta <- if (length(x)) unname(diff(quantile(feature[cross], c(.1, .9)))) else 0
   contrast <- "uniform"
   if (any(feature != 0)) {
     contrast <- "90/10"
@@ -118,15 +146,15 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
 #' Fit adaptive GLS to a network of count time series
 #'
 #' The model combines a common AR level, a centered graph AR field and a
-#' single dynamic factor in the lag coefficients. Every ordered pair has
+#' single dynamic factor in the lag coefficients. Each admitted source, target and lag has
 #' a static coefficient B and a loading L, with slope `B + L * beta[t]`.
 #' The Poisson sampler uses the count likelihood directly. The optional NB
 #' extension draws a common size and fresh gamma exposures each sweep.
 #'
 #' @details Own and cross lags have independent unit half-Cauchy global
-#'   scales and a shared local half-Cauchy scale for each pair's B and L.
+#'   scales and a shared local half-Cauchy scale for each admitted term's B and L.
 #'   The cross-lag SD also contains exp(chi * g), where g is centered and
-#'   scaled to unit RMS over cross pairs. For the 90th to 10th percentile
+#'   scaled to unit RMS over admitted cross-lag terms. For the 90th to 10th percentile
 #'   difference D (range if tied), chi has exponential rate D log(20)/log(5).
 #'   Thus the probability that the graph SD multiplier ratio exceeds five
 #'   is 0.05, before local variation. Flat scores fix chi at zero. By default
@@ -144,9 +172,38 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
 #'   without an intercept. Supply on the desired scale. Coefficients are
 #'   pooled across receivers, separately for each column.
 #' @param train_rows Contiguous training indices, at least three rows.
-#'   By default the first row provides history unless pre_history is given.
-#' @param pre_history Optional preceding counts in series order. Required
-#'   to train on row one.
+#'   By default, reserve the largest lag in rows for history unless
+#'   pre_history or lag_counts provides the initial predictors.
+#' @param pre_history Optional preceding counts in series order. Needed for early
+#'   training rows unless lag_counts is supplied.
+#' @param lags Positive, increasing temporal lags. With no dictionary use
+#'   all ordered pairs at each lag, defaulting to lag one.
+#' @param pairs Optional data frame with one-based target and source indices
+#'   and a lag column (default one). Each receiver needs at least one term.
+#'   Rows are sorted by target, lag, source. Excluded terms are absent.
+#' @param lag_counts Optional list of raw lagged count matrices aligned with Y,
+#'   named by lag. For omitted calendar rows, compute these on the original
+#'   timeline using only observations available at each forecast origin.
+#' @param history Optional numeric matrix aligned with Y, with a single
+#'   shared standard normal slope. Supply a causally available history on
+#'   its intended scale, estimating any centering on the training data.
+#' @param total For likelihood "split", a list with slot (one stratum per
+#'   row), x (matrix of known predictors without intercept), penalty (positive
+#'   ridge weights in column order), size (positive NB size) and optionally
+#'   decay (weight multiplier per stratum arrival, default 1) and huber
+#'   (positive cutoff in units of the training mean to fit by penalized
+#'   Huber loss instead of negative binomial likelihood). All strata
+#'   need at least three training rows. Centering and response scaling use
+#'   training rows within strata. See the split-model details below.
+#' @details In a split fit the total follows a negative binomial law with
+#'   mean given by a stratum-specific softplus regression. Coefficients use
+#'   penalized likelihood or Huber estimation with online refits, without
+#'   posterior uncertainty for those coefficients. Conditional on the total,
+#'   the counts follow a multinomial distribution with probabilities given
+#'   by the softmax of the adaptive GLS predictors. Graph fields and dynamic
+#'   lag terms act on route log odds. A row-common auxiliary shift cancels
+#'   exactly in the probabilities. A discounted multinomial Laplace reference
+#'   determines the lag factor innovation variance using past observations.
 #' @param graph_scores Optional finite target-by-source matrix. Higher scores
 #'   favor weaker cross-lag shrinkage. The diagonal is ignored.
 #' @param control List of options from [gls_adaptive_control()].
@@ -163,7 +220,8 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
 #' @param resume Resume a matching checkpoint, including the RNG state.
 #' @return A gls_adaptive_fit with graph calibration, preprocessing and
 #'   chains. After loading, each chain stores draws in rows. Each receiver
-#'   block in b contains its intercept then its static source slopes. Matrix
+#'   block in b contains its intercept then its static slopes in dictionary
+#'   order. If history is supplied, pars includes history_slope. Matrix
 #'   ell stores loadings in pair order, beta includes time zero, pars holds
 #'   scalar summaries and terminal states, and amplitude records slope RMS
 #'   over the training rows. Use [gls_screen()] for directed links and
@@ -183,19 +241,29 @@ gls_fit_adaptive <- function(Y, graph, covariates = NULL, train_rows = NULL,
                              pre_history = NULL, graph_scores = NULL,
                              control = gls_adaptive_control(), max_workers = NULL,
                              checkpoint_dir = NULL, checkpoint_every = 100L,
-                             resume = FALSE) {
+                             resume = FALSE, lags = NULL, pairs = NULL,
+                             lag_counts = NULL, history = NULL, total = NULL) {
   Y <- .validate_count_matrix(Y)
   k <- ncol(Y)
   cfg <- do.call(gls_adaptive_control, control)
   workers <- .agls_worker_count(cfg$n_chains, max_workers)
-  if (is.null(train_rows))
-    train_rows <- seq.int(if (is.null(pre_history)) 2L else 1L, nrow(Y))
+  dictionary <- .agls_dictionary(k, lags, pairs)
+  delays <- sort(unique(dictionary$lag))
+  if (is.null(train_rows)) {
+    first <- if (is.null(pre_history) && is.null(lag_counts)) max(delays) + 1 else 1
+    if (first > nrow(Y)) stop("Insufficient data for lags.")
+    train_rows <- seq.int(first, nrow(Y))
+  }
   if (!is.numeric(train_rows) || length(train_rows) < 3L || any(!is.finite(train_rows)) ||
       any(diff(train_rows) != 1) || any(train_rows != floor(train_rows)) ||
       any(train_rows < 1 | train_rows > nrow(Y)))
     stop("train_rows must contain at least three consecutive row indices.")
   tr <- as.integer(train_rows)
-  if (tr[1L] == 1L && is.null(pre_history)) stop("Row one requires pre_history.")
+  if (tr[1L] <= max(delays) && is.null(pre_history) && is.null(lag_counts))
+    stop("Early training rows require pre_history or lag_counts.")
+  if ((cfg$likelihood == "split") == is.null(total))
+    stop("Supply total exactly when likelihood is split.")
+  if (!is.null(total)) total <- .agls_fit_total(total, Y, tr)
   series <- colnames(Y)
   if (is.null(series)) series <- as.character(graph$edges$name)
   if (!length(series)) series <- as.character(seq_len(k))
@@ -203,7 +271,8 @@ gls_fit_adaptive <- function(Y, graph, covariates = NULL, train_rows = NULL,
     stop("Require a unique name for every series.")
   if (!is.null(pre_history)) {
     pre_history <- as.matrix(pre_history)
-    if (!is.numeric(pre_history) || any(!is.finite(pre_history) | pre_history != floor(pre_history)) ||
+    if (!is.numeric(pre_history) || ncol(pre_history) != k || nrow(pre_history) < max(delays) ||
+        any(!is.finite(pre_history) | pre_history < 0 | pre_history != floor(pre_history)) ||
         (!is.null(colnames(pre_history)) && !identical(colnames(pre_history), series)))
       stop("pre_history must contain counts in series order.")
   }
@@ -213,11 +282,22 @@ gls_fit_adaptive <- function(Y, graph, covariates = NULL, train_rows = NULL,
       (ncol(Q) && any(apply(Q[tr, , drop = FALSE], 2L, sd) == 0)))
     stop("Supply finite covariates with one row per time and no constant training columns.")
   storage.mode(Q) <- "double"
-  prior <- .agls_graph(graph, series, graph_scores, cfg$graph_weighting)
-  lags <- gls_lag_predictors(Y, tr, pre_history)
+  if (!is.null(history)) {
+    if (!is.matrix(history) || !is.numeric(history) || !identical(dim(history), dim(Y)) ||
+        any(!is.finite(history)) ||
+        (!is.null(colnames(history)) && !identical(colnames(history), series)))
+      stop("history must be a finite matrix aligned with Y in series order.")
+    storage.mode(history) <- "double"
+  }
+  prior <- .agls_graph(graph, series, graph_scores, cfg$graph_weighting, dictionary)
+  layout <- .agls_layout(dictionary, k)
+  if (is.null(cfg$expanded)) cfg$expanded <- ncol(Q) > 0 || !is.null(history) || !layout$dense
+  lags <- .agls_design(Y, tr, pre_history, lag_counts, delays, series)
   constant <- apply(lags$X[tr, , drop = FALSE], 2L, sd) == 0
   lags$X[, constant] <- 0
   d <- list(Y = Y[tr, , drop = FALSE], X = lags$X[tr, , drop = FALSE],
+            layout = layout, delays = delays,
+            history = if (!is.null(history)) history[tr, , drop = FALSE],
             covariates = Q[tr, , drop = FALSE], precision = prior$precision,
             feature = prior$feature, own = prior$own, rate = prior$rate,
             slab = log(1.5) / qnorm(.975))
@@ -228,7 +308,11 @@ gls_fit_adaptive <- function(Y, graph, covariates = NULL, train_rows = NULL,
     path <- .gls_checkpoint_directory(checkpoint_dir, checkpoint_every)
     lock <- .gls_checkpoint_lock(file.path(path, "run.lock"))
     on.exit(filelock::unlock(lock), add = TRUE)
-    inputs <- list(engine = "adaptive-v1", control = cfg, train_rows = tr, data = d)
+    inputs <- list(engine = "adaptive-v3", control = cfg, train_rows = tr, data = d)
+    if (!is.null(total)) {
+      inputs$engine <- "adaptive-split-v2"
+      inputs$total <- total
+    }
     store <- .gls_checkpoint_store(path, NULL, checkpoint_every, checkpoint_every, resume, inputs)
   }
   ids <- seq_len(cfg$n_chains)
@@ -237,8 +321,9 @@ gls_fit_adaptive <- function(Y, graph, covariates = NULL, train_rows = NULL,
   .gls_check_chains(chains, ids)
   fit <- list(chains = chains, control = cfg, train_rows = tr, Y = Y, covariates = Q,
               max_workers = workers,
-              lags = lags, constant = constant, series = series, graph = prior,
+              layout = layout, history = history, lags = lags, constant = constant, series = series, graph = prior,
               pairs = prior$pairs, draw_store = store)
+  if (!is.null(total)) fit$total <- total
   if (is.null(store)) fit$amplitude <- do.call(rbind, lapply(chains, "[[", "amplitude"))
   structure(fit, class = "gls_adaptive_fit")
 }
@@ -264,7 +349,12 @@ summary.gls_adaptive_fit <- function(object, ...) gls_diagnostics(object)
   fields <- intersect(c("tau", "tau_own", "chi", "tau_graph", "rho", "phi", "q",
                         "tau0", "intercept", "amp_rms", "common_rms", "state_rms",
                         "network_rms", "slope_rms", "varying_rms", "mean_fraction",
-                        "discount", "nb_size"), colnames(pars[[1L]]))
+                        "discount", "nb_size", "history_slope"), colnames(pars[[1L]]))
+  if (!is.null(cfg$graph_ar)) fields <- setdiff(fields, "rho")
+  if (!is.null(cfg$level_ar)) fields <- setdiff(fields, "phi")
+  if (identical(cfg$likelihood, "split")) fields <- setdiff(fields, c("q", "common_rms"))
+  if (!any(object$graph$own)) fields <- setdiff(fields, "tau_own")
+  if (all(object$graph$own)) fields <- setdiff(fields, "tau")
   if (object$graph$delta == 0) fields <- setdiff(fields, "chi")
   if (length(cfg$discount_grid) == 1L) fields <- setdiff(fields, "discount")
   do.call(rbind, lapply(fields, function(key) {

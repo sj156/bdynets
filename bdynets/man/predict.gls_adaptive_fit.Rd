@@ -11,6 +11,8 @@
   seed = object$control$seed,
   next_covariates = NULL,
   max_workers = object$max_workers,
+  next_lag_counts = NULL,
+  next_history = NULL,
   ...
 )
 }
@@ -33,11 +35,22 @@ supplied panel, required for that row if the model has covariates.}
 used for fitting. Forecasts process each chain's selected draws in
 order, using the same random streams across worker counts.}
 
+\item{next_lag_counts}{For one time beyond a panel using aligned
+lag_counts, a named list by lag of raw count vectors in series order.}
+
+\item{next_history}{Receiver-specific history vector for a new row,
+in series order on the fitted scale.}
+
 \item{...}{Reserved for future extensions.}
 }
 \value{
 A gls_prediction. The matrix mean averages the conditional
 forecast means, integrating over the next Gaussian innovations.
+Split predictions use antithetic innovations for mean allocation,
+return total_mean, and simulate a shared gamma demand shock per row.
+Forecast rows for this model must already have a supplied total design.
+Each receiver has an NB marginal given its probability draw. The joint
+counts share a total and are not independent NB draws.
 Arrays lambda and y hold simulated rates and counts in time by
 receiver by draw order. For NB, nb_size stays paired with each draw.
 Use \code{\link[=gls_forecast_summary]{gls_forecast_summary()}} to score observed rows.
@@ -46,5 +59,7 @@ Use \code{\link[=gls_forecast_summary]{gls_forecast_summary()}} to score observe
 Forecasts use observed lags through the preceding row. The common level,
 graph field, and dynamic lag factor are propagated jointly. A rolling
 approximation refreshes the four most recent latent states using seven
-sweeps per arrival. Parameters and training transformations stay fixed.
+sweeps per arrival. Allocation parameters and training transformations
+stay fixed. The split model refits its total regression on earlier rows
+as they arrive. It uses the graph and lag factor in the route logits.
 }

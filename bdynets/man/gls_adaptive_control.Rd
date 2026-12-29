@@ -15,9 +15,12 @@ gls_adaptive_control(
   discount_grid = c(0.9, 0.95, 0.98, 0.995),
   dynamic_loading_scale = 0.25,
   graph_weighting = TRUE,
-  likelihood = c("poisson", "nb"),
+  likelihood = c("poisson", "nb", "split"),
   nb_size_prior = if (likelihood == "nb") "kowal" else NULL,
-  progress_every = 0L
+  progress_every = 0L,
+  expanded = NULL,
+  graph_ar = NULL,
+  level_ar = NULL
 )
 }
 \arguments{
@@ -31,11 +34,12 @@ gls_adaptive_control(
 
 \item{center_sweeps}{Number of initial warm-up sweeps that remove
 receiver averages from the loading rows before updating them. Set zero
-for unrestricted initialization. This cannot extend beyond warm-up.}
+for unrestricted initialization. This applies only to a complete
+single-lag design and cannot extend beyond warm-up.}
 
 \item{interweave}{Include the joint level and factor, common lag shift
-and noncentered level transitions. FALSE with center_sweeps = 0
-reproduces the original unrestricted rank-one pilot sampler.}
+and noncentered level transitions. The common lag shift requires
+a complete single-lag design. Controls for expanded moves are separate.}
 
 \item{discount_grid}{Distinct discounts strictly between zero and one,
 with equal prior mass.}
@@ -46,12 +50,27 @@ to the static coefficient within a pair.}
 \item{graph_weighting}{Learn a cross-lag graph gradient. Setting FALSE
 retains the graph random effects and both lag scales.}
 
-\item{likelihood}{Observation distribution, Poisson or negative binomial.}
+\item{likelihood}{Observation distribution, Poisson, negative binomial or
+"split" for a negative binomial total with multinomial allocation.
+Split fits require a total design in \code{\link[=gls_fit_adaptive]{gls_fit_adaptive()}}.}
 
 \item{nb_size_prior}{For NB, "kowal", "epinow2", or a named vector
 with positive median and log_sd as in \code{\link[=gls_control]{gls_control()}}.}
 
 \item{progress_every}{Report progress at this interval, or zero for silence.}
+
+\item{expanded}{Use training-only starts, a joint calendar and lag update,
+common calendar shifts and noncentered scale updates where applicable.
+NULL enables these for calendar, history, multi-lag and sparse models.
+FALSE disables the additional moves and uses a direct history update.}
+
+\item{graph_ar, level_ar}{Optional fixed AR(1) coefficients for the graph
+field and common level, respectively. NULL estimates each coefficient
+on (-0.98, 0.98). A zero coefficient retains contemporaneous innovations
+while removing temporal persistence of that component. Fixed values
+are stored in each draw and excluded from convergence diagnostics.
+In split models level_ar is always zero. The common shift used during
+augmentation has no effect on probabilities or the total forecast.}
 }
 \value{
 Validated options for \code{\link[=gls_fit_adaptive]{gls_fit_adaptive()}}. The iteration defaults

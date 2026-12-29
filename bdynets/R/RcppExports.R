@@ -45,6 +45,14 @@
     .Call(`_bdynets_agls_pairMove`, X, Y, base, membership, graph, slab, state)
 }
 
+.agls_rollingSplit <- function(off, y, precision, eps, initial, amp, rho, H, beta0, W, beta_noise, demand, size) {
+    .Call(`_bdynets_agls_rollingSplit`, off, y, precision, eps, initial, amp, rho, H, beta0, W, beta_noise, demand, size)
+}
+
+.agls_splitReference <- function(y, H, off, discount, state) {
+    .Call(`_bdynets_agls_splitReference`, y, H, off, discount, state)
+}
+
 .agls_rwMove <- function(Y, base, H, Ws, beta, index) {
     .Call(`_bdynets_agls_rwMove`, Y, base, H, Ws, beta, index)
 }

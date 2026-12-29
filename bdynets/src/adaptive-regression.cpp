@@ -14,10 +14,40 @@ struct Metric {
   int p, n;
   std::vector<double> L, drift;
   double logdet, logpi;
+  // Factor the stacked [I; sqrt(W) X diag(sd)] by adding one row
+  // at a time with Givens rotations. This preserves the unit prior
+  // curvature when forming X'WX would lose it to cancellation.
+  // L stores the transpose of the upper triangular QR factor.
+  void qr_metric(NumericMatrix x, const double *sd, const std::vector<double> &weight) {
+    std::fill(L.begin(), L.end(), 0.);
+    for (int j = 0; j < p; ++j) L[j * p + j] = 1.;
+    std::vector<double> row(p);
+    for (int t = 0; t < n; ++t) {
+      const double scale = std::sqrt(weight[t]);
+      for (int j = 0; j < p; ++j) row[j] = scale * x(t, j) * sd[j];
+      for (int j = 0; j < p; ++j) {
+        double &d = L[j * p + j];
+        const double h = std::hypot(d, row[j]);
+        const double cs = d / h, sn = row[j] / h;
+        d = h;
+        for (int l = j + 1; l < p; ++l) {
+          const double old = L[l * p + j];
+          L[l * p + j] = cs * old + sn * row[l];
+          row[l] = cs * row[l] - sn * old;
+        }
+      }
+    }
+    for (int j = 0; j < p; ++j) {
+      for (int l = 0; l < j; ++l) drift[j] -= L[j * p + l] * drift[l];
+      drift[j] /= L[j * p + j];
+      logdet += std::log(L[j * p + j]);
+    }
+  }
+
   Metric(NumericMatrix x, const double *y, const double *offset, const double *sd,
          const double *b, double r)
       : p(x.ncol()), n(x.nrow()), L(p * p), drift(p), logdet(0.), logpi(0.) {
-    std::vector<double> a(p);
+    std::vector<double> a(p), weight(n);
     for (int j = 0; j < p; j++) {
       L[j * p + j] = 1.;
       drift[j] = -b[j] / sd[j];
@@ -41,11 +71,23 @@ struct Metric {
         w = (r + y[t]) * se / ((1. + se) * (1. + se));
         logpi += y[t] * eta - (r + y[t]) * (std::max(0., e) + std::log1p(se));
       }
+      // An overflowing trial rate has zero representable target density.
+      // Reject it without attempting to construct its reverse metric.
+      if (!std::isfinite(logpi)) return;
+      weight[t] = w;
       for (int j = 0; j < p; j++) {
         drift[j] += a[j] * u;
         double v = a[j] * w;
         for (int l = 0; l <= j; l++)
           L[j * p + l] += v * a[l];
+      }
+    }
+    // Choose the same deterministic factorization in both directions.
+    // Use QR before the unit diagonal is rounded out of a large Gram matrix.
+    for (int j = 0; j < p; ++j) {
+      if (L[j * p + j] > 1.e10) {
+        qr_metric(x, sd, weight);
+        return;
       }
     }
     // Factor the negative Hessian as LL' and put L^{-1}g in drift.
@@ -88,6 +130,8 @@ List agls_regMoves(List X, NumericMatrix Y, NumericMatrix offset, NumericVector 
     if (p < 1 || x.nrow() != n || base + p > B.size())
       stop("bad pack");
     Metric m(x, &Y[n * i], &offset[n * i], &sd[base], &B[base], r);
+    if (!std::isfinite(m.logpi) || !std::isfinite(m.logdet))
+      stop("nonfinite current regression state");
     std::vector<double> delta(p), proposal(p);
     double forward = m.logdet;
     for (int j = p - 1; j >= 0; j--) {
@@ -99,6 +143,10 @@ List agls_regMoves(List X, NumericMatrix Y, NumericMatrix offset, NumericVector 
       proposal[j] = B[base + j] + sd[base + j] * delta[j];
     }
     Metric u(x, &Y[n * i], &offset[n * i], &sd[base], proposal.data(), r);
+    if (!std::isfinite(u.logpi) || !std::isfinite(u.logdet)) {
+      base += p;
+      continue;
+    }
     double reverse = u.logdet;
     for (int j = 0; j < p; j++) {
       double z = -size * u.drift[j];
@@ -161,8 +209,33 @@ struct Guide {
   std::array<double, bins> w{};
   std::array<double, bins + 1> cut{};
   double logdet;
+  // Non-owning views are valid until the next receiver update.
+  const double *x0 = nullptr, *x1 = nullptr, *weight = nullptr;
+  int rows = 0;
   explicit Guide(int k) : p(k), F(p * p), T(p), L(p * p), v(p), z(p) {}
+  // Extremely large trial rates or local scales can destroy the +I
+  // term in the 2-by-2 Gram matrix. Factor the stacked design instead.
+  // This guide is evaluated identically for forward and reverse moves.
+  double pair_qr(double s) {
+    double d0 = 1., d1 = 1., off = 0.;
+    for (int t = 0; t < rows; ++t) {
+      double scale = s * std::sqrt(weight[t]);
+      double a = scale * x0[t], b = scale * x1[t];
+      double h = std::hypot(d0, a), cs = d0 / h, sn = a / h;
+      d1 = std::hypot(d1, cs * b - sn * off);
+      off = cs * off + sn * b;
+      d0 = h;
+    }
+    L[0] = d0;
+    L[2] = off;
+    L[3] = d1;
+    v[0] = s * T[0] / d0;
+    v[1] = (s * T[1] - off * v[0]) / d1;
+    logdet = std::log(d0) + std::log(d1);
+    return .5 * (sq(v[0]) + sq(v[1])) - logdet;
+  }
   double factor(double s) {
+    if (s * s * std::max(F[0], F[3]) > 1.e10) return pair_qr(s);
     logdet = 0.;
     double e = 0.;
     for (int i = 0; i < p; i++) {
@@ -248,10 +321,12 @@ struct Data {
   std::vector<const double *> x;
   V eta, mu, y, base, trial, trial_mu;
   std::vector<Group> groups;
+  std::vector<std::vector<int>> by_target;
   Data(List X, NumericMatrix Y, NumericMatrix B, IntegerVector membership, NumericVector g,
        int count)
       : n(Y.nrow()), k(Y.ncol()), m(membership.size()), x(m), eta(Y.size()), mu(Y.size()),
-        y(Y.begin(), Y.end()), base(B.begin(), B.end()), trial(n), trial_mu(n), groups(count) {
+        y(Y.begin(), Y.end()), base(B.begin(), B.end()), trial(n), trial_mu(n), groups(count),
+        by_target(k) {
     if (n < 1 || k < 1 || m < 1 || count < 1 || X.size() != k || B.nrow() != n ||
         B.ncol() != k || g.size() != count)
       stop("inconsistent shapes");
@@ -276,9 +351,13 @@ struct Data {
     }
     if (j != m)
       stop("coefficient count mismatch");
-    for (int g = 0; g < count; ++g)
-      if (groups[g].i != g / k || groups[g].idx.size() != 2)
+    // Each physical lag term has two coefficients. The number of lag
+    // terms and the set of admissible sources can differ by receiver.
+    for (int g = 0; g < count; ++g) {
+      if (groups[g].i < 0 || groups[g].idx.size() != 2)
         stop("invalid static/loading pair");
+      by_target[groups[g].i].push_back(g);
+    }
   }
   void reset(const V &b) {
     eta = base;
@@ -297,6 +376,10 @@ struct Data {
     const double *x0 = x[gr.idx[0]], *x1 = x[gr.idx[1]];
     const double *wt = proposed ? trial_mu.data() : mu.data() + gr.i * n;
     const double *response = y.data() + gr.i * n;
+    q.x0 = x0;
+    q.x1 = x1;
+    q.weight = wt;
+    q.rows = n;
     double t0 = 0., t1 = 0., f00 = 0., f10 = 0., f11 = 0.;
     for (int t = 0; t < n; t++) {
       const double u = response[t] - wt[t];
@@ -349,7 +432,7 @@ List agls_pairMove(List X, NumericMatrix Y, NumericMatrix base, IntegerVector me
                    NumericVector graph, double slab, List state) {
   V b = as<V>(state["b"]), a = as<V>(state["lambda"]);
   int m = b.size(), G = a.size();
-  if (m != membership.size() || G != double(Y.ncol()) * Y.ncol() || m != 2. * G ||
+  if (m != membership.size() || G < 1 || m != 2. * G ||
       graph.size() != G || !(slab > 0. && std::isfinite(slab)))
     stop("bad pairs");
   for (int g = 0; g < G; ++g)
@@ -363,9 +446,11 @@ List agls_pairMove(List X, NumericMatrix Y, NumericMatrix base, IntegerVector me
   int local = 0;
   int k = Y.ncol();
   for (int i = 0; i < k; i++) {
-    IntegerVector order = Rcpp::sample(k, k, false);
-    for (int v = 0; v < k; v++) {
-      int e = k * i + order[v] - 1;
+    const int count = d.by_target[i].size();
+    if (count == 0) continue;
+    IntegerVector order = Rcpp::sample(count, count, false);
+    for (int v = 0; v < count; v++) {
+      int e = d.by_target[i][order[v] - 1];
       const Group &gr = d.groups[e];
       double raw = gr.weight;
       q.breaks(raw, grid);

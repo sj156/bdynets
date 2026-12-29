@@ -222,6 +222,43 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// agls_rollingSplit
+List agls_rollingSplit(NumericMatrix off, NumericMatrix y, NumericMatrix precision, NumericMatrix eps, NumericVector initial, NumericVector amp, double rho, NumericMatrix H, double beta0, NumericVector W, NumericVector beta_noise, NumericVector demand, double size);
+RcppExport SEXP _bdynets_agls_rollingSplit(SEXP offSEXP, SEXP ySEXP, SEXP precisionSEXP, SEXP epsSEXP, SEXP initialSEXP, SEXP ampSEXP, SEXP rhoSEXP, SEXP HSEXP, SEXP beta0SEXP, SEXP WSEXP, SEXP beta_noiseSEXP, SEXP demandSEXP, SEXP sizeSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type off(offSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type y(ySEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type precision(precisionSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type eps(epsSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type initial(initialSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type amp(ampSEXP);
+    Rcpp::traits::input_parameter< double >::type rho(rhoSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type H(HSEXP);
+    Rcpp::traits::input_parameter< double >::type beta0(beta0SEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type W(WSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type beta_noise(beta_noiseSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type demand(demandSEXP);
+    Rcpp::traits::input_parameter< double >::type size(sizeSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_rollingSplit(off, y, precision, eps, initial, amp, rho, H, beta0, W, beta_noise, demand, size));
+    return rcpp_result_gen;
+END_RCPP
+}
+// agls_splitReference
+List agls_splitReference(NumericMatrix y, NumericMatrix H, NumericMatrix off, double discount, NumericVector state);
+RcppExport SEXP _bdynets_agls_splitReference(SEXP ySEXP, SEXP HSEXP, SEXP offSEXP, SEXP discountSEXP, SEXP stateSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type y(ySEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type H(HSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type off(offSEXP);
+    Rcpp::traits::input_parameter< double >::type discount(discountSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type state(stateSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_splitReference(y, H, off, discount, state));
+    return rcpp_result_gen;
+END_RCPP
+}
 // agls_rwMove
 List agls_rwMove(NumericMatrix Y, NumericMatrix base, NumericMatrix H, NumericMatrix Ws, NumericVector beta, int index);
 RcppExport SEXP _bdynets_agls_rwMove(SEXP YSEXP, SEXP baseSEXP, SEXP HSEXP, SEXP WsSEXP, SEXP betaSEXP, SEXP indexSEXP) {
@@ -696,6 +733,8 @@ static const R_CallMethodDef CallEntries[] = {
     {"_bdynets_agls_rollingLevel", (DL_FUNC) &_bdynets_agls_rollingLevel, 20},
     {"_bdynets_agls_regMoves", (DL_FUNC) &_bdynets_agls_regMoves, 7},
     {"_bdynets_agls_pairMove", (DL_FUNC) &_bdynets_agls_pairMove, 7},
+    {"_bdynets_agls_rollingSplit", (DL_FUNC) &_bdynets_agls_rollingSplit, 13},
+    {"_bdynets_agls_splitReference", (DL_FUNC) &_bdynets_agls_splitReference, 5},
     {"_bdynets_agls_rwMove", (DL_FUNC) &_bdynets_agls_rwMove, 6},
     {"_bdynets_agls_rwSlice", (DL_FUNC) &_bdynets_agls_rwSlice, 5},
     {"_bdynets_agls_coupledMove", (DL_FUNC) &_bdynets_agls_coupledMove, 9},

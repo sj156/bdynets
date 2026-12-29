@@ -15,7 +15,12 @@ gls_fit_adaptive(
   max_workers = NULL,
   checkpoint_dir = NULL,
   checkpoint_every = 100L,
-  resume = FALSE
+  resume = FALSE,
+  lags = NULL,
+  pairs = NULL,
+  lag_counts = NULL,
+  history = NULL,
+  total = NULL
 )
 }
 \arguments{
@@ -28,10 +33,11 @@ without an intercept. Supply on the desired scale. Coefficients are
 pooled across receivers, separately for each column.}
 
 \item{train_rows}{Contiguous training indices, at least three rows.
-By default the first row provides history unless pre_history is given.}
+By default, reserve the largest lag in rows for history unless
+pre_history or lag_counts provides the initial predictors.}
 
-\item{pre_history}{Optional preceding counts in series order. Required
-to train on row one.}
+\item{pre_history}{Optional preceding counts in series order. Needed for early
+training rows unless lag_counts is supplied.}
 
 \item{graph_scores}{Optional finite target-by-source matrix. Higher scores
 favor weaker cross-lag shrinkage. The diagonal is ignored.}
@@ -52,11 +58,36 @@ disk-backed draws. Keep it with the fit or use \code{\link[=gls_load_draws]{gls_
 \item{checkpoint_every}{Sweeps per checkpoint.}
 
 \item{resume}{Resume a matching checkpoint, including the RNG state.}
+
+\item{lags}{Positive, increasing temporal lags. With no dictionary use
+all ordered pairs at each lag, defaulting to lag one.}
+
+\item{pairs}{Optional data frame with one-based target and source indices
+and a lag column (default one). Each receiver needs at least one term.
+Rows are sorted by target, lag, source. Excluded terms are absent.}
+
+\item{lag_counts}{Optional list of raw lagged count matrices aligned with Y,
+named by lag. For omitted calendar rows, compute these on the original
+timeline using only observations available at each forecast origin.}
+
+\item{history}{Optional numeric matrix aligned with Y, with a single
+shared standard normal slope. Supply a causally available history on
+its intended scale, estimating any centering on the training data.}
+
+\item{total}{For likelihood "split", a list with slot (one stratum per
+row), x (matrix of known predictors without intercept), penalty (positive
+ridge weights in column order), size (positive NB size) and optionally
+decay (weight multiplier per stratum arrival, default 1) and huber
+(positive cutoff in units of the training mean to fit by penalized
+Huber loss instead of negative binomial likelihood). All strata
+need at least three training rows. Centering and response scaling use
+training rows within strata. See the split-model details below.}
 }
 \value{
 A gls_adaptive_fit with graph calibration, preprocessing and
 chains. After loading, each chain stores draws in rows. Each receiver
-block in b contains its intercept then its static source slopes. Matrix
+block in b contains its intercept then its static slopes in dictionary
+order. If history is supplied, pars includes history_slope. Matrix
 ell stores loadings in pair order, beta includes time zero, pars holds
 scalar summaries and terminal states, and amplitude records slope RMS
 over the training rows. Use \code{\link[=gls_screen]{gls_screen()}} for directed links and
@@ -64,16 +95,16 @@ over the training rows. Use \code{\link[=gls_screen]{gls_screen()}} for directed
 }
 \description{
 The model combines a common AR level, a centered graph AR field and a
-single dynamic factor in the lag coefficients. Every ordered pair has
+single dynamic factor in the lag coefficients. Each admitted source, target and lag has
 a static coefficient B and a loading L, with slope \code{B + L * beta[t]}.
 The Poisson sampler uses the count likelihood directly. The optional NB
 extension draws a common size and fresh gamma exposures each sweep.
 }
 \details{
 Own and cross lags have independent unit half-Cauchy global
-scales and a shared local half-Cauchy scale for each pair's B and L.
+scales and a shared local half-Cauchy scale for each admitted term's B and L.
 The cross-lag SD also contains exp(chi * g), where g is centered and
-scaled to unit RMS over cross pairs. For the 90th to 10th percentile
+scaled to unit RMS over admitted cross-lag terms. For the 90th to 10th percentile
 difference D (range if tied), chi has exponential rate D log(20)/log(5).
 Thus the probability that the graph SD multiplier ratio exceeds five
 is 0.05, before local variation. Flat scores fix chi at zero. By default
@@ -84,6 +115,16 @@ govern the graph field when lag weighting is disabled.
 The earlier pooled working model remains available through
 \code{\link[=gls_fit_general]{gls_fit_general()}} with the historical baseline_pooling = "adaptive"
 option in \code{\link[=gls_control]{gls_control()}}. Its fitted objects retain their original meaning.
+
+In a split fit the total follows a negative binomial law with
+mean given by a stratum-specific softplus regression. Coefficients use
+penalized likelihood or Huber estimation with online refits, without
+posterior uncertainty for those coefficients. Conditional on the total,
+the counts follow a multinomial distribution with probabilities given
+by the softmax of the adaptive GLS predictors. Graph fields and dynamic
+lag terms act on route log odds. A row-common auxiliary shift cancels
+exactly in the probabilities. A discounted multinomial Laplace reference
+determines the lag factor innovation variance using past observations.
 }
 \examples{
 set.seed(1)
