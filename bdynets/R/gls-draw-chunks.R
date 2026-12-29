@@ -233,14 +233,26 @@ gls_read_general_draws <- function(fit, fields, max_draws = NULL, seed = 1L, dra
 #' arrays. An in-memory fit is returned as supplied. Keep the draw directory
 #' with serialized fits. Loading uses RAM proportional to the retained history.
 #'
-#' @param fit A fit returned by [gls_fit()], [gls_fit_general()], or
-#'   [gls_fit_study()].
+#' @param fit A fit returned by [gls_fit()], [gls_fit_general()],
+#'   [gls_fit_adaptive()] or [gls_fit_study()].
 #' @param draw_dir Optional relocated directory for this fit's draw store. It
 #'   must contain the `chain-*` subdirectories. The path recorded in `fit` is
 #'   used by default.
 #' @return The GLS fit with its posterior draws in memory.
 #' @export
 gls_load_draws <- function(fit, draw_dir = NULL) {
+  if (inherits(fit, "gls_adaptive_fit")) {
+    if (is.null(fit$draw_store)) return(fit)
+    path <- .gls_draw_store_path(fit, draw_dir)
+    fit$chains <- lapply(fit$chains, function(chain) {
+      draws <- .gls_read_chain_draws(chain, path, fit$control)
+      chain$draw_chunks <- NULL
+      c(chain, draws)
+    })
+    fit$amplitude <- do.call(rbind, lapply(fit$chains, "[[", "amplitude"))
+    fit$draw_store <- NULL
+    return(fit)
+  }
   if (!inherits(fit, c("gls_fit", "gls_general_fit", "gls_study_fit"))) {
     stop("fit must be a GLS fit.", call. = FALSE)
   }

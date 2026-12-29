@@ -1,5 +1,7 @@
 # Study 3 on the original Linux machine
 
+The archived label `adaptive` identifies **Pooled GLS**, the simplified working model.
+
 Use the existing `gls-linux` directory and the original `inputs` and `R-library` paths. The add-on contains only the new scripts, this guide and a test. It leaves the original fitting code, packages, data and checkpoints in place.
 
 ## Prepare the scripts from Git
@@ -55,7 +57,7 @@ A suspended run can still own `inputs/remote.lock`. On Linux, inspect your activ
 Rscript --vanilla GLS-paper/tools/study3-publication.R --action=run --results-dir="$RESULTS" --cores=56
 ```
 
-The command runs only unfinished full-profile adaptive `gls-own` and `gls` fits. Run it again in place after an interruption. It locks the same bundle as the previous launcher, verifies the runtime and batch identities and gives priority to cached or interrupted fits. The existing sampler uses four chains of 15,000 iterations, including 5,000 warmup iterations, with checkpoints every 100 iterations. Its built-in projections may still be computed. Only the continuous forecasts enter the comparison.
+The command runs only unfinished full-profile Pooled GLS fits for `gls-own` and `gls`. Run it again in place after an interruption. It locks the same bundle as the previous launcher, verifies the runtime and batch identities and gives priority to cached or interrupted fits. The existing sampler uses four chains of 15,000 iterations, including 5,000 warmup iterations, with checkpoints every 100 iterations. Its built-in projections may still be computed. Only the continuous forecasts enter the comparison.
 
 The physical core allocation and disk space cap concurrency. The default CPU cap is 56 cores, four per fit. The default disk reserve is 40 GiB plus 2 GiB of starting headroom per concurrent fit. Below 42 GiB free no batch starts. If space falls below the reserve during a batch, the launcher stops its own workers. Free space on the results volume and repeat `run`. No completed fits or draw stores are pruned. To specify another reserve, add a positive integer option such as `--reserve=50`. For an existing bundle elsewhere, set `RESULTS` to the absolute path of its original `inputs` directory for every command.
 

@@ -87,6 +87,8 @@
 #' transports them through their conditional Gaussian distributions. The
 #' proposal is corrected for the factor path. Its frequency depends only on
 #' the number of training rows and the size of the largest target dictionary.
+#' The simplified Pooled GLS working model retains its historical option.
+#' For the model with common and graph AR effects see [gls_fit_adaptive()].
 #' In [gls_fit_general()], `baseline_pooling = "adaptive"` gives the series
 #' intercepts a common center with
 #' regularized global-local shrinkage of series deviations. Series-specific slopes share a learned mean and variance for each covariate. The hierarchical default uses a normal mean and inverse-gamma variance (shape 2, scale season_prior_sd squared divided by 16). Explicit seasonal_pooling values "shared" and "independent" are for sensitivity analyses only.
@@ -761,16 +763,21 @@ gls_fit <- function(
 
 #' Diagnose a GLS posterior fit
 #'
-#' @param object A fitted [gls_fit()] object.
+#' @param object A fitted [gls_fit()], [gls_fit_general()], [gls_fit_study()]
+#'   or [gls_fit_adaptive()] object.
 #' @param truth_pairs Optional data frame with `target` and `source` columns for
 #'   marking injected pairs in simulation diagnostics.
 #' @param model_id Identifier stored in the returned table.
 #' @param control Optional replacement [gls_control()] object.
-#' @return A parameter-level split-Rhat, ESS, interval, and pass/fail table.
+#' @return For adaptive GLS, posterior means, standard deviations, rank-normalized
+#'   split Rhat and bulk and tail effective sample sizes. Diagnostics are NA
+#'   for fewer than two chains, fewer than eight draws per chain, or a
+#'   constant chain. Other fits return their original diagnostic tables.
 #' @export
 gls_diagnostics <- function(object, truth_pairs = NULL,
                              model_id = "GLS_continuous",
                              control = object$control) {
+  if (inherits(object, "gls_adaptive_fit")) return(.agls_diagnostics(object))
   if (!inherits(object, c("gls_fit", "gls_general_fit", "gls_study_fit"))) {
     stop("object must be a gls_fit, gls_general_fit, or gls_study_fit.",
          call. = FALSE)
@@ -899,7 +906,8 @@ predict.gls_fit <- function(object, rows, conditioning_rows = integer(),
 
 #' Score GLS posterior predictions
 #'
-#' @param prediction A result from `predict()` on a `gls_fit`.
+#' @param prediction A GLS prediction from `predict()`. For adaptive GLS
+#'   the point scores use the mean integrated over the next innovations.
 #' @param Y Observed count matrix.
 #' @param truth Optional true intensity matrix. When unavailable, use `Y` to
 #'   omit a distinct DGP-intensity target from interpretation.

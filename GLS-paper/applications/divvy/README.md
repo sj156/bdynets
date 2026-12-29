@@ -1,8 +1,10 @@
 # Chicago Divvy · 24-route formal study
 
+The archived scores use “Adaptive GLS/GLSS” for **Pooled GLS** and its sparse projection. Pooled GLS is the simplified working model.
+
 [Replication guide](study/README.md#run-the-full-study) · [Design](study/DESIGN.md) · [Full workstation scores](../../manuscript/inputs/divvy-full.csv) · [R driver](../../tools/divvy-study.R)
 
-The study smooths one year of weekday departures and forecasts August counts three and 24 hours ahead. Each task fits vanilla and adaptive GLS with ten chains each. Annual GLSS uses a sparse projection. July validation retained all 636 terms for forecasting.
+The study smooths one year of weekday departures and forecasts August counts three and 24 hours ahead. Each task fits vanilla GLS and Pooled GLS with ten chains each. Annual GLSS uses a sparse projection. July validation retained all 636 terms for forecasting.
 
 ## Completed workstation benchmark
 
@@ -10,12 +12,12 @@ Each horizon covers 4,032 route counts. Block 0 of the linked CSV gives the over
 
 | Horizon | Model | MAE | RMSE | 95% interval coverage |
 |---|---|---:|---:|---:|
-| Three hours | Adaptive GLS/GLSS | 5.448 | 8.629 | 86.8% |
+| Three hours | Pooled GLS/GLSS | 5.448 | 8.629 | 86.8% |
 | Three hours | GLSS | 5.477 | 8.675 | 86.8% |
-| 24 hours | Adaptive GLS/GLSS | 6.074 | 9.796 | 83.9% |
+| 24 hours | Pooled GLS/GLSS | 6.074 | 9.796 | 83.9% |
 | 24 hours | GLSS | 6.118 | 9.833 | 83.9% |
 
-Adaptive GLS had the lowest MAE and RMSE at both horizons. Both models undercovered. August outcomes informed development. Check chain diagnostics before interpreting posterior summaries.
+Pooled GLS had the lowest MAE and RMSE at both horizons. Both models undercovered. August outcomes informed development. Check chain diagnostics before interpreting posterior summaries.
 
 ## Publication files
 

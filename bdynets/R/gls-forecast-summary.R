@@ -4,6 +4,8 @@
 #' and equal-tailed intervals use the negative binomial mixture of paired
 #' intensity and size draws. Otherwise use a Poisson mixture for the score
 #' and empirical quantiles of the predictive counts for the interval.
+#' For adaptive GLS the point forecast averages the conditional means
+#' integrated over the next innovations.
 #' @param prediction A GLS prediction with lambda, y, rows and label.
 #' @param Y Full observed time-by-series count matrix.
 #' @param level Central predictive interval probability.
@@ -46,9 +48,12 @@ gls_forecast_summary <- function(prediction, Y, level = 0.95, quantile_type = 1L
     peak <- max(lp)
     log_score[i] <- if (is.finite(peak)) peak + log(mean(exp(lp - peak))) else peak
   }
+  # For adaptive GLS integrate the next latent innovations analytically.
+  point <- if (inherits(prediction, "gls_adaptive_prediction"))
+    as.vector(prediction$mean) else rowMeans(intensity)
   data.frame(model = prediction$label, row = rep(rows, shape[2L]),
              series = rep(seq_len(shape[2L]), each = shape[1L]), observed = observed,
-             mean_intensity = rowMeans(intensity), count_lower = interval[, 1L],
+             mean_intensity = point, count_lower = interval[, 1L],
              count_upper = interval[, 2L], level = level, log_score = log_score)
 }
 

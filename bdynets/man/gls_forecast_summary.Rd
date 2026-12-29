@@ -11,5 +11,5 @@ gls_forecast_summary(prediction, Y, level = 0.95, quantile_type = 1L)
 \item{level}{Central predictive interval probability.}
 }
 \description{Aggregates forecast draws to pointwise predictive means, count intervals and log predictive probabilities.}
-\details{When \code{prediction$nb_size} is present, the score and equal-tailed intervals integrate the negative binomial distribution over paired size and intensity draws. Otherwise the score integrates Poisson masses and the intervals use empirical count quantiles.}
+\details{For adaptive GLS the point forecast averages the conditional means integrated over the next innovations. When \code{prediction$nb_size} is present, the score and equal-tailed intervals integrate the negative binomial distribution over paired size and intensity draws. Otherwise the score integrates Poisson masses and the intervals use empirical count quantiles.}
 \value{One row per forecast time and series, including observed count, mean intensity, interval bounds and log score.}

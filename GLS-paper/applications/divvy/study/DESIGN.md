@@ -1,5 +1,7 @@
 # Divvy study design
 
+The workstation label “Adaptive GLS/GLSS” refers to **Pooled GLS**, the simplified working model, and its projection.
+
 ## Purpose and scope
 
 Which incoming routes have stronger associations with later departures from Desplaines to Fairbanks, and how do these associations change during the year? How much of the fitted network can be summarized with fewer route–lag terms? How well do the models forecast individual route counts three hours and one day ahead?
@@ -12,8 +14,8 @@ These questions concern recorded departures. The data do not track the transfer 
 |---|---|---|
 | 24 directed routes, endpoints, calendar, graph, lag history and data-only maps | Keep fixed. Validate both input archives against the same 4,032 August observations. | No new station selection, geocoding or map generation. |
 | Annual vanilla GLS and descriptive GLSS | The saved means support the original plots. The earlier annual GLSS retained 270 of 636 terms at 4.81% error. A ten-chain archive can be replayed separately where available. | Fit both current parent models, compare seasonal contrasts within draws and recompute the annual vanilla projection. Do not infer joint probabilities from pointwise limits. |
-| August vanilla GLS and GLSS | Keep the earlier 4,500-draw scores and full-support decision as the historical comparison. | Recompute both horizons using the current sampler alongside adaptive GLS. The comparison is a new run and can differ from the archived scores. |
-| August adaptive GLS | Use the full workstation comparison for both horizons. August outcomes informed development. | Estimate both horizons with the same budget as GLS, including count intervals and matched day-level comparisons. |
+| August vanilla GLS and GLSS | Keep the earlier 4,500-draw scores and full-support decision as the historical comparison. | Recompute both horizons using the current sampler alongside Pooled GLS. The comparison is a new run and can differ from the archived scores. |
+| August Pooled GLS | Use the full workstation comparison for both horizons. August outcomes informed development. | Estimate both horizons with the same budget as GLS, including count intervals and matched day-level comparisons. |
 | External benchmarks | Reuse the seven historical methods at each horizon as context. The neural scores average five seeds. Infinite log scores are preserved. | No competitor refits. Historical aggregates alone cannot supply day-level paired differences. |
 | Earlier citywide inferred links and historical filter | Leave the different response definition and training era in the earlier analyses. | Neither enters this study. |
 
@@ -26,7 +28,7 @@ Use the 24 directed routes selected from between-area trip volumes in April 2020
 Admit the route's own history and routes ending at its origin. These 24 own and 82 incoming ordered pairs give 636 terms across six lags. Symmetrize endpoint adjacency only for the prior. Use the graph-Laplacian correlation with proximity parameter 0.9, a learned graph coefficient, a global scale and a local scale shared by the persistent coefficient and loading of each route–lag term. Each predictor is the log of one plus a lagged count, centered and scaled on training rows. The one-factor specification imposes a common curve with a different signed loading and shift for each term.
 
 1. **GLS** uses independent route-specific baseline priors.
-2. **Adaptive GLS** uses hierarchical intercept and calendar priors. The eligibility rule, calendar variables, lag dictionary, forecast origins and sampling budget are otherwise matched.
+2. **Pooled GLS** uses hierarchical intercept and calendar priors. The eligibility rule, calendar variables, lag dictionary, forecast origins and sampling budget are otherwise matched.
 3. **GLSS** is a decision based on vanilla GLS draws. Its coefficients are reweighted to approximate the full fitted network contribution. It has no separate posterior sampling stage.
 
 Both parent models use the package's finite-shape count approximation, native kernels, collapsed discount update, hybrid sampler, factor translation and global-scale interweaving. The common discount grid is 0.90, 0.95, 0.98 and 0.995 with equal prior mass. Check occupancy and movement. A constant discount on a boundary warrants sensitivity analysis before interpreting the rate of adaptation.
@@ -61,7 +63,7 @@ Train each horizon on 360 June–July weekday slots with weekday and slot indica
 - Direct day-ahead predictions use offsets 8, 9, 10, 11, 15 and 63. Advance the factor from the last available weekday observation over unobserved weekday slots using the discount variance. Intervening future counts are unavailable.
 - Use a negative binomial mixture, pairing each intensity with its sampled size. Compute log probabilities by averaging probabilities before applying the negative logarithm. Record any intensity hitting the log bounds of −15 or 12.
 
-Primary forecast performance is mean absolute error (MAE) in trips per route and three-hour slot. Report RMSE, negative log predictive probability, inclusive central 95% count coverage and mean interval width. Compare adaptive GLS minus GLS on aligned records, separately for the network and e01. Evaluate all 21 days individually. Resample five-weekday circular blocks 2,000 times keeping all routes and slots together. Interpret the central 95% range as sensitivity to the observed days. Only about four workweeks are represented. These ranges exclude MCMC uncertainty. Check MAE differences across all pairs of chains separately. August outcomes were inspected during development.
+Primary forecast performance is mean absolute error (MAE) in trips per route and three-hour slot. Report RMSE, negative log predictive probability, inclusive central 95% count coverage and mean interval width. Compare Pooled GLS minus GLS on aligned records, separately for the network and e01. Evaluate all 21 days individually. Resample five-weekday circular blocks 2,000 times keeping all routes and slots together. Interpret the central 95% range as sensitivity to the observed days. Only about four workweeks are represented. These ranges exclude MCMC uncertainty. Check MAE differences across all pairs of chains separately. August outcomes were inspected during development.
 
 ## Interpretation before publication
 

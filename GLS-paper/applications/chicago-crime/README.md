@@ -1,8 +1,8 @@
 # Chicago burglary benchmarks
 
-**Adaptive GLS** is recommended. See the [GLS family code](gls/) and [shared results guide](../RESULTS.md).
+The Chicago scripts use `adaptive` for **Pooled GLS**, the simplified working model. See the [GLS family code](gls/) and [shared results guide](../RESULTS.md).
 
-For the current three-method comparison, use the [552-group study](study/README.md) and [chicago-study.R](../../tools/chicago-study.R). It reports GLS, adaptive GLS and GLSS.
+For the three-method comparison, use the [552-group study](study/README.md) and [chicago-study.R](../../tools/chicago-study.R). It reports GLS, Pooled GLS and GLSS.
 
 The instructions below reproduce the separate benchmark workflow. It compares two GLS fits with six PNAR specifications, sa-PGSS, Graph WaveNet and STGCN. Its joint report needs both sets of results. Keep these files separate from the [earlier shared-slope pilot](../../manuscript/README.md).
 
@@ -19,7 +19,7 @@ Run the two arms and build their report in the same terminal.
 ```sh
 RESULTS="$PWD/results"
 
-# Fit vanilla GLS and adaptive GLS
+# Fit vanilla GLS and Pooled GLS
 Rscript GLS-paper/tools/chicago-gls.R --action=run --results-dir="$RESULTS" --cores=10
 
 # Fit all competitors
@@ -44,12 +44,12 @@ Each chain runs 12,000 iterations, discards the first 6,000 and retains every fi
 | Specification | Baseline |
 | --- | --- |
 | Vanilla GLS | Each block has its own intercept, trend and seasonal coefficients with Gaussian priors. |
-| Adaptive GLS | Trend and seasonal coefficients vary by block under hierarchical normal priors. One common estimated slope multiplies the log of one plus each block’s mean count over the preceding 12 months. A regularized global–local prior shrinks block intercepts toward an estimated common intercept. |
+| Pooled GLS | Trend and seasonal coefficients vary by block under hierarchical normal priors. One common estimated slope multiplies the log of one plus each block’s mean count over the preceding 12 months. A regularized global–local prior shrinks block intercepts toward an estimated common intercept. |
 
 Both specifications use self and adjacent-block log-count predictors at lags 1 and 2, one latent factor and the same zero-centered graph shrinkage prior. The graph gives 6,416 directed coefficient terms across the two lags.
 
 The analysis uses 2010 for lag history, 2011–2013 for training, 2014 for validation and 2015 for evaluation. At each monthly forecast origin, the predictors use counts observed through the previous month. The GLS filter assimilates the new counts after forecasting. The pilot already examined the 2015 outcomes.
 
-The standard PNAR competitors use pooled or block-specific coefficients at orders 1 and 2. Two additional pooled variants include the same trailing-year predictor as adaptive GLS. The report compares both GLS specifications with the validation-selected PNAR model from each family and includes individual candidate scores. The PNAR output records numerical instability when fitting sparse blocks.
+The standard PNAR competitors use pooled or block-specific coefficients at orders 1 and 2. Two additional pooled variants include the same trailing-year predictor as Pooled GLS. The report compares both GLS specifications with the validation-selected PNAR model from each family and includes individual candidate scores. The PNAR output records numerical instability when fitting sparse blocks.
 
 The archived counts, graph, earlier small-panel runs and data provenance are in the [Chicago data and EDA archive](../README.md).

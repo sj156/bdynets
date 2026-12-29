@@ -91,6 +91,8 @@ out of the Pólya–Gamma likelihood during a global-scale slice update and
 transports them through their conditional Gaussian distributions. The
 proposal is corrected for the factor path. Its frequency depends only on
 the number of training rows and the size of the largest target dictionary.
+The simplified Pooled GLS working model retains its historical option.
+For the model with common and graph AR effects see \code{\link[=gls_fit_adaptive]{gls_fit_adaptive()}}.
 In \code{\link[=gls_fit_general]{gls_fit_general()}}, \code{baseline_pooling = "adaptive"} gives the series
 intercepts a common center with
 regularized global-local shrinkage of series deviations. Series-specific slopes share a learned mean and variance for each covariate. The hierarchical default uses a normal mean and inverse-gamma variance (shape 2, scale season_prior_sd squared divided by 16). Explicit seasonal_pooling values "shared" and "independent" are for sensitivity analyses only.

@@ -1,0 +1,383 @@
+// Adaptive GLS. Reversible receiver blocks and pairwise global-local shrinkage proposals.
+#include <Rcpp.h>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <vector>
+
+using namespace Rcpp;
+
+// A state-dependent Gaussian proposal for a full regression block.
+// Work in prior-standardized coordinates, use the exact count target for MH.
+namespace {
+struct Metric {
+  int p, n;
+  std::vector<double> L, drift;
+  double logdet, logpi;
+  Metric(NumericMatrix x, const double *y, const double *offset, const double *sd,
+         const double *b, double r)
+      : p(x.ncol()), n(x.nrow()), L(p * p), drift(p), logdet(0.), logpi(0.) {
+    std::vector<double> a(p);
+    for (int j = 0; j < p; j++) {
+      L[j * p + j] = 1.;
+      drift[j] = -b[j] / sd[j];
+      logpi -= .5 * drift[j] * drift[j];
+    }
+    for (int t = 0; t < n; t++) {
+      double eta = offset[t];
+      for (int j = 0; j < p; j++) {
+        eta += x(t, j) * b[j];
+        a[j] = x(t, j) * sd[j];
+      }
+      double u, w;
+      if (std::isinf(r)) {
+        w = std::exp(eta);
+        u = y[t] - w;
+        logpi += y[t] * eta - w;
+      } else {
+        double e = eta - std::log(r), se = std::exp(-std::abs(e)),
+               f = e >= 0 ? 1. / (1. + se) : se / (1. + se);
+        u = y[t] - (y[t] + r) * f;
+        w = (r + y[t]) * se / ((1. + se) * (1. + se));
+        logpi += y[t] * eta - (r + y[t]) * (std::max(0., e) + std::log1p(se));
+      }
+      for (int j = 0; j < p; j++) {
+        drift[j] += a[j] * u;
+        double v = a[j] * w;
+        for (int l = 0; l <= j; l++)
+          L[j * p + l] += v * a[l];
+      }
+    }
+    // Factor the negative Hessian as LL' and put L^{-1}g in drift.
+    for (int j = 0; j < p; j++) {
+      for (int l = 0; l <= j; l++) {
+        double v = L[j * p + l];
+        for (int i = 0; i < l; i++)
+          v -= L[j * p + i] * L[l * p + i];
+        if (l < j) {
+          L[j * p + l] = v / L[l * p + l];
+          drift[j] -= L[j * p + l] * drift[l];
+        } else {
+          if (!(v > 0))
+            stop("non-positive proposal precision");
+          L[j * p + j] = std::sqrt(v);
+          logdet += .5 * std::log(v);
+          drift[j] /= L[j * p + j];
+        }
+      }
+    }
+  }
+};
+} // namespace
+
+// [[Rcpp::export(name = ".agls_regMoves")]]
+List agls_regMoves(List X, NumericMatrix Y, NumericMatrix offset, NumericVector sd,
+                   NumericVector B, double r, double step) {
+  int n = Y.nrow(), k = Y.ncol(), base = 0, accepted = 0;
+  if (n < 1 || k < 1 || X.size() != k || Y.nrow() != offset.nrow() || offset.ncol() != k ||
+      sd.size() != B.size() || !(step > 0 && step <= 1 && r > 0))
+    stop("bad block");
+  for (double scale : sd)
+    if (!(scale > 0. && std::isfinite(scale)))
+      stop("invalid prior scale");
+  NumericVector b = clone(B);
+  double size = 1. - std::sqrt(1. - step * step);
+  for (int i = 0; i < k; i++) {
+    NumericMatrix x = X[i];
+    int p = x.ncol();
+    if (p < 1 || x.nrow() != n || base + p > B.size())
+      stop("bad pack");
+    Metric m(x, &Y[n * i], &offset[n * i], &sd[base], &B[base], r);
+    std::vector<double> delta(p), proposal(p);
+    double forward = m.logdet;
+    for (int j = p - 1; j >= 0; j--) {
+      double e = norm_rand(), v = size * m.drift[j] + step * e;
+      forward -= .5 * e * e;
+      for (int l = j + 1; l < p; l++)
+        v -= m.L[l * p + j] * delta[l];
+      delta[j] = v / m.L[j * p + j];
+      proposal[j] = B[base + j] + sd[base + j] * delta[j];
+    }
+    Metric u(x, &Y[n * i], &offset[n * i], &sd[base], proposal.data(), r);
+    double reverse = u.logdet;
+    for (int j = 0; j < p; j++) {
+      double z = -size * u.drift[j];
+      for (int l = j; l < p; l++)
+        z -= u.L[l * p + j] * delta[l];
+      reverse -= .5 * z * z / (step * step);
+    }
+    double ratio = u.logpi - m.logpi + reverse - forward;
+    if (R_finite(ratio) && std::log(unif_rand()) < ratio) {
+      for (int j = 0; j < p; j++)
+        b[base + j] = proposal[j];
+      accepted++;
+    }
+    base += p;
+  }
+  if (base != B.size())
+    stop("unused coefficients");
+  return List::create(_["b"] = b, _["acc"] = accepted / double(k));
+}
+
+// A single half-Cauchy scale per ordered predictor group.
+// Conditional Poisson proposals updated jointly with the local scales.
+// Rows of each design are dates, columns are packed by receiving site.
+
+namespace {
+using V = std::vector<double>;
+constexpr double pi2 = 1.57079632679489661923;
+constexpr int bins = 25;
+inline double sq(double x) { return x * x; }
+inline bool accept(double x) { return std::isfinite(x) && std::log(unif_rand()) < x; }
+struct Group {
+  int i = -1;
+  std::vector<int> idx;
+  double weight;
+  double lprior(const V &b, double sd) const {
+    double s = 0;
+    for (int j : idx)
+      s += sq(b[j] / sd);
+    return -.5 * s - double(idx.size()) * std::log(sd);
+  }
+};
+// The slab argument controls only the proposal grid. The target has an
+// unrestricted half-Cauchy local scale, shared by the two coefficients.
+struct Grid {
+  std::array<double, bins + 1> raw{}, var{};
+  explicit Grid(double slab) {
+    for (int i = 1; i < bins; i++)
+      raw[i] = slab * std::exp2(3. - .85 * (i - 1));
+    var[0] = sq(slab);
+    for (int i = 1; i < bins - 1; i++)
+      var[i] = sq(std::sqrt(raw[i] * raw[i + 1]));
+  }
+};
+// M=I+s^2 F. Factor LL'=M and compute L^{-1} s t. The angle
+// guide clips only proposal weights. Its exact normalized density is
+// used both ways, with the actual continuous s in the Gaussian part.
+struct Guide {
+  int p;
+  V F, T, L, v, z;
+  std::array<double, bins> w{};
+  double logdet;
+  explicit Guide(int k) : p(k), F(p * p), T(p), L(p * p), v(p), z(p) {}
+  double factor(double s) {
+    logdet = 0.;
+    double e = 0.;
+    for (int i = 0; i < p; i++) {
+      v[i] = s * T[i];
+      for (int j = 0; j <= i; j++) {
+        double a = (i == j) + s * s * F[i * p + j];
+        for (int k = 0; k < j; k++)
+          a -= L[i * p + k] * L[j * p + k];
+        if (!std::isfinite(a))
+          stop("nonfinite guide");
+        if (i != j) {
+          L[i * p + j] = a / L[j * p + j];
+          v[i] -= L[i * p + j] * v[j];
+        } else {
+          if (!(a > 0))
+            stop("invalid group curvature");
+          L[i * p + i] = std::sqrt(a);
+          logdet += std::log(L[i * p + i]);
+          v[i] /= L[i * p + i];
+          e += sq(v[i]);
+        }
+      }
+    }
+    return .5 * e - logdet;
+  }
+  void weights(const Grid &grid, double limit) {
+    for (int i = 0; i < bins; i++) {
+      double value = factor(std::sqrt(grid.var[i]));
+      w[i] = std::exp(std::max(-10., std::min(limit, value)));
+    }
+  }
+  // If inverse, map the input quantile into a local multiplier.
+  double angle(double a, const Grid &grid, double &lambda, double &prob, bool inverse) const {
+    std::array<double, bins + 1> cut{}, mass{};
+    for (int j = 0; j < bins; j++) {
+      cut[j + 1] = j == bins - 1 ? pi2 : std::atan2(a, grid.raw[j + 1]);
+      mass[j + 1] = mass[j] + (cut[j + 1] - cut[j]) * w[j];
+    }
+    int j;
+    if (inverse) {
+      double r = prob * mass[bins];
+      j = std::min(bins - 1,
+                   int(std::upper_bound(mass.begin(), mass.end(), r) - mass.begin()) - 1);
+      lambda = 1. / std::tan(cut[j] + (r - mass[j]) / w[j]);
+    } else {
+      double theta = std::atan2(1., lambda);
+      j = std::min(bins - 1,
+                   int(std::upper_bound(cut.begin(), cut.end(), theta) - cut.begin()) - 1);
+      prob = (mass[j] + (theta - cut[j]) * w[j]) / mass[bins];
+    }
+    if (!(prob >= 0. && prob <= 1. && lambda > 0 && std::isfinite(lambda)))
+      stop("invalid group angle");
+    return std::log(w[j] / mass[bins]);
+  }
+  // Forward z=L' b/s-v. Inverse b=s(L')^{-1}(v+z).
+  double normal(const Group &g, V &b, double s, bool inverse) {
+    factor(s);
+    double out = logdet - p * std::log(s);
+    for (int i = p - 1; i >= 0; i--) {
+      double t = 0.;
+      for (int j = i + 1; j < p; j++)
+        t += L[j * p + i] * b[g.idx[j]] / s;
+      if (inverse)
+        b[g.idx[i]] = s * (v[i] + z[i] - t) / L[i * p + i];
+      else
+        z[i] = L[i * p + i] * b[g.idx[i]] / s + t - v[i];
+      out -= .5 * sq(z[i]);
+    }
+    return out;
+  }
+};
+struct Data {
+  int n, k, m;
+  // Hold the shared lag design by reference. Copying the complete design
+  // once per receiver would require 2 * n * k^2 additional doubles.
+  std::vector<NumericMatrix> design;
+  std::vector<const double *> x;
+  V eta, mu, y, base, trial;
+  std::vector<Group> groups;
+  Data(List X, NumericMatrix Y, NumericMatrix B, IntegerVector membership, NumericVector g,
+       int count)
+      : n(Y.nrow()), k(Y.ncol()), m(membership.size()), x(m), eta(Y.size()), mu(Y.size()),
+        y(Y.begin(), Y.end()), base(B.begin(), B.end()), trial(n), groups(count) {
+    if (n < 1 || k < 1 || m < 1 || count < 1 || X.size() != k || B.nrow() != n ||
+        B.ncol() != k || g.size() != count)
+      stop("inconsistent shapes");
+    int j = 0;
+    for (int i = 0; i < k; i++) {
+      NumericMatrix A = X[i];
+      if (A.nrow() != n || j + A.ncol() > m)
+        stop("wrong group design");
+      design.push_back(A);
+      for (int l = 0; l < A.ncol(); l++, j++) {
+        x[j] = &A(0, l);
+        if (membership[j] < 1 || membership[j] > count)
+          stop("wrong group id");
+        int e = membership[j] - 1;
+        Group &gr = groups[e];
+        if (gr.i != -1 && gr.i != i)
+          stop("group crosses receivers");
+        gr.i = i;
+        gr.weight = g[e];
+        gr.idx.push_back(j);
+      }
+    }
+    if (j != m)
+      stop("coefficient count mismatch");
+    for (int g = 0; g < count; ++g)
+      if (groups[g].i != g / k || groups[g].idx.size() != 2)
+        stop("invalid static/loading pair");
+  }
+  void reset(const V &b) {
+    eta = base;
+    for (auto &gr : groups)
+      for (int j : gr.idx)
+        for (int t = 0; t < n; t++)
+          eta[gr.i * n + t] += x[j][t] * b[j];
+    for (int t = 0; t < n * k; t++) {
+      mu[t] = std::exp(eta[t]);
+    }
+  }
+  void quadratic(Guide &q, const Group &gr, const V &b, bool proposed = false) const {
+    std::fill(q.F.begin(), q.F.end(), 0.);
+    std::fill(q.T.begin(), q.T.end(), 0.);
+    for (int t = 0; t < n; t++) {
+      int h = gr.i * n + t;
+      double wt = proposed ? std::exp(trial[t]) : mu[h];
+      for (int i = 0; i < q.p; i++) {
+        double a = x[gr.idx[i]][t];
+        q.T[i] += a * (y[h] - wt);
+        for (int j = 0; j <= i; j++)
+          q.F[i * q.p + j] += a * wt * x[gr.idx[j]][t];
+      }
+    }
+    for (int i = 0; i < q.p; i++)
+      for (int j = 0; j < q.p; j++)
+        q.T[i] += q.F[std::max(i, j) * q.p + std::min(i, j)] * b[gr.idx[j]];
+  }
+  double change(const Group &gr, const V &b, const V &prop) {
+    double out = 0.;
+    for (int t = 0; t < n; t++) {
+      double delta = 0.;
+      int h = gr.i * n + t;
+      for (int j : gr.idx)
+        delta += x[j][t] * (prop[j] - b[j]);
+      trial[t] = eta[h] + delta;
+      out += y[h] * delta + mu[h] - std::exp(trial[t]);
+    }
+    return out;
+  }
+  void commit(const Group &gr) {
+    for (int t = 0; t < n; t++) {
+      int h = gr.i * n + t;
+      eta[h] = trial[t];
+      mu[h] = std::exp(trial[t]);
+    }
+  }
+};
+} // namespace
+
+// A single Poisson MH transition per pair at fixed global weights.
+// Random order independently within target makes each complete target sweep
+// reversible. The R driver applies the omitted path density per block.
+// [[Rcpp::export(name = ".agls_pairMove")]]
+List agls_pairMove(List X, NumericMatrix Y, NumericMatrix base, IntegerVector membership,
+                   NumericVector graph, double slab, List state) {
+  V b = as<V>(state["b"]), a = as<V>(state["lambda"]);
+  int m = b.size(), G = a.size();
+  if (m != membership.size() || G != double(Y.ncol()) * Y.ncol() || m != 2. * G ||
+      graph.size() != G || !(slab > 0. && std::isfinite(slab)))
+    stop("bad pairs");
+  for (int g = 0; g < G; ++g)
+    if (!(graph[g] > 0. && a[g] > 0. && std::isfinite(graph[g]) && std::isfinite(a[g])))
+      stop("invalid pair SD");
+  Grid grid(slab);
+  Data d(X, Y, base, membership, graph, G);
+  V bp(b);
+  d.reset(b);
+  int local = 0;
+  int k = Y.ncol();
+  for (int i = 0; i < k; i++) {
+    IntegerVector order = Rcpp::sample(k, k, false);
+    for (int v = 0; v < k; v++) {
+      int e = k * i + order[v] - 1;
+      const Group &gr = d.groups[e];
+      int p = gr.idx.size();
+      double raw = gr.weight;
+      Guide q(p);
+      // Propose one angle and all coefficients. Recompute the reverse
+      // Gaussian and angle guide at the proposed position.
+
+      d.quadratic(q, gr, b);
+      double angle = a[e], rank = unif_rand(), propq = 0., oldq = 0.;
+
+      q.weights(grid, 22.);
+      propq = q.angle(raw, grid, angle, rank, true);
+      double sd = raw * angle, oldsd = raw * a[e];
+      for (double &u : q.z)
+        u = norm_rand();
+      propq += q.normal(gr, bp, sd, true);
+      double change = d.change(gr, b, bp);
+      if (!std::isfinite(change))
+        continue;
+      d.quadratic(q, gr, bp, true);
+
+      q.weights(grid, 22.);
+      oldq = q.angle(raw, grid, a[e], rank, false);
+      oldq += q.normal(gr, b, oldsd, false);
+      if (accept(change + oldq - propq + gr.lprior(bp, sd) - gr.lprior(b, oldsd))) {
+        for (int j : gr.idx)
+          b[j] = bp[j];
+        a[e] = angle;
+        d.commit(gr);
+        ++local;
+      }
+    }
+  }
+  return List::create(_["b"] = b, _["lambda"] = a, _["acc"] = double(local) / G);
+}

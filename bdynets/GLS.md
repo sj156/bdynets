@@ -6,6 +6,84 @@ The package exposes reusable graph, chronological split, PNAR, static GLS, Poiss
 sa-PGSS and forecast-summary routines. General GLS supports per-chain checkpoints and
 selective reads from disk-backed draws.
 
+## Adaptive GLS
+
+`gls_fit_adaptive()` fits a one-lag model over all ordered pairs, including
+own lags. Each log mean contains a pooled intercept, optional known calendar
+terms, the lagged predictor, a common AR level, and a centered graph AR field.
+Lag coefficients evolve as `B + L * beta[t]`. Standardization of log-count
+lags uses training rows only. A constant training lag stays zero. Supply
+calendar terms on a known scale without an intercept. Include a count row
+before training or pass `pre_history` when training starts at row one.
+
+```r
+library(bdynets)
+set.seed(1)
+Y <- matrix(rpois(60, 3), 20, 3)
+A <- matrix(c(0,1,0, 0,0,1, 0,0,0), 3)
+graph <- gls_graph(data.frame(name = letters[1:3]), A)
+# Short workflow check. Increase the budget for inference.
+cfg <- gls_adaptive_control(n_iter = 160, burn_mcmc = 80, n_chains = 2)
+fit <- gls_fit_adaptive(Y, graph, train_rows = 2:16, control = cfg)
+fit$graph[c("contrast", "delta", "rate")]
+gls_diagnostics(fit)
+gls_screen(fit)
+pred <- predict(fit, rows = 19:20)  # Automatically assimilates rows 17 and 18
+gls_score(pred, Y)
+```
+
+The graph plays two roles. The binary symmetrized adjacency S gives a
+correlation K by standardizing the inverse of `diag(1 + degree) - 0.9 * S`.
+K governs the field and its local scale copula. Cross-lag scores default
+to K. For directional information pass `graph_scores[target, source]`,
+with larger scores favoring larger prior standard deviations. The score
+is centered and divided by its RMS over cross pairs only.
+
+- A pair shares its local half-Cauchy scale across B and L. The loading SD
+  is 0.25 times the static SD by default. The own and cross groups have
+  independent half-Cauchy global scales.
+- The cross-pair SD also contains `exp(chi * score)`. For a 90th minus 10th
+  percentile spread D (full range when tied), the exponential rate of chi
+  is `D * log(20) / log(5)`. This gives a 5% prior chance that the ratio
+  of graph multipliers exceeds five. It places no bound on individual
+  coefficients or their local scales. With constant scores or
+  `graph_weighting = FALSE`, chi is fixed at zero and K remains active.
+- The common level starts at zero with a half-normal prior of scale 0.10
+  on its innovation SD. The graph field sums to zero at each time.
+  The sampler temporarily centers loading rows for at most the first
+  30 warm-up sweeps by default. Every retained draw uses unrestricted L.
+
+The default likelihood is direct Poisson. The NB option
+`gls_adaptive_control(likelihood = "nb")` updates size marginally, then
+draws gamma exposures. Calendar effects use per-column hierarchical
+pooling. The rank-one pilot results cover Poisson fits without calendar
+terms. Both extensions have software tests.
+
+The point forecast integrates the next three Gaussian innovations.
+The rolling filter refreshes up to four recent states with seven sweeps
+per arrival. Use `predict(fit, draws = ids)` for selected draws and
+`predict(fit, rows = nrow(Y) + 1L)` for one new time, supplying
+`next_covariates` when needed. Counts in a forecast row enter the
+filter only after prediction. Multistep open-loop prediction and DSS
+are outside this fitting interface.
+
+Pass a fresh `checkpoint_dir` for disk-backed draws, and repeat the call
+with `resume = TRUE` after interruption. The snapshot includes the RNG
+state. Save the directory with the fit or use `gls_load_draws(fit)` to
+materialize all draws. For parallel chains use `max_workers` on Unix.
+
+Inspect split Rhat and bulk and tail ESS across chains. In particular
+compare `network_rms`, `common_rms`, `state_rms` and graph persistence
+`rho`. Constant chains give missing diagnostics. Do not infer component
+recovery from stable point forecasts. See the [pilot protocol](../GLS-paper/README.md#adaptive-gls-pilots).
+
+### Compatibility
+
+The earlier specification is retained as **Pooled GLS**, a simplified
+working model. Its historical `baseline_pooling = "adaptive"` option
+in `gls_control()` continues to work with `gls_fit_general()`. The
+general and study settings below refer to those older fitting engines.
+
 ## Network summaries
 
 ```r

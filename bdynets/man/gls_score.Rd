@@ -7,7 +7,8 @@
 gls_score(prediction, Y, truth = Y, signal = 0, control = gls_control())
 }
 \arguments{
-\item{prediction}{A result from \code{predict()} on a \code{gls_fit}.}
+\item{prediction}{A GLS prediction from \code{predict()}. For adaptive GLS
+the point scores use the mean integrated over the next innovations.}
 
 \item{Y}{Observed count matrix.}
 

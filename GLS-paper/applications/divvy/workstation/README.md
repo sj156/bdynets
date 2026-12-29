@@ -1,5 +1,7 @@
 # Divvy weekday workstation benchmark
 
+The archived label `adaptive` identifies **Pooled GLS**, the simplified working model.
+
 ## 1. Prepare the workstation
 
 Use a full checkout of this repository. Run the commands below from its root in the same Bash terminal. On a first installation, install R, a C++17 toolchain and the R torch backend using the [paper environment instructions](../../../README.md#install-from-github). Both count archives and the October lag history are bundled.
@@ -26,13 +28,13 @@ Rscript GLS-paper/tools/divvy-gls.R --action=plan --cores="$gls_cores" --results
 Rscript GLS-paper/tools/divvy-competitors.R --action=plan --cores="$competitor_cores" --results-dir="$divvy_results"
 ```
 
-Both horizons run by default. The GLS command runs vanilla and adaptive models for each of the one-step, annual retrospective and 24-hour analyses. A fresh production plan has three vanilla and three adaptive fits. With the verified vanilla stages on the mounted MCMC drive, use this command to add just the three adaptive fits.
+Both horizons run by default. The GLS command runs vanilla GLS and Pooled GLS for each of the one-step, annual retrospective and 24-hour analyses. A fresh production plan has three vanilla and three Pooled GLS fits. With the verified vanilla stages on the mounted MCMC drive, use this command to add just the three Pooled GLS fits.
 
 ```bash
 Rscript GLS-paper/tools/divvy-gls.R --action=run --cores=10 --results-dir=/Volumes/MCMC/GLS
 ```
 
-Ten cores run one fit at a time with ten concurrent chain processes. Saved vanilla stages keep their published package build and outputs. The launcher installs the checkout’s adaptive sampler under `divvy-summer/adaptive-R-library/` and records package, data and fitting-source fingerprints. The adaptive specification pools route intercepts and partially pools each calendar slope across routes. It uses the same calendar lags, train and test rows, graph, four-point discount grid, chain length and forecast origins as the corresponding vanilla fit. The summer comparisons use the frozen full-support projection, so adaptive GLS and adaptive GLSS have identical forecasts. The annual retrospective selects its own descriptive DSS support. The adaptive stages have separate checkpoints and completion records. Repeat the same command to continue an interrupted fit. The competitor plan shows **38 pending jobs per horizon**. If the annual and one-step analyses already finished, expect **0 of 2** and **0 of 38** pending under `divvy-summer/`. Plan checks the saved configuration, stage markers and key outputs. The budgets above allow 58 concurrent compute workers; reduce the two values so their sum fits your machine.
+Ten cores run one fit at a time with ten concurrent chain processes. Saved vanilla stages keep their published package build and outputs. The launcher installs the checkout’s Pooled GLS sampler under `divvy-summer/adaptive-R-library/` and records package, data and fitting-source fingerprints. The Pooled GLS specification pools route intercepts and partially pools each calendar slope across routes. It uses the same calendar lags, train and test rows, graph, four-point discount grid, chain length and forecast origins as the corresponding vanilla fit. The summer comparisons use the frozen full-support projection, so Pooled GLS and its GLSS projection have identical forecasts. The annual retrospective selects its own descriptive DSS support. The Pooled GLS stages have separate checkpoints and completion records. Repeat the same command to continue an interrupted fit. The competitor plan shows **38 pending jobs per horizon**. If the annual and one-step analyses already finished, expect **0 of 2** and **0 of 38** pending under `divvy-summer/`. Plan checks the saved configuration, stage markers and key outputs. The budgets above allow 58 concurrent compute workers; reduce the two values so their sum fits your machine.
 
 ## 3. Run GLS and competitors, then build the report
 
@@ -63,9 +65,9 @@ Start with `divvy-summer/reports/both-horizons-comparison.csv`. Filter to `block
 
 | Output under the results parent | Contents |
 |---|---|
-| `divvy-summer/gls/adaptive/annual/` | Adaptive annual smoothing, descriptive DSS support, per-chain process IDs and diagnostics |
-| `divvy-summer/gls/adaptive/`, `divvy-summer-24h/gls/adaptive/` | Adaptive forecasts, posterior draw chunks and chain diagnostics |
-| `reports/august-comparison-with-adaptive.csv` within each summer folder | Nine methods at that horizon, including the adaptive GLS/GLSS forecast |
+| `divvy-summer/gls/adaptive/annual/` | Pooled GLS annual smoothing, descriptive DSS support, per-chain process IDs and diagnostics |
+| `divvy-summer/gls/adaptive/`, `divvy-summer-24h/gls/adaptive/` | Pooled GLS forecasts, posterior draw chunks and chain diagnostics |
+| `reports/august-comparison-with-adaptive.csv` within each summer folder | Nine methods at that horizon, including the Pooled GLS/GLSS forecast |
 | `divvy-summer/gls/vanilla/annual/` | Annual demand heatmap, smoothed coefficients, directed neighbor map, projection path and chain diagnostics |
 | `divvy-summer/reports/august-comparison.csv` | One-step scores for GLSS and seven competitors |
 | `divvy-summer-24h/reports/august-comparison.csv` | 24-hour scores for the same targets and methods |

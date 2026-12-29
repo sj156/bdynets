@@ -1,5 +1,7 @@
 # Running GLS on another machine
 
+In this workflow `--model=adaptive` selects **Pooled GLS**, the simplified working model.
+
 Use the same repository revision on each machine. From the repository root, follow the [shared setup](README.md#install-from-github) once on the destination. Check the installation before starting a long run.
 
 ```sh
@@ -20,14 +22,14 @@ Use `--action=plan` to inspect the schedule. Repeat the same `--action=run` comm
 
 ### PeMS on the Mac mini
 
-For just the adaptive parent of the full study, run the following command. The ten chains run in batches when fewer workers are available.
+To run only Pooled GLS in the full study, run the following command. The ten chains run in batches when fewer workers are available.
 
 ```sh
 RESULTS="$PWD/results/pems/full"
 Rscript --vanilla GLS-paper/tools/pems-study.R --action=run --profile=full --model=adaptive --results-dir="$RESULTS" --cores=10
 ```
 
-To complete the comparison, run the [full study](applications/pems/study/README.md#run-the-full-study) with the same parent. The driver verifies and reuses the completed adaptive fit.
+To complete the comparison, run the [full study](applications/pems/study/README.md#run-the-full-study) with the same parent. The driver verifies and reuses the completed Pooled GLS fit.
 
 ## Studies 2–4 on Linux
 
@@ -55,7 +57,7 @@ Use `--study=2`, `--study=3` or `--study=4` to run a single study. One launcher
 owns a bundle at a time. The 56-core budget allows up to 14 simultaneous
 four-chain fits. Reduce it to a multiple of four if memory or disk throughput
 limits concurrency. Each fit uses 15,000 iterations per chain with 5,000 warm-up.
-Only adaptive fits are scheduled. Each DSS projection uses its continuous fit.
+Only Pooled GLS fits are scheduled. Each DSS projection uses its continuous fit.
 
 Repeat the run command in place after interruption. Completed fits are reused.
 An unfinished Mac fit starts afresh on Linux. Keep the whole directory for
@@ -68,13 +70,13 @@ uses the published comparison for its 200 panels.
 ## Hierarchical calendar revision
 
 Use a fresh export with specification.txt set to adaptive-hierarchical-calendar-v3.
-The older transfer contains shared-slope fits. It cannot contribute adaptive
+The older transfer contains shared-slope fits. It cannot contribute Pooled GLS
 rows to the new comparison. Retain the old results separately. The new export
 reuses all vanilla scores and schedules 270 hierarchical Study 2 fits when
 no full hierarchical fits exist. The short pilot fits have separate roots.
 
-Adaptive GLS partially pools every seasonal coefficient, learning a mean
-and between-series variance for each term. The adaptive rank-one sampler integrates the factor
+Pooled GLS partially pools every seasonal coefficient, learning a mean
+and between-series variance for each term. The Pooled GLS rank-one sampler integrates the factor
 path when drawing the discount. Check rank-normalized R-hat, bulk and tail
 ESS and discount transitions before interpreting results. A constant
 discount does not establish mixing.

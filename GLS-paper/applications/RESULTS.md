@@ -7,8 +7,8 @@ results parent. Existing runs should finish with the checkout that created
 them. These commands never require a separate indexing service or symbolic
 links.
 
-**Adaptive GLS is recommended.** Vanilla GLS is the baseline.
-The current [application batches](../README.md#local-checks-and-formal-application-runs) use
+These benchmarks compare vanilla GLS with **Pooled GLS**, the simplified working model. The scripts and archived results retain the label `adaptive` for Pooled GLS.
+The [application batches](../README.md#local-checks-and-formal-application-runs) use
 posterior amplitude screening for the network and continuous GLS for
 forecasting. Run these batches for Divvy and Chicago when comparing the
 two parent models. The competitor commands below serve the separate

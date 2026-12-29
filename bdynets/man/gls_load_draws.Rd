@@ -7,8 +7,8 @@
 gls_load_draws(fit, draw_dir = NULL)
 }
 \arguments{
-\item{fit}{A fit returned by \code{\link[=gls_fit]{gls_fit()}}, \code{\link[=gls_fit_general]{gls_fit_general()}}, or
-\code{\link[=gls_fit_study]{gls_fit_study()}}.}
+\item{fit}{A fit returned by \code{\link[=gls_fit]{gls_fit()}}, \code{\link[=gls_fit_general]{gls_fit_general()}},
+\code{\link[=gls_fit_adaptive]{gls_fit_adaptive()}} or \code{\link[=gls_fit_study]{gls_fit_study()}}.}
 
 \item{draw_dir}{Optional relocated directory for this fit's draw store. It
 must contain the \verb{chain-*} subdirectories. The path recorded in \code{fit} is

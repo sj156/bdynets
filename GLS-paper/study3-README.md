@@ -1,10 +1,12 @@
 # Study 3 — Upstream surges
 
+In this workflow `--model=adaptive` selects **Pooled GLS**, the simplified working model.
+
 Can an unexpected increase in a source count improve its target's next forecast? The first downstream forecast after onset measures the value of the upstream observation before the forecaster has seen the target's own response.
 
 ## Publication comparison on the existing Linux bundle
 
-For a fresh or interrupted Linux run use the [publication workflow](experiments/03-surges/publication/README.md). The results parent is the original `inputs` directory. The data action verifies 200 saved panels. Planning inventories the 400 adaptive fits. Running finishes missing jobs and exports the results. Reporting rebuilds the export without fitting.
+For a fresh or interrupted Linux run use the [publication workflow](experiments/03-surges/publication/README.md). The results parent is the original `inputs` directory. The data action verifies 200 saved panels. Planning inventories the 400 Pooled GLS fits. Running finishes missing jobs and exports the results. Reporting rebuilds the export without fitting.
 
 ~~~sh
 RESULTS="$PWD/inputs"
@@ -30,7 +32,7 @@ Each full panel contains eight source–target pairs and eight unaffected series
 
 | Driver | Fitted models |
 | --- | --- |
-| [GLS](tools/study3-gls.R) | `gls` uses all 576 candidate lag pairs and learns the Graph-Laplace weight on the supplied network (`rho0=0.9`). `gls-own` uses the 24 own-history lags, which have equal affinity. Each dictionary is fitted under both the vanilla and adaptive intercept priors. Every fit yields continuous GLS and the validation-selected sparse projection GLSS. The surge panels have no calendar covariates. |
+| [GLS](tools/study3-gls.R) | `gls` uses all 576 candidate lag pairs and learns the Graph-Laplace weight on the supplied network (`rho0=0.9`). `gls-own` uses the 24 own-history lags, which have equal affinity. Each dictionary is fitted with vanilla GLS and Pooled GLS. Every fit yields continuous GLS and the validation-selected sparse projection GLSS. The surge panels have no calendar covariates. |
 | [Competitors](tools/study3-competitors.R) | `pnar` uses the supplied network average, `sa-pgss` fits each stream separately and tunes its discounts on validation, and `graph-wavenet` learns an adaptive graph for point forecasts. |
 
 Four conditions × 50 replicate IDs give **200 panels** and 1,400 scheduled method jobs. Additional transmission strengths remain planned extensions. Current competitors use R, including the shared native R torch implementation of Graph WaveNet.
@@ -85,11 +87,11 @@ fitting for a selected panel. Ranges and lists are accepted, for example
 Use `--profile=smoke` throughout, with fresh data/output roots, for a small
 workflow check. Smoke uses four chains of 16 iterations with eight warm-up.
 
-On a fresh results root the default GLS commands run and compare both priors. Use `--model=vanilla` or `--model=adaptive` for one prior, or `--method=gls` for the full dictionary alone. The shared core budget applies to one prior at a time. Adaptive checkpoints and draws are under `$RESULTS/adaptive/study3-upstream-surges`. Its `reports/` folder gives the raw panel scores and matched adaptive-minus-vanilla differences for each GLS and GLSS specification. The joint HTML includes these comparisons.
+On a fresh results root the default GLS commands run and compare both priors. Use `--model=vanilla` or `--model=adaptive` for one prior, or `--method=gls` for the full dictionary alone. The shared core budget applies to one prior at a time. Pooled GLS checkpoints and draws are under `$RESULTS/adaptive/study3-upstream-surges`. Its `reports/` folder gives the raw panel scores and matched differences between Pooled GLS and vanilla GLS for each GLS and GLSS specification. The joint HTML includes these comparisons.
 
 For frozen inputs in the earlier `03-surges` layout, pass `--data-root=/absolute/path/to/data-parent --output=/absolute/path/to/results-parent` to plan, run and report. Use the same profile and seed as the input manifest. The full design contains 200 panels. The four manuscript pilot panels use a different seed stream. Raw retained-draw arrays for the full four-way comparison require about 437 GiB before compression and filesystem overhead (200 panels, two priors and two dictionaries).
 
-For a results parent with the original `study3/study3-comparison.dcf` marker, `--action=data` verifies all 200 frozen panels. The default run adds both adaptive lag dictionaries. Use `--model=vanilla` or `--model=both` only if those additional fits are intended.
+For a results parent with the original `study3/study3-comparison.dcf` marker, `--action=data` verifies all 200 frozen panels. The default run adds both lag dictionaries for Pooled GLS. Use `--model=vanilla` or `--model=both` only if those additional fits are intended.
 
 Repeat the same run command to resume committed MCMC checkpoints or reuse
 completed verified jobs. Settings, seeds, frozen inputs, code identities and

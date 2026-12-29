@@ -12,7 +12,8 @@ gls_diagnostics(
 )
 }
 \arguments{
-\item{object}{A fitted \code{\link[=gls_fit]{gls_fit()}} object.}
+\item{object}{A fitted \code{\link[=gls_fit]{gls_fit()}}, \code{\link[=gls_fit_general]{gls_fit_general()}}, \code{\link[=gls_fit_study]{gls_fit_study()}}
+or \code{\link[=gls_fit_adaptive]{gls_fit_adaptive()}} object.}
 
 \item{truth_pairs}{Optional data frame with \code{target} and \code{source} columns for
 marking injected pairs in simulation diagnostics.}
@@ -22,7 +23,10 @@ marking injected pairs in simulation diagnostics.}
 \item{control}{Optional replacement \code{\link[=gls_control]{gls_control()}} object.}
 }
 \value{
-A parameter-level split-Rhat, ESS, interval, and pass/fail table.
+For adaptive GLS, posterior means, standard deviations, rank-normalized
+split Rhat and bulk and tail effective sample sizes. Diagnostics are NA
+for fewer than two chains, fewer than eight draws per chain, or a
+constant chain. Other fits return their original diagnostic tables.
 }
 \description{
 Diagnose a GLS posterior fit

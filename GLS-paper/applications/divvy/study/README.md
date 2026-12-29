@@ -1,6 +1,8 @@
 # Divvy route histories and weekday forecasts
 
-The [Divvy driver](../../../tools/divvy-study.R) analyzes 24 Chicago bicycle routes. It fits GLS and adaptive GLS for each of three tasks and screens route–lag coefficients by their posterior training amplitudes. Forecasts use all eligible lags. The [experimental design](DESIGN.md) explains the forecast origins, seasonal contrasts and selection rules.
+Job IDs ending in `-adaptive` run **Pooled GLS**, the simplified working model.
+
+The [Divvy driver](../../../tools/divvy-study.R) analyzes 24 Chicago bicycle routes. It fits GLS and Pooled GLS for each of three tasks and screens route–lag coefficients by their posterior training amplitudes. Forecasts use all eligible lags. The [experimental design](DESIGN.md) explains the forecast origins, seasonal contrasts and selection rules.
 
 ## Setup
 
@@ -45,7 +47,7 @@ Open `$RESULTS/publication/reports/Divvy.html`. The driver runs the jobs sequent
 
 ## Two fits per task and optional DSS
 
-| Order | Task | GLS | Adaptive GLS | Optional GLSS |
+| Order | Task | GLS | Pooled GLS | Optional GLSS |
 |---|---|---|---|---|
 | 1 | Annual smoothing | annual-gls | annual-adaptive | Project annual GLS draws with DSS. |
 | 2 | Three hours ahead | 3h-gls | 3h-adaptive | Reuse GLS under the frozen full-support decision. |
