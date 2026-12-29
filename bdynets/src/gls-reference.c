@@ -6,6 +6,10 @@
 #include <float.h>
 #include <math.h>
 
+/* C99 isfinite lets the compiler inline all scalar finiteness checks.
+   Some R builds dispatch R_FINITE through an external function for
+   every predictor in every Newton step. Keep the arithmetic order fixed. */
+
 /* The score is monotone, although its positive exponential scaling need not
    be. Newton uses the scaled *unscaled-score derivative*, retaining the exact
    Newton ratio without overflowing exp(eta). A maintained sign bracket and
@@ -16,7 +20,7 @@ static double score_at(double b, double m, double R, const double *h,
     double scale = 0.0;
     for (int j = 0; j < k; ++j) {
         eta[j] = offset[j] + h[j] * b;
-        if (!R_FINITE(eta[j])) Rf_error("Non-finite reference-filter predictor.");
+        if (!isfinite(eta[j])) Rf_error("Non-finite reference-filter predictor.");
         if (eta[j] > scale) scale = eta[j];
     }
     long double s = (((long double)b - m) / R - hy) * exp(-scale);
@@ -34,10 +38,10 @@ static void reference_one(const double *y, const double *h, const double *offset
                           int k, double discount, double *m, double *C,
                           double *h2, double *eta) {
     double R = *C / discount;
-    if (!R_FINITE(R) || R <= 0) Rf_error("Non-finite reference-filter variance.");
+    if (!isfinite(R) || R <= 0) Rf_error("Non-finite reference-filter variance.");
     long double hy = 0;
     for (int j = 0; j < k; ++j) {
-        if (!R_FINITE(y[j]) || !R_FINITE(h[j]) || !R_FINITE(offset[j]))
+        if (!isfinite(y[j]) || !isfinite(h[j]) || !isfinite(offset[j]))
             Rf_error("Reference inputs must be finite.");
         hy += (long double)(h[j] * y[j]);
         h2[j] = h[j] * h[j];
@@ -68,11 +72,11 @@ static void reference_one(const double *y, const double *h, const double *offset
         if (f < 0) lower = b; else upper = b;
         double step = f / derivative;
         double tolerance = 2e-12 + 4 * DBL_EPSILON * fabs(b);
-        if (R_FINITE(step) && fabs(step) <= tolerance) {
+        if (isfinite(step) && fabs(step) <= tolerance) {
             b -= step; converged = 1; break;
         }
         double next = b - step;
-        if (!R_FINITE(next) || next <= lower || next >= upper ||
+        if (!isfinite(next) || next <= lower || next >= upper ||
             fabs(step) > .75 * (upper - lower) || i % 4 == 3)
             next = lower + .5 * (upper - lower);
         if (next == b || upper - lower <= tolerance) {
@@ -84,7 +88,7 @@ static void reference_one(const double *y, const double *h, const double *offset
     long double precision = 1.0L / R;
     for (int j = 0; j < k; ++j)
         precision += (long double)(h2[j] * exp(offset[j] + h[j] * b));
-    if (!R_FINITE((double)precision) || precision <= 0)
+    if (!isfinite((double)precision) || precision <= 0)
         Rf_error("Non-finite reference-filter precision.");
     *m = b; *C = 1 / (double)precision;
 }
@@ -105,7 +109,7 @@ SEXP gls_reference_path(SEXP Y, SEXP H, SEXP offset, SEXP discount,
     if (!Rf_isReal(state) || Rf_length(state) != 2)
         Rf_error("Invalid initial reference state.");
     double d = Rf_asReal(discount), m = REAL(state)[0], C = REAL(state)[1];
-    if (!R_FINITE(d) || d <= 0 || d >= 1 || !R_FINITE(m) || !R_FINITE(C) || C <= 0)
+    if (!isfinite(d) || d <= 0 || d >= 1 || !isfinite(m) || !isfinite(C) || C <= 0)
         Rf_error("Invalid reference discount or initial state.");
     int keep = Rf_asLogical(keep_mean);
     if (keep == NA_LOGICAL) Rf_error("keep_mean must be TRUE or FALSE.");

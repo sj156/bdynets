@@ -62,4 +62,7 @@ approximation refreshes the four most recent latent states using seven
 sweeps per arrival. Allocation parameters and training transformations
 stay fixed. The split model refits its total regression on earlier rows
 as they arrive. It uses the graph and lag factor in the route logits.
+In matched GLS and RE-GLS, only the lag factor persists. RE-GLS adds
+independent-over-time graph and common innovations to the log rates
+and subtracts half their combined variance in likelihoods and draws.
 }

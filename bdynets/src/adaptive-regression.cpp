@@ -53,11 +53,13 @@ struct Metric {
       drift[j] = -b[j] / sd[j];
       logpi -= .5 * drift[j] * drift[j];
     }
+    const double *xx = x.begin();
     for (int t = 0; t < n; t++) {
       double eta = offset[t];
       for (int j = 0; j < p; j++) {
-        eta += x(t, j) * b[j];
-        a[j] = x(t, j) * sd[j];
+        double z = xx[t + static_cast<size_t>(n)*j];
+        eta += z * b[j];
+        a[j] = z * sd[j];
       }
       double u, w;
       if (std::isinf(r)) {
@@ -78,8 +80,9 @@ struct Metric {
       for (int j = 0; j < p; j++) {
         drift[j] += a[j] * u;
         double v = a[j] * w;
-        for (int l = 0; l <= j; l++)
-          L[j * p + l] += v * a[l];
+        // Independent contiguous elements of the lower triangle.
+        double * __restrict row = L.data() + j*p;
+        for (int l = 0; l <= j; ++l) row[l] += v * a[l];
       }
     }
     // Choose the same deterministic factorization in both directions.
@@ -236,6 +239,24 @@ struct Guide {
   }
   double factor(double s) {
     if (s * s * std::max(F[0], F[3]) > 1.e10) return pair_qr(s);
+    // Groups always contain two coefficients. Preserve operation order
+    // and the QR fallback above, without a generic Cholesky loop per bin.
+    if (p == 2) {
+      const double s2 = s*s;
+      const double d0 = 1. + s2*F[0];
+      L[0] = std::sqrt(d0);
+      L[2] = (s2*F[2]) / L[0];
+      double d1 = 1. + s2*F[3];
+      d1 -= L[2]*L[2];
+      if (!(d1 > 0.) || !std::isfinite(d1)) stop("invalid group curvature");
+      L[3] = std::sqrt(d1);
+      v[0] = s*T[0] / L[0];
+      v[1] = s*T[1];
+      v[1] -= L[2]*v[0];
+      v[1] /= L[3];
+      logdet = std::log(L[0]) + std::log(L[3]);
+      return .5 * (sq(v[0]) + sq(v[1])) - logdet;
+    }
     logdet = 0.;
     double e = 0.;
     for (int i = 0; i < p; i++) {
@@ -323,7 +344,7 @@ struct Data {
   std::vector<Group> groups;
   std::vector<std::vector<int>> by_target;
   Data(List X, NumericMatrix Y, NumericMatrix B, IntegerVector membership, NumericVector g,
-       int count)
+       int count, int skip)
       : n(Y.nrow()), k(Y.ncol()), m(membership.size()), x(m), eta(Y.size()), mu(Y.size()),
         y(Y.begin(), Y.end()), base(B.begin(), B.end()), trial(n), trial_mu(n), groups(count),
         by_target(k) {
@@ -333,10 +354,10 @@ struct Data {
     int j = 0;
     for (int i = 0; i < k; i++) {
       NumericMatrix A = X[i];
-      if (A.nrow() != n || j + A.ncol() > m)
+      if (A.nrow() != n || skip < 0 || skip >= A.ncol() || j + A.ncol() - skip > m)
         stop("wrong group design");
       design.push_back(A);
-      for (int l = 0; l < A.ncol(); l++, j++) {
+      for (int l = skip; l < A.ncol(); l++, j++) {
         x[j] = &A(0, l);
         if (membership[j] < 1 || membership[j] > count)
           stop("wrong group id");
@@ -429,7 +450,7 @@ struct Data {
 // reversible. The R driver applies the omitted path density per block.
 // [[Rcpp::export(name = ".agls_pairMove")]]
 List agls_pairMove(List X, NumericMatrix Y, NumericMatrix base, IntegerVector membership,
-                   NumericVector graph, double slab, List state) {
+                   NumericVector graph, double slab, List state, int skip = 0) {
   V b = as<V>(state["b"]), a = as<V>(state["lambda"]);
   int m = b.size(), G = a.size();
   if (m != membership.size() || G < 1 || m != 2. * G ||
@@ -439,7 +460,7 @@ List agls_pairMove(List X, NumericMatrix Y, NumericMatrix base, IntegerVector me
     if (!(graph[g] > 0. && a[g] > 0. && std::isfinite(graph[g]) && std::isfinite(a[g])))
       stop("invalid pair SD");
   Grid grid(slab);
-  Data d(X, Y, base, membership, graph, G);
+  Data d(X, Y, base, membership, graph, G, skip);
   V bp(b);
   Guide q(2);
   d.reset(b);
@@ -484,4 +505,31 @@ List agls_pairMove(List X, NumericMatrix Y, NumericMatrix base, IntegerVector me
     }
   }
   return List::create(_["b"] = b, _["lambda"] = a, _["acc"] = double(local) / G);
+}
+
+// Build one design per target. Both pair sweeps can read the trailing
+// columns of the joint regression matrix directly; no second design.
+// [[Rcpp::export(name = ".agls_packed_design", rng = false)]]
+List agls_packed_design(NumericMatrix X, List cols, NumericMatrix Q,
+                         NumericVector scale, bool joint) {
+  const int n = X.nrow(), k = cols.size(), p = joint ? Q.ncol() : 0;
+  if (k < 1 || n < 1 || Q.nrow() != n || scale.size()!=n) stop("bad layout");
+  List blocks(k);
+  for (int i = 0; i < k; ++i) {
+    IntegerVector ix = cols[i];
+    const int m = ix.size();
+    NumericMatrix Z = no_init_matrix(n, 1 + p + 2*m);
+    std::fill_n(Z.begin(), n, 1.);
+    if (p) std::copy_n(Q.begin(), p*n, Z.begin()+n);
+    for (int j = 0; j < m; ++j) {
+      if (ix[j]<1 || ix[j]>X.ncol()) stop("bad lag index");
+      const double *src = X.begin() + static_cast<size_t>(ix[j]-1)*n;
+      double *dst = Z.begin() + static_cast<size_t>(1+p+j)*n;
+      std::copy_n(src,n,dst);
+      double *dyn = dst + m*n;
+      for (int t=0; t<n; ++t) dyn[t] = src[t]*scale[t];
+    }
+    blocks[i]=Z;
+  }
+  return blocks;
 }

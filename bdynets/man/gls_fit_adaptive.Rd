@@ -91,16 +91,29 @@ order. If history is supplied, pars includes history_slope. Matrix
 ell stores loadings in pair order, beta includes time zero, pars holds
 scalar summaries and terminal states, and amplitude records slope RMS
 over the training rows. Use \code{\link[=gls_screen]{gls_screen()}} for directed links and
-\code{\link[=predict.gls_adaptive_fit]{predict.gls_adaptive_fit()}} for rolling forecasts.
+\code{\link[=predict.gls_adaptive_fit]{predict.gls_adaptive_fit()}} for rolling forecasts. Matched fits
+store \code{sigma} and \code{omega} in \code{pars}, both set to zero for GLS.
+They omit the AR-specific \code{amps} and \code{last} blocks.
 }
 \description{
-The model combines a common AR level, a centered graph AR field and a
+By default the model combines a common AR level, a centered graph AR field and a
 single dynamic factor in the lag coefficients. Each admitted source, target and lag has
 a static coefficient B and a loading L, with slope \code{B + L * beta[t]}.
 The Poisson sampler uses the count likelihood directly. The optional NB
 extension draws a common size and fresh gamma exposures each sweep.
 }
 \details{
+With \code{matched = "GLS"} the log mean consists of the baseline
+and dynamic lags. With \code{matched = "RE-GLS"} the same predictor receives
+an independent draw at each date from a mean-zero Gaussian vector with
+covariance \code{sigma^2 * (omega + (1 - omega) * K)}, where K is the graph
+correlation. Each log rate includes the correction \code{-sigma^2 / 2}.
+Integrating the new effects therefore preserves the conditional mean.
+The standard deviation sigma has a half-normal prior with scale
+\code{log(2) / qnorm(.975)}. Independently, omega is uniform on (0, 1).
+Matched fits support Poisson and negative binomial counts. Both use
+the same reference filter based on the shared regression alone.
+
 Own and cross lags have independent unit half-Cauchy global
 scales and a shared local half-Cauchy scale for each admitted term's B and L.
 The cross-lag SD also contains exp(chi * g), where g is centered and

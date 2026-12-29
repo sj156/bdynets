@@ -6,6 +6,9 @@
 #' sweeps per arrival. Allocation parameters and training transformations
 #' stay fixed. The split model refits its total regression on earlier rows
 #' as they arrive. It uses the graph and lag factor in the route logits.
+#' In matched GLS and RE-GLS, only the lag factor persists. RE-GLS adds
+#' independent-over-time graph and common innovations to the log rates
+#' and subtracts half their combined variance in likelihoods and draws.
 #'
 #' @param object A [gls_fit_adaptive()] fit.
 #' @param rows Increasing indices after training. Intervening rows update
@@ -98,7 +101,8 @@ predict.gls_adaptive_fit <- function(object, rows = NULL, draws = NULL,
   if (p) Q <- Q[times, , drop = FALSE]
   if (!is.null(history)) history <- history[times, , drop = FALSE]
   Y <- Y[times, , drop = FALSE]
-  fields <- c("pars", "amps", "last", "b", "ell", "beta", if (p) "calendar")
+  fields <- c("pars", if (is.null(cfg$matched)) c("amps", "last"),
+              "b", "ell", "beta", if (p) "calendar")
   chain_ids <- (draws - 1L) %/% count + 1L
   selected <- unique(chain_ids)
   workers <- .agls_worker_count(length(selected), max_workers)
@@ -132,6 +136,7 @@ predict.gls_adaptive_fit <- function(object, rows = NULL, draws = NULL,
   out <- structure(list(label = "Adaptive GLS", rows = rows, draws = draws, mean = mu,
                  lambda = lambda, y = y, nb_size = combine("nb_size")),
             class = c("gls_adaptive_prediction", "gls_prediction"))
+  if (!is.null(cfg$matched)) out$label <- cfg$matched
   if (!is.null(shared$demand)) {
     out$label <- "Adaptive GLS (split)"
     out$total_mean <- shared$demand[ix]
@@ -165,9 +170,11 @@ predict.gls_adaptive_fit <- function(object, rows = NULL, draws = NULL,
     par <- h$pars[r, ]
     size <- Inf
     if (!is.null(sizes)) sizes[j] <- size <- par[["nb_size"]]
-    amp <- h$amps[r, ]
-    C <- K * outer(amp, amp)
-    variance <- pmax(0, diag(C) - 2 * rowMeans(C) + mean(C))
+    if (is.null(shared$cfg$matched)) {
+      amp <- h$amps[r, ]
+      C <- K * outer(amp, amp)
+      variance <- pmax(0, diag(C) - 2 * rowMeans(C) + mean(C))
+    }
     layout <- shared$layout
     off <- sweep(.agls_product(X, h$b[r, layout$terms], layout), 2L, h$b[r, layout$intercept], "+")
     if (!is.null(shared$history)) off <- off + shared$history * par[["history_slope"]]
@@ -184,7 +191,10 @@ predict.gls_adaptive_fit <- function(object, rows = NULL, draws = NULL,
     level <- rnorm(horizon)[seq_len(n)]
     factor_noise <- rnorm(horizon)[seq_len(n)]
     set.seed((1e6 + stream) %% .Machine$integer.max)
-    if (!is.null(shared$demand)) {
+    if (!is.null(shared$cfg$matched)) {
+      result <- .agls_rollingMatched(off, Y, shared$precision, noise, level, H,
+        h$beta[r, ncol(h$beta)], W, factor_noise, par[["sigma"]], par[["omega"]], size)
+    } else if (!is.null(shared$demand)) {
       result <- .agls_rollingSplit(off, Y, shared$precision, noise, h$last[r, ], amp,
         par[["rho"]], H, h$beta[r, ncol(h$beta)], W, factor_noise, shared$demand, shared$size)
     } else result <- .agls_rollingLevel(

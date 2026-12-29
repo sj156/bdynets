@@ -162,7 +162,6 @@
   list(tau = tau, chi = chi, s = s, lambda = lambda)
 }
 
-.agls_log_W <- function(beta, W) -.5 * sum(log(W) + diff(beta)^2 / W)
 .agls_ref_path <- function(y, H, off, discount) .gls_reference(y, H, off, discount, c(0, 1), FALSE)
 
 # Shift each source's two coefficient vectors by a receiver-common amount.
@@ -225,6 +224,8 @@
 
 .agls_chain <- function(d, cfg, chain_id, store = NULL) {
   y <- d$Y
+  matched <- !is.null(cfg$matched)
+  random <- identical(cfg$matched, "RE-GLS")
   allocation <- identical(cfg$likelihood, "split")
   reference <- if (allocation) .agls_allocation_reference else .agls_ref_path
   n <- nrow(y)
@@ -235,6 +236,11 @@
   m <- layout$m
   history <- d$history
   basis <- .agls_history_basis(history, Q, cfg$expanded)
+  # Neither matched model shifts its history residual into a persistent state.
+  if (matched && !is.null(basis)) {
+    basis$h[] <- 0
+    basis$design <- matrix(basis$residual, ncol = 1L)
+  }
   history_slope <- 0
   product <- function(b) .agls_product(X, b, layout)
   pack <- function(b, l) {
@@ -268,7 +274,6 @@
     log_size <- .gls_initial_log_size(cfg$nb_size_prior, chain_id)
     tail_counts <- .gls_nb_tail(y)
   }
-  gh <- .agls_copulaFun(precision)
   pool <- .agls_initial_pool(y, id)
   alpha <- log(pmax(.5 / n, colMeans(y)))
   if (cfg$expanded && (p || !is.null(history))) {
@@ -281,19 +286,37 @@
     pool$mean <- mean(alpha)
     if (p) pool$calendar_variance <- .0625 + apply(gamma, 1, var)
   }
-  q <- c(.025, .075, .15, .3)[id]
-  qt <- rep(q, n)
-  phi <- c(-.2, .2, .6, .9)[id]
-  if (!is.null(cfg$level_ar)) phi <- cfg$level_ar
-  global <- c(.02, .1, .32, .50)[id]
-  z <- numeric(k)
-  amp <- rep(cap * global / sqrt(cap^2 + global^2), k)
-  rho <- c(-.25, .1, .45, .75)[id]
-  if (!is.null(cfg$graph_ar)) rho <- cfg$graph_ar
   f <- dyn <- matrix(0, n, k)
   h <- numeric(n)
-  A <- matrix(amp, n, k, byrow = TRUE)
-  logar <- log(.035)
+  state_names <- .agls_state_names
+  if (matched) {
+    # h and f are standardized innovations. Only the observation layer
+    # sees the lognormal mean correction. The discount filter sees neither.
+    sigma0 <- log(2) / qnorm(.975)
+    sigma <- if (random) c(.09, .18, .32, .5)[id] else 0
+    omega <- if (random) c(.2, .4, .6, .8)[id] else 0
+    log_re <- function() {
+      if (!random) return(dyn)
+      sigma * (sqrt(omega) * h + sqrt(1 - omega) * f) - .5 * sigma^2
+    }
+    phi <- 0
+    q <- 1 # history move has zero loading on the common process
+    state_names <- c(setdiff(state_names, c("q","qt","phi","global","z","amp","rho","A","logar")),
+                     "sigma", "omega")
+  } else {
+    gh <- .agls_copulaFun(precision)
+    q <- c(.025, .075, .15, .3)[id]
+    qt <- rep(q, n)
+    phi <- c(-.2, .2, .6, .9)[id]
+    if (!is.null(cfg$level_ar)) phi <- cfg$level_ar
+    global <- c(.02, .1, .32, .50)[id]
+    z <- numeric(k)
+    amp <- rep(cap * global / sqrt(cap^2 + global^2), k)
+    rho <- c(-.25, .1, .45, .75)[id]
+    if (!is.null(cfg$graph_ar)) rho <- cfg$graph_ar
+    A <- matrix(amp, n, k, byrow = TRUE)
+    logar <- log(.035)
+  }
   feature <- d$feature
   own <- d$own
   learn <- any(feature != 0)
@@ -367,7 +390,8 @@
       exposure <- .agls_allocation_exposure(y, off + H * beta[-1] + h + .agls_project(A * f))
     }
     if (!is.null(log_size)) {
-      mu <- exp(off + H * beta[-1] + h + .agls_project(A * f))
+      mu <- if (matched) exp(off + H * beta[-1] + log_re()) else
+        exp(off + H * beta[-1] + h + .agls_project(A * f))
       log_size <- .gls_log_size_step(log_size, c(y), c(mu), cfg$nb_size_prior,
                                     width = .2, tail_counts = tail_counts)
       size <- exp(log_size)
@@ -379,72 +403,83 @@
       exposure <- matrix(le, n, k)
     }
     fixed <- off + H * beta[-1] + exposure
-    h <- .agls_levelUpdate(h, fixed + .agls_project(A * f), y, qt, Inf, 2L, phi)
-    adj <- h - rowMeans(A * f)
-    dpart <- sweep(f, 2, amp, "*")
-    m0 <- .agls_siteScales(dpart, fixed + adj + dyn * f, y, amp, z, global, cap, Inf,
-                     precision, sample.int(k), h, phi, qt)
-    amp <- m0$amp
-    raw <- m0$raw
-    A <- sweep(dyn, 2, amp, "+")
-    h <- adj + rowMeans(A * f)
-    if (it == 1) stopifnot(max(abs(m0$f - sweep(f, 2, amp, "*"))) < 1e-8)
-    # Interweave fixed raw products, then fixed Gaussian scores.
-    global <- t0 * tan(.agls_slice(atan(global / t0), function(u) gh(t0 * tan(u), raw)$ll, 0, pi / 2))
-    z <- gh(global, raw)$z
-    loc <- raw / global
-    prop <- function(s) cap / sqrt(1 + (cap / (s * loc))^2)
-    ampLL <- function(u) {
-      e <- fixed + h + .agls_project(sweep(dyn, 2, prop(t0 * tan(u)), "+") * f)
-      sum(y * e - exp(e))
-    }
-    global <- t0 * tan(.agls_slice(atan(global / t0), ampLL, 0, pi / 2))
-    amp <- prop(global)
-    A <- sweep(dyn, 2, amp, "+")
-    # Refresh the unobserved raw mean direction and the scale at fixed field.
-    # This keeps the actual additive graph disturbance exactly unchanged.
-    oldfield <- .agls_project(A * f)
-    f <- .agls_nullRefresh(f, precision, amp, rho, rnorm(n))
-    mw <- .agls_centeredField(f, precision, amp, rho, z, global, cap, sample.int(k), numeric())
-    amp <- mw$d
-    z <- mw$score
-    f <- .agls_nullRefresh(mw$f, precision, amp, rho, rnorm(n))
-    A <- matrix(amp, n, k, byrow = TRUE)
-    stopifnot(max(abs(oldfield - .agls_project(A * f))) < 1e-8)
-    # The local scale now transports the full site trajectory. The common
-    # state moves by exactly the change in the mean raw graph component.
-    adj <- h - rowMeans(A * f)
-    pt <- .agls_pathScale(f, precision, amp, rho, z, global, cap, h, phi, qt, fixed + adj, y, sample.int(k), numeric())
-    amp <- pt$d
-    z <- pt$score
-    f <- pt$f
-    h <- pt$h
-    A <- matrix(amp, n, k, byrow = TRUE)
-    stopifnot(max(abs(adj - h + rowMeans(A * f))) < 1e-8)
-    # Persistence, then transport at fixed standardized innovations and h.
-    if (is.null(cfg$graph_ar)) {
-      g <- .agls_forms(f, precision)
-      rho <- .agls_slice(rho, function(u) - .5 * ((n - 1) * k * log1p(-u * u) +
-              (g[2] - 2 * u * g[3] + u * u * g[4]) / (1 - u * u)), -.98, .98)
-      moved <- 0
-      for (j in 1:3) {
-        a0 <- .agls_arTransport(f, fixed + h - rowMeans(A * f), y, Inf, rho, exp(logar), A)
-        f <- a0$f
-        rho <- a0$rho
-        moved <- moved + a0$move
+    if (matched) {
+      if (random) {
+        re <- .agls_matched_effects(y, fixed, h, f, precision, sigma, omega, sigma0)
+        h <- re$h
+        f <- re$f
+        sigma <- re$sigma
+        omega <- re$omega
       }
-      if (it <= burn) logar <- min(log(.9), max(log(.0001), logar + (moved / 3 - .4) * 2 / (it + 5)^.55))
-    }
-    adj <- h - rowMeans(A * f)
-    for (j in 1:2) {
-      f <- .agls_projectedSweep(f, y, fixed + adj, precision, Inf, 1, rho, sample.int(k), h, phi, qt, A)
+      field <- log_re() + exposure
+    } else {
+      h <- .agls_levelUpdate(h, fixed + .agls_project(A * f), y, qt, Inf, 2L, phi)
+      adj <- h - rowMeans(A * f)
+      dpart <- sweep(f, 2, amp, "*")
+      m0 <- .agls_siteScales(dpart, fixed + adj + dyn * f, y, amp, z, global, cap, Inf,
+                       precision, sample.int(k), h, phi, qt)
+      amp <- m0$amp
+      raw <- m0$raw
+      A <- sweep(dyn, 2, amp, "+")
       h <- adj + rowMeans(A * f)
+      if (it == 1) stopifnot(max(abs(m0$f - sweep(f, 2, amp, "*"))) < 1e-8)
+      # Interweave fixed raw products, then fixed Gaussian scores.
+      global <- t0 * tan(.agls_slice(atan(global / t0), function(u) gh(t0 * tan(u), raw)$ll, 0, pi / 2))
+      z <- gh(global, raw)$z
+      loc <- raw / global
+      prop <- function(s) cap / sqrt(1 + (cap / (s * loc))^2)
+      ampLL <- function(u) {
+        e <- fixed + h + .agls_project(sweep(dyn, 2, prop(t0 * tan(u)), "+") * f)
+        sum(y * e - exp(e))
+      }
+      global <- t0 * tan(.agls_slice(atan(global / t0), ampLL, 0, pi / 2))
+      amp <- prop(global)
+      A <- sweep(dyn, 2, amp, "+")
+      # Refresh the unobserved raw mean direction and the scale at fixed field.
+      # This keeps the actual additive graph disturbance exactly unchanged.
+      oldfield <- .agls_project(A * f)
+      f <- .agls_nullRefresh(f, precision, amp, rho, rnorm(n))
+      mw <- .agls_centeredField(f, precision, amp, rho, z, global, cap, sample.int(k), numeric())
+      amp <- mw$d
+      z <- mw$score
+      f <- .agls_nullRefresh(mw$f, precision, amp, rho, rnorm(n))
+      A <- matrix(amp, n, k, byrow = TRUE)
+      stopifnot(max(abs(oldfield - .agls_project(A * f))) < 1e-8)
+      # The local scale now transports the full site trajectory. The common
+      # state moves by exactly the change in the mean raw graph component.
+      adj <- h - rowMeans(A * f)
+      pt <- .agls_pathScale(f, precision, amp, rho, z, global, cap, h, phi, qt, fixed + adj, y, sample.int(k), numeric())
+      amp <- pt$d
+      z <- pt$score
+      f <- pt$f
+      h <- pt$h
+      A <- matrix(amp, n, k, byrow = TRUE)
+      stopifnot(max(abs(adj - h + rowMeans(A * f))) < 1e-8)
+      # Persistence, then transport at fixed standardized innovations and h.
+      if (is.null(cfg$graph_ar)) {
+        g <- .agls_forms(f, precision)
+        rho <- .agls_slice(rho, function(u) - .5 * ((n - 1) * k * log1p(-u * u) +
+                (g[2] - 2 * u * g[3] + u * u * g[4]) / (1 - u * u)), -.98, .98)
+        moved <- 0
+        for (j in 1:3) {
+          a0 <- .agls_arTransport(f, fixed + h - rowMeans(A * f), y, Inf, rho, exp(logar), A)
+          f <- a0$f
+          rho <- a0$rho
+          moved <- moved + a0$move
+        }
+        if (it <= burn) logar <- min(log(.9), max(log(.0001), logar + (moved / 3 - .4) * 2 / (it + 5)^.55))
+      }
+      adj <- h - rowMeans(A * f)
+      for (j in 1:2) {
+        f <- .agls_projectedSweep(f, y, fixed + adj, precision, Inf, 1, rho, sample.int(k), h, phi, qt, A)
+        h <- adj + rowMeans(A * f)
+      }
+      if (is.null(cfg$level_ar)) phi <- .agls_draw_phi(h, qt, phi)
+      if (!allocation) q <- .agls_draw_q(h, q, phi, rep(1, n), q0 = .10)
+      qt <- rep(q, n)
+      field <- .agls_project(A * f) + h + exposure
     }
-    if (is.null(cfg$level_ar)) phi <- .agls_draw_phi(h, qt, phi)
-    if (!allocation) q <- .agls_draw_q(h, q, phi, rep(1, n), q0 = .10)
-    qt <- rep(q, n)
     pool <- .agls_refresh_intercepts(pool, alpha)
-    field <- .agls_project(A * f) + h + exposure
     if (cfg$expanded) {
       mv <- .agls_intercept_move(pool, alpha, history, history_slope, y,
                                   field + off + H * beta[-1L])
@@ -467,26 +502,28 @@
     # A shared displacement of every calendar coefficient and its prior
     # mean can be absorbed in h. All conditional deviations stay fixed.
     if (p) pool <- .gls_calendar_update(pool, t(gamma), 1)
-    shift_calendar <- cfg$expanded && p > 0
-    M <- if (shift_calendar) cbind(1, Q) else matrix(1, n, 1)
-    center <- c(pool$mean, if (shift_calendar) pool$calendar_mean)
-    move <- .agls_move_center(h, center, c(pool$prior_mean, rep(0, ncol(M)-1L)),
-                              c(3, rep(1, ncol(M)-1L)), M, phi, qt)
-    delta <- move$center - center
-    change <- c(M %*% delta)
-    rp <- reference(y, H, off + change, grid[index])
-    if (.agls_log_W(beta, rp$W) - .agls_log_W(beta, ref$W) > -rexp(1)) {
-      alpha <- alpha + delta[1L]
-      pool$mean <- pool$mean + delta[1L]
-      if (shift_calendar) {
-        pool$calendar_mean <- pool$calendar_mean + delta[-1L]
-        gamma <- gamma + delta[-1L]
-        calendar <- calendar + (change - delta[1L])
+    if (!matched) {
+      shift_calendar <- cfg$expanded && p > 0
+      M <- if (shift_calendar) cbind(1, Q) else matrix(1, n, 1)
+      center <- c(pool$mean, if (shift_calendar) pool$calendar_mean)
+      move <- .agls_move_center(h, center, c(pool$prior_mean, rep(0, ncol(M)-1L)),
+                                c(3, rep(1, ncol(M)-1L)), M, phi, qt)
+      delta <- move$center - center
+      change <- c(M %*% delta)
+      rp <- reference(y, H, off + change, grid[index])
+      if (.agls_log_W(beta, rp$W) - .agls_log_W(beta, ref$W) > -rexp(1)) {
+        alpha <- alpha + delta[1L]
+        pool$mean <- pool$mean + delta[1L]
+        if (shift_calendar) {
+          pool$calendar_mean <- pool$calendar_mean + delta[-1L]
+          gamma <- gamma + delta[-1L]
+          calendar <- calendar + (change - delta[1L])
+        }
+        h <- move$level
+        off <- off + change
+        ref <- rp
+        field <- .agls_project(A * f) + h + exposure
       }
-      h <- move$level
-      off <- off + change
-      ref <- rp
-      field <- .agls_project(A * f) + h + exposure
     }
     if (!is.null(history)) {
       u <- .agls_history_move(basis, y, field + off + H * beta[-1], pool, alpha, gamma,
@@ -504,8 +541,8 @@
             gamma <- gamma - basis$C[-1, , drop = FALSE] * u
           }
           calendar <- Q %*% gamma + history * history_slope
-          h <- h - basis$h * u
-          field <- .agls_project(A * f) + h + exposure
+          if (!matched) h <- h - basis$h * u
+          if (!matched) field <- .agls_project(A * f) + h + exposure
           off <- op
           ref <- rp
         }
@@ -532,17 +569,16 @@
         ref <- rp
       }
     }
-    D <- cbind(X, X * (ce * beta[-1]))
-    design <- if (layout$dense) rep(list(D), k) else
-      lapply(layout$cols, function(ix) D[, c(ix, ix + ncol(X)), drop = FALSE])
+    skip <- 1L + if (joint) p else 0L
+    if (layout$dense) {
+      D <- cbind(X, X * (ce * beta[-1]))
+      regression <- rep(list(if (joint) cbind(1,Q,D) else cbind(1,D)), k)
+    } else {
+      regression <- .agls_packed_design(X, layout$cols, Q, ce * beta[-1], joint)
+    }
     if (joint) {
-      regression <- if (layout$dense) rep(list(cbind(1, Q, D)), k) else
-        lapply(design, function(Z) cbind(1, Q, Z))
       baseline <- field + pool$mean + c(Q %*% pool$calendar_mean)
       if (!is.null(history)) baseline <- baseline + history * history_slope
-    } else {
-      regression <- if (layout$dense) rep(list(cbind(1, D)), k) else
-        lapply(design, function(Z) cbind(1, Z))
     }
     # Conditional on beta, the direct Poisson kernels factor by receiver.
     # Each receiver proposal is reversible for its Poisson x shrinkage
@@ -577,8 +613,8 @@
         mat <- proposal$b[layout$reg_terms]
         l1 <- lambda
       } else {
-        proposal <- .agls_pairMove(design, y, sweep(field + calendar, 2, alpha, "+"), member, s0, d$slab,
-                list(b = pack(B, L / ce), lambda = lambda))
+        proposal <- .agls_pairMove(regression, y, sweep(field + calendar, 2, alpha, "+"), member, s0, d$slab,
+                list(b = pack(B, L / ce), lambda = lambda), skip)
         a1 <- alpha
         mat <- proposal$b
         l1 <- proposal$lambda
@@ -667,9 +703,9 @@
         lp <- lp1
       }
     }
-    refs <- lapply(grid, function(dd) reference(y, H, off, dd))
+    # ref is already current for the sampled discount.
+    refs <- lapply(seq_along(grid), function(j) if (j == index) ref else reference(y, H, off, grid[j]))
     Ws <- vapply(refs, "[[", numeric(n), "W")
-    stopifnot(max(abs(ref$W - Ws[, index])) < 1e-8)
     active <- off + field
     beta <- .agls_rwSlice(y, active, H, ref$W, beta)
     step <- .agls_rwMove(y, active, H, Ws, beta, index)
@@ -712,14 +748,22 @@
     amplitude <- sqrt((B + mean(path) * L)^2 + mean((path - mean(path))^2) * L^2)
     output <- c(slope_rms = .agls_rms(amplitude), varying_rms = .agls_rms(L) * .agls_rms(path - mean(path)),
          mean_fraction = mean(rowMeans(H)^2) / max(mean(H^2), .Machine$double.eps),
-         tau = tau[1], tau_own = tau[2], chi = chi, tau_graph = global,
-         rho = rho, phi = phi, q = q, h_last = h[n], tau0 = exp(pool$log_global), intercept = pool$mean,
-         amp_rms = .agls_rms(amp), network_rms = .agls_rms(lag), state_rms = .agls_rms(.agls_project(A * f)), common_rms = .agls_rms(h),
+         tau = tau[1], tau_own = tau[2], chi = chi,
+         if (!matched) c(tau_graph = global, rho = rho, phi = phi, q = q, h_last = h[n]),
+         tau0 = exp(pool$log_global), intercept = pool$mean,
+         if (!matched) c(amp_rms = .agls_rms(amp)),
+         network_rms = .agls_rms(lag),
+         if (!matched) c(state_rms = .agls_rms(.agls_project(A * f)), common_rms = .agls_rms(h)),
          b_rms = .agls_rms(B), ell_rms = .agls_rms(L), discount = grid[index], ref_m = ref$m, ref_C = ref$C,
          beta_sd = sd(beta[-1]), path_acc = step$acc, reg_acc = inner[2], pair_acc = mean(inner[-2]),
          ref_reg = acc[2], ref_pair = mean(acc[-2]))
+    if (matched) {
+      output <- c(output, sigma = sigma, omega = omega)
+      if (random) output <- c(output, common_rms = sigma*sqrt(omega)*.agls_rms(h),
+                              state_rms = sigma*sqrt(1-omega)*.agls_rms(f))
+    }
     output <- setNames(as.numeric(output), sub("[.].*$", "", names(output)))
-    stopifnot(!anyDuplicated(names(output)), all(is.finite(output)), all(amp > 0), ref$C > 0)
+    stopifnot(!anyDuplicated(names(output)), all(is.finite(output)), matched || all(amp > 0), ref$C > 0)
     if (cfg$interweave) output <- c(output, joint_acc = coupled$acc)
     if (cfg$interweave && layout$dense) output <- c(output, location_acc = shared$acc)
     if (!is.null(history)) output <- c(output, history_slope = history_slope)
@@ -728,11 +772,12 @@
     if (it > burn && (it - burn) %% cfg$thin == 0L) {
       pos <- pos + 1L
       saved[[pos]] <- list(b = prepend(alpha, B, layout$intercept), ell = c(L), beta = beta,
-          amps = amp, last = f[n,], pars = output, amplitude = c(amplitude))
+          amps = if (!matched) amp, last = if (!matched) f[n,], pars = output, amplitude = c(amplitude))
+      if (matched) saved[[pos]][c("amps", "last")] <- NULL
       if (p) saved[[pos]]$calendar <- c(gamma)
     }
     if (cfg$progress_every > 0L && (it %% cfg$progress_every == 0L || it == N))
-      message("Adaptive GLS chain ", chain_id, ", sweep ", it, " of ", N)
+      message(if (matched) cfg$matched else "Adaptive GLS", " chain ", chain_id, ", sweep ", it, " of ", N)
     if (!is.null(store) && (it %% store$checkpoint_every == 0L || it == N)) {
       if (pos > 0L) {
         draws <- .agls_bind(saved[seq_len(pos)])
@@ -741,7 +786,7 @@
         pos <- 0L
       }
       record <- list(iteration = it, chain_id = chain_id, index = .gls_draw_chunks(buffer),
-                     state = mget(.agls_state_names, envir = environment()),
+                     state = mget(state_names, envir = environment()),
                      rng = get(".Random.seed", envir = .GlobalEnv))
       .gls_commit_chain(record, directory)
     }

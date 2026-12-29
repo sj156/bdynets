@@ -41,8 +41,12 @@
     .Call(`_bdynets_agls_regMoves`, X, Y, offset, sd, B, r, step)
 }
 
-.agls_pairMove <- function(X, Y, base, membership, graph, slab, state) {
-    .Call(`_bdynets_agls_pairMove`, X, Y, base, membership, graph, slab, state)
+.agls_pairMove <- function(X, Y, base, membership, graph, slab, state, skip = 0L) {
+    .Call(`_bdynets_agls_pairMove`, X, Y, base, membership, graph, slab, state, skip)
+}
+
+.agls_packed_design <- function(X, cols, Q, scale, joint) {
+    .Call(`_bdynets_agls_packed_design`, X, cols, Q, scale, joint)
 }
 
 .agls_rollingSplit <- function(off, y, precision, eps, initial, amp, rho, H, beta0, W, beta_noise, demand, size) {
@@ -67,6 +71,10 @@
 
 .agls_levelUpdate <- function(level, rate, Y, q, r, sweeps, phi) {
     .Call(`_bdynets_agls_levelUpdate`, level, rate, Y, q, r, sweeps, phi)
+}
+
+.agls_log_W <- function(beta, W) {
+    .Call(`_bdynets_agls_log_W`, beta, W)
 }
 
 .count_nb_kernel <- function(y, mu, tail, size) {
@@ -163,6 +171,14 @@
 
 .lpr_sweep <- function(state, edges, y, offset, poisson, steps, radius, sd_b, sd_mu) {
     .Call(`_bdynets_lpr_sweep`, state, edges, y, offset, poisson, steps, radius, sd_b, sd_mu)
+}
+
+.agls_matched_effects <- function(y, fixed, h, f, precision, sigma, omega, sigma0) {
+    .Call(`_bdynets_agls_matched_effects`, y, fixed, h, f, precision, sigma, omega, sigma0)
+}
+
+.agls_rollingMatched <- function(off, Y, precision, noise, level_noise, H, beta0, W, beta_noise, sigma, omega, size) {
+    .Call(`_bdynets_agls_rollingMatched`, off, Y, precision, noise, level_noise, H, beta0, W, beta_noise, sigma, omega, size)
 }
 
 .poisson_reference_cpp <- function(counts, loadings, offset, discount, initial_mean, initial_variance, tolerance, max_iterations) {

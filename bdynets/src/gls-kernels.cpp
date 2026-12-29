@@ -71,27 +71,35 @@ Rcpp::NumericMatrix gls_pair_product_cpp(const Rcpp::NumericMatrix& X,
     if (k < 1 || X.ncol() < 1 || target.size() != count || value.size() != count)
         Rcpp::stop("Pair coefficients must match the sources, targets, and columns of X.");
 
-    std::vector<R_xlen_t> order(count);
-    std::iota(order.begin(), order.end(), R_xlen_t{0});
+    bool ordered = true;
     for (R_xlen_t i = 0; i < count; ++i) {
+        if (i && (target[i] < target[i-1] ||
+            (target[i] == target[i-1] && source[i] < source[i-1]))) ordered = false;
         if (source[i] < 1 || source[i] > X.ncol() || target[i] < 1 || target[i] > k)
             Rcpp::stop("Pair source and target indices must be within the predictor and response dimensions.");
     }
     // Match the dense coefficient matrix's source order and combine repeated
     // entries before multiplication. Stable sorting preserves their sum order.
-    std::stable_sort(order.begin(), order.end(), [&](R_xlen_t a, R_xlen_t b) {
-        if (target[a] != target[b]) return target[a] < target[b];
-        return source[a] < source[b];
-    });
-
+    // Matched multi-lag designs are already ordered. Never reorder them
+    // on every predictor refresh. Keep the stable fallback for general inputs.
+    std::vector<R_xlen_t> order;
+    if (!ordered) {
+        order.resize(count);
+        std::iota(order.begin(), order.end(), R_xlen_t{0});
+        std::stable_sort(order.begin(), order.end(), [&](R_xlen_t a, R_xlen_t b) {
+            if (target[a] != target[b]) return target[a] < target[b];
+            return source[a] < source[b];
+        });
+    }
+    auto index = [&](R_xlen_t i) {return ordered ? i : order[i];};
     Rcpp::NumericMatrix product(nt, k);
     for (R_xlen_t i = 0; i < count;) {
-        const R_xlen_t row = order[i++];
+        const R_xlen_t row = index(i++);
         const int from = source[row] - 1;
         const int to = target[row] - 1;
         double coefficient = value[row];
-        while (i < count && source[order[i]] - 1 == from && target[order[i]] - 1 == to)
-            coefficient += value[order[i++]];
+        while (i < count && source[index(i)] - 1 == from && target[index(i)] - 1 == to)
+            coefficient += value[index(i++)];
         const double* input = X.begin() + static_cast<R_xlen_t>(nt) * from;
         double* output = product.begin() + static_cast<R_xlen_t>(nt) * to;
         for (int t = 0; t < nt; ++t) output[t] += input[t] * coefficient;

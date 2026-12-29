@@ -377,3 +377,17 @@ NumericVector agls_levelUpdate(NumericVector level, NumericMatrix rate, NumericM
     }
   return a;
 }
+
+// Keep the order of R's sum(log(W) + diff(beta)^2 / W), without
+// allocating three length-T vectors for every discount correction.
+// [[Rcpp::export(name = ".agls_log_W", rng = false)]]
+double agls_log_W(NumericVector beta, NumericVector W) {
+  if (beta.size()!=W.size()+1) stop("Inconsistent factor path");
+  long double total=0.;
+  for (R_xlen_t t=0; t<W.size(); ++t) {
+    const double step=beta[t+1]-beta[t];
+    const double v=std::log(W[t])+(step*step)/W[t];
+    total+=v;
+  }
+  return -.5*static_cast<double>(total);
+}

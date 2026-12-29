@@ -42,6 +42,53 @@ excluded from convergence summaries. The [Divvy working forecast](../GLS-paper/t
 pairs this choice with slot-specific demand predictors and an online
 adjustment to point forecasts. The adjustment does not modify posterior draws.
 
+### Matched GLS and RE-GLS
+
+Use `matched` to compare models with the same regression, discount grid,
+graph-informed lag shrinkage, observation family and priors on all shared
+parameters. Both models allow dynamic lag coefficients. Only RE-GLS adds
+a fresh vector of network random effects at each time. Omitting `matched`
+keeps the original adaptive model with its AR components.
+
+Using the data and graph above, change just the model name between fits.
+
+```r
+fit_one <- function(model) {
+  cfg <- gls_adaptive_control(matched = model, likelihood = "nb",
+                              n_iter = 160, burn_mcmc = 80, seed = 42)
+  gls_fit_adaptive(Y, graph, train_rows = 2:16, control = cfg)
+}
+gls <- fit_one("GLS")
+re <- fit_one("RE-GLS")
+gls_diagnostics(re)
+predict(re, rows = 17:20)
+```
+
+Let `m[t]` denote the vector of log rates from the baseline and dynamic
+lags. GLS uses `exp(m[t])`. RE-GLS uses
+`exp(m[t] + u[t] - sigma^2 / 2)`, where the independent Gaussian vectors
+`u[t]` have mean zero and covariance
+`sigma^2 * (omega * J + (1 - omega) * K)`. Here `J` is the all-ones matrix,
+`S` is the undirected binary adjacency, `D` is its degree matrix and
+`K = cov2cor(solve(I + D - 0.9 * S))`. The standard deviation `sigma` has
+a half-normal prior with scale `log(2) / qnorm(.975)`. Independently,
+`omega` is uniform on (0, 1). In GLS both are stored as zero. The graph can
+still guide lag shrinkage in GLS.
+
+The correction preserves each expected rate conditional on the shared
+predictor. Fitting the two models separately can produce different posterior
+estimates of that predictor. Both use the shared predictor alone in the
+discount reference filter. Rolling forecasts integrate the next innovations
+in `mean` and simulate them jointly in `lambda` and `y`. For totals, sum
+receivers within each draw. The rolling update uses seven sweeps over up
+to four recent times and is approximate.
+
+The matched pair supports Poisson and negative binomial likelihoods.
+Both set the random-effect persistence to zero, disable AR-specific
+interweaving and skip initial loading centering. Use separate checkpoint
+directories for distinct models. Check mixing with longer chains before
+drawing conclusions from the short example.
+
 ### A total and a conditional allocation
 
 Use `gls_adaptive_control(likelihood = "split", graph_ar = 0)` and pass

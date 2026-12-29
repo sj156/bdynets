@@ -33,6 +33,10 @@
 #'   are stored in each draw and excluded from convergence diagnostics.
 #'   In split models level_ar is always zero. The common shift used during
 #'   augmentation has no effect on probabilities or the total forecast.
+#' @param matched Select `"GLS"` or `"RE-GLS"` for a matched comparison with
+#'   identical regression priors. Both set persistence and `center_sweeps`
+#'   to zero and turn off the AR-specific `interweave` moves. The default
+#'   `NULL` preserves the original adaptive model. See [gls_fit_adaptive()].
 #' @param progress_every Report progress at this interval, or zero for silence.
 #' @return Validated options for [gls_fit_adaptive()]. The iteration defaults
 #'   do not guarantee convergence. Inspect [gls_diagnostics()] across chains.
@@ -45,8 +49,18 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
                                  likelihood = c("poisson", "nb", "split"),
                                  nb_size_prior = if (likelihood == "nb") "kowal" else NULL,
                                  progress_every = 0L, expanded = NULL,
-                                 graph_ar = NULL, level_ar = NULL) {
+                                 graph_ar = NULL, level_ar = NULL, matched = NULL) {
   likelihood <- match.arg(likelihood)
+  if (!is.null(matched)) {
+    zero <- function(x) is.null(x) ||
+      (is.numeric(x) && is.null(dim(x)) && length(x) == 1L && isTRUE(x == 0))
+    if (!is.character(matched) || length(matched) != 1L || !matched %in% c("GLS", "RE-GLS") ||
+        likelihood == "split" || !zero(level_ar) || !zero(graph_ar))
+      stop("Matched models use GLS or RE-GLS, Poisson or NB, and zero persistence.")
+    level_ar <- graph_ar <- 0
+    interweave <- FALSE
+    center_sweeps <- 0L
+  }
   cfg <- list(n_iter = n_iter, burn_mcmc = burn_mcmc, thin = thin, n_chains = n_chains,
               seed = seed, center_sweeps = center_sweeps, progress_every = progress_every)
   for (key in names(cfg)) {
@@ -81,7 +95,8 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
   .gls_validate_size_prior(nb_size_prior)
   if ((likelihood == "nb") == is.null(nb_size_prior))
     stop("likelihood conflicts with nb_size_prior.")
-  c(cfg, if (!is.null(graph_ar)) list(graph_ar = as.numeric(graph_ar)),
+  c(cfg, if (!is.null(matched)) list(matched = matched),
+      if (!is.null(graph_ar)) list(graph_ar = as.numeric(graph_ar)),
       if (!is.null(level_ar)) list(level_ar = as.numeric(level_ar)),
       list(expanded = expanded, interweave = interweave, discount_grid = as.numeric(discount_grid),
               dynamic_loading_scale = unname(dynamic_loading_scale),
@@ -145,13 +160,24 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
 
 #' Fit adaptive GLS to a network of count time series
 #'
-#' The model combines a common AR level, a centered graph AR field and a
+#' By default the model combines a common AR level, a centered graph AR field and a
 #' single dynamic factor in the lag coefficients. Each admitted source, target and lag has
 #' a static coefficient B and a loading L, with slope `B + L * beta[t]`.
 #' The Poisson sampler uses the count likelihood directly. The optional NB
 #' extension draws a common size and fresh gamma exposures each sweep.
 #'
-#' @details Own and cross lags have independent unit half-Cauchy global
+#' @details With `matched = "GLS"` the log mean consists of the baseline
+#'   and dynamic lags. With `matched = "RE-GLS"` the same predictor receives
+#'   an independent draw at each date from a mean-zero Gaussian vector with
+#'   covariance `sigma^2 * (omega + (1 - omega) * K)`, where K is the graph
+#'   correlation. Each log rate includes the correction `-sigma^2 / 2`.
+#'   Integrating the new effects therefore preserves the conditional mean.
+#'   The standard deviation sigma has a half-normal prior with scale
+#'   `log(2) / qnorm(.975)`. Independently, omega is uniform on (0, 1).
+#'   Matched fits support Poisson and negative binomial counts. Both use
+#'   the same reference filter based on the shared regression alone.
+#'
+#'   Own and cross lags have independent unit half-Cauchy global
 #'   scales and a shared local half-Cauchy scale for each admitted term's B and L.
 #'   The cross-lag SD also contains exp(chi * g), where g is centered and
 #'   scaled to unit RMS over admitted cross-lag terms. For the 90th to 10th percentile
@@ -225,7 +251,9 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
 #'   ell stores loadings in pair order, beta includes time zero, pars holds
 #'   scalar summaries and terminal states, and amplitude records slope RMS
 #'   over the training rows. Use [gls_screen()] for directed links and
-#'   [predict.gls_adaptive_fit()] for rolling forecasts.
+#'   [predict.gls_adaptive_fit()] for rolling forecasts. Matched fits
+#'   store `sigma` and `omega` in `pars`, both set to zero for GLS.
+#'   They omit the AR-specific `amps` and `last` blocks.
 #' @examples
 #' set.seed(1)
 #' Y <- matrix(rpois(60, 3), 20, 3)
@@ -309,6 +337,7 @@ gls_fit_adaptive <- function(Y, graph, covariates = NULL, train_rows = NULL,
     lock <- .gls_checkpoint_lock(file.path(path, "run.lock"))
     on.exit(filelock::unlock(lock), add = TRUE)
     inputs <- list(engine = "adaptive-v3", control = cfg, train_rows = tr, data = d)
+    if (!is.null(cfg$matched)) inputs$engine <- "matched-iid-v1"
     if (!is.null(total)) {
       inputs$engine <- "adaptive-split-v2"
       inputs$total <- total
@@ -330,7 +359,7 @@ gls_fit_adaptive <- function(Y, graph, covariates = NULL, train_rows = NULL,
 
 #' @export
 print.gls_adaptive_fit <- function(x, ...) {
-  cat("Adaptive GLS (", x$control$likelihood, "), ", ncol(x$Y), " series, ",
+  cat(if (is.null(x$control$matched)) "Adaptive GLS" else x$control$matched, " (", x$control$likelihood, "), ", ncol(x$Y), " series, ",
       length(x$train_rows), " training rows, ", length(x$chains), " chains\n", sep = "")
   cat("Cross-lag graph contrast", x$graph$contrast, "\n")
   invisible(x)
@@ -350,6 +379,7 @@ summary.gls_adaptive_fit <- function(object, ...) gls_diagnostics(object)
                         "tau0", "intercept", "amp_rms", "common_rms", "state_rms",
                         "network_rms", "slope_rms", "varying_rms", "mean_fraction",
                         "discount", "nb_size", "history_slope"), colnames(pars[[1L]]))
+  if (identical(cfg$matched, "RE-GLS")) fields <- c(fields, "sigma", "omega")
   if (!is.null(cfg$graph_ar)) fields <- setdiff(fields, "rho")
   if (!is.null(cfg$level_ar)) fields <- setdiff(fields, "phi")
   if (identical(cfg$likelihood, "split")) fields <- setdiff(fields, c("q", "common_rms"))

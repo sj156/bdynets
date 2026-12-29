@@ -20,7 +20,8 @@ gls_adaptive_control(
   progress_every = 0L,
   expanded = NULL,
   graph_ar = NULL,
-  level_ar = NULL
+  level_ar = NULL,
+  matched = NULL
 )
 }
 \arguments{
@@ -71,6 +72,11 @@ while removing temporal persistence of that component. Fixed values
 are stored in each draw and excluded from convergence diagnostics.
 In split models level_ar is always zero. The common shift used during
 augmentation has no effect on probabilities or the total forecast.}
+
+\item{matched}{Select \code{"GLS"} or \code{"RE-GLS"} for a matched comparison with
+identical regression priors. Both set persistence and \code{center_sweeps}
+to zero and turn off the AR-specific \code{interweave} moves. The default
+\code{NULL} preserves the original adaptive model. See \code{\link[=gls_fit_adaptive]{gls_fit_adaptive()}}.}
 }
 \value{
 Validated options for \code{\link[=gls_fit_adaptive]{gls_fit_adaptive()}}. The iteration defaults
