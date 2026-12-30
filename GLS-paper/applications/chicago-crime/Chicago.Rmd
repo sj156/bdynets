@@ -29,7 +29,7 @@ difference <- pick("adaptive_gls",2015,"RMSE") - pick(reference,2015,"RMSE")
 pw <- paired[paired$model=="adaptive_gls" & paired$year=="2015" & paired$metric=="RMSE" & paired$reference==reference, ]
 ```
 
-We trained the models on January 2011 through December 2013, using 2010 for lagged observations. Every forecast is one month ahead. January 2014 through December 2014 forms the validation year, and January 2015 through December 2015 forms the evaluation year. Each year contributes 6,624 block-months. The 2015 outcomes were examined in the earlier pilot, so this run measures performance on an already explored period.
+We trained the models on January 2011 through December 2013, using 2010 for lagged observations. Every forecast is one month ahead. January 2014 through December 2014 forms the validation year, and January 2015 through December 2015 forms the evaluation year. Each year contributes 6,624 block-months. Earlier development used the 2015 outcomes, so this evaluation is exploratory.
 
 **Adaptive GLS had 2015 RMSE `r fmt(pick("adaptive_gls",2015,"RMSE"))`, compared with `r fmt(pick(reference,2015,"RMSE"))` for `r reference`.** The difference was `r sprintf("%+.4f", difference)`. A paired three-month block resampling gave a range of `r sprintf("%+.4f to %+.4f",pw$low95,pw$high95)`. Adaptive GLS had the smaller monthly RMSE in `r pw$months_won` of 12 months. Against the PNAR model selected among the two history-matched alternatives, the 2015 adaptive GLS RMSE difference was `r sprintf("%+.4f", pick("adaptive_gls",2015,"RMSE") - pick(history_reference,2015,"RMSE"))`.
 

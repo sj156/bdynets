@@ -1,6 +1,6 @@
 # Adaptive GLS application pilots
 
-Run the four-chain negative-binomial adaptive GLS pilot on macOS or Linux. The launcher reads the checked-in application archives, reconstructs the six panels and verifies every raw lag matrix against the pilot checksums in `inputs.R`. The `revision` field in each input identifies the archive snapshot. The run manifest records the installed sampler separately.
+Run the four-chain negative-binomial adaptive GLS pilot on macOS or Linux. The launcher reads the checked-in application archives, reconstructs the three Divvy and PeMS panels and verifies every raw lag matrix against the pilot checksums in `inputs.R`. The `revision` field in each input identifies the archive snapshot. The run manifest records the installed sampler separately.
 
 ## Install from this checkout
 
@@ -30,7 +30,6 @@ export WORKERS=4
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
 Rscript --vanilla "$pilot" all prepare "$out"
 Rscript --vanilla "$pilot" all smoke "$out"
-Rscript --vanilla "$pilot" small joint "$out"
 Rscript --vanilla "$pilot" all joint "$out"
 Rscript --vanilla "$pilot" all long "$out"
 ```
@@ -51,15 +50,11 @@ The smoke test exercises every test date and checks forecast finiteness. Its dra
 | `divvy` | 24 | 1, 2, 3, 4, 8, 56 | 360 | 168 | 4,032 | 721000 |
 | `winter` | 24 | 1, 2, 3, 4, 8, 56 | 360 | 160 | 3,840 | 722000 |
 | `pems` | 12 | 1, 480 | 768 | 288 | 3,455 | 723000 |
-| `small` | 20 | 1, 2 | 36 | 12 | 240 | 726000 |
-| `south` | 36 | 1, 2 | 36 | 12 | 432 | 725000 |
-| `chicago` | 144 | 1, 2 | 36 | 12 | 1,728 | 724000 |
 
 Each receiver includes its own and adjacent series at every specified lag. Forecasts are rolling one-step predictions. Intervening observations after training update the latent states before scoring.
 
 - Divvy scores weekdays in August 2026 and February 2026 after training on the preceding two months of weekdays. Delays use the complete three-hour calendar, including weekend observations. Controls are time slot and weekday.
 - PeMS scores June 16–18, 2026 on a 96-slot workday clock. Receiver history is the centered log of one plus the mean count at the same slot over the preceding five workdays. The supplied quality mask excludes one test cell.
-- Chicago uses the first 20, 36 or 144 areas in the archived panel ordering. Training covers 2011–2013, 2014 updates the filter and 2015 is scored. History uses the previous 12 months, with the same transformation as PeMS.
 
 ## Files
 

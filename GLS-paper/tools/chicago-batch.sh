@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Run both Chicago fits on the same checkout, then build the joint report.
+# Run both Chicago 2015 fits on the same checkout, then build the joint report.
 set -euo pipefail
 case "${1:-}" in
-    smoke|short|pilot|full|publication) profile=$1 ;;
-    *) echo "Usage: bash GLS-paper/tools/chicago-batch.sh PROFILE [RESULTS_DIR] [CORES]" >&2; exit 2 ;;
+    smoke|short|full|publication) profile=$1 ;;
+    *) echo "Usage: bash GLS-paper/tools/chicago-batch.sh {smoke|short|full|publication} [RESULTS_DIR] [CORES]" >&2; exit 2 ;;
 esac
 root=$(cd "$(dirname "$0")/../.." && pwd -P)
 out=${2:-"$root/results"}

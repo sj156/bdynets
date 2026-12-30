@@ -1,6 +1,6 @@
 # Source count/engine.R, then this script. The functions do not write files.
 # check_count_panel(d) fits every admitted order and checks the selected refit.
-check_count_panel <- function(d, profile = "pilot", seed = 132L) {
+check_count_panel <- function(d, profile = "full", seed = 132L) {
   tag <- paste0("pnar", seq_along(d$lag_counts))
   methods <- c("pnar", paste0(tag, "-pool"), paste0(tag, "-site"),
                "baseline-pool", "own-pool", "ridge", "lasso")

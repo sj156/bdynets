@@ -1,11 +1,10 @@
 #!/usr/bin/env Rscript
 # Run from any directory. Data and helpers are relative to this file.
 args <- commandArgs(TRUE)
-seeds <- c(divvy = 721000L, winter = 722000L, pems = 723000L,
-           chicago = 724000L, south = 725000L, small = 726000L)
+seeds <- c(divvy = 721000L, winter = 722000L, pems = 723000L)
 if (length(args) != 3L || !args[1] %in% c(names(seeds), "all") ||
     !args[2] %in% c("prepare", "smoke", "joint", "long") || !nzchar(args[3]))
-  stop("Usage: Rscript --vanilla run.R {divvy|winter|pems|small|south|chicago|all} ",
+  stop("Usage: Rscript --vanilla run.R {divvy|winter|pems|all} ",
        "{prepare|smoke|joint|long} OUTPUT_DIRECTORY", call. = FALSE)
 here <- dirname(normalizePath(sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))))
 ap <- normalizePath(file.path(here, "../../applications"), mustWork = TRUE)

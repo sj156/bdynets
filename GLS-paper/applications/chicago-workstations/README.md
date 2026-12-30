@@ -1,25 +1,38 @@
 # Chicago burglary forecasts on a Mac or two workstations
 
-## One Mac
+## Formal comparison on one Mac
 
-Use a checkout containing the matching **bdynets 0.3.0.9017** sources. From the repository root, preview all 22 jobs and check dependencies with
+The full study compares monthly 2017 burglary forecasts across 552 census block groups. Start in a checkout with **bdynets 0.3.0.9017**. The following commands preview the 22 jobs and check the dependencies for a 12-core Mac. Neither starts a fit.
 
 ```sh
 cd GLS-paper/applications/chicago-workstations
-Rscript --vanilla run-mac.R --action=check
+Rscript --vanilla run-mac.R --action=plan --cores=10 --competitor-cores=2
+Rscript --vanilla run-mac.R --action=check --cores=10 --competitor-cores=2
 ```
 
-A formal run starts only with an explicit run action. This command runs all methods locally, resumes matching checkpoints, then produces the integrated report. It defaults to the full profile and uses **ten cores**. The output root defaults to `~/bdynets-chicago/one-mac`. Use `--output=/absolute/path` to choose a different local disk.
+To start or resume, use the same output directory and source revision. Choose a disk with about 110 GB free.
 
 ```sh
-Rscript --vanilla run-mac.R --action=run
+Rscript --vanilla run-mac.R --action=run --profile=full --cores=10 --competitor-cores=2
 ```
 
-Repeat that command with the same inputs and output path to resume. Verified jobs are reused. Each report goes into a new subdirectory under the output root. Open the printed `large/index.html` path. Use `Rscript --vanilla run-mac.R --action=report --cores=10` to regenerate just the report. The allocation can be reduced for reporting. Running `run-mac.R` without flags prints a dry plan.
+The output directory defaults to `~/bdynets-chicago/one-mac`. Use `--output=/absolute/path` to choose another disk. The three queues run concurrently. Each queue runs its own methods in order.
+
+| Queue | Maximum workers | Jobs | Order |
+|---|---:|---:|---|
+| GLS | 10 | 2 | GLS followed by RE-GLS |
+| Count and neural competitors | 1 | 17 | Two reference forecasts, nine count models, MLP and STGCN |
+| Graph WaveNet | 1 | 3 | One fit for each seed |
+
+Use `--competitor-cores=0` or omit that flag to run the original two batches sequentially with up to ten workers in total. The split schedule requires the R package `processx`. Both schedules use the same model settings and verified checkpoints. The split schedule writes separate logs for each batch.
+
+The launcher waits for all queues, then scores the available results. Open the printed `large/index.html` path. If a fit fails, its row in `jobs.csv` records the reason, the report is marked incomplete and the command exits with a nonzero status. Site-specific Poisson regressions can overflow on sparse series. The report excludes a failed model from rankings and keeps all 552 sites for the other models. Review warnings for extreme finite forecasts before comparing methods.
+
+Use `Rscript --vanilla run-mac.R --action=report --cores=10` with the same output directory to rebuild the report without fitting.
 
 ## Memory, storage and cores
 
-The full profile fits one model at a time, with **ten simultaneous chains**. Each chain uses one worker process and one numerical library thread. The program finishes sampling, then checks diagnostics, then forecasts. Results from the two workload partitions are scored sequentially. Within a stage, independent work shares up to the allocated ten cores. Jobs do not create nested worker pools. The neural benchmarks use a single CPU thread. Stop other launches on the same machine to avoid competing for resources.
+Each Bayesian model uses ten simultaneous chains. Each worker uses one numerical library thread. Sampling, diagnostics and forecasting run in sequence within a model. The integrated scorer uses at most ten workers after fitting finishes. Each neural job uses one CPU thread.
 
 - Save each chain in 100-iteration blocks. At a flush, the individual records and their packed copy together account for at most 200 retained iteration records per chain. Both are released after the write. Current sampler state, model matrices, the R runtime and ordinary working memory are additional.
 - Checkpoints are read one at a time per chain. Exact R-hat and ESS use a single scalar trace across the saved iterations per diagnostic worker. Full posterior states remain on disk. Diagnostics use temporary binary files and save verified summaries by group.
@@ -33,7 +46,6 @@ Sweeps, warmup, saved draws and forecast selections are per chain. Each full mod
 | Profile | Sites | Chains | Sweeps | Warmup | Thin | Saved | Forecast | Fit seed | Forecast seed | Checkpoint |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | smoke | 12 | 4 | 32 | 16 | 2 | 8 | 8 | 980000 | 1000000 | 8 |
-| pilot | 192 | 4 | 3,200 | 1,600 | 2 | 800 | 100 | 984000 | 1004000 | 100 |
 | full | 552 | 10 | 23,000 | 3,000 | 1 | 20,000 | 2,000 | 985000 | 1005000 | 100 |
 
 The 552-site chain seeds in order are 985011, 985013, 985012, 985014, 985015, 985017, 985016, 985018, 985019 and 985021. The neural seeds are 20260911, 20260912 and 20260913. Each matched model uses the Poisson likelihood, expanded sampler, graph weighting, adaptive prior, projected scale `log(2)/qnorm(.975)` and equal initial grid weights at 0.90, 0.95, 0.98 and 0.995. The optional `innovation_reference` remains unset for Chicago. Only RE-GLS adds mean-preserving network random effects with zero temporal persistence. Check maximum R-hat of 1.01, minimum bulk ESS of 400 and tail ESS of 200, and examine discrete diagnostics and predictive warnings before interpretation.
@@ -45,10 +57,10 @@ Use R 4.1 or newer with make and a working C++17 toolchain. Preinstall posterior
 ```sh
 Rscript --vanilla verify.R
 Rscript --vanilla verify-stream.R
-Rscript --vanilla run-mac.R --profile=smoke --action=run
+Rscript --vanilla run-mac.R --profile=smoke --action=run --competitor-cores=2
 ```
 
-The first command checks data hashes, panel alignment, all plans and forecast indices without fitting. The second tests ten chains on small data. The third checks the full workflow with 12 sites and smoke settings in its own subdirectory. No production model is required. Smoke results always carry warnings. The two entry points have been tested on macOS. Native Linux and the full 552-site workloads remain untested.
+The first command checks data hashes, panel alignment, all plans and forecast indices without fitting. The second tests ten chains on small data. The third checks the split workflow with four chain workers and two competitor workers on 12 sites in a separate subdirectory. No production model is required. Smoke results always carry warnings. The smoke checks cover execution on macOS. They cannot establish convergence or validate native Linux execution.
 
 ## Two workstations
 

@@ -5,7 +5,7 @@ source(file.path(root,"launch.R"))
 source(file.path(root,"stream.R"))
 stopifnot(read.dcf(file.path(root,"bdynets","DESCRIPTION"))[1L,"Version"]=="0.3.0.9017")
 hosts <- c("mac-mini","linux")
-for(prof in c("smoke","pilot","full")){
+for(prof in c("smoke","full")){
   plan <- do.call(rbind,lapply(hosts,function(h)study_plan(root,prof,host=h)))
   stopifnot(!anyDuplicated(plan$job),!anyDuplicated(plan$signature),all(plan$profile==prof),
     all(plan$panel==study_panels(prof)),nrow(plan)==if(prof=="full")22L else 16L,

@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-# Chicago GLS and adaptive GLS with optional GLSS. A plan never starts a fit.
+# Chicago 2015 GLS and adaptive GLS with optional GLSS. A plan never starts a fit.
 script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
 if (!file.exists(script)) script <- gsub("~+~", " ", script, fixed = TRUE)
 script <- normalizePath(script, mustWork = TRUE)
@@ -15,11 +15,11 @@ if (anyDuplicated(names(opts)) || any(!names(opts) %in% allowed))
   stop("Use --action, --profile, --results-dir, --cores, --model and --library at most once each.")
 option <- function(key, default) if (is.null(opts[[key]])) default else opts[[key]]
 action <- option("action","plan")
-profile <- option("profile","pilot")
+profile <- option("profile","smoke")
 if (profile == "publication") profile <- "full"
 model <- option("model","both")
 if (!action %in% c("plan","data","run","report")) stop("Choose plan, data, run or report.")
-if (!profile %in% c("smoke","short","pilot","full")) stop("Choose smoke, short, pilot or full.")
+if (!profile %in% c("smoke","short","full")) stop("Choose smoke, short, full or publication.")
 if (!model %in% c("both","vanilla","adaptive")) stop("Choose both, vanilla or adaptive.")
 if (action == "report" && model != "both") stop("Report both parents together. Omit --model.")
 cores <- option("cores", if (profile == "full") "10" else "4")
@@ -34,7 +34,7 @@ source(file.path(study, "design.R"))
 settings <- chicago_settings(profile)
 parents <- switch(model, both=c("gls","adaptive_gls"), vanilla="gls", adaptive="adaptive_gls")
 workers <- min(settings$chains, cores)
-message("Chicago ",profile," | ",root)
+message("Chicago 2015 ",profile," | ",root)
 print(settings, row.names=FALSE)
 message("Count model ", Sys.getenv("GLS_COUNT_MODEL","kowal"),
         ", selection ", Sys.getenv("GLS_SELECTION","amplitude"))

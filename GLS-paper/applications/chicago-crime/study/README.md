@@ -1,4 +1,6 @@
-# Monthly Chicago burglaries
+# Monthly Chicago burglaries in 2015
+
+For 2017, use the [matched GLS and RE-GLS workflow](../../chicago-workstations/README.md).
 
 The archived label `adaptive` identifies **Pooled GLS**, the simplified working model.
 
@@ -31,21 +33,18 @@ bash GLS-paper/tools/chicago-batch.sh full "$PWD/results/chicago-nb-amplitude" 1
 The batch verifies the package build and inputs before fitting and
 reporting. Set `CHICAGO_LIBRARY` to use a separate R library.
 
-## Run the pilot
+## Check inputs and settings
 
-Both GLS models fit a negative binomial likelihood with a sampled global size. The default screen reports terms whose posterior probability of exceeding 0.01 in RMS magnitude exceeds 0.5. Set `GLS_SELECTION=dss` to request the optional GLSS analysis. With thinning by five, each pilot chain saves 2,000 draws after warmup.
+By default the driver prints a read-only smoke plan. Use the smoke and short profiles to check execution. Their chains are too short to assess convergence. The data check verifies SHA-256 fingerprints, graph alignment, lag transformations and the timing of predictors under perturbed outcomes. Run and report repeat these checks.
 
 ```sh
-RESULTS="$PWD/results"
-Rscript --vanilla GLS-paper/tools/chicago-study.R --action=data --profile=pilot --results-dir="$RESULTS" --cores=1
-Rscript --vanilla GLS-paper/tools/chicago-study.R --action=plan --profile=pilot --results-dir="$RESULTS" --cores=4
-Rscript --vanilla GLS-paper/tools/chicago-study.R --action=run --profile=pilot --results-dir="$RESULTS" --cores=4
-Rscript --vanilla GLS-paper/tools/chicago-study.R --action=report --profile=pilot --results-dir="$RESULTS" --cores=1
+Rscript --vanilla GLS-paper/tools/chicago-study.R
+Rscript --vanilla GLS-paper/tools/chicago-study.R --action=data --profile=full --results-dir="$PWD/results" --cores=1
 ```
 
-Open `$RESULTS/chicago-crime/pilot/reports/Chicago.html`. The plan is read-only. Data preparation checks SHA-256 fingerprints, graph alignment, lag transformations and the timing of predictors under perturbed outcomes. Run and report repeat those inexpensive checks. The pilot and smoke profiles check execution and sensitivity. Their short chains cannot establish convergence.
-
 ## Run the full study
+
+Both GLS models default to a negative binomial likelihood with a sampled global size. The default screen reports terms whose posterior probability of exceeding 0.01 in RMS magnitude exceeds 0.5. Set `GLS_SELECTION=dss` to request the optional GLSS analysis.
 
 ```sh
 RESULTS="$PWD/results"
@@ -60,16 +59,17 @@ Open `$RESULTS/chicago-crime/full/reports/Chicago.html`. Use `--profile=full` or
 
 | Profile | Chains per fit | Sweeps | Warmup | Thin | Prediction draws | Path draws | Validation draws | Penalties |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| smoke | 2 | 20 | 10 | 1 | 8 | 8 | 8 | 4 |
+| smoke, default | 2 | 20 | 10 | 1 | 8 | 8 | 8 | 4 |
 | short | 4 | 400 | 200 | 1 | 80 | 120 | 80 | 24 |
-| pilot, default | 4 | 15,000 | 5,000 | 5 | 80 | 120 | 80 | 24 |
 | full | 10 | 12,000 | 6,000 | 5 | 2,000 | 1,000 | 1,000 | 100 |
 
 Use `--model=vanilla` to fit GLS, or `--model=adaptive` for Pooled GLS alone. Omit `--model` to run both parents or build the joint report. The default order is GLS followed by Pooled GLS. The last three columns apply only to DSS.
 
 Repeat the same run command to resume. Keep the checkout, package build, worker settings and absolute results path fixed for unfinished fits. Completed validation candidates can be reused. The worker budget limits concurrent chains. The sampler falls back to serial execution when it cannot detect physical cores. On Windows the Pooled GLS fit runs serially to preserve the custom calendar update.
 
-Checkpoints are saved every 500 sweeps. Smoke and pilot runs can reuse completed chains. An interrupted short chain starts again from its beginning.
+Use the original checkout to resume or report on older fits. Each compact result records the hash of the study design script.
+
+Checkpoints are saved every 500 sweeps. Smoke runs can reuse completed chains. An interrupted short chain starts again from its beginning.
 
 ### Report on another machine
 

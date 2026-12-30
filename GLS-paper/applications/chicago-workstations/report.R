@@ -27,7 +27,7 @@ get_arg <- function(key,default=NULL) {
   substring(v,nchar(prefix)+1L)
 }
 profile <- get_arg("profile","smoke")
-stopifnot(profile%in%c("smoke","pilot","full"))
+stopifnot(profile%in%c("smoke","full"))
 # Enforce the requested and profile budgets plus all known host or scheduler
 # limits. Some macOS installations return NA from detectCores().
 score_cores <- function(requested,limit) {

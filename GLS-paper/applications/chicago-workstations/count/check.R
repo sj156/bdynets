@@ -46,12 +46,12 @@ for (m in c("pnar", "ridge", "lasso")) {
 }
 bad <- d
 bad$quality[validation, ] <- FALSE
-stopifnot(inherits(try(run_count(bad, "pnar", "pilot", 1L, 1L), silent = TRUE), "try-error"),
-          inherits(try(run_count(d, "pnar3-site", "pilot", 1L, 1L), silent = TRUE), "try-error"))
+stopifnot(inherits(try(run_count(bad, "pnar", "full", 1L, 1L), silent = TRUE), "try-error"),
+          inherits(try(run_count(d, "pnar3-site", "full", 1L, 1L), silent = TRUE), "try-error"))
 bad <- d
 bad$Q[d$te, 2L] <- 0
 # Deterministically force opposite log-rate extremes to exercise the error path.
 bad$Q[, 1L] <- log(d$Y[, 1])
 bad$Q[d$te, 1L] <- 1e10
-stopifnot(inherits(try(run_count(bad, "pnar1-site", "pilot", 1L, 1L), silent = TRUE), "try-error"))
+stopifnot(inherits(try(run_count(bad, "pnar1-site", "full", 1L, 1L), silent = TRUE), "try-error"))
 cat("Passed count benchmark checks.\n")

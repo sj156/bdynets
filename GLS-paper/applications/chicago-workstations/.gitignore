@@ -1,0 +1,9 @@
+# Local workstation output when --output points here.
+/_library/
+/full/
+/pilot/
+/smoke/
+/logs-*/
+/report-*/
+/*.lock
+/*.log

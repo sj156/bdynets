@@ -3,8 +3,8 @@ chicago_settings <- function(profile) {
   x <- switch(profile,
     smoke = c(2L, 20L, 10L, 1L, 8L, 8L, 8L, 4L),
     short = c(4L, 400L, 200L, 1L, 80L, 120L, 80L, 24L),
-    pilot = c(4L, 15000L, 5000L, 5L, 80L, 120L, 80L, 24L),
-    full = c(10L, 12000L, 6000L, 5L, 2000L, 1000L, 1000L, 100L))
+    full = c(10L, 12000L, 6000L, 5L, 2000L, 1000L, 1000L, 100L),
+    stop("Choose smoke, short or full."))
   names(x) <- c("chains","iterations","warmup","thin","predictive_draws",
                 "path_draws","validation_draws","penalties")
   data.frame(profile=profile, as.list(x), seed=20261212L, block_months=3L)

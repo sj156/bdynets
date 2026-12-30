@@ -25,10 +25,9 @@ All models minimize mean absolute error of counts standardized by series during 
 | Profile | Epoch cap | Patience |
 | --- | ---: | ---: |
 | smoke | 2 | 8 |
-| pilot | 15 | 8 |
 | full | 180 | 24 |
 
-Short runs can be undertrained. The fit log and metadata record whether the best epoch reaches the cap. The pilot cap is now common across methods. Earlier exploratory runs used different caps and retained the full training-period history centering during inner tuning.
+Short runs can be undertrained. The fit log and metadata record whether the best epoch reaches the cap. Use the full schedule for comparisons.
 
 ## Architectures and computational limits
 

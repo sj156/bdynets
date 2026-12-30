@@ -1,11 +1,8 @@
 # SHA-256 of the named raw lag matrices from the pilot, using portable R
 # serialization version 2. This checks the series order and every time point.
 lag_hash <- c(
-  chicago = "823aa065db2e5d66446dc7173b84d3fe4d56cce5f8910ad312f341d494855f16",
   divvy = "b4715bd2e4f3601339ab36276749b016e160256f518d49019635ecdb00713fdf",
   pems = "027692d96798e4405712319d509bf0ae053aca4e08b787a9c12c6464c3921b4b",
-  small = "9531a5a84bd37b43cc5c6fad67d9e23c3b543686f0fab98a37ba1d086c513936",
-  south = "1cbdc2cc074ae45c1267c984796210e809fd83de42b443e1539cf0cb793860dc",
   winter = "078ffd233a958125f9fb69b174496dcca4837691adf9656659e068e6a6e913b0"
 )
 
@@ -71,26 +68,6 @@ pilot_input <- function(name, ap) {
       prev <- tail(which(seq_along(time) < t & slot == slot[t]), 5L)
       seasonal[t, ] <- colMeans(Y[prev, ])
     }
-  } else {
-    p <- file.path(ap, "chicago-crime")
-    files <- file.path(p, c("data/panel144/counts_monthly.csv",
-                            "data/panel144/adjacency_binary.csv", "study/design.R"))
-    source(files[3], local = TRUE)
-    counts <- read.csv(files[1], check.names = FALSE)
-    A <- as.matrix(read.csv(files[2], row.names = 1, check.names = FALSE))
-    id <- seq_len(switch(name, small = 20L, south = 36L, chicago = 144L))
-    raw <- as.matrix(counts[, id + 2L])
-    stopifnot(identical(colnames(raw), colnames(A)[id]), identical(rownames(A), colnames(A)))
-    i <- 13:72
-    time <- counts$date[i]
-    Y <- raw[i, ]
-    graph <- gls_graph(data.frame(name = colnames(Y)), A[id, id])
-    Q <- cbind(trend = (i - 30)/18, sin12 = sin(2*pi*i/12), cos12 = cos(2*pi*i/12))
-    tr <- 1:36
-    te <- 49:60
-    lag_counts <- list("1" = raw[i - 1, ], "2" = raw[i - 2, ])
-    history <- chicago_history(raw)
-    seasonal <- t(vapply(i, function(t) colMeans(raw[t - (1:12), ]), numeric(length(id))))
   }
   if (is.null(mask)) mask <- matrix(TRUE, length(te), ncol(Y))
   if (!is.null(history)) {

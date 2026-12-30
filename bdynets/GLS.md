@@ -347,8 +347,9 @@ the fitted demand parameters.
 
 ### Application predictors
 
-The [pilot launcher](../GLS-paper/tools/adaptive-applications/README.md)
-builds each panel from archived counts. The forecast target is one step ahead.
+The [Divvy and PeMS launcher](../GLS-paper/tools/adaptive-applications/README.md)
+builds its panels from archived counts. The [2017 Chicago study](../GLS-paper/applications/chicago-workstations/README.md)
+provides a prepared panel for the matched GLS and RE-GLS comparison. The forecast target is one step ahead.
 The clock used to build the predictors can include rows omitted from the
 response panel.
 
@@ -358,10 +359,10 @@ response panel.
 | Orange County PeMS | 1 and 480 workday quarter hours | Mean at that slot over the last five workdays |
 | Chicago burglaries | 1 and 2 months | Mean over the preceding 12 months |
 
-Each pilot includes own and incoming links at the specified lags. Supply raw
+Each application includes own and incoming links at the specified lags. Supply raw
 lagged counts as a named list, one time-by-series matrix per lag. The package
 applies `log1p` and training-only scaling. The optional `history` matrix is
-used as supplied, with a single shared standard normal slope. The pilots
+used as supplied, with a single shared standard normal slope. PeMS and Chicago
 apply `log1p` to their recent means and subtract a training-only grand mean.
 Build all predictors using information available at each forecast origin.
 

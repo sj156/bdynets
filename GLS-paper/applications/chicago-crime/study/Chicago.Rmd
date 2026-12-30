@@ -34,7 +34,7 @@ img{max-width:100%;height:auto}code{font-size:.92em}
 </style>
 
 ::: {.notice}
-**`r if (short) "Short-run pilot" else "Full run"` · Exploratory evaluation.** Earlier development used the 2015 outcomes. `r if (short) "Use this run to check forecasting, selection and sensitivity to individual chains. Short chains cannot establish convergence or reliable link selection." else "The longer run supports a closer examination of Monte Carlo uncertainty. The 2015 comparison remains exploratory."`
+**`r if (short) "Short test" else "Full run"` · Exploratory evaluation.** Earlier development used the 2015 outcomes. `r if (short) "Use this run to check forecasting, selection and sensitivity to individual chains. Short chains cannot establish convergence or reliable link selection." else "The longer run supports a closer examination of Monte Carlo uncertainty. The 2015 comparison remains exploratory."`
 :::
 
 ## How accurate were the 2015 forecasts?
@@ -258,4 +258,4 @@ show_table(Method = d$model, Quantity = term, "R-hat" = fmt(d$rhat, 3),
            Review = ifelse(flag(d), "Check", ""))
 ```
 
-`r if (short) "Use the pilot to identify quantities that need longer runs. Recheck the forecast comparisons and selected terms with longer, independently initialized chains before interpreting individual links." else "Before interpreting individual links, check their direction and selection across chains and examine discount transitions. If forecasts or selected terms depend on the chains included, report that sensitivity alongside the pooled scores."`
+`r if (short) "Use this test to identify quantities that need longer runs. Recheck the forecast comparisons and selected terms with longer, independently initialized chains before interpreting individual links." else "Before interpreting individual links, check their direction and selection across chains and examine discount transitions. If forecasts or selected terms depend on the chains included, report that sensitivity alongside the pooled scores."`

@@ -143,8 +143,26 @@ for(k in c("signed","excluded")) {
     row(v$method[1],paste0(lab," (",fmt(v$sd,1),")"))
   }))
 }
-# Chicago: the adaptive row comes from the earlier shared-calendar pilot.
-chi <- subset(read("annual.csv"),year==2015)
+# Only the frozen December table needs the retired Chicago shared-slope row.
+archived_chicago_row <- function() {
+  archive <- Sys.getenv("GLS_CHICAGO_ARCHIVE", "")
+  if (nzchar(archive)) {
+    path <- file.path(archive, "annual.csv")
+  } else {
+    path <- tempfile("chicago-annual-", fileext = ".csv")
+    rev <- "5f2d2a7db3b1c58fb11d8394eb72056ed33d069f"
+    args <- c("-C", dirname(root), "show", paste0(rev, ":GLS-paper/manuscript/inputs/annual.csv"))
+    if (system2("git", shQuote(args), stdout = path) != 0L)
+      stop("Fetch the Git history or set GLS_CHICAGO_ARCHIVE to the archived inputs directory.")
+  }
+  expected <- "2cc6ec541ed8c8c147bd6813cac2caa52b7b67454880aa895c51a1de1371368f"
+  if (!file.exists(path) || !identical(digest::digest(file = path, algo = "sha256"), expected))
+    stop("Missing or changed archived Chicago input: ", path)
+  row <- subset(read.csv(path), year == 2015 & model == "adaptive_gls")
+  stopifnot(nrow(row) == 1L)
+  row
+}
+chi <- rbind(subset(read("annual.csv"),year==2015), archived_chicago_row())
 ids <- c("gls","PNAR2-pooled","PNAR2-pooled-history","adaptive_gls")
 stopifnot(!anyDuplicated(chi$model),all(ids %in% chi$model),all(chi$cells==6624))
 chi <- chi[match(ids,chi$model),]

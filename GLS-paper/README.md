@@ -1,12 +1,12 @@
 # Adaptive global–local shrinkage for dynamic count networks
 
-For the [matched Chicago GLS and RE-GLS comparison](applications/chicago-workstations/README.md), run the following command from the repository root for a preview of both workloads. The full profile retains 200,000 posterior draws per model. Use the linked guide for dependencies, free space and the single-Mac or two-host run commands.
+For the [matched Chicago GLS and RE-GLS comparison](applications/chicago-workstations/README.md), run the following command from the repository root to preview ten GLS workers and two concurrent competitor workers. The full profile retains 200,000 posterior draws per model. Use the linked guide for dependencies, free space and the single-Mac or two-host run commands.
 
 ```sh
-Rscript --vanilla GLS-paper/applications/chicago-workstations/run-mac.R --action=plan
+Rscript --vanilla GLS-paper/applications/chicago-workstations/run-mac.R --action=plan --cores=10 --competitor-cores=2
 ```
 
-**Study inputs.** The checkout includes prepared [Divvy route counts](applications/divvy/), [Chicago burglary counts](applications/chicago-crime/) and [PeMS freeway panels](applications/pems/). The simulation studies generate their own counts. See [panel dimensions and file links](../data/).
+**Study inputs.** The checkout includes prepared [Divvy route counts](applications/divvy/), [2017 Chicago burglary panel](applications/chicago-workstations/data/), [earlier 2015 comparison](applications/chicago-crime/) and [PeMS freeway panels](applications/pems/). The simulation studies generate their own counts. See [panel dimensions and file links](../data/).
 
 See the [Bay Area PeMS data and cleaning protocol](applications/pems/bay-area/README.md) for the 225-node directed freeway comparison.
 
@@ -67,7 +67,7 @@ Set `export GLS_SELECTION=dss` to request the additional GLSS projection and its
 
 ## Likelihood and chain schedules
 
-The GLS launchers for Studies 1–4, Divvy, Chicago and PeMS default to negative binomial (NB) counts with Kowal's half-Cauchy prior on the shared size `r`. Set `GLS_COUNT_MODEL` in the shell before using the commands below. Child R processes inherit it.
+The GLS launchers for Studies 1–4, Divvy, the 2015 Chicago comparison and PeMS default to negative binomial (NB) counts with Kowal's half-Cauchy prior on the shared size `r`. Set `GLS_COUNT_MODEL` in the shell before using the commands below. Child R processes inherit it.
 
 | Shell setting | Likelihood | Prior |
 | --- | --- | --- |
@@ -83,7 +83,7 @@ Pilot profiles run 15,000 iterations per chain including 5,000 warmup. Thinning 
 
 | Task | Start here |
 | --- | --- |
-| Fit the three applications | [Divvy](applications/divvy/study/README.md) · [Chicago burglaries](applications/chicago-crime/study/README.md) · [PeMS](applications/pems/study/README.md) |
+| Fit the three applications | [Divvy](applications/divvy/study/README.md) · [Chicago burglaries, 2015](applications/chicago-crime/study/README.md) · [PeMS](applications/pems/study/README.md) |
 | Run a simulation study | [Experiments](#reproduce-the-experiments) |
 | Rebuild tables from saved results | [Manuscript workflow](manuscript/README.md) |
 | Run on another machine | [Setup and job transfer](remote-README.md) |
@@ -150,12 +150,12 @@ Rscript --vanilla GLS-paper/tools/pems-study.R --action=plan --profile=full --re
 | Application and commands | What runs | Full report under the repository root |
 | --- | --- | --- |
 | [Divvy](applications/divvy/study/README.md) | Annual smoothing, then three-hour and direct 24-hour forecasts on 24 routes. Use `--jobs=all` with `--action=run`. | `results/divvy-study/publication/reports/Divvy.html` |
-| [Chicago burglaries](applications/chicago-crime/study/README.md) | Monthly forecasts for 552 census block groups. Update states through 2014 and evaluate on 2015. | `results/chicago-crime/full/reports/Chicago.html` |
+| [Chicago burglaries, 2015](applications/chicago-crime/study/README.md) | Monthly forecasts for 552 census block groups. Update states through 2014 and evaluate on 2015. | `results/chicago-crime/full/reports/Chicago.html` |
 | [PeMS](applications/pems/study/README.md) | Quarter-hour forecasts on the Orange County freeway network. The pilot uses 12 detectors and the full study fits 184. | `results/pems/full/pems/reports/study/PeMS.html` |
 
 Each task fits GLS and Pooled GLS. Optional GLSS uses the vanilla GLS draws, giving six MCMC fits for Divvy and two each for Chicago and PeMS. The historical Divvy forecast tasks use a previously selected full network, so GLS and GLSS give identical forecasts at both horizons.
 
-Follow the [formal Divvy workflow](applications/divvy/study/README.md#run-the-full-study) and check its fixed inputs with `--action=check`. [Chicago](applications/chicago-crime/study/README.md#run-the-pilot) and [PeMS](applications/pems/study/README.md#run-the-pilot) use `--action=data`. A Divvy plan can write a schedule, a Chicago plan only prints it, and a PeMS plan also prepares the panel and audit tables. Give each PeMS profile and seed a separate results parent.
+Follow the [formal Divvy workflow](applications/divvy/study/README.md#run-the-full-study) and check its fixed inputs with `--action=check`. [Chicago 2015](applications/chicago-crime/study/README.md#check-inputs-and-settings) and [PeMS](applications/pems/study/README.md#run-the-pilot) use `--action=data`. A Divvy plan can write a schedule, a Chicago plan only prints it, and a PeMS plan also prepares the panel and audit tables. Give each PeMS profile and seed a separate results parent.
 
 Use `--action=run` to fit and `--action=report` to render. Repeat the original run command to resume. Keep the revision, installation and results paths fixed. The core budget limits concurrent workers. Review chain diagnostics and predictive coverage before interpreting the results.
 

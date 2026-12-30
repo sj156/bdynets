@@ -10,7 +10,8 @@ Use the study inputs below to fit models. These compact files are replication ma
 | --- | --- | --- |
 | Chicago bicycle stations | [Hourly counts and graph](../graphMoDE/applications/divvy/input/panel.rds) for 100 stations over 744 hours | [graphMoDE](../graphMoDE/applications/divvy/) |
 | Chicago bicycle routes | [Weekday counts](../GLS-paper/applications/divvy/workstation/divvy-24-od-202511-202610-workdays.zip) on 24 routes | [GLS Divvy](../GLS-paper/applications/divvy/study/) |
-| Chicago burglaries | [Monthly counts and adjacency](../GLS-paper/applications/chicago-crime/data/) for 552 groups over 72 months | [GLS Chicago](../GLS-paper/applications/chicago-crime/study/) |
+| Chicago burglaries, 2017 | [Monthly counts and graph](../GLS-paper/applications/chicago-workstations/data/large.rds) for 552 groups over 72 months | [Matched GLS and RE-GLS](../GLS-paper/applications/chicago-workstations/) |
+| Chicago burglaries, 2015 | [Monthly counts and adjacency](../GLS-paper/applications/chicago-crime/data/) for 552 groups over 72 months | [GLS Chicago](../GLS-paper/applications/chicago-crime/study/) |
 | Orange County freeways | [Workday counts and network](../GLS-paper/applications/pems/workstation/pems-orange-county-workdays.zip) for 184 detectors | [GLS PeMS](../GLS-paper/applications/pems/study/) |
 | Bay Area freeways | [15-minute panel](../GLS-paper/applications/pems/bay-area/network225.rds) for 225 groups over 960 time steps | [Construction and screening](../GLS-paper/applications/pems/bay-area/) |
 

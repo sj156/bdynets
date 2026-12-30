@@ -54,7 +54,8 @@ The [GLS replication guide](GLS-paper/README.md) covers setup, study runs and re
 | Application | Forecast task | Driver |
 | --- | --- | --- |
 | [Chicago Divvy](GLS-paper/applications/divvy/study/README.md) | Smooth a year of counts on 24 bicycle routes and forecast three and 24 hours ahead | [divvy-study.R](GLS-paper/tools/divvy-study.R) |
-| [Chicago burglaries](GLS-paper/applications/chicago-crime/study/README.md) | Forecast monthly counts in 552 census block groups | [chicago-study.R](GLS-paper/tools/chicago-study.R) |
+| [Chicago burglaries, 2017](GLS-paper/applications/chicago-workstations/README.md) | Compare GLS, RE-GLS and competitors in 552 census block groups | [run-mac.R](GLS-paper/applications/chicago-workstations/run-mac.R) |
+| [Chicago burglaries, 2015](GLS-paper/applications/chicago-crime/study/README.md) | Reproduce the earlier 552-group comparison | [chicago-study.R](GLS-paper/tools/chicago-study.R) |
 | [Bay Area PeMS](GLS-paper/applications/pems/bay-area/README.md) | Forecast 15-minute traffic counts at 225 monitored road groups | [Verify data](GLS-paper/applications/pems/bay-area/verify.R) |
 | [Orange County PeMS](GLS-paper/applications/pems/study/README.md) | Forecast 15-minute traffic counts at 12 pilot detectors or across the full 184-detector network | [pems-study.R](GLS-paper/tools/pems-study.R) |
 
