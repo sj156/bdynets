@@ -70,24 +70,232 @@ lags. GLS uses `exp(m[t])`. RE-GLS uses
 `u[t]` have mean zero and covariance
 `sigma^2 * (omega * J + (1 - omega) * K)`. Here `J` is the all-ones matrix,
 `S` is the undirected binary adjacency, `D` is its degree matrix and
-`K = cov2cor(solve(I + D - 0.9 * S))`. The standard deviation `sigma` has
+`K = cov2cor(solve(I + D - 0.9 * S))`. By default the standard deviation `sigma` has
 a half-normal prior with scale `log(2) / qnorm(.975)`. Independently,
 `omega` is uniform on (0, 1). In GLS both are stored as zero. The graph can
 still guide lag shrinkage in GLS.
 
 The correction preserves each expected rate conditional on the shared
 predictor. Fitting the two models separately can produce different posterior
-estimates of that predictor. Both use the shared predictor alone in the
-discount reference filter. Rolling forecasts integrate the next innovations
+estimates of that predictor. By default the discount filter uses only the shared predictor. Rolling forecasts integrate the next innovations
 in `mean` and simulate them jointly in `lambda` and `y`. For totals, sum
-receivers within each draw. The rolling update uses seven sweeps over up
-to four recent times and is approximate.
+receivers within each draw.
+
+#### Projected lag regularization for the matched Poisson pair
+
+The optional `projected_scale` sets a single common prior for both models.
+Use the same control values in both fits except for `matched`.
+
+```r
+control <- function(model) gls_adaptive_control(
+  matched = model, likelihood = "poisson", expanded = TRUE,
+  projected_scale = log(2) / qnorm(.975)
+)
+fit <- gls_fit_adaptive(Y, graph, train_rows = 2:16,
+                        control = control("RE-GLS"))
+p <- predict(fit, rows = 17:20, rate_moments = TRUE)
+range(p$rate_moments$max_share)
+```
+
+Write `H[t,i] = sum_j X[t,j] L[i,j]` for the dynamic loading of receiver
+i, including all selected lags. With a positive scale s the joint
+coefficient and shrinkage prior conditional on the training design gets a
+factor `exp(-0.5 * sum((H/s)^4))`. This is a joint prior tilt with one
+normalizing constant at fixed design and s. It preserves the original
+conditional scale updates. At the example scale, a loading that would
+double a rate over a 1.96-unit factor displacement pays half a log unit
+per occurrence. The penalty adds over training cells, so repeated large
+exposures cost more. It cannot bound unseen lag combinations or arbitrary
+gaps. Recheck the induced prior at a new network size and sampling rate.
+
+The lag factor starts at a standard normal value and has independent
+Gaussian increments of variance `W = (1 - delta)/delta`. Discount now
+refers to a unit reference variance. This separates W from observation
+curvature and count volume. One-step forecast uncertainty still includes
+the preceding filtered variance. Stored `ref_m` and `ref_C` are the
+unit-reference constants zero and one in this mode. Do not transfer
+discount interpretations between modes.
+
+An additional reversible move changes grid point, rescales the whole
+factor trajectory and rescales loadings inversely, preserving the
+linear predictor. It integrates out local scales then refreshes them on
+acceptance. RE-GLS also draws the grid conditional on the combined latent
+predictor by integrating the scalar path and Gaussian innovations, then
+samples their allocation at that grid point. Neither update changes the
+mean-one correction. Use separate checkpoint directories for different
+settings. The default `projected_scale = NULL` retains the earlier model.
+
+With a positive `projected_scale`, both Poisson models optionally accept
+`innovation_reference`, a discount strictly between zero and one.
+For example, set it to 0.95 to apply the quartic penalty to
+`H * sqrt(W / W_reference)`. The penalty then stays fixed on a joint
+rescaling of the trajectory, loading and innovation standard deviation.
+This is a different joint prior. It does not require posterior discount
+probabilities to be uniform. The sampler draws the grid conditional on
+the rescaled coefficients, integrates the local scales, and refreshes them.
+Use a new checkpoint directory whenever this setting changes.
+
+For collinear training lags, the expanded GLS sampler with this option
+also proposes a joint change to static regression coefficients and the
+latent path every other sweep. A working Gaussian precision gives the path
+shift and regression metric. The accept/reject test uses the exact Poisson
+posterior. The extra step is limited to at most 384 regression coefficients
+and 500,000 time-by-coefficient entries. The diagnostic `path_accept` is
+an acceptance indicator on retained sweeps where `path_step` is one.
+RE-GLS retains its separate Gaussian path and network allocation update.
+Leaving `innovation_reference` unset preserves the original projected prior.
+
+To limit retained iterations in memory, set `checkpoint_dir` and a small
+`checkpoint_every`, then read or forecast selected draws in batches.
+Calling `gls_load_draws` without a selection materializes the chain history.
+The Chicago full run uses 100-sweep checkpoints and 20,000 retained
+draws per chain. Its runners calculate diagnostics from disk and forecast
+in batches. These settings do not change the package defaults.
+
+Use `rate_moments = TRUE` to inspect per-chain means, the largest
+single-draw share of each mean, and the conditional log-rate moments.
+For each retained draw, `exp(location + variance/2)` gives its integrated
+mean. A single simulated rate can miss the right tail. Check these moments
+even if coefficient diagnostics pass. No draws or observations are clipped.
 
 The matched pair supports Poisson and negative binomial likelihoods.
 Both set the random-effect persistence to zero, disable AR-specific
 interweaving and skip initial loading centering. Use separate checkpoint
 directories for distinct models. Check mixing with longer chains before
 drawing conclusions from the short example.
+
+### Sampling with matched Poisson models
+
+With expanded updates, at least one calendar covariate and positive
+training volume, both models use the same training-only initialization
+search. Candidate time paths come from residual directions, smooth
+basis functions and random paths. A penalized working score ranks the
+starts and includes the path curvature. These scores do not contribute
+to the posterior. Chains can choose the same starting mode, even with
+different random seeds. Inspect the initial scores, sign-invariant
+fitted paths and between-chain mixing.
+
+The sampler moves history slopes with receiver intercepts and lag
+coefficients with their shrinkage scales. It proposes contrasts for
+predictors whose squared training correlation exceeds 0.9 within a
+receiver. These moves retain both terms. The regression proposal step
+size freezes after the first 75% of warmup. Updates account for changes
+in the discount reference density. RE-GLS also redistributes the fitted
+log intensity between the regression and the network effects. Its
+Gaussian path update preserves the realized predictor at every date.
+The same update rules apply across data sets.
+
+When the design contains such a correlated pair, a preconditioned
+Hamiltonian proposal also moves all receivers together. The force
+includes the derivative of the reference variances. For RE-GLS it
+can redistribute regression changes into the network effects. A
+second proposal occasionally conditions on the realized log rates,
+integrates out the Gaussian trajectory and draws the latent variables
+jointly on acceptance. A separate affine move preserves the fitted
+rates and integrates out local scales before refreshing them.
+
+With more receivers than training times, the sampler additionally
+moves individual lag loadings with the standardized path increments
+held fixed. It corrects for the probability of selecting the lag.
+With history regressors, RE-GLS can jointly move the history coefficient,
+intercept location and scale, and random-effect standard deviation.
+
+Inspect `fit$chains[[i]]$initial_summary` for starting values. In
+the saved parameter matrix, `flow_accept` and `flow_eps` are present
+when Hamiltonian proposals run. On a multi-point grid,
+`discount_log_odds` compares the smallest discount with the best
+alternative given the current coefficients and path. It is a
+conditional diagnostic. A constant discount has undefined R-hat and
+ESS. For a discrete grid also inspect cell frequencies, switches, and
+the indicators for each cumulative split. A tied tail quantile can
+make tail ESS undefined even with frequent switching. Check the
+average and temporal standard deviation of each effective lag
+`B + L * beta[t]` across chains. Raw loading signs can reverse
+jointly with the path.
+
+For the application pilots set `expanded = TRUE`, `likelihood = "poisson"`
+and `work_prior = "adaptive"` on both calls. With M equal to the mean
+training total, the RE prior uses `D = M * expm1(sigma^2)` and
+`D / (1 + D) ~ Beta(1/2, 3)`. This shrinks toward GLS on a common
+relative variance scale. It leaves the shared regression priors intact.
+The graph-only sensitivity `work_prior = "graph"` fixes omega at zero.
+The `"light"` sensitivity puts a half-normal prior with scale
+`1/qnorm(.975)` on the square root of D. These options permit finite
+nonnegative imputed lag inputs. Outcomes still require integer counts.
+Use fresh checkpoint directories when changing the sampler.
+
+### Optional moves between two separated regions
+
+For expanded matched Poisson GLS with calendar and history regressors,
+`gls_fit_adaptive(..., mode_groups = list(group1, group2))` adds an
+experimental Metropolis update every eight sweeps. Each group is a
+list of matrices `b`, `ell`, `calendar` and `pars` from a **separate,
+completed training pilot** with the same design and ordering. Each
+matrix has one row per draw. The `pars` matrix must include
+`history_slope`. Combine rows from several chains when possible.
+For instance, for a pilot with two well-populated regions, materialize
+the draws with `gls_load_draws(pilot)` and group the rows using a
+training-only summary such as `mean_fraction`. Keep the groups fixed
+before the new run. This proposal does not use any forecast scores.
+
+The update randomly chooses a direction between two fitted regression
+distributions. It separates sign, scale and location from the loading
+shape, moves the regression, and proposes the path with a Gaussian
+approximation. The acceptance ratio uses the actual Poisson likelihood,
+both proposal densities, the path prior, and the Jacobian. Local scales
+are integrated out and redrawn on acceptance. The template covariance
+is dense, so this option needs a separate memory check on large graphs.
+The groups are included in checkpoint matching. Omitting them leaves the
+standard kernel in effect. RE-GLS uses its own joint regression and
+innovation moves. Check several distinct starts and keep failed runs.
+
+### One-step filtering for matched Poisson GLS and RE-GLS
+
+Set `likelihood = "poisson"` in the matched example above to use this
+filter. It applies to both matched Poisson models regardless of the
+sampler settings. Each retained training draw starts with its sampled
+terminal lag factor and zero conditional variance. The spread across
+training draws represents uncertainty at the training cut.
+
+At each new time, let `b` and `C` be the preceding filtered factor mean
+and variance for one draw. The chosen dynamics supply the predictable
+innovation variance `W`, giving a Gaussian forecast variance `R = C + W`.
+For a receiver with offset `a` and factor loading `H`, its conditional
+mean count is `exp(a + H * b + H^2 * R / 2)`. The mean-one correction
+for the fresh network effect cancels its contribution to this expectation.
+The fitted parameters and previously filtered states can still differ
+between GLS and RE-GLS.
+
+The filter issues the forecast before using the row's counts. It then
+updates the factor for later origins, including at observed times omitted
+from `rows`.
+
+- **GLS** integrates the scalar factor against the full row's Poisson
+  likelihood by quadrature centered at the posterior mode. The next
+  Gaussian approximation matches the resulting mean and variance.
+- **RE-GLS** starts from the joint Gaussian law of the factor and all
+  receiver log rates, including the common and graph covariance. It uses
+  expectation propagation, updating a Gaussian approximation to each
+  Poisson likelihood term by scalar quadrature. Each pass removes the
+  previous approximation to that term before replacing it. Only the
+  updated factor moments persist across times. At zero or numerically
+  negligible random-effect variance the filter uses the GLS update.
+
+`predict(re)$mean` averages the integrated forecasts across the selected
+draws and is independent of the simulation seed for this pair. The
+`lambda` and `y` arrays simulate the full forecast factor uncertainty
+and fresh innovations jointly across receivers, followed by Poisson
+counts. Preserve the draw index when computing network totals. These
+are rolling one-step samples conditional on successive observed histories.
+
+The Gaussian projection can lose skewness and tail information. The
+RE update adds a multivariate approximation and stops with an error
+if the moment iterations fail to converge. Static training draws retain
+their original weights. Check training-chain diagnostics separately
+and assess predictive calibration on held-out origins. Matched negative
+binomial forecasts retain seven sweeps over up to four recent states.
+The original adaptive, split and general GLS forecast procedures are
+unchanged.
 
 ### A total and a conditional allocation
 
@@ -215,9 +423,10 @@ factorization. Small common-scale tail probabilities use log probabilities.
 Use fresh checkpoint directories for this version. The sampler refuses
 earlier checkpoints with a different transition or layout.
 
-The point forecast integrates the next three Gaussian innovations.
-The rolling filter refreshes up to four recent states with seven sweeps
-per arrival. Use `predict(fit, draws = ids)` for selected draws and
+For the original adaptive model, the point forecast integrates the next
+three Gaussian innovations. Its rolling filter refreshes up to four
+recent states with seven sweeps per arrival. Use
+`predict(fit, draws = ids)` for selected draws and
 `predict(fit, rows = nrow(Y) + 1L)` for one new time, supplying
 `next_covariates` when needed. Counts in a forecast row enter the
 filter only after prediction. Multistep open-loop prediction and DSS

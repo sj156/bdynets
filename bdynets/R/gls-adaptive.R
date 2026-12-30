@@ -33,6 +33,26 @@
 #'   are stored in each draw and excluded from convergence diagnostics.
 #'   In split models level_ar is always zero. The common shift used during
 #'   augmentation has no effect on probabilities or the total forecast.
+#' @param work_prior Optional workstation sampler for expanded matched Poisson
+#'   fits. Use "adaptive" for the beta-prime variance rule, "graph" for that
+#'   rule with the common variance share fixed to zero, or "light" for the
+#'   half-normal on the square root of relative extra variance. Enables
+#'   finite nonnegative imputed covariates in aligned lag matrices only.
+#'   Observed outcomes must remain integer counts.
+#' @param innovation_reference Optional reference discount in (0,1) used with
+#'   projected_scale. The joint penalty applies to the dynamic loading times
+#'   the innovation standard deviation, relative to that at the reference
+#'   discount. Base grid weights are equal before this joint prior adjustment.
+#' @param projected_scale Optional positive log-rate scale for matched Poisson
+#'   dynamics. With this option the factor innovations have variance
+#'   \eqn{(1-\delta)/\delta} for discount \eqn{\delta}, independent of counts.
+#'   The joint training-design prior is multiplied by
+#'   \eqn{\exp[-\frac{1}{2}\sum_{ti}(H_{ti}/s)^4]}, where \eqn{H} is the
+#'   lag loading matrix and \eqn{s} is this scale. For example, use
+#'   `log(2)/qnorm(.975)`. This soft penalty provides no guarantee on new
+#'   covariates or on posterior moments. RE-GLS also refreshes the grid
+#'   index and Gaussian allocation jointly. The default `NULL` keeps
+#'   the observation-dependent discount reference.
 #' @param matched Select `"GLS"` or `"RE-GLS"` for a matched comparison with
 #'   identical regression priors. Both set persistence and `center_sweeps`
 #'   to zero and turn off the AR-specific `interweave` moves. The default
@@ -49,8 +69,25 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
                                  likelihood = c("poisson", "nb", "split"),
                                  nb_size_prior = if (likelihood == "nb") "kowal" else NULL,
                                  progress_every = 0L, expanded = NULL,
-                                 graph_ar = NULL, level_ar = NULL, matched = NULL) {
+                                 graph_ar = NULL, level_ar = NULL, matched = NULL, work_prior = NULL,
+                                 projected_scale = NULL, innovation_reference = NULL) {
+  if (!is.null(work_prior) &&
+     (length(work_prior)!=1L || !work_prior %in% c("adaptive","graph","light") ||
+      is.null(matched) || !identical(likelihood[1],"poisson") || !isTRUE(expanded)))
+    stop("Workstation settings require an expanded matched Poisson model.")
   likelihood <- match.arg(likelihood)
+  if (!is.null(projected_scale) &&
+      (is.null(matched) || likelihood != "poisson" || !is.numeric(projected_scale) ||
+       length(projected_scale)!=1L || !is.null(dim(projected_scale)) ||
+       !is.finite(projected_scale) || projected_scale<=0 ||
+       !is.finite(projected_scale^4) || projected_scale^4==0))
+    stop("projected_scale requires a positive finite scale and matched Poisson GLS or RE-GLS.")
+  if (!is.null(innovation_reference)) {
+    z <- innovation_reference
+    if (is.null(projected_scale) || !is.numeric(z) || !is.null(dim(z)) ||
+        length(z)!=1L || !is.finite(z) || z<=0 || z>=1)
+      stop("innovation_reference must be a discount in (0,1) with projected_scale.")
+  }
   if (!is.null(matched)) {
     zero <- function(x) is.null(x) ||
       (is.numeric(x) && is.null(dim(x)) && length(x) == 1L && isTRUE(x == 0))
@@ -95,7 +132,16 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
   .gls_validate_size_prior(nb_size_prior)
   if ((likelihood == "nb") == is.null(nb_size_prior))
     stop("likelihood conflicts with nb_size_prior.")
-  c(cfg, if (!is.null(matched)) list(matched = matched),
+  if (!is.null(projected_scale)) {
+    if (any(!is.finite((1-discount_grid)/discount_grid)))
+      stop("Projected innovation variance must be finite.")
+    cfg$projected_scale <- as.numeric(projected_scale)
+    if (!is.null(innovation_reference)) {
+      cfg$innovation_reference <- as.numeric(innovation_reference)
+      for(delta in discount_grid) .agls_dynamics(delta,projected_scale,innovation_reference)
+    }
+  }
+  c(cfg, if (!is.null(work_prior)) list(work_prior=work_prior), if (!is.null(matched)) list(matched = matched),
       if (!is.null(graph_ar)) list(graph_ar = as.numeric(graph_ar)),
       if (!is.null(level_ar)) list(level_ar = as.numeric(level_ar)),
       list(expanded = expanded, interweave = interweave, discount_grid = as.numeric(discount_grid),
@@ -172,8 +218,14 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
 #'   covariance `sigma^2 * (omega + (1 - omega) * K)`, where K is the graph
 #'   correlation. Each log rate includes the correction `-sigma^2 / 2`.
 #'   Integrating the new effects therefore preserves the conditional mean.
-#'   The standard deviation sigma has a half-normal prior with scale
-#'   `log(2) / qnorm(.975)`. Independently, omega is uniform on (0, 1).
+#'   With the default work_prior = NULL, sigma has a half-normal prior with
+#'   scale log(2) / qnorm(.975). Independently, omega is uniform on (0, 1).
+#'   For expanded matched Poisson fits with calendar covariates and positive
+#'   training volume, work_prior = "adaptive" instead sets D = M expm1(sigma^2)
+#'   and gives D/(1+D) a Beta(1/2, 3) distribution. M is the mean training
+#'   total. The "graph" option also fixes omega at zero. The "light" option
+#'   gives sqrt(D) a half-normal distribution with scale 1/qnorm(.975).
+#'   These options leave the shared regression priors unchanged.
 #'   Matched fits support Poisson and negative binomial counts. Both use
 #'   the same reference filter based on the shared regression alone.
 #'
@@ -233,6 +285,12 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
 #' @param graph_scores Optional finite target-by-source matrix. Higher scores
 #'   favor weaker cross-lag shrinkage. The diagonal is ignored.
 #' @param control List of options from [gls_adaptive_control()].
+#' @param mode_groups Optional list of two frozen pilot groups for an experimental
+#'   bidirectional proposal in expanded matched Poisson GLS with calendar
+#'   and history. Each group supplies the b, ell, calendar and pars matrices
+#'   from training draws in the same order and design. Use independent
+#'   pilot chains. Never estimate these groups from the chain being sampled.
+#'   The default NULL leaves the usual updates unchanged.
 #' @param max_workers Maximum concurrent chain workers. By default, use up
 #'   to one per chain (four chains by default), respecting detected physical
 #'   cores, scheduler limits and the mc.cores option. Set 1 for serial
@@ -270,7 +328,8 @@ gls_fit_adaptive <- function(Y, graph, covariates = NULL, train_rows = NULL,
                              control = gls_adaptive_control(), max_workers = NULL,
                              checkpoint_dir = NULL, checkpoint_every = 100L,
                              resume = FALSE, lags = NULL, pairs = NULL,
-                             lag_counts = NULL, history = NULL, total = NULL) {
+                             lag_counts = NULL, history = NULL, total = NULL,
+                             mode_groups = NULL) {
   Y <- .validate_count_matrix(Y)
   k <- ncol(Y)
   cfg <- do.call(gls_adaptive_control, control)
@@ -317,10 +376,12 @@ gls_fit_adaptive <- function(Y, graph, covariates = NULL, train_rows = NULL,
       stop("history must be a finite matrix aligned with Y in series order.")
     storage.mode(history) <- "double"
   }
+  if (!is.null(cfg$work_prior) && (!ncol(Q) || sum(Y[tr,])<=0))
+    stop("Workstation profile requires calendar inputs and positive training volume.")
   prior <- .agls_graph(graph, series, graph_scores, cfg$graph_weighting, dictionary)
   layout <- .agls_layout(dictionary, k)
   if (is.null(cfg$expanded)) cfg$expanded <- ncol(Q) > 0 || !is.null(history) || !layout$dense
-  lags <- .agls_design(Y, tr, pre_history, lag_counts, delays, series)
+  lags <- .agls_design(Y, tr, pre_history, lag_counts, delays, series, allow_imputed=!is.null(cfg$work_prior))
   constant <- apply(lags$X[tr, , drop = FALSE], 2L, sd) == 0
   lags$X[, constant] <- 0
   d <- list(Y = Y[tr, , drop = FALSE], X = lags$X[tr, , drop = FALSE],
@@ -329,6 +390,13 @@ gls_fit_adaptive <- function(Y, graph, covariates = NULL, train_rows = NULL,
             covariates = Q[tr, , drop = FALSE], precision = prior$precision,
             feature = prior$feature, own = prior$own, rate = prior$rate,
             slab = log(1.5) / qnorm(.975))
+  if (!is.null(mode_groups)) {
+    if (!identical(cfg$matched,"GLS") || cfg$likelihood!="poisson" ||
+        !isTRUE(cfg$expanded) || is.null(history) || !ncol(Q) || sum(d$Y)<=0)
+      stop("Mode proposals require expanded matched Poisson GLS with history, calendar and positive volume.")
+    .agls_bridge_factory(d,mode_groups)
+    d$mode_groups <- mode_groups
+  }
   store <- NULL
   if (!is.logical(resume) || length(resume) != 1L || is.na(resume) ||
       (resume && is.null(checkpoint_dir))) stop("resume = TRUE requires checkpoint_dir.")
@@ -338,6 +406,9 @@ gls_fit_adaptive <- function(Y, graph, covariates = NULL, train_rows = NULL,
     on.exit(filelock::unlock(lock), add = TRUE)
     inputs <- list(engine = "adaptive-v3", control = cfg, train_rows = tr, data = d)
     if (!is.null(cfg$matched)) inputs$engine <- "matched-iid-v1"
+    if (!is.null(cfg$matched) && cfg$likelihood == "poisson") inputs$engine <- "matched-flow-v10"
+    if (!is.null(cfg$projected_scale)) inputs$engine <- "matched-projected-v1"
+    if (!is.null(cfg$innovation_reference)) inputs$engine <- "matched-innovation-v5"
     if (!is.null(total)) {
       inputs$engine <- "adaptive-split-v2"
       inputs$total <- total
@@ -380,6 +451,7 @@ summary.gls_adaptive_fit <- function(object, ...) gls_diagnostics(object)
                         "network_rms", "slope_rms", "varying_rms", "mean_fraction",
                         "discount", "nb_size", "history_slope"), colnames(pars[[1L]]))
   if (identical(cfg$matched, "RE-GLS")) fields <- c(fields, "sigma", "omega")
+  if (identical(cfg$work_prior,"graph")) fields <- setdiff(fields,c("omega","common_rms"))
   if (!is.null(cfg$graph_ar)) fields <- setdiff(fields, "rho")
   if (!is.null(cfg$level_ar)) fields <- setdiff(fields, "phi")
   if (identical(cfg$likelihood, "split")) fields <- setdiff(fields, c("q", "common_rms"))

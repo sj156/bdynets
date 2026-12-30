@@ -28,7 +28,7 @@
   pairs[c("pair_id", "target", "source", "lag", "predictor")]
 }
 
-.agls_design <- function(Y, tr, pre_history, align, lags, series) {
+.agls_design <- function(Y, tr, pre_history, align, lags, series, allow_imputed = FALSE) {
   if (is.null(align)) {
     maxlag <- max(lags)
     if (is.null(pre_history) && maxlag > 1L) {
@@ -47,7 +47,7 @@
       stop("Name each aligned lag_counts matrix by its lag.")
     blocks <- lapply(align[as.character(lags)], function(x) {
       if (!is.matrix(x) || !is.numeric(x) || !identical(dim(x), dim(Y)) ||
-          any(!is.finite(x) | x < 0 | x != floor(x)) ||
+          any(!is.finite(x) | x < 0) || (!allow_imputed && any(x != floor(x))) ||
           (!is.null(colnames(x)) && !identical(colnames(x), series)))
         stop("lag_counts must contain count matrices in series order matching Y.")
       log1p(x)

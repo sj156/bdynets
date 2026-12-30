@@ -82,7 +82,7 @@
   op <- off + (r - 1) * S
   Hp <- H + (r - 1) * D
   rp <- reference(y, Hp, op, discount)
-  lr <- .agls_log_W(beta, rp$W) - .agls_log_W(beta, ref$W)
+  lr <- .agls_log_ref(beta, rp) - .agls_log_ref(beta, ref)
   if (!is.finite(lr) || lr <= -rexp(1)) return(NULL)
   list(tau = t1, r = r, off = op, H = Hp, ref = rp)
 }

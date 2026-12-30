@@ -21,7 +21,10 @@ gls_adaptive_control(
   expanded = NULL,
   graph_ar = NULL,
   level_ar = NULL,
-  matched = NULL
+  matched = NULL,
+  work_prior = NULL,
+  projected_scale = NULL,
+  innovation_reference = NULL
 )
 }
 \arguments{
@@ -77,6 +80,29 @@ augmentation has no effect on probabilities or the total forecast.}
 identical regression priors. Both set persistence and \code{center_sweeps}
 to zero and turn off the AR-specific \code{interweave} moves. The default
 \code{NULL} preserves the original adaptive model. See \code{\link[=gls_fit_adaptive]{gls_fit_adaptive()}}.}
+
+\item{work_prior}{Optional workstation sampler for expanded matched Poisson
+fits. Use "adaptive" for the beta-prime variance rule, "graph" for that
+rule with the common variance share fixed to zero, or "light" for the
+half-normal on the square root of relative extra variance. Enables
+finite nonnegative imputed covariates in aligned lag matrices only.
+Observed outcomes must remain integer counts.}
+
+\item{innovation_reference}{Optional reference discount in (0,1) used with
+projected_scale. The joint penalty applies to the dynamic loading times
+the innovation standard deviation, relative to that at the reference
+discount. Base grid weights are equal before this joint prior adjustment.}
+
+\item{projected_scale}{Optional positive log-rate scale for matched Poisson
+dynamics. With this option the factor innovations have variance
+\eqn{(1-\delta)/\delta} for discount \eqn{\delta}, independent of counts.
+The joint training-design prior is multiplied by
+\eqn{\exp[-\frac{1}{2}\sum_{ti}(H_{ti}/s)^4]}, where \eqn{H} is the
+lag loading matrix and \eqn{s} is this scale. For example, use
+\code{log(2)/qnorm(.975)}. This soft penalty provides no guarantee on new
+covariates or on posterior moments. RE-GLS also refreshes the grid
+index and Gaussian allocation jointly. The default \code{NULL} keeps
+the observation-dependent discount reference.}
 }
 \value{
 Validated options for \code{\link[=gls_fit_adaptive]{gls_fit_adaptive()}}. The iteration defaults

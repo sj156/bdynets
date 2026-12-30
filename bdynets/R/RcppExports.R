@@ -93,6 +93,18 @@
     .Call(`_bdynets_count_projection_gram`, X, B, L, beta, Q, gamma, alpha, sizes, weight, lower, upper, scale)
 }
 
+.agls_ref_score <- function(y, H, offset, step2, discount, W, m, C) {
+    .Call(`_bdynets_agls_ref_score`, y, H, offset, step2, discount, W, m, C)
+}
+
+.agls_smooth_moments <- function(d, u, W) {
+    .Call(`_bdynets_agls_smooth_moments`, d, u, W)
+}
+
+.agls_sample_moments <- function(mean, g, V, last) {
+    .Call(`_bdynets_agls_sample_moments`, mean, g, V, last)
+}
+
 .gls_reference <- function(Y, H, offset, discount, state, keep_mean) {
     .Call(`_bdynets_gls_reference_path_native`, Y, H, offset, discount, state, keep_mean)
 }
@@ -189,3 +201,18 @@
     .Call(`_bdynets_ffbs_scalar_cpp`, response, loadings, precision, innovation_variance, transition, initial_mean, initial_variance, jitter)
 }
 
+.agls_filterMatched <- function(off, Y, K, noise, level_noise, H, beta0, W, beta_noise, sigma, omega) {
+    .Call(`_bdynets_agls_filterMatched`, off, Y, K, noise, level_noise, H, beta0, W, beta_noise, sigma, omega)
+}
+
+graph_effects <- function(y, fixed, h, f, precision, sigma, omega, sigma0, volume) {
+    .Call(`_bdynets_graph_effects`, y, fixed, h, f, precision, sigma, omega, sigma0, volume)
+}
+
+.agls_path_refresh <- function(H, beta, h, f, sigma, omega, precision, W) {
+    .Call(`_bdynets_agls_path_refresh`, H, beta, h, f, sigma, omega, precision, W)
+}
+
+variance_effects <- function(y, fixed, h, f, precision, sigma, omega, sigma0, volume, fraction) {
+    .Call(`_bdynets_variance_effects`, y, fixed, h, f, precision, sigma, omega, sigma0, volume, fraction)
+}

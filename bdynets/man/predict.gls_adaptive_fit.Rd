@@ -13,6 +13,7 @@
   max_workers = object$max_workers,
   next_lag_counts = NULL,
   next_history = NULL,
+  rate_moments = FALSE,
   ...
 )
 }
@@ -41,11 +42,19 @@ lag_counts, a named list by lag of raw count vectors in series order.}
 \item{next_history}{Receiver-specific history vector for a new row,
 in series order on the fitted scale.}
 
+\item{rate_moments}{For matched Poisson fits, also return the marginal
+Gaussian log-rate parameters, per-chain mean forecasts and the largest
+draw's share of each predictive mean. Requires additional memory for
+two arrays the size of \code{lambda}. The default is \code{FALSE}.}
+
 \item{...}{Reserved for future extensions.}
 }
 \value{
 A gls_prediction. The matrix mean averages the conditional
 forecast means, integrating over the next Gaussian innovations.
+For matched Poisson fits it also integrates filtered factor
+uncertainty. With the same draws, changing the forecast seed affects
+the simulations and leaves this mean unchanged.
 Split predictions use antithetic innovations for mean allocation,
 return total_mean, and simulate a shared gamma demand shock per row.
 Forecast rows for this model must already have a supplied total design.
@@ -53,16 +62,31 @@ Each receiver has an NB marginal given its probability draw. The joint
 counts share a total and are not independent NB draws.
 Arrays lambda and y hold simulated rates and counts in time by
 receiver by draw order. For NB, nb_size stays paired with each draw.
+With \code{rate_moments = TRUE}, \code{rate_moments$location} and
+\code{rate_moments$variance} are time by receiver by draw arrays for the
+log rate including the network innovation, \code{chain_mean} is time by
+receiver by selected chain, and \code{max_share} is time by receiver
+(undefined if every contribution underflows to zero).
 Use \code{\link[=gls_forecast_summary]{gls_forecast_summary()}} to score observed rows.
 }
 \description{
-Forecasts use observed lags through the preceding row. The common level,
-graph field, and dynamic lag factor are propagated jointly. A rolling
-approximation refreshes the four most recent latent states using seven
-sweeps per arrival. Allocation parameters and training transformations
-stay fixed. The split model refits its total regression on earlier rows
-as they arrive. It uses the graph and lag factor in the route logits.
-In matched GLS and RE-GLS, only the lag factor persists. RE-GLS adds
-independent-over-time graph and common innovations to the log rates
-and subtracts half their combined variance in likelihoods and draws.
+Each forecast uses observations through the preceding row. For matched
+Poisson GLS and RE-GLS, a Gaussian approximation carries forward the
+filtered mean and variance of the dynamic lag factor. Each training
+draw supplies its own terminal factor and fixed regression parameters.
+}
+\details{
+After forecasting a row, GLS uses scalar quadrature over the factor
+with the joint Poisson likelihood of all receivers. RE-GLS uses
+expectation propagation with the full covariance of the log rates.
+Its Gaussian network innovations are independent across times. The
+log-rate correction subtracts half their marginal variance so the
+fresh multiplier has mean one. Zero random-effect variance gives the
+GLS update. Both filters approximate the state distribution and keep
+the training draws and their weights fixed.
+
+Matched negative binomial fits retain the four-state rolling update.
+The original adaptive and split models retain their own forecast
+routines. The split model refits the total regression on earlier rows
+as they arrive and uses the graph and lag factor in the route logits.
 }

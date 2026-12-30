@@ -423,6 +423,51 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// agls_ref_score
+List agls_ref_score(NumericMatrix y, NumericMatrix H, NumericMatrix offset, NumericVector step2, double discount, NumericVector W, NumericVector m, double C);
+RcppExport SEXP _bdynets_agls_ref_score(SEXP ySEXP, SEXP HSEXP, SEXP offsetSEXP, SEXP step2SEXP, SEXP discountSEXP, SEXP WSEXP, SEXP mSEXP, SEXP CSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type y(ySEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type H(HSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type offset(offsetSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type step2(step2SEXP);
+    Rcpp::traits::input_parameter< double >::type discount(discountSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type W(WSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type m(mSEXP);
+    Rcpp::traits::input_parameter< double >::type C(CSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_ref_score(y, H, offset, step2, discount, W, m, C));
+    return rcpp_result_gen;
+END_RCPP
+}
+// agls_smooth_moments
+List agls_smooth_moments(NumericVector d, NumericVector u, NumericVector W);
+RcppExport SEXP _bdynets_agls_smooth_moments(SEXP dSEXP, SEXP uSEXP, SEXP WSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericVector >::type d(dSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type u(uSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type W(WSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_smooth_moments(d, u, W));
+    return rcpp_result_gen;
+END_RCPP
+}
+// agls_sample_moments
+NumericVector agls_sample_moments(NumericVector mean, NumericVector g, NumericVector V, double last);
+RcppExport SEXP _bdynets_agls_sample_moments(SEXP meanSEXP, SEXP gSEXP, SEXP VSEXP, SEXP lastSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericVector >::type mean(meanSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type g(gSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type V(VSEXP);
+    Rcpp::traits::input_parameter< double >::type last(lastSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_sample_moments(mean, g, V, last));
+    return rcpp_result_gen;
+END_RCPP
+}
 // gls_reference_path_native
 SEXP gls_reference_path_native(SEXP Y, SEXP H, SEXP offset, SEXP discount, SEXP state, SEXP keep_mean);
 RcppExport SEXP _bdynets_gls_reference_path_native(SEXP YSEXP, SEXP HSEXP, SEXP offsetSEXP, SEXP discountSEXP, SEXP stateSEXP, SEXP keep_meanSEXP) {
@@ -784,6 +829,84 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// agls_filterMatched
+List agls_filterMatched(NumericMatrix off, NumericMatrix Y, NumericMatrix K, NumericMatrix noise, NumericVector level_noise, NumericMatrix H, double beta0, NumericVector W, NumericVector beta_noise, double sigma, double omega);
+RcppExport SEXP _bdynets_agls_filterMatched(SEXP offSEXP, SEXP YSEXP, SEXP KSEXP, SEXP noiseSEXP, SEXP level_noiseSEXP, SEXP HSEXP, SEXP beta0SEXP, SEXP WSEXP, SEXP beta_noiseSEXP, SEXP sigmaSEXP, SEXP omegaSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type off(offSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type Y(YSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type K(KSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type noise(noiseSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type level_noise(level_noiseSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type H(HSEXP);
+    Rcpp::traits::input_parameter< double >::type beta0(beta0SEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type W(WSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type beta_noise(beta_noiseSEXP);
+    Rcpp::traits::input_parameter< double >::type sigma(sigmaSEXP);
+    Rcpp::traits::input_parameter< double >::type omega(omegaSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_filterMatched(off, Y, K, noise, level_noise, H, beta0, W, beta_noise, sigma, omega));
+    return rcpp_result_gen;
+END_RCPP
+}
+// graph_effects
+List graph_effects(NumericMatrix y, NumericMatrix fixed, NumericVector h, NumericMatrix f, NumericMatrix precision, double sigma, double omega, double sigma0, double volume);
+RcppExport SEXP _bdynets_graph_effects(SEXP ySEXP, SEXP fixedSEXP, SEXP hSEXP, SEXP fSEXP, SEXP precisionSEXP, SEXP sigmaSEXP, SEXP omegaSEXP, SEXP sigma0SEXP, SEXP volumeSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type y(ySEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type fixed(fixedSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type h(hSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type f(fSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type precision(precisionSEXP);
+    Rcpp::traits::input_parameter< double >::type sigma(sigmaSEXP);
+    Rcpp::traits::input_parameter< double >::type omega(omegaSEXP);
+    Rcpp::traits::input_parameter< double >::type sigma0(sigma0SEXP);
+    Rcpp::traits::input_parameter< double >::type volume(volumeSEXP);
+    rcpp_result_gen = Rcpp::wrap(graph_effects(y, fixed, h, f, precision, sigma, omega, sigma0, volume));
+    return rcpp_result_gen;
+END_RCPP
+}
+// agls_path_refresh
+List agls_path_refresh(NumericMatrix H, NumericVector beta, NumericVector h, NumericMatrix f, double sigma, double omega, NumericMatrix precision, NumericVector W);
+RcppExport SEXP _bdynets_agls_path_refresh(SEXP HSEXP, SEXP betaSEXP, SEXP hSEXP, SEXP fSEXP, SEXP sigmaSEXP, SEXP omegaSEXP, SEXP precisionSEXP, SEXP WSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type H(HSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type beta(betaSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type h(hSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type f(fSEXP);
+    Rcpp::traits::input_parameter< double >::type sigma(sigmaSEXP);
+    Rcpp::traits::input_parameter< double >::type omega(omegaSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type precision(precisionSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type W(WSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_path_refresh(H, beta, h, f, sigma, omega, precision, W));
+    return rcpp_result_gen;
+END_RCPP
+}
+// variance_effects
+List variance_effects(NumericMatrix y, NumericMatrix fixed, NumericVector h, NumericMatrix f, NumericMatrix precision, double sigma, double omega, double sigma0, double volume, bool fraction);
+RcppExport SEXP _bdynets_variance_effects(SEXP ySEXP, SEXP fixedSEXP, SEXP hSEXP, SEXP fSEXP, SEXP precisionSEXP, SEXP sigmaSEXP, SEXP omegaSEXP, SEXP sigma0SEXP, SEXP volumeSEXP, SEXP fractionSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type y(ySEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type fixed(fixedSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type h(hSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type f(fSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type precision(precisionSEXP);
+    Rcpp::traits::input_parameter< double >::type sigma(sigmaSEXP);
+    Rcpp::traits::input_parameter< double >::type omega(omegaSEXP);
+    Rcpp::traits::input_parameter< double >::type sigma0(sigma0SEXP);
+    Rcpp::traits::input_parameter< double >::type volume(volumeSEXP);
+    Rcpp::traits::input_parameter< bool >::type fraction(fractionSEXP);
+    rcpp_result_gen = Rcpp::wrap(variance_effects(y, fixed, h, f, precision, sigma, omega, sigma0, volume, fraction));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 RcppExport SEXP urban_fullscore_transition(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 
@@ -811,6 +934,9 @@ static const R_CallMethodDef CallEntries[] = {
     {"_bdynets_count_newton_path", (DL_FUNC) &_bdynets_count_newton_path, 9},
     {"_bdynets_count_roll", (DL_FUNC) &_bdynets_count_roll, 10},
     {"_bdynets_count_projection_gram", (DL_FUNC) &_bdynets_count_projection_gram, 12},
+    {"_bdynets_agls_ref_score", (DL_FUNC) &_bdynets_agls_ref_score, 8},
+    {"_bdynets_agls_smooth_moments", (DL_FUNC) &_bdynets_agls_smooth_moments, 3},
+    {"_bdynets_agls_sample_moments", (DL_FUNC) &_bdynets_agls_sample_moments, 4},
     {"_bdynets_gls_reference_path_native", (DL_FUNC) &_bdynets_gls_reference_path_native, 6},
     {"_bdynets_gls_ffbs_rank1_cpp", (DL_FUNC) &_bdynets_gls_ffbs_rank1_cpp, 4},
     {"_bdynets_gls_pair_product_cpp", (DL_FUNC) &_bdynets_gls_pair_product_cpp, 5},
@@ -835,6 +961,10 @@ static const R_CallMethodDef CallEntries[] = {
     {"_bdynets_agls_rollingMatched", (DL_FUNC) &_bdynets_agls_rollingMatched, 12},
     {"_bdynets_poisson_reference_cpp", (DL_FUNC) &_bdynets_poisson_reference_cpp, 8},
     {"_bdynets_ffbs_scalar_cpp", (DL_FUNC) &_bdynets_ffbs_scalar_cpp, 8},
+    {"_bdynets_agls_filterMatched", (DL_FUNC) &_bdynets_agls_filterMatched, 11},
+    {"_bdynets_graph_effects", (DL_FUNC) &_bdynets_graph_effects, 9},
+    {"_bdynets_agls_path_refresh", (DL_FUNC) &_bdynets_agls_path_refresh, 8},
+    {"_bdynets_variance_effects", (DL_FUNC) &_bdynets_variance_effects, 10},
     {"urban_fullscore_transition", (DL_FUNC) &urban_fullscore_transition, 6},
     {NULL, NULL, 0}
 };

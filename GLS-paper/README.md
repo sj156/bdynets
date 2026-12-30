@@ -1,5 +1,11 @@
 # Adaptive global–local shrinkage for dynamic count networks
 
+For the [matched Chicago GLS and RE-GLS comparison](applications/chicago-workstations/README.md), run the following command from the repository root for a preview of both workloads. The full profile retains 200,000 posterior draws per model. Use the linked guide for dependencies, free space and the single-Mac or two-host run commands.
+
+```sh
+Rscript --vanilla GLS-paper/applications/chicago-workstations/run-mac.R --action=plan
+```
+
 **Study inputs.** The checkout includes prepared [Divvy route counts](applications/divvy/), [Chicago burglary counts](applications/chicago-crime/) and [PeMS freeway panels](applications/pems/). The simulation studies generate their own counts. See [panel dimensions and file links](../data/).
 
 See the [Bay Area PeMS data and cleaning protocol](applications/pems/bay-area/README.md) for the 225-node directed freeway comparison.

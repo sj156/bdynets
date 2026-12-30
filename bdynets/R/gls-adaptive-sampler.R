@@ -162,7 +162,6 @@
   list(tau = tau, chi = chi, s = s, lambda = lambda)
 }
 
-.agls_ref_path <- function(y, H, off, discount) .gls_reference(y, H, off, discount, c(0, 1), FALSE)
 
 # Shift each source's two coefficient vectors by a receiver-common amount.
 # In directions shared by every receiver, absorb the ENTIRE resulting
@@ -186,7 +185,7 @@
   h1 <- h - c(D %*% step)
   stopifnot(max(abs((off1 - off) + (H1 - H) * beta[-1] + (h1 - h))) < 1e-9)
   r1 <- reference(y, H1, off1, discount)
-  lr <- .agls_log_W(beta, r1$W) - .agls_log_W(beta, ref$W)
+  lr <- .agls_log_ref(beta, r1) - .agls_log_ref(beta, ref)
   if (is.finite(lr) && lr > -rexp(1)) list(B = B1, L = L1, H = H1, off = off1, h = h1, ref = r1, acc = 1)
   else list(B = B, L = L, H = H, off = off, h = h, ref = ref, acc = 0)
 }
@@ -225,6 +224,7 @@
 .agls_chain <- function(d, cfg, chain_id, store = NULL) {
   y <- d$Y
   matched <- !is.null(cfg$matched)
+  work <- matched && cfg$likelihood == "poisson" && isTRUE(cfg$expanded) && ncol(d$covariates)>0 && sum(y)>0
   random <- identical(cfg$matched, "RE-GLS")
   allocation <- identical(cfg$likelihood, "split")
   reference <- if (allocation) .agls_allocation_reference else .agls_ref_path
@@ -259,6 +259,10 @@
   joint <- cfg$expanded && p > 0L
   if (joint) pos_joint <- .agls_joint_layout(layout, p)
   grid <- cfg$discount_grid
+  projected <- !is.null(cfg$projected_scale)
+  combined <- !is.null(cfg$innovation_reference)
+  dynamics <- lapply(grid, .agls_dynamics, scale=cfg$projected_scale,
+                     innovation_reference=cfg$innovation_reference)
   ce <- cfg$dynamic_loading_scale
   id <- c(1L, 3L, 2L, 4L)[(chain_id - 1L) %% 4L + 1L]
   seed <- cfg$seed + 10L + id + 4L * ((chain_id - 1L) %/% 4L)
@@ -267,6 +271,14 @@
   cap <- .65
   t0 <- .15
   precision <- d$precision
+  bridge <- if(!is.null(d$mode_groups)) .agls_bridge_factory(d,d$mode_groups)
+  if (work) collinear <- .agls_contrasts(X, layout)
+  # A fixed function of training X. No dependence on the current coefficients.
+  use_flow <- work && length(collinear)>0L
+  # Limit the dense Schur complement and time-by-regressor workspace.
+  ds <- (p+1)*k + m + as.integer(!is.null(history))
+  transport <- combined && use_flow && !random && ds<=384 && n*ds<=5e5
+  if (work && random) re_blocks <- .agls_re_blocks(precision)
   gamma <- matrix(0, p, k)
   calendar <- if (p) Q %*% gamma else 0
   log_size <- tail_counts <- NULL
@@ -295,6 +307,8 @@
     sigma0 <- log(2) / qnorm(.975)
     sigma <- if (random) c(.09, .18, .32, .5)[id] else 0
     omega <- if (random) c(.2, .4, .6, .8)[id] else 0
+    if (work && random && identical(cfg$work_prior, "graph")) omega <- 0
+    volume <- mean(rowSums(y))
     log_re <- function() {
       if (!random) return(dyn)
       sigma * (sqrt(omega) * h + sqrt(1 - omega) * f) - .5 * sigma^2
@@ -327,12 +341,69 @@
   lambda <- abs(rcauchy(m))
   B <- L <- numeric(m)
   member <- layout$member
-  beta <- .agls_start_path(X, y, id)
   index <- if (id == 1L) 1L else which.min(abs(grid - .98))
+  beta <- .agls_start_path(X, y, id)
+  proposal_step <- .95
+  warm <- NULL
+  if (work) {
+    state_names <- c(state_names, "proposal_step")
+    if (use_flow) {
+      state_names <- c(state_names, "flow_eps")
+      flow_eps <- min(.45, 1.55/((1+p)*k+2*m)^.25)
+    }
+    # All starts use only training responses and training-scaled covariates.
+    # Each chain has its own random candidates and independently dispersed scales.
+    warm <- if (combined)
+      .agls_training_start(y,X,Q,history,layout,ce,grid,random,id,cfg$projected_scale,cfg$innovation_reference)
+    else if (projected)
+      .agls_training_start(y,X,Q,history,layout,ce,grid,random,id,cfg$projected_scale)
+    else .agls_training_start(y,X,Q,history,layout,ce,grid,random,id)
+    if(!is.null(warm)){
+      index <- warm$index
+      alpha <- warm$alpha
+      gamma <- warm$gamma
+      history_slope <- warm$slope
+      calendar <- Q %*% gamma
+      if(!is.null(history)) calendar <- calendar + history_slope*history
+      pool$mean <- mean(alpha)
+      pool$calendar_mean <- rowMeans(gamma)
+      B <- warm$B
+      # The likelihood is unchanged along this initial sign/scale orbit.
+      mult <- sample(c(-1,1),1L)*exp(rnorm(1L,sd=.25))
+      beta <- warm$beta*mult
+      L <- warm$L/mult
+      # Disperse the shape of L and the path itself, not just their
+      # interchangeable sign and scale. Bound the change in log intensity.
+      if (use_flow) {
+        dl <- rnorm(m,sd=.30*sqrt(mean(L^2)))
+        db <- cumsum(rnorm(n+1L))
+        db <- .25*stats::sd(beta)*(db-mean(db))/stats::sd(db)
+        add <- product(dl)
+        h0 <- product(L)
+        scale <- max(1, 2*max(abs(add*beta[-1L])+abs(h0*db[-1L])+abs(add*db[-1L])))
+        beta <- beta + db/scale
+        L <- L + dl/scale
+      }
+      lambda <- sqrt(1+(B^2+(L/ce)^2)/(tau[1L+own]*exp(chi*feature))^2)
+      if(random){
+        mu0 <- exp(pmin(25,warm$off+warm$H*warm$beta[-1L]))
+        D0 <- max(1/volume, sum((y-mu0)^2-y)/sum(mu0^2))
+        sigma <- sqrt(log1p(D0))*exp(rnorm(1,sd=.2))
+      }
+    }
+    index <- 1L+(chain_id-1L)%%length(grid)
+    proposal_step <- .65
+  }
+  # The joint marginal pair density is singular at B=L=0. A rejected
+  # initial proposal must still give finite rescaling probabilities.
+  if (work || combined) B <- B + sqrt(.Machine$double.eps)*pmin(1,lambda)
   off <- sweep(product(B), 2, alpha, "+") + calendar
   H <- product(L)
-  ref <- reference(y, H, off, grid[index])
+  ref <- reference(y, H, off, dynamics[[index]])
 
+  if (work) start_info <- c(discount=grid[index],history=history_slope,
+        sigma=sigma,intercept_sd=exp(pool$log_global),path_sd=stats::sd(beta),
+        mean_fraction=mean(rowMeans(H)^2)/max(mean(H^2),.Machine$double.eps))
   N <- cfg$n_iter
   burn <- cfg$burn_mcmc
   keep <- (N - burn) %/% cfg$thin
@@ -358,7 +429,7 @@
     if (it <= cfg$center_sweeps && layout$dense) {
       L <- L - rowMeans(matrix(L, nrow = k))
       H <- product(L)
-      ref <- reference(y, H, off, grid[index])
+      ref <- reference(y, H, off, dynamics[[index]])
     }
     # The size update integrates out the preceding gamma exposures. Draw
     # fresh exposures given this size before any Poisson transitions.
@@ -402,10 +473,69 @@
       le[small] <- le[small] - rexp(sum(small)) / a[small]
       exposure <- matrix(le, n, k)
     }
+    if(work && !is.null(history)){ mu <- exp(off+H*beta[-1]+log_re())
+      # All directions depend only on fixed data and unaltered parameters.
+      if (it > 1L) {
+        N0 <- cbind(1,Q)
+        w0 <- y
+        sB <- tau[1L + own] * exp(chi * feature) * lambda
+        i0 <- seq_len(p+1L)
+        C0 <- matrix(0,p+1L,k)
+        cb <- numeric(m)
+        var0 <- c(exp(2*pool$log_global),pool$calendar_variance)
+        for(jj in 1:k){
+          jx <- layout$by_target[[jj]]
+          M0 <- cbind(N0,X[,layout$predictor[jx],drop=FALSE])
+          mw <- M0 * w0[,jj]
+          P0 <- crossprod(M0,mw) + diag(1/c(var0,sB[jx]^2))
+          sc0 <- 1/sqrt(diag(P0))
+          coef0 <- sc0 * drop(solve(P0*outer(sc0,sc0),sc0 * crossprod(mw,history[,jj])))
+          C0[,jj] <- coef0[i0]
+          cb[jx] <- coef0[-i0]
+        }
+        dir0 <- history - N0 %*% C0 - product(cb)
+        c0 <- rowMeans(C0)
+        dev0 <- C0 - c0
+        priorP <- c(1/9,rep(1,p))
+        mean0 <- c(pool$mean,pool$calendar_mean)
+        b0 <- rbind(alpha,gamma)-mean0
+        J0 <- 1 + sum(priorP*c0^2)+sum(dev0^2/var0)+sum((cb/sB)^2)
+        g0 <- -history_slope + sum(priorP*c0*(mean0-c(pool$prior_mean,rep(0,p)))) +
+          sum(b0*dev0/var0)+sum(B*cb/sB^2)
+        scale0 <- 2.2/sqrt(J0+sum(w0*dir0^2))
+        accept0 <- 0
+        for (repetition in 1:2) {
+          u0 <- rnorm(1,sd=scale0)
+          delta0 <- u0*dir0
+          op <- off + delta0
+          rp <- reference(y,H,op,dynamics[[index]])
+          lp0 <- .agls_log_ref(beta, rp) - .agls_log_ref(beta, ref)
+          lograt <- sum(y*delta0 - mu*expm1(delta0))+
+             u0*(g0-.5*u0*J0)+lp0
+          if(is.finite(lograt) && lograt > -rexp(1)){
+            history_slope <- history_slope+u0
+            alpha <- alpha-C0[1,]*u0
+            gamma <- gamma-C0[-1,,drop=FALSE]*u0
+            pool$mean <- pool$mean-c0[1]*u0
+            pool$calendar_mean <- pool$calendar_mean-c0[-1]*u0
+            B <- B-cb*u0
+            calendar <- Q %*% gamma+history*history_slope
+            off <- op
+            ref <- rp
+            mu <- exp(off+H*beta[-1]+log_re())
+            g0 <- g0-J0*u0
+            accept0 <- accept0+.5
+            if (it<30L) stopifnot(max(abs(off-sweep(product(B),2,alpha,"+")-calendar))<1e-8)
+          }
+        }
+      } else accept0 <- 0
+    } else accept0 <- 0
     fixed <- off + H * beta[-1] + exposure
     if (matched) {
       if (random) {
-        re <- .agls_matched_effects(y, fixed, h, f, precision, sigma, omega, sigma0)
+        re <- if (is.null(cfg$work_prior)) .agls_matched_effects(y, fixed, h, f, precision, sigma, omega, sigma0) else
+          if (cfg$work_prior == "graph") graph_effects(y, fixed, h, f, precision, sigma, omega, 1, volume) else
+            variance_effects(y, fixed, h, f, precision, sigma, omega, 1/qnorm(.975), volume, cfg$work_prior=="adaptive")
         h <- re$h
         f <- re$f
         sigma <- re$sigma
@@ -480,13 +610,40 @@
       field <- .agls_project(A * f) + h + exposure
     }
     pool <- .agls_refresh_intercepts(pool, alpha)
+    njoint <- 0L
+    if (work && !is.null(history) && k>n && random) {
+      # Counter the ridge between receiver heterogeneity, history and
+      # network dispersion on short, wide panels.
+      for (jpass in 1:6) {
+        mvj <- .agls_dispersion_jump(y,field,off,H,beta,ref,dynamics[[index]],
+          pool,alpha,history,history_slope,sigma,volume,cfg$work_prior)
+        if (!is.null(mvj) && mvj$log_ratio > -rexp(1L)) {
+          pool <- mvj$pool; alpha <- mvj$alpha
+          calendar <- calendar + history*(mvj$slope-history_slope)
+          history_slope <- mvj$slope; sigma <- mvj$sigma
+          off <- mvj$off; ref <- mvj$ref; field <- log_re()+exposure
+          njoint <- njoint+1L
+        }
+      }
+    }
+    if (work && !is.null(history)) for (pass0 in seq_len(1L+min(5L,floor(k/n)))) {
+      mv0 <- .agls_sparse_transport(y, field, off, H, beta, ref, dynamics[[index]], pool, alpha, history, history_slope)
+      if (!is.null(mv0)) {
+        pool <- mv0$pool
+        alpha <- mv0$alpha
+        calendar <- calendar + history * (mv0$slope - history_slope)
+        history_slope <- mv0$slope
+        off <- mv0$off
+        ref <- mv0$ref
+      }
+    }
     if (cfg$expanded) {
       mv <- .agls_intercept_move(pool, alpha, history, history_slope, y,
                                   field + off + H * beta[-1L])
       if (!is.null(mv)) {
         op <- off + mv$delta
-        rp <- reference(y, H, op, grid[index])
-        ratio <- .agls_log_W(beta, rp$W) - .agls_log_W(beta, ref$W)
+        rp <- reference(y, H, op, dynamics[[index]])
+        ratio <- .agls_log_ref(beta, rp) - .agls_log_ref(beta, ref)
         if (is.finite(ratio) && ratio > -rexp(1)) {
           pool <- mv$pool
           alpha <- mv$alpha
@@ -502,6 +659,33 @@
     # A shared displacement of every calendar coefficient and its prior
     # mean can be absorbed in h. All conditional deviations stay fixed.
     if (p) pool <- .gls_calendar_update(pool, t(gamma), 1)
+
+    accepted <- FALSE
+    if (work && random && omega > 0) {
+      stopifnot(p>0L)
+      M <- cbind(1,Q)
+      center <- c(pool$mean,pool$calendar_mean)
+      a <- sigma * sqrt(omega)
+      move <- .agls_move_center(a*h, center, c(pool$prior_mean,rep(0,p)),
+                                c(3,rep(1,p)), M, 0, a)
+      delta <- move$center - center
+      change <- c(M %*% delta)
+      rp <- reference(y, H, off + change, dynamics[[index]])
+      accepted <- .agls_log_ref(beta, rp) - .agls_log_ref(beta, ref) > -rexp(1)
+      if (accepted) {
+        original <- off + field
+        alpha <- alpha + delta[1L]
+        pool$mean <- pool$mean + delta[1L]
+        pool$calendar_mean <- pool$calendar_mean + delta[-1L]
+        gamma <- gamma + delta[-1L]
+        calendar <- calendar + (change-delta[1L])
+        h <- move$level / a
+        off <- off + change
+        ref <- rp
+        field <- log_re() + exposure
+        stopifnot(max(abs(original - off - field)) < 1e-9)
+      }
+    }
     if (!matched) {
       shift_calendar <- cfg$expanded && p > 0
       M <- if (shift_calendar) cbind(1, Q) else matrix(1, n, 1)
@@ -510,8 +694,8 @@
                                 c(3, rep(1, ncol(M)-1L)), M, phi, qt)
       delta <- move$center - center
       change <- c(M %*% delta)
-      rp <- reference(y, H, off + change, grid[index])
-      if (.agls_log_W(beta, rp$W) - .agls_log_W(beta, ref$W) > -rexp(1)) {
+      rp <- reference(y, H, off + change, dynamics[[index]])
+      if (.agls_log_ref(beta, rp) - .agls_log_ref(beta, ref) > -rexp(1)) {
         alpha <- alpha + delta[1L]
         pool$mean <- pool$mean + delta[1L]
         if (shift_calendar) {
@@ -530,8 +714,8 @@
                               h, phi, q, history_slope)
       if (u != 0) {
         op <- off + basis$residual * u
-        rp <- reference(y, H, op, grid[index])
-        ratio <- .agls_log_W(beta, rp$W) - .agls_log_W(beta, ref$W)
+        rp <- reference(y, H, op, dynamics[[index]])
+        ratio <- .agls_log_ref(beta, rp) - .agls_log_ref(beta, ref)
         if (is.finite(ratio) && ratio > -rexp(1)) {
           history_slope <- history_slope + u
           pool$mean <- pool$mean - basis$center[1] * u
@@ -560,8 +744,8 @@
       calendar1 <- Q %*% gamma1
       if (!is.null(history)) calendar1 <- calendar1 + history * history_slope
       op <- off - calendar + calendar1
-      rp <- reference(y, H, op, grid[index])
-      ratio <- .agls_log_W(beta, rp$W) - .agls_log_W(beta, ref$W)
+      rp <- reference(y, H, op, dynamics[[index]])
+      ratio <- .agls_log_ref(beta, rp) - .agls_log_ref(beta, ref)
       if (is.finite(ratio) && ratio > -rexp(1)) {
         calendar <- calendar1
         gamma <- gamma1
@@ -584,10 +768,11 @@
     # Each receiver proposal is reversible for its Poisson x shrinkage
     # conditional. Correct each block for the reference RW density, whose
     # W depends on all regression coefficients but excludes the AR states.
-    lp <- .agls_log_W(beta, ref$W)
+    lp <- .agls_log_ref(beta, ref)
     acc <- numeric(3)
     inner <- numeric(3)
-    for (pass in 1:3) {
+    standard <- !use_flow || it <= 12L || it %% 8L == 0L
+    for (pass in if (standard) 1:3 else integer()) {
       s0 <- tau[1L + own] * exp(chi * feature)
       sd <- s0 * lambda
       calendar1 <- calendar
@@ -597,7 +782,7 @@
         reg_b[pos_joint$terms] <- pack(B, L / ce)
         v[pos_joint$base] <- rep(c(exp(pool$log_global), sqrt(pool$calendar_variance)), k)
         v[pos_joint$terms] <- sd[member]
-        proposal <- .agls_regMoves(regression, y, baseline, v, reg_b, Inf, .95)
+        proposal <- .agls_regMoves(regression, y, baseline, v, reg_b, Inf, proposal_step)
         base1 <- matrix(proposal$b[pos_joint$base], p + 1L, k)
         a1 <- base1[1L, ] + pool$mean
         gamma1 <- base1[-1L, , drop = FALSE] + pool$calendar_mean
@@ -624,14 +809,16 @@
       L1 <- mat[layout$dynamic] * ce
       off1 <- sweep(product(B1), 2, a1, "+") + calendar1
       H1 <- product(L1)
-      blocks <- split(sample.int(k), rep_len(seq_len(if (k >= 30L) 10L else 5L), k))
+      # More observations make a joint reference correction more restrictive.
+      blocks_n <- if(work) min(k,24L,max(5L,ceiling(sqrt(n)))) else if(k>=30L)10L else 5L
+      blocks <- split(sample.int(k), rep_len(seq_len(blocks_n), k))
       for (ix in blocks) {
         op <- off
         Hp <- H
         op[, ix] <- off1[, ix]
         Hp[, ix] <- H1[, ix]
-        rp <- reference(y, Hp, op, grid[index])
-        lp1 <- .agls_log_W(beta, rp$W)
+        rp <- reference(y, Hp, op, dynamics[[index]])
+        lp1 <- .agls_log_ref(beta, rp)
         if (is.finite(lp1) && lp1 - lp > -rexp(1)) {
           acc[pass] <- acc[pass] + length(ix) / k
           alpha[ix] <- a1[ix]
@@ -654,12 +841,18 @@
       chi <- ss$chi
       lambda <- ss$lambda
     }
+    if (!standard) {
+      ss <- .agls_scales(c(B^2 + (L / ce)^2), c(lambda), tau, chi, feature, own, rate, learn)
+      tau <- ss$tau
+      chi <- ss$chi
+      lambda <- ss$lambda
+    }
     sd <- ss$s * lambda
     if (cfg$expanded) {
       for (j in 1:2) {
         group <- if (j == 1L) !own else own
         mv <- .agls_global_move(X, layout, group, y, field, B, L, off, H,
-                                tau[j], beta, ref, grid[index], reference)
+                                tau[j], beta, ref, dynamics[[index]], reference)
         if (!is.null(mv)) {
           B[group] <- B[group] * mv$r
           L[group] <- L[group] * mv$r
@@ -668,8 +861,71 @@
           off <- mv$off
           H <- mv$H
           ref <- mv$ref
-          lp <- .agls_log_W(beta, ref$W)
+          lp <- .agls_log_ref(beta, ref)
         }
+      }
+    }
+    if(work){
+      if(standard && it <= floor(.75 * burn)) {
+        # Adapt only during warmup, with a deterministic freeze time.
+        gain <- 1.5 / (10+it)^.6
+        proposal_step <- max(.03,min(.995, proposal_step * exp(gain*(acc[2]*inner[2]-.48))))
+      }
+      # In wide panels refresh the shared scales more often.
+      for (lag_sweep in seq_len(if (ncol(y) > nrow(y)) 7L else 1L)) {
+        mv2 <- .agls_lag_transport(X, layout, y, field, B, L, off, H, tau, lambda, chi, feature, own, rate, ce, beta, ref, dynamics[[index]])
+        if (!is.null(mv2)) {
+          B <- mv2$B; L <- mv2$L; off <- mv2$off; H <- mv2$H
+          lambda <- mv2$lambda; tau <- mv2$tau; chi <- mv2$chi; sd <- mv2$sd
+          ref <- mv2$ref; lp <- .agls_log_ref(beta, ref)
+        }
+      }
+    }
+    if (work && random && standard && it %% 2L==0L) {
+      mr <- .agls_re_regression(y, X, Q, layout, regression, pool, sd, ce, alpha, gamma, B, L,
+        calendar, off, H, beta, f, sigma*sqrt(1-omega), precision, re_blocks, ref, dynamics[[index]])
+      alpha <- mr$alpha; gamma <- mr$gamma; B <- mr$B; L <- mr$L; calendar <- mr$calendar
+      off <- mr$off; H <- mr$H; f <- mr$f; ref <- mr$ref; lp <- mr$lp
+      field <- log_re() + exposure
+    }
+    if (use_flow && standard) {
+      cmv <- .agls_contrast_move(collinear, X, layout, y, field, off, H, B, L,
+                                 beta, ref, dynamics[[index]], sd, ce)
+      B <- cmv$B; L <- cmv$L; off <- cmv$off; H <- cmv$H
+      ref <- cmv$ref; lp <- cmv$lp
+    }
+    if (use_flow) {
+      # Update all receiving equations together. A smaller fraction of
+      # sweeps retains the single-pair and joint local-scale proposals.
+      # At fixed z, conditioning is useful when graph innovation
+      # variance is appreciable compared to Poisson observation variance.
+      # This choice depends only on quantities held fixed in both moves.
+      collapse <- random && sigma^2*(1-omega)*volume/k>.25 && it%%4L==0L
+      prop <- .agls_flow(y,X,Q,layout,sd,ce,pool,beta,B,L,alpha,gamma,
+             off,H,ref,field,f,sigma*sqrt(1-omega),precision,dynamics[[index]],
+             flow_eps*runif(1,.85,1.15),if(random)sample(6:11,1L) else sample(4:7,1L),h=h,common=sigma*sqrt(omega),collapse=collapse)
+      if (prop$accept) {
+        alpha <- prop$alpha; gamma <- prop$gamma; B <- prop$B; L <- prop$L
+        calendar <- Q %*% gamma
+        if (!is.null(history)) calendar <- calendar + history_slope*history
+        off <- prop$off; H <- prop$H; ref <- prop$ref; lp <- prop$lp
+        beta <- prop$beta; f <- prop$f; h <- prop$h; field <- log_re() + exposure
+      }
+      if (it <= floor(.75*burn)) {
+        gain <- 1.8/(10+it)^.6
+        flow_eps <- max(.003,min(.6,flow_eps*exp(gain*(prop$acc-.8))))
+      }
+    }
+    if (transport && it%%2L==0L) {
+      tr <- .agls_path_transport(y,X,Q,layout,sd,pool,beta,B,alpha,gamma,
+                      off,H,field,ref$W,history,history_slope,
+                      runif(1,.85,1.15)*1.4/ds^.25,sample(4:7,1L))
+      if(!is.null(tr) && tr$accept){
+        alpha <- tr$alpha; gamma <- tr$gamma; B <- tr$B; off <- tr$off
+        beta <- tr$beta; history_slope <- tr$slope
+        calendar <- Q %*% gamma
+        if(!is.null(history)) calendar <- calendar + history_slope*history
+        lp <- .agls_log_ref(beta,ref)
       }
     }
     # Translate the whole path and compensate B. Gaussian full conditional
@@ -677,8 +933,8 @@
     J <- 1 + sum((L / sd)^2)
     shift <- rnorm(1, (-beta[1] + sum(B * L / sd^2)) / J, 1 / sqrt(J))
     op <- off - shift * H
-    rp <- reference(y, H, op, grid[index])
-    lp1 <- .agls_log_W(beta, rp$W)
+    rp <- reference(y, H, op, dynamics[[index]])
+    lp1 <- .agls_log_ref(beta, rp)
     if (is.finite(lp1) && lp1 - lp > -rexp(1)) {
       beta <- beta + shift
       B <- B - shift * L
@@ -692,8 +948,8 @@
       u <- rnorm(1, sd = 1.6 / sqrt(m))
       H1 <- H * exp(u)
       betap <- beta * exp(-u)
-      rp <- reference(y, H1, off, grid[index])
-      lp1 <- .agls_log_W(betap, rp$W)
+      rp <- reference(y, H1, off, dynamics[[index]])
+      lp1 <- .agls_log_ref(betap, rp)
       ratio <- lp1 - lp + u * (m - n - 1) - .5 * (expm1(2 * u) * sum((L / (ce * sd))^2) + expm1(-2 * u) * beta[1]^2)
       if (is.finite(ratio) && ratio > -rexp(1)) {
         beta <- betap
@@ -703,15 +959,114 @@
         lp <- lp1
       }
     }
+    if (use_flow && random) {
+      gp <- tau[1L+own]*exp(chi*feature)
+      af <- .agls_affine(y,X,layout,B,L,beta,H,off,ref,dynamics[[index]],gp,ce)
+      if (!is.null(af)) {
+        B <- af$B; L <- af$L; beta <- af$beta; H <- af$H; off <- af$off
+        ref <- af$ref; lambda <- af$lambda; sd <- gp*lambda
+      }
+    }
+    if (work && k>n) {
+      gp <- tau[1L+own]*exp(chi*feature)
+      # The selection probabilities do not depend on lambda. Integrate
+      # out each selected local scale and refresh it before reusing it.
+      for (pass in 1:5) {
+        i <- sample.int(m,1L,prob=.agls_pick_weight(L))
+        jump <- .agls_load_jump(y,X,layout,field,B,L,beta,H,off,ref,
+                     dynamics[[index]],gp,ce,i,rnorm(1,sd=1.5),runif(1)<.5)
+        if (!is.null(jump) && jump$log_ratio > -rexp(1)) {
+          local <- .agls_local_refresh(.5*((jump$B[i]/gp[i])^2+
+                                         (jump$L[i]/(ce*gp[i]))^2))
+          if (!is.null(local)) {
+            B <- jump$B; L <- jump$L; beta <- jump$beta
+            off <- jump$off; H <- jump$H; ref <- jump$ref
+            lambda[i] <- local
+          }
+        }
+      }
+    }
+    if (!is.null(bridge) && it%%8L==0L) {
+      gp <- tau[1L+own]*exp(chi*feature)
+      jmp <- .agls_bridge_step(bridge,y,X,layout,Q,history,field,dynamics[[index]],
+        pool,gp,ce,B,L,beta,alpha,gamma,history_slope)
+      if (!is.null(jmp) && jmp$accept) {
+        B <- jmp$B; L <- jmp$L; alpha <- jmp$alpha; gamma <- jmp$gamma
+        history_slope <- jmp$slope; calendar <- jmp$calendar
+        beta <- jmp$beta; lambda <- jmp$lambda
+        off <- jmp$off; H <- jmp$H; ref <- jmp$ref
+        if (cfg$progress_every>0L) message("Accepted mode proposal, chain ",chain_id,", sweep ",it)
+      }
+    }
     # ref is already current for the sampled discount.
-    refs <- lapply(seq_along(grid), function(j) if (j == index) ref else reference(y, H, off, grid[j]))
+    refs <- lapply(seq_along(grid), function(j) if (j == index) ref else reference(y, H, off, dynamics[[j]]))
     Ws <- vapply(refs, "[[", numeric(n), "W")
     active <- off + field
     beta <- .agls_rwSlice(y, active, H, ref$W, beta)
-    step <- .agls_rwMove(y, active, H, Ws, beta, index)
+    # The C++ path kernel assumes equal grid weights. Use it conditional on
+    # the grid and update the grid jointly with the path and loadings below.
+    if (combined) {
+      step <- .agls_rwMove(y, active, H, Ws[,index,drop=FALSE], beta, 1L)
+      step$index <- index
+    } else step <- .agls_rwMove(y, active, H, Ws, beta, index)
     beta <- step$beta
     index <- step$index
     ref <- refs[[index]]
+    if (combined && length(grid)>1L) {
+      # Conditional on sqrt(W)*L, beta/sqrt(W) and the other coefficients.
+      # The product penalty is identical across this conditional. Marginalize
+      # local scales then regenerate them from their full conditional.
+      gp <- tau[1L+own]*exp(chi*feature)
+      scores <- vapply(Ws[1L,],function(w)
+        .agls_grid_transport(B,L,beta,ref,gp,ce,w,TRUE)$log_ratio,0.)
+      if(!all(is.finite(scores))) stop("Invalid rescaling probabilities.")
+      alt <- sample.int(length(grid),1L,prob=exp(scores-max(scores)))
+      if(alt!=index) {
+        r <- sqrt(Ws[1L,alt]/Ws[1L,index])
+        beta <- r*beta
+        L <- L/r
+        H <- H/r
+        index <- alt
+        refs <- lapply(dynamics,function(z)reference(y,H,off,z))
+        ref <- refs[[index]]
+      }
+      lambda <- .agls_local_refresh(.5*((B/gp)^2+(L/(ce*gp))^2))
+      if (is.null(lambda)) stop("Invalid local scale after joint refresh.")
+    } else if (projected && length(grid)>1L) {
+      alt <- sample.int(length(grid)-1L,1L)
+      if (alt>=index) alt <- alt+1L
+      gp <- tau[1L+own]*exp(chi*feature)
+      tilt <- .agls_grid_transport(B,L,beta,ref,gp,ce,Ws[1L,alt])
+      if (is.finite(tilt$log_ratio) && tilt$log_ratio > -rexp(1)) {
+        cand <- L/tilt$r
+        local <- .agls_local_refresh(.5*((B/gp)^2+(cand/(ce*gp))^2))
+        if (is.null(local)) stop("Invalid local scale after variance transport.")
+        lambda <- local
+        L <- cand
+        H <- H/tilt$r
+        beta <- beta*tilt$r
+        index <- alt
+        ref <- reference(y,H,off,dynamics[[index]])
+      }
+    }
+    if(matched && random && cfg$likelihood == "poisson") {
+      # Joint conditional given the unshifted log rate. Change neither its
+      # realized value nor the reference, which excludes these innovations.
+      if (projected) {
+        mv <- .agls_collapsed_refresh(H,beta,h,f,sigma,omega,precision,Ws,
+          if (combined) vapply(refs,.agls_penalty,0.) else NULL)
+        index <- mv$index
+        ref <- reference(y,H,off,dynamics[[index]])
+      } else mv <- .agls_path_refresh(H,beta,h,f,sigma,omega,precision,ref$W)
+      beta <- mv$beta
+      h <- mv$h
+      f <- mv$f
+      field <- log_re()+exposure
+    }
+    if(work && runif(1)<.5){
+      # Sample the exact sign symmetry jointly, including the final reference.
+      beta <- -beta; L <- -L; H <- -H; ref$m <- -ref$m
+    }
     stopifnot(all(is.finite(beta)), all(lambda > 0), max(abs(H - product(L))) < 1e-8,
               max(abs(off - calendar - sweep(product(B), 2, alpha, "+"))) < 1e-8)
 
@@ -723,7 +1078,7 @@
       # Sparse dictionaries still use the level/factor and ancillary moves.
       if (layout$dense) {
         shared <- .agls_location_move(y, X, matrix(B, k), matrix(L, k), h, H, off,
-                                      matrix(sd, k), ce, beta, phi, q, grid[index], ref, reference)
+                                      matrix(sd, k), ce, beta, phi, q, dynamics[[index]], ref, reference)
         B <- c(shared$B)
         L <- c(shared$L)
         H <- shared$H
@@ -762,8 +1117,21 @@
       if (random) output <- c(output, common_rms = sigma*sqrt(omega)*.agls_rms(h),
                               state_rms = sigma*sqrt(1-omega)*.agls_rms(f))
     }
+    if (work) output <- c(output, proposal_step=proposal_step, history_move = accept0, calendar_move = as.numeric(accepted))
     output <- setNames(as.numeric(output), sub("[.].*$", "", names(output)))
     stopifnot(!anyDuplicated(names(output)), all(is.finite(output)), matched || all(amp > 0), ref$C > 0)
+    if (work && !is.null(history) && k>n && random) output <- c(output, history_joint=njoint/6)
+    if (use_flow) output <- c(output, flow_accept=as.numeric(prop$accept),
+             flow_eps=flow_eps, regression_sweep=as.numeric(standard))
+    if (transport) output <- c(output,path_step=as.numeric(it%%2L==0L),
+      path_accept=as.numeric(it%%2L==0L && !is.null(tr) && tr$accept))
+    if (work && length(grid)>1L) {
+      # Exact conditional log odds at fixed beta and regression, for
+      # diagnosing grid concentration without changing the discount prior.
+      lw <- vapply(refs,function(z) .agls_log_W(beta,z$W),0.)
+      if(combined) lw <- lw+vapply(refs,.agls_penalty,0.)
+      output <- c(output, discount_log_odds=lw[which.min(grid)]-max(lw[-which.min(grid)]))
+    }
     if (cfg$interweave) output <- c(output, joint_acc = coupled$acc)
     if (cfg$interweave && layout$dense) output <- c(output, location_acc = shared$acc)
     if (!is.null(history)) output <- c(output, history_slope = history_slope)
@@ -781,17 +1149,23 @@
     if (!is.null(store) && (it %% store$checkpoint_every == 0L || it == N)) {
       if (pos > 0L) {
         draws <- .agls_bind(saved[seq_len(pos)])
+        # Release the individual states as soon as the batch is packed.
+        saved <- vector("list", buffer$capacity)
         buffer <- .gls_write_draw_chunk(buffer, draws, pos,
                   burn + (buffer$n_saved + pos) * cfg$thin)
+        rm(draws)
         pos <- 0L
       }
       record <- list(iteration = it, chain_id = chain_id, index = .gls_draw_chunks(buffer),
                      state = mget(state_names, envir = environment()),
                      rng = get(".Random.seed", envir = .GlobalEnv))
       .gls_commit_chain(record, directory)
+      rm(record)
     }
   }
   chain <- list(chain_id = chain_id, seed = seed, elapsed = unname(proc.time()[3] - start))
+  if (work) chain$initial_summary <- start_info
+  if (work && !is.null(warm)) chain$initial_scores <- warm$scores
   if (is.null(store)) return(c(chain, .agls_bind(saved)))
   chain$draw_chunks <- .gls_draw_chunks(buffer)
   chain

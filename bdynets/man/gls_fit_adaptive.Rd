@@ -20,7 +20,8 @@ gls_fit_adaptive(
   pairs = NULL,
   lag_counts = NULL,
   history = NULL,
-  total = NULL
+  total = NULL,
+  mode_groups = NULL
 )
 }
 \arguments{
@@ -43,6 +44,13 @@ training rows unless lag_counts is supplied.}
 favor weaker cross-lag shrinkage. The diagonal is ignored.}
 
 \item{control}{List of options from \code{\link[=gls_adaptive_control]{gls_adaptive_control()}}.}
+
+\item{mode_groups}{Optional list of two frozen pilot groups for an experimental
+bidirectional proposal in expanded matched Poisson GLS with calendar
+and history. Each group supplies the b, ell, calendar and pars matrices
+from training draws in the same order and design. Use independent
+pilot chains. Never estimate these groups from the chain being sampled.
+The default NULL leaves the usual updates unchanged.}
 
 \item{max_workers}{Maximum concurrent chain workers. By default, use up
 to one per chain (four chains by default), respecting detected physical
@@ -109,8 +117,14 @@ an independent draw at each date from a mean-zero Gaussian vector with
 covariance \code{sigma^2 * (omega + (1 - omega) * K)}, where K is the graph
 correlation. Each log rate includes the correction \code{-sigma^2 / 2}.
 Integrating the new effects therefore preserves the conditional mean.
-The standard deviation sigma has a half-normal prior with scale
-\code{log(2) / qnorm(.975)}. Independently, omega is uniform on (0, 1).
+With the default work_prior = NULL, sigma has a half-normal prior with
+scale log(2) / qnorm(.975). Independently, omega is uniform on (0, 1).
+For expanded matched Poisson fits with calendar covariates and positive
+training volume, work_prior = "adaptive" instead sets D = M expm1(sigma^2)
+and gives D/(1+D) a Beta(1/2, 3) distribution. M is the mean training
+total. The "graph" option also fixes omega at zero. The "light" option
+gives sqrt(D) a half-normal distribution with scale 1/qnorm(.975).
+These options leave the shared regression priors unchanged.
 Matched fits support Poisson and negative binomial counts. Both use
 the same reference filter based on the shared regression alone.
 

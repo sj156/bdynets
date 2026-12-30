@@ -1,0 +1,4 @@
+"key","app","name","file","sites","train","online","origins","valid","lags","terms","sha256"
+"smoke","chicago","chicago2017_12","smoke.rds",12,48,12,12,144,"1/2",96,"c2cd7ebda9cb42eaae2cfc7b90fe9ae1729ecf3bb8b91e3bebe368b3a2f1a398"
+"reference","chicago","chicago2017","reference.rds",192,48,12,12,2304,"1/2",2168,"3226573def82841416cb1b19b9fdeea53e56a62fa8b2e514d53d34bf7b516390"
+"large","chicago","chicago2017_552","large.rds",552,48,12,12,6624,"1/2",6460,"1695c676e56f5be0a7975ecd2ebb94170d023d3e98b32ab75618c4bc46c2b5c1"
