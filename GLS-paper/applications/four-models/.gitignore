@@ -1,0 +1,7 @@
+/_library/
+/full/
+/smoke/
+/*.lock
+/*.log
+__pycache__/
+*.pyc
