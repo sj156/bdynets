@@ -30,6 +30,16 @@ for(plan in plans){
 }
 stopifnot(identical(lengths(study_batches(divvy,16L)),c(2L,2L,rep(1L,28L))),
           identical(lengths(study_batches(divvy[2:5,],16L)),c(2L,1L,1L)))
+# The per-method worker request is independent of the machine allocation.
+limits <- c(1L,4L,8L,12L,15L,16L,20L,24L,32L,48L)
+widths <- list(rep(1L,4L),rep(1L,4L),rep(1L,4L),rep(1L,4L),rep(1L,4L),
+               c(2L,2L),rep(1L,4L),c(3L,1L),4L,4L)
+for(i in seq_along(limits)){
+  groups <- study_batches(plans[[1L]],limits[i])
+  stopifnot(identical(lengths(groups),widths[[i]]),identical(unlist(groups),1:4))
+}
+stopifnot(identical(lengths(study_batches(divvy,32L)),c(4L,rep(1L,28L))),
+          identical(lengths(study_batches(plans[[3]],32L)),2L))
 for(key in c("winter","may","sep"))
   stopifnot(inherits(try(study_plan(root,"run-divvy",panels=key),silent=TRUE),"try-error"))
 for(i in seq_len(nrow(all_rows))){

@@ -4,12 +4,12 @@ Run from this folder on macOS or Linux. The default action prints a plan. Only a
 
 ## Divvy on one Mac
 
-The formal queue is restricted to June through August 2026. It runs Poisson GLS (`gls`), Poisson RE-GLS (`re`), negative binomial GLS (`nb-gls`) and negative binomial RE-GLS (`nb-re`), followed by 19 reference and count jobs and nine neural jobs. Each of the three neural methods runs at three fixed seeds. The queue has 32 jobs. The commands below pair the two Poisson samplers first, followed by the two NB samplers. Install the R dependencies below and set `BDYNETS_PYTHON` to an interpreter with [NumPy and PyTorch](neural/requirements.txt).
+The formal queue is restricted to June through August 2026. It runs Poisson GLS (`gls`), Poisson RE-GLS (`re`), negative binomial GLS (`nb-gls`) and negative binomial RE-GLS (`nb-re`), followed by 19 reference and count jobs and nine neural jobs. Each of the three neural methods runs at three fixed seeds. The queue has 32 jobs. On a 16-core machine the launcher automatically pairs the two Poisson samplers, followed by the two NB samplers. Install the R dependencies below and set `BDYNETS_PYTHON` to an interpreter with [NumPy and PyTorch](neural/requirements.txt).
 
 ```sh
-Rscript --vanilla run-divvy.R --action=plan --cores=16
-Rscript --vanilla run-divvy.R --action=check --cores=16
-Rscript --vanilla run-divvy.R --action=run --cores=16
+Rscript --vanilla run-divvy.R --action=plan
+Rscript --vanilla run-divvy.R --action=check
+Rscript --vanilla run-divvy.R --action=run
 Rscript --vanilla run-divvy.R --action=report
 ```
 
@@ -39,16 +39,24 @@ Rscript --vanilla build-workdays.R /path/to/new-directory
 
 ## MCMC and resources
 
-All new full Divvy, PeMS and Chicago NB runs use eight chains per Bayesian model. The core allocation controls scheduling. Use one launcher per machine.
+Full Divvy, PeMS and Chicago NB fits use eight chains per Bayesian model. Use one launcher per machine. The launcher detects available cores and prints its schedule before starting.
 
-- `--cores=8` is the default and runs one model at a time.
-- `--cores=16` runs adjacent Bayesian fits in pairs. Two local R sessions each start eight single-threaded chain workers. The launcher checks available physical cores, scheduler limits and all 16 sampler process IDs. Local R socket connections must be available.
-- Both samplers finish before post-processing starts. Diagnostics, rolling forecasts and scoring run in order for one model at a time, using up to the allocated cores. Competitors run separately after the Bayesian jobs in the default Divvy plan. A single unpaired model still uses eight chains.
-- Use eight cores on memory-constrained machines. Paired sampling holds both models in memory at once. Switching between eight and 16 cores preserves the seeds, chain IDs, forecast selection and checkpoint identity. Repeat the same command with the desired allocation to resume. Completed results are verified and reused.
+`--cores=N` sets the maximum workers for **one method**. The default is eight for a full run. A lower setting runs the same eight chains in waves. The sampler starts at most one worker per chain. Diagnostics, forecasts, scoring and the count benchmarks each respect the per-method limit. Neural jobs use one CPU thread.
+
+| Available cores | Simultaneous samplers with four models pending |
+| ---: | ---: |
+| 8 | 1 |
+| 16 | 2 |
+| 24 | 3, then 1 |
+| 32 or more, in multiples of 8 | 4 |
+
+The launcher uses one fit per eight available cores when the allocation is an exact multiple of eight. Other allocations use one fit at a time. Only adjacent Bayesian models can sample together, up to the number selected. All samplers in a group finish before diagnostics, rolling forecasts and scoring proceed one model at a time. Competitors run separately.
+
+The launcher checks physical cores, CPU affinity on Linux and scheduler limits. The optional `parallelly` package adds Linux container checks. If there is no usable capacity information it falls back to one worker. Concurrent sampling requires local R sockets and holds multiple models in RAM. To cap the total allocation on a memory-constrained workstation, set `MC_CORES=8` in the environment before launching. Changing the allocation or per-method limit preserves the model seeds, chain IDs and checkpoint identity.
 
 | Quantity | Per chain | Per model and panel |
 | --- | ---: | ---: |
-| Concurrent chains | 1 | 8 |
+| Chains | 1 | 8 |
 | Warmup sweeps | 3,000 | 24,000 |
 | Retained draws, thin = 1 | 20,000 | 160,000 |
 | Draws used for forecasting | 2,000 | 16,000 |
@@ -80,7 +88,7 @@ Rscript --vanilla count/check.R
 
 The first check validates the data, application plans and forecast index schedules. The second also tests all four models with synthetic data and eight short chains, including checkpoint alignment, score calculations, restart and corruption detection. The third checks the count benchmarks. A launcher with `--profile=smoke --action=run` performs a separate short real-data test, with four chains, 16 warmup and 16 retained sweeps and four forecast draws per chain. Smoke results always carry warnings.
 
-On a 16-core machine, run `Rscript --vanilla verify-pairs.R` to compare both schedules on simulated data. The check requires identical posterior chunks, forecast files and scores. It also checks the process counts and restarts under both core allocations.
+On a machine with at least 16 available cores, run `Rscript --vanilla verify-pairs.R` to compare automatic scheduling under eight- and 16-core allocations on simulated data. It checks identical posterior chunks, forecast files, scores and restart. Simulated 24- and 32-core schedules also exercise three and four concurrent methods with two workers per method.
 
 Use `Rscript --vanilla verify-divvy-controls.R counts` and `Rscript --vanilla verify-divvy-controls.R neural` to exercise the competitor pipelines with simulated counts on the summer clock. These tests check the validation rows, forecast dimensions and reuse of results. The neural check runs one seed per architecture.
 
@@ -90,7 +98,7 @@ Run `Rscript --vanilla verify-launcher.R` to test the actual Divvy entry point i
 
 ## Recovering and reviewing results
 
-Repeat the same run command after interruption. A queue lock protects each output root. The launcher verifies completed results and forecast files, resumes matching MCMC checkpoints with their RNG states, and reuses completed diagnostic and prediction blocks. An error stops the queue. Mixing warnings are retained alongside scores. Changes to the fit engine, job controls or data require a fresh output root. The run action can reuse a verified Bayesian fit after changes to just `metrics.R`, `diagnostics.R` or `stream.R`. It moves incompatible outputs into the job’s `history/` folder before recomputing them. Editing a competitor engine leaves the Bayesian signatures unchanged. Use the built-in pair scheduling for simultaneous fits.
+Repeat the same run command after interruption. A queue lock protects each output root. The launcher verifies completed results and forecast files, resumes matching MCMC checkpoints with their RNG states, and reuses completed diagnostic and prediction blocks. An error stops the queue. Mixing warnings are retained alongside scores. Changes to the fit engine, job controls or data require a fresh output root. The run action can reuse a verified Bayesian fit after changes to just `metrics.R`, `diagnostics.R` or `stream.R`. It moves incompatible outputs into the job’s `history/` folder before recomputing them. Editing a competitor engine leaves the Bayesian signatures unchanged. Use the automatic scheduling for simultaneous fits.
 
 Diagnostics save the selected NB draw IDs and sizes in a checksummed index. Each new or resumed forecast block checks the exact size in draw order. Scoring groups up to 16 adjacent tiles per scratch file. Completed batches in `scores/` are verified against ordered forecast hashes, observations, the scoring mask, and score code. The four-model launcher recomputes missing batches after interruption and rejects altered files.
 
@@ -105,10 +113,10 @@ Check R-hat above 1.01, bulk ESS below 400, tail ESS below 200, undefined diagno
 ## PeMS and Chicago
 
 ```sh
-Rscript --vanilla run-pems.R --action=check --cores=16
-Rscript --vanilla run-pems.R --action=run --cores=16
-Rscript --vanilla chicago-nb.R --action=check --cores=16
-Rscript --vanilla chicago-nb.R --action=run --cores=16
+Rscript --vanilla run-pems.R --action=check
+Rscript --vanilla run-pems.R --action=run
+Rscript --vanilla chicago-nb.R --action=check
+Rscript --vanilla chicago-nb.R --action=run
 ```
 
 PeMS uses all four models on `pemsFull`. Chicago runs only the two NB models on the same 552-site 2017 panel as the original Poisson comparison. Their default output directories are `run-pems-8chains` and `chicago-nb-8chains` under `~/bdynets-four-9023`. The separate Chicago Poisson workstation and its scorer retain their original ten-chain design. Once both Chicago Poisson jobs are complete on .9017 or .9023, use their saved forecasts to apply the same scoring convention as the NB fits. The earlier Chicago report used a different numerical integration scheme for the marginals.

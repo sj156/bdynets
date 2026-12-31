@@ -5,13 +5,15 @@ The [four-model launchers](applications/four-models/README.md) and
 bdynets 0.3.0.9023. Preview the 32-job summer Divvy plan with
 
 ```sh
-Rscript --vanilla GLS-paper/applications/four-models/run-divvy.R --action=plan --cores=16
+Rscript --vanilla GLS-paper/applications/four-models/run-divvy.R --action=plan
 ```
 
 New full Divvy, PeMS and Chicago NB fits use eight chains each, retaining
-160,000 posterior draws and selecting 16,000 forecasts per model. With
-`--cores=16` two samplers run together and post-processing runs one model at
-a time. The default `--cores=8` runs one fit at a time.
+160,000 posterior draws and selecting 16,000 forecasts per model.
+`--cores` limits workers per method and defaults to eight. The launcher
+automatically schedules one sampler per eight available cores on allocations
+divisible by eight. Other allocations run one sampler at a time.
+Post-processing always runs one model at a time.
 
 The formal workday split remains 248 estimation slots and 96 validation
 slots through July 31. After refitting on all 344 slots, score 168 August

@@ -75,9 +75,9 @@ sample_job <- function(d,a,folder) {
   cfg <- model_control(a)
   store <- file.path(folder,"chainstore")
   workers <- min(a$chains,cores)
-  if(profile=="full" && (workers!=study_budget(profile)$chains ||
-                          bdynets:::.agls_worker_count(a$chains,workers)!=a$chains))
-    stop("A full fit needs one worker per chain. Check CPU and scheduler limits.")
+  if(profile=="full" && (a$chains!=study_budget(profile)$chains ||
+                          bdynets:::.agls_worker_count(a$chains,workers)!=workers))
+    stop("Unexpected chain count or insufficient workers for this method.")
   memory_check()
   pp <- d$pairs
   f <- timed_phase(folder,"fit",bdynets::gls_fit_adaptive(d$Y,d$graph,d$Q,d$tr,control=cfg,max_workers=workers,
@@ -92,7 +92,7 @@ sample_job <- function(d,a,folder) {
           file.path(folder,"fit.receipt"))
   if(profile=="full"){
     pids <- vapply(f$chains,"[[",0,"worker_pid")
-    stopifnot(f$max_workers==a$chains,length(unique(pids))==a$chains)
+    stopifnot(length(pids)==a$chains,f$max_workers==workers,length(unique(pids))==workers)
   }
   f
 }

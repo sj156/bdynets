@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 # Run the real queue with synthetic data and short eight-chain controls.
-# Exercise both resource settings without touching any application results.
+# Exercise automatic scheduling without touching any application results.
 script <- normalizePath(sub("^--file=","",grep("^--file=",commandArgs(FALSE),value=TRUE)[1L]))
 root <- dirname(script)
 args <- commandArgs(TRUE)
@@ -35,7 +35,12 @@ plan <- transform(plan,name="synthetic",panel="synthetic",sha256=sha(input),
                   sites=3L,origins=6L,valid=18L,terms=6L,train=29L,calendar=1L)
 # Replace only the design in this test process. This fixture cannot open real data.
 study_plan <- function(...)plan
-run <- function(cores,out) {
+capacity <- study_available()
+if(capacity<16L)stop("Run this synthetic concurrency check with at least 16 available cores.")
+run <- function(allocation,out,cores=8L) {
+  # Simulate smaller scheduler allocations while keeping --cores unchanged.
+  Sys.setenv(SLURM_CPUS_PER_TASK=allocation)
+  stopifnot(study_available()==allocation)
   if(!dir.exists(out))stopifnot(dir.create(out),file.symlink(normalizePath(file.path(cache,"_library")),
                                                            file.path(out,"_library")))
   study_main("run-divvy",fixture,c("--action=run",paste0("--cores=",cores),paste0("--output=",out)))
@@ -65,4 +70,17 @@ for(group in list(1:2,3:4)){
   stopifnot(length(unique(pids))==16L)
 }
 stopifnot(identical(b,run(8L,pair)),identical(b,run(16L,pair)),identical(before,tools::md5sum(receipts)))
-cat("Verified 16 sampler processes, identical draw and forecast files, scores and cross-mode restart.\n")
+# Exercise wider scheduling on synthetic counts with only two workers per
+# method, limiting actual concurrency to eight processes on a 16-core host.
+for(n in c(24L,32L)){
+  study_available <- function()n
+  out <- tempfile("small worker limit ")
+  rows <- run(n,out,2L)
+  stopifnot(identical(a[.study_scores],rows[.study_scores]))
+  for(i in seq_len(nrow(plan))){
+    f <- readRDS(file.path(out,"full",plan$job[i],"fit.rds"))
+    pids <- vapply(f$chains,"[[",0,"worker_pid")
+    stopifnot(length(pids)==8L,length(unique(pids))==2L,f$max_workers==2L)
+  }
+}
+cat("Verified automatic sampling groups, identical draws, forecasts, scores, per-method limits and restart.\n")

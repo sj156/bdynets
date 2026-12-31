@@ -1,4 +1,4 @@
-# A pair of samplers can run together. All downstream work stays sequential.
+# Independent samplers can run together. All downstream work stays sequential.
 sha <- function(path) digest::digest(file=path,algo="sha256")
 hash_text <- function(x) digest::digest(paste(x,collapse="\n"),algo="sha256",serialize=FALSE)
 study_bayes <- c("gls","re","nb-gls","nb-re")
@@ -200,24 +200,71 @@ study_entry <- function(host,root,args) {
   study_main(host,root,args)
 }
 
-# Only adjacent Bayesian methods can share a sampling phase. A single
-# coordinator owns the queue lock, publishes reports and runs all later phases.
-study_batches <- function(plan,cores) {
+# detectCores(logical=FALSE) counts logical CPUs on Linux. Count distinct
+# package/core pairs among CPUs available to this process when possible.
+study_host_cores <- function() {
+  n <- suppressWarnings(parallel::detectCores(logical=FALSE))
+  if(Sys.info()[["sysname"]]=="Linux"){
+    ids <- tryCatch(parallel::mcaffinity(),error=function(e)NULL)
+    if(length(ids)){
+      # R numbers CPUs from one. Linux sysfs starts at zero.
+      topology <- sprintf("/sys/devices/system/cpu/cpu%d/topology",ids-1L)
+      paths <- file.path(topology,"thread_siblings_list")
+      if(all(file.access(paths,4L)==0L)){
+        siblings <- tryCatch(vapply(paths,readLines,character(1L),n=1L,warn=FALSE),
+                             error=function(e)NULL)
+        if(length(siblings)==length(ids) && all(nzchar(siblings)))
+          return(length(unique(siblings)))
+      }
+      return(length(ids))
+    }
+  }
+  n
+}
+
+study_available <- function(physical=study_host_cores()) {
+  quota <- suppressWarnings(as.integer(Sys.getenv(c("SLURM_CPUS_PER_TASK","SLURM_CPUS_ON_NODE",
+                              "NSLOTS","PBS_NP","LSB_DJOB_NUMPROC","MC_CORES"))))
+  check <- tolower(Sys.getenv("_R_CHECK_LIMIT_CORES_"))
+  if(nzchar(check) && check!="false")quota <- c(quota,2L)
+  if(file.exists("/sys/fs/cgroup/cpu.max")){
+    line <- tryCatch(readLines("/sys/fs/cgroup/cpu.max",n=1L),error=function(e)"")
+    values <- suppressWarnings(as.numeric(strsplit(line," +")[[1L]]))
+    if(length(values)==2L && all(is.finite(values)) && min(values)>0)
+      quota <- c(quota,max(1L,floor(values[1L]/values[2L])))
+  }
+  if(Sys.info()[["sysname"]]=="Linux" && requireNamespace("parallelly",quietly=TRUE)){
+    # Restrict to OS limits. BLAS environment variables are one per worker.
+    methods <- c("/proc/self/status","cgroups.cpuset","cgroups.cpuquota",
+                 "cgroups2.cpuset.cpus.effective","cgroups2.cpu.max")
+    quota <- c(quota,parallelly::availableCores(methods=methods,which="all"))
+  }
+  limits <- c(physical,quota)
+  limits <- limits[is.finite(limits) & limits>=1L]
+  if(length(limits))as.integer(min(limits)) else 1L
+}
+
+# Allow one sampler for each group of eight on evenly divisible allocations.
+# --cores controls a single method only, including its post-processing phases.
+study_batches <- function(plan,available) {
+  unit <- study_budget("full")$chains
+  width <- if(available%%unit==0L)max(1L,available%/%unit) else 1L
   batches <- list()
   i <- 1L
   while(i<=nrow(plan)) {
-    pair <- i<nrow(plan) && all(plan$method[i:(i+1L)]%in%study_bayes) &&
-            sum(plan$chains[i:(i+1L)])<=cores
-    batch <- if(pair)i:(i+1L) else i
-    batches[[length(batches)+1L]] <- batch
-    i <- i+length(batch)
+    last <- i
+    if(plan$method[i]%in%study_bayes)
+      while(last<nrow(plan) && last-i+1L<width && plan$method[last+1L]%in%study_bayes)
+        last <- last+1L
+    batches[[length(batches)+1L]] <- i:last
+    i <- last+1L
   }
   batches
 }
 
-# The package intentionally serializes nested forks. Use two independent
-# local R sessions so each sampler can start its own chain processes.
-study_sample_worker <- function(task,root,data,paths,heap) {
+# The package intentionally serializes nested forks. Use a local R session
+# per method so each sampler can start its own chain processes.
+study_sample_worker <- function(task,root,data,paths,heap,cores) {
   .libPaths(paths)
   if(is.finite(heap))mem.maxVSize(heap)
   stopifnot(identical(normalizePath(find.package("bdynets")),file.path(paths[1L],"bdynets")))
@@ -226,23 +273,22 @@ study_sample_worker <- function(task,root,data,paths,heap) {
   study_threads()
   action <- "run"
   profile <- task$a$profile
-  cores <- task$a$chains
   run_one(task$a,task$folder,sample_only=TRUE)
 }
 
-study_fit_pair <- function(plan,root,data,out) {
-  stopifnot(nrow(plan)==2L,all(plan$method%in%study_bayes),!anyDuplicated(plan$job))
-  tasks <- lapply(1:2,function(i)
+study_fit_batch <- function(plan,root,data,out,cores) {
+  stopifnot(nrow(plan)>1L,all(plan$method%in%study_bayes),!anyDuplicated(plan$job))
+  tasks <- lapply(seq_len(nrow(plan)),function(i)
     list(a=plan[i,],folder=file.path(out,plan$profile[i],plan$job[i])))
   heap <- if(exists("mem.maxVSize",mode="function"))mem.maxVSize() else Inf
   memory_check()
   message("Sampling ",paste(plan$method,collapse=" and ")," together, ",plan$chains[1]," chains each.")
-  pool <- parallel::makePSOCKcluster(2L,rscript_args="--vanilla",outfile="",useXDR=FALSE)
+  pool <- parallel::makePSOCKcluster(nrow(plan),rscript_args="--vanilla",outfile="",useXDR=FALSE)
   on.exit(parallel::stopCluster(pool))
   result <- parallel::clusterApply(pool,tasks,study_sample_worker,
-                                   root=root,data=data,paths=.libPaths(),heap=heap)
+                                   root=root,data=data,paths=.libPaths(),heap=heap,cores=cores)
   pids <- unlist(lapply(result,"[[","pids"),use.names=FALSE)
-  stopifnot(length(unique(pids))==sum(plan$chains))
+  stopifnot(length(pids)==sum(plan$chains),length(unique(pids))==sum(pmin(plan$chains,cores)))
   message("Verified ",length(unique(pids))," distinct chain workers. Processing models sequentially.")
   result
 }
@@ -259,10 +305,11 @@ study_main <- function(host,root,args) {
   action <- getarg("action","plan")
   profile <- getarg("profile","full")
   limit <- study_budget(profile)$chains
-  cores <- as.numeric(getarg("cores",as.character(limit)))
+  requested <- as.numeric(getarg("cores",as.character(limit)))
   stopifnot(action%in%c("plan","check","run","report"),
-            is.finite(cores),cores>=1,cores<=2L*limit,cores==as.integer(cores))
-  cores <- as.integer(cores)
+            is.finite(requested),requested>=1,requested<=.Machine$integer.max,requested==floor(requested))
+  available <- study_available()
+  cores <- min(as.integer(requested),available)
   directory <- if(host=="run-divvy")"divvy-summer-workdays" else host
   out <- path.expand(getarg("output",file.path("~","bdynets-four-9023",paste0(directory,"-8chains"))))
   data <- file.path(root,"data")
@@ -270,10 +317,9 @@ study_main <- function(host,root,args) {
   methods <- strsplit(getarg("methods","default"),",",fixed=TRUE)[[1]]
   plan <- study_plan(root,host,profile,panels,methods)
   bayesian <- any(plan$method%in%study_bayes)
-  if(action!="report" && profile=="full" && bayesian && !cores%in%c(limit,2L*limit))
-    stop("Use --cores=8 for one fit or --cores=16 for two simultaneous fits.")
-  batches <- study_batches(plan,cores)
+  batches <- study_batches(plan,available)
   cat(host,profile,nrow(plan),"jobs in",out,"\n")
+  cat("Available cores",available,"| per-method worker limit",cores,"| requested",requested,"\n")
   if(bayesian){
     fits <- Filter(function(b)plan$method[b[1L]]%in%study_bayes,batches)
     layout <- vapply(fits,function(b)paste(plan$method[b],collapse=" + "),"")
@@ -305,9 +351,9 @@ study_main <- function(host,root,args) {
       memory_check()
       source(file.path(root,"setup.R"),local=TRUE)
       ensure_study_library(root,out)
-      if((profile=="full" || any(lengths(batches)>1L)) &&
-         bdynets:::.agls_worker_count(cores,cores)!=cores)
-        stop("Need ",cores," available cores. Check physical cores and scheduler allocation.")
+      required <- max(lengths(fits))*min(cores,limit)
+      if(required>available || bdynets:::.agls_worker_count(required,required)!=required)
+        stop("Insufficient cores for the scheduled chain workers. Check scheduler allocation.")
     }
     if(action=="run"){
       lock <- filelock::lock(file.path(out,"queue.lock"),timeout=0)
@@ -333,8 +379,9 @@ study_main <- function(host,root,args) {
     if(action=="run" && jobs$method[1L]%in%study_bayes){
       if(profile=="full")storage_check(jobs,out)
       receipts <- file.path(out,profile,jobs$job,"receipt.rds")
-      if(length(batch)==2L && !any(file.exists(receipts)))
-        sampled <- study_fit_pair(jobs,root,data,out)
+      pending <- which(!file.exists(receipts))
+      if(length(pending)>1L)
+        sampled[pending] <- study_fit_batch(jobs[pending,,drop=FALSE],root,data,out,cores)
     }
     for(i in batch) {
       a <- plan[i,]; folder <- file.path(out,profile,a$job)
