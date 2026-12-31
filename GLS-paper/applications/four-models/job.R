@@ -71,20 +71,19 @@ prepare_job <- function(a,folder) {
   publish(current,cfg)
 }
 
-bayes_job <- function(d,a,folder) {
-  seed <- a$seed
+sample_job <- function(d,a,folder) {
   cfg <- model_control(a)
   store <- file.path(folder,"chainstore")
   workers <- min(a$chains,cores)
-  if(profile=="full" && (workers!=10L || bdynets:::.agls_worker_count(10L,10L)!=10L))
-    stop("Ten available workers are required for a full Bayesian job. Check CPU and scheduler limits.")
+  if(profile=="full" && (workers!=study_budget(profile)$chains ||
+                          bdynets:::.agls_worker_count(a$chains,workers)!=a$chains))
+    stop("A full fit needs one worker per chain. Check CPU and scheduler limits.")
   memory_check()
   pp <- d$pairs
   f <- timed_phase(folder,"fit",bdynets::gls_fit_adaptive(d$Y,d$graph,d$Q,d$tr,control=cfg,max_workers=workers,
        pairs=pp,lag_counts=d$lag_counts,history=d$history,checkpoint_dir=store,
        checkpoint_every=a$checkpoint,resume=file.exists(file.path(store,"run.rds"))))
   publish(f,file.path(folder,"fit.rds"))
-  chain_times <- lapply(f$chains,"[[","timing")
   states <- file.path(store,sprintf("chain-%04d",seq_len(a$chains)),
                       sprintf("state-%010d.rds",a$iterations))
   state_hash <- unname(tools::md5sum(c(file.path(store,"run.rds"),states)))
@@ -93,8 +92,24 @@ bayes_job <- function(d,a,folder) {
           file.path(folder,"fit.receipt"))
   if(profile=="full"){
     pids <- vapply(f$chains,"[[",0,"worker_pid")
-    stopifnot(f$max_workers==10L,length(unique(pids))==10L)
+    stopifnot(f$max_workers==a$chains,length(unique(pids))==a$chains)
   }
+  f
+}
+
+bayes_job <- function(d,a,folder,sampled=NULL) {
+  if(is.null(sampled)){
+    f <- sample_job(d,a,folder)
+  } else {
+    # Only accept a handoff from this invocation, with the job lock reacquired.
+    path <- file.path(folder,"fit.rds")
+    stopifnot(identical(a$signature,sampled$signature),identical(sha(path),sampled$hash))
+    f <- readRDS(path)
+  }
+  seed <- a$seed
+  cfg <- f$control
+  workers <- cores
+  chain_times <- lapply(f$chains,"[[","timing")
   memory_check()
   ids <- study_forecast_ids(a)
   detail <- timed_phase(folder,"diagnostics",check_matched_draws(f,folder,workers,draw_ids=ids))
@@ -125,7 +140,7 @@ bayes_job <- function(d,a,folder) {
           wall_seconds=readRDS(file.path(folder,"timing.rds")),chain_seconds=chain_times,
           prediction_seed=seed+20000L),distribution=dp,prediction=p)
 }
-run_one <- function(a,folder) {
+run_one <- function(a,folder,sample_only=FALSE,sampled=NULL) {
   signature <- a$signature; code <- a$code
   path <- file.path(folder,"result.rds")
   rs <- file.path(folder,"receipt.rds")
@@ -150,7 +165,13 @@ run_one <- function(a,folder) {
     d <- readRDS(input)
     stopifnot(d$app==a$app,d$name==a$name)
     if(m%in%study_bayes){
-      x <- bayes_job(d,a,folder)
+      if(sample_only){
+        fit <- sample_job(d,a,folder)
+        return(list(signature=signature,hash=sha(file.path(folder,"fit.rds")),
+                    pids=vapply(fit$chains,"[[",0,"worker_pid"),
+                    seconds=as.numeric(proc.time()[3]-t0)))
+      }
+      x <- bayes_job(d,a,folder,sampled)
     } else {
       train <- d
       train$Y[-d$tr,] <- NA_real_
@@ -209,7 +230,7 @@ run_one <- function(a,folder) {
                  paste(c(if(m=="pnar")paste("Selected",meta$selected),note),collapse=" | "))
     stopifnot(all(names(s)%in%names(row)))
     row[names(s)] <- as.list(s)
-    row$seconds <- as.numeric(proc.time()[3]-t0)
+    row$seconds <- as.numeric(proc.time()[3]-t0) + if(is.null(sampled))0 else sampled$seconds
     publish(list(signature=signature,row=row,result=x,session=sessionInfo(),time=Sys.time(),
                  observed=d$Y[d$te,,drop=FALSE],mask=d$mask,time_labels=d$time[d$te]),path)
     stopifnot(identical(readRDS(path)$row,row))

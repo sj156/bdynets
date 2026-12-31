@@ -1,4 +1,4 @@
-# Forecast one panel and one model at a time. All paths are relative to this bundle.
+# A pair of samplers can run together. All downstream work stays sequential.
 sha <- function(path) digest::digest(file=path,algo="sha256")
 hash_text <- function(x) digest::digest(paste(x,collapse="\n"),algo="sha256",serialize=FALSE)
 study_bayes <- c("gls","re","nb-gls","nb-re")
@@ -9,7 +9,7 @@ study_panels <- function(host,profile) switch(host,
   "chicago-nb"=if(profile=="smoke")"smoke" else "large",
   stop("Unknown application"))
 study_budget <- function(profile) {
-  b <- switch(profile,smoke=c(4L,32L,16L,1L,8L,4L),full=c(10L,23000L,3000L,1L,100L,2000L),
+  b <- switch(profile,smoke=c(4L,32L,16L,1L,8L,4L),full=c(8L,23000L,3000L,1L,100L,2000L),
               stop("Choose --profile=smoke or --profile=full"))
   as.list(setNames(b,c("chains","iterations","warmup","thin","checkpoint","forecasts")))
 }
@@ -200,6 +200,53 @@ study_entry <- function(host,root,args) {
   study_main(host,root,args)
 }
 
+# Only adjacent Bayesian methods can share a sampling phase. A single
+# coordinator owns the queue lock, publishes reports and runs all later phases.
+study_batches <- function(plan,cores) {
+  batches <- list()
+  i <- 1L
+  while(i<=nrow(plan)) {
+    pair <- i<nrow(plan) && all(plan$method[i:(i+1L)]%in%study_bayes) &&
+            sum(plan$chains[i:(i+1L)])<=cores
+    batch <- if(pair)i:(i+1L) else i
+    batches[[length(batches)+1L]] <- batch
+    i <- i+length(batch)
+  }
+  batches
+}
+
+# The package intentionally serializes nested forks. Use two independent
+# local R sessions so each sampler can start its own chain processes.
+study_sample_worker <- function(task,root,data,paths,heap) {
+  .libPaths(paths)
+  if(is.finite(heap))mem.maxVSize(heap)
+  stopifnot(identical(normalizePath(find.package("bdynets")),file.path(paths[1L],"bdynets")))
+  source(file.path(root,"launch.R"),local=TRUE)
+  source(file.path(root,"job.R"),local=TRUE)
+  study_threads()
+  action <- "run"
+  profile <- task$a$profile
+  cores <- task$a$chains
+  run_one(task$a,task$folder,sample_only=TRUE)
+}
+
+study_fit_pair <- function(plan,root,data,out) {
+  stopifnot(nrow(plan)==2L,all(plan$method%in%study_bayes),!anyDuplicated(plan$job))
+  tasks <- lapply(1:2,function(i)
+    list(a=plan[i,],folder=file.path(out,plan$profile[i],plan$job[i])))
+  heap <- if(exists("mem.maxVSize",mode="function"))mem.maxVSize() else Inf
+  memory_check()
+  message("Sampling ",paste(plan$method,collapse=" and ")," together, ",plan$chains[1]," chains each.")
+  pool <- parallel::makePSOCKcluster(2L,rscript_args="--vanilla",outfile="",useXDR=FALSE)
+  on.exit(parallel::stopCluster(pool))
+  result <- parallel::clusterApply(pool,tasks,study_sample_worker,
+                                   root=root,data=data,paths=.libPaths(),heap=heap)
+  pids <- unlist(lapply(result,"[[","pids"),use.names=FALSE)
+  stopifnot(length(unique(pids))==sum(plan$chains))
+  message("Verified ",length(unique(pids))," distinct chain workers. Processing models sequentially.")
+  result
+}
+
 study_main <- function(host,root,args) {
   study_threads()
   if(any(!grepl("^--(action|profile|panels|methods|cores|output)=.+$",args))||anyDuplicated(sub("=.*","",args)))
@@ -214,18 +261,25 @@ study_main <- function(host,root,args) {
   limit <- study_budget(profile)$chains
   cores <- as.numeric(getarg("cores",as.character(limit)))
   stopifnot(action%in%c("plan","check","run","report"),
-            is.finite(cores),cores>=1,cores<=limit,cores==as.integer(cores))
+            is.finite(cores),cores>=1,cores<=2L*limit,cores==as.integer(cores))
   cores <- as.integer(cores)
   directory <- if(host=="run-divvy")"divvy-summer-workdays" else host
-  out <- path.expand(getarg("output",file.path("~","bdynets-four-9023",directory)))
+  out <- path.expand(getarg("output",file.path("~","bdynets-four-9023",paste0(directory,"-8chains"))))
   data <- file.path(root,"data")
   panels <- strsplit(getarg("panels",paste(study_panels(host,profile),collapse=",")),",",fixed=TRUE)[[1]]
   methods <- strsplit(getarg("methods","default"),",",fixed=TRUE)[[1]]
   plan <- study_plan(root,host,profile,panels,methods)
   bayesian <- any(plan$method%in%study_bayes)
-  if(action!="report" && profile=="full" && bayesian && cores!=10L)
-    stop("Full Bayesian jobs require --cores=10 for ten simultaneous chains.")
-  cat(host,profile,nrow(plan),"sequential jobs in",out,"\n")
+  if(action!="report" && profile=="full" && bayesian && !cores%in%c(limit,2L*limit))
+    stop("Use --cores=8 for one fit or --cores=16 for two simultaneous fits.")
+  batches <- study_batches(plan,cores)
+  cat(host,profile,nrow(plan),"jobs in",out,"\n")
+  if(bayesian){
+    fits <- Filter(function(b)plan$method[b[1L]]%in%study_bayes,batches)
+    layout <- vapply(fits,function(b)paste(plan$method[b],collapse=" + "),"")
+    cat("Sampling order is ",paste(layout,collapse=" then "),
+        ". Post-processing runs one model at a time.\n",sep="")
+  }
   if(host=="run-divvy")cat("Divvy workdays 2026: fit through July 15 (248 slots), validate July 16-31 (96), refit June-July (344), August rolling evaluation (168 slots, 4,032 route counts).\n")
   options(width=max(128L,getOption("width")))
   print(plan[c("panel","sites","method","seed","chains","iterations","warmup","thin","retained","checkpoint","forecasts")],row.names=FALSE)
@@ -251,8 +305,9 @@ study_main <- function(host,root,args) {
       memory_check()
       source(file.path(root,"setup.R"),local=TRUE)
       ensure_study_library(root,out)
-      if(profile=="full" && bdynets:::.agls_worker_count(10L,10L)!=10L)
-        stop("Need ten available workers. Check physical cores and scheduler allocation.")
+      if((profile=="full" || any(lengths(batches)>1L)) &&
+         bdynets:::.agls_worker_count(cores,cores)!=cores)
+        stop("Need ",cores," available cores. Check physical cores and scheduler allocation.")
     }
     if(action=="run"){
       lock <- filelock::lock(file.path(out,"queue.lock"),timeout=0)
@@ -272,19 +327,28 @@ study_main <- function(host,root,args) {
   summary <- tempfile(paste0(host,"-",format(Sys.time(),"%Y%m%d-%H%M%S"),"-"),tmpdir=target,fileext=".csv")
   cat("Scores and status",summary,"\n")
   records <- vector("list",nrow(plan))
-  for(i in seq_len(nrow(plan))) {
-    a <- plan[i,]; folder <- file.path(out,profile,a$job)
-    cat(format(Sys.time()),"Checking",a$job,"\n")
-    if(action=="run" && a$profile=="full" && a$method%in%study_bayes)storage_check(a,out)
-    result <- tryCatch(run_one(a,folder),error=function(e)blank(a,"failed",conditionMessage(e)))
-    cat(format(Sys.time()),a$job,result$status,result$note,"\n")
-    records[[i]] <- result
-    df <- do.call(rbind,records[seq_len(i)])
-    tmp <- tempfile(".scores-",tmpdir=target)
-    write.csv(df,tmp,row.names=FALSE)
-    stopifnot(file.rename(tmp,summary))
-    if(action=="run" && result$status=="failed")stop("Queue stopped. Correct the error and repeat the same command to resume.")
-    gc(verbose=FALSE)
+  for(batch in batches) {
+    jobs <- plan[batch,,drop=FALSE]
+    sampled <- vector("list",length(batch))
+    if(action=="run" && jobs$method[1L]%in%study_bayes){
+      if(profile=="full")storage_check(jobs,out)
+      receipts <- file.path(out,profile,jobs$job,"receipt.rds")
+      if(length(batch)==2L && !any(file.exists(receipts)))
+        sampled <- study_fit_pair(jobs,root,data,out)
+    }
+    for(i in batch) {
+      a <- plan[i,]; folder <- file.path(out,profile,a$job)
+      cat(format(Sys.time()),"Checking",a$job,"\n")
+      result <- tryCatch(run_one(a,folder,sampled=sampled[[match(i,batch)]]),error=function(e)blank(a,"failed",conditionMessage(e)))
+      cat(format(Sys.time()),a$job,result$status,result$note,"\n")
+      records[[i]] <- result
+      df <- do.call(rbind,records[seq_len(i)])
+      tmp <- tempfile(".scores-",tmpdir=target)
+      write.csv(df,tmp,row.names=FALSE)
+      stopifnot(file.rename(tmp,summary))
+      if(action=="run" && result$status=="failed")stop("Queue stopped. Correct the error and repeat the same command to resume.")
+      gc(verbose=FALSE)
+    }
   }
   print(table(df$status))
   if(any(df$status=="failed"))stop("Failed jobs recorded above. Resolve before interpretation.")
@@ -341,7 +405,7 @@ storage_check <- function(plan,out,check_only=FALSE) {
   bytes <- with(plan,{
     draws <- as.double(chains)*retained
     saved <- 8*draws*(3*terms+sites*(1+calendar)+train+60)
-    pred <- 12*as.double(forecasts)*sites*origins+8*ceiling(forecasts/200)*sites*origins*(chains+2)
+    pred <- 12*as.double(forecasts)*sites*origins+8*ceiling(forecasts/(20*chains))*sites*origins*(chains+2)
     scratch <- pmax(8*draws*(2*terms+30),8*as.double(forecasts)*(2*valid+origins))
     list(saved=saved,pred=pred,scratch=scratch)
   })
@@ -365,8 +429,8 @@ storage_check <- function(plan,out,check_only=FALSE) {
   cat(sprintf("Free %.1f GiB. Estimated %.1f GiB before compression for %d pending fit(s), including scratch.\n",
               free,estimate,nrow(plan)))
   if(check_only){
-    if(free<estimate+12)message("Space is tight for the entire queue. The per-job disk guard will recheck before every fit.")
-  } else if(free<estimate+12)stop("Insufficient free disk for the next fit and a 12 GiB reserve. Resume after freeing space.")
+    if(free<estimate+12)message("Space is tight for the entire queue. The disk guard will recheck before each sampling batch.")
+  } else if(free<estimate+12)stop("Insufficient free disk for the next sampling batch and a 12 GiB reserve. Resume after freeing space.")
   invisible(TRUE)
 }
 

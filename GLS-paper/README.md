@@ -5,8 +5,13 @@ The [four-model launchers](applications/four-models/README.md) and
 bdynets 0.3.0.9023. Preview the 32-job summer Divvy plan with
 
 ```sh
-Rscript --vanilla GLS-paper/applications/four-models/run-divvy.R --action=plan
+Rscript --vanilla GLS-paper/applications/four-models/run-divvy.R --action=plan --cores=16
 ```
+
+New full Divvy, PeMS and Chicago NB fits use eight chains each, retaining
+160,000 posterior draws and selecting 16,000 forecasts per model. With
+`--cores=16` two samplers run together and post-processing runs one model at
+a time. The default `--cores=8` runs one fit at a time.
 
 The formal workday split remains 248 estimation slots and 96 validation
 slots through July 31. After refitting on all 344 slots, score 168 August
@@ -14,14 +19,14 @@ origins. Only the tuning methods perform the inner split.
 
 For an existing job, keep the original output path and use the same package
 and launcher revision as the original run. From the repository root, extract
-the previous workday release to a fresh directory using
+the ten-chain .9023 release to a fresh directory using
 
 ```sh
 old=$(mktemp -d)
-git archive 3cbba1a bdynets GLS-paper/applications/chicago-workstations GLS-paper/applications/four-models | tar -xf - -C "$old"
+git archive 834474b bdynets GLS-paper/applications/chicago-workstations GLS-paper/applications/four-models | tar -xf - -C "$old"
 ```
 
-For the immediately preceding Divvy calendar use `cbbbede` in that command.
+For the .9022 summer workday release use `3cbba1a`. For the earlier Divvy calendar use `cbbbede`.
 The relative package link for Chicago resolves inside the extracted tree.
 Run the original command from the extracted launcher folder. Keep its
 original absolute output path. New runs default to separate versioned roots.

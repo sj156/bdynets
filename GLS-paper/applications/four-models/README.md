@@ -4,16 +4,16 @@ Run from this folder on macOS or Linux. The default action prints a plan. Only a
 
 ## Divvy on one Mac
 
-The formal queue is restricted to June through August 2026. It runs Poisson GLS (`gls`), Poisson RE-GLS (`re`), negative binomial GLS (`nb-gls`) and negative binomial RE-GLS (`nb-re`), followed by 19 reference and count jobs and nine neural jobs. Each of the three neural methods runs at three fixed seeds. The 32 jobs run sequentially. Install the R dependencies below and set `BDYNETS_PYTHON` to an interpreter with [NumPy and PyTorch](neural/requirements.txt).
+The formal queue is restricted to June through August 2026. It runs Poisson GLS (`gls`), Poisson RE-GLS (`re`), negative binomial GLS (`nb-gls`) and negative binomial RE-GLS (`nb-re`), followed by 19 reference and count jobs and nine neural jobs. Each of the three neural methods runs at three fixed seeds. The queue has 32 jobs. The commands below pair the two Poisson samplers first, followed by the two NB samplers. Install the R dependencies below and set `BDYNETS_PYTHON` to an interpreter with [NumPy and PyTorch](neural/requirements.txt).
 
 ```sh
-Rscript --vanilla run-divvy.R
-Rscript --vanilla run-divvy.R --action=check
-Rscript --vanilla run-divvy.R --action=run --cores=10
+Rscript --vanilla run-divvy.R --action=plan --cores=16
+Rscript --vanilla run-divvy.R --action=check --cores=16
+Rscript --vanilla run-divvy.R --action=run --cores=16
 Rscript --vanilla run-divvy.R --action=report
 ```
 
-The full Divvy default is `--methods=all`. Use `--methods=gls,re,nb-gls,nb-re` for the four Bayesian fits alone. The smoke profile defaults to those four fits. Only `--panels=divvy` is accepted. The new output root is `~/bdynets-four-9023/divvy-summer-workdays`. Use the same local `--output=/absolute/path` for checking, running, resuming and reporting. Keep the original source with any older outputs because job signatures include the shared launcher code.
+The full Divvy default is `--methods=all`. Use `--methods=gls,re,nb-gls,nb-re` for the four Bayesian fits alone. The smoke profile defaults to those four fits. Only `--panels=divvy` is accepted. The new output root is `~/bdynets-four-9023/divvy-summer-workdays-8chains`. Use the same local `--output=/absolute/path` for checking, running, resuming and reporting. Keep the original source with any older outputs because job signatures include the shared launcher code.
 
 ### Divvy calendar and forecast origins
 
@@ -39,20 +39,27 @@ Rscript --vanilla build-workdays.R /path/to/new-directory
 
 ## MCMC and resources
 
+All new full Divvy, PeMS and Chicago NB runs use eight chains per Bayesian model. The core allocation controls scheduling. Use one launcher per machine.
+
+- `--cores=8` is the default and runs one model at a time.
+- `--cores=16` runs adjacent Bayesian fits in pairs. Two local R sessions each start eight single-threaded chain workers. The launcher checks available physical cores, scheduler limits and all 16 sampler process IDs. Local R socket connections must be available.
+- Both samplers finish before post-processing starts. Diagnostics, rolling forecasts and scoring run in order for one model at a time, using up to the allocated cores. Competitors run separately after the Bayesian jobs in the default Divvy plan. A single unpaired model still uses eight chains.
+- Use eight cores on memory-constrained machines. Paired sampling holds both models in memory at once. Switching between eight and 16 cores preserves the seeds, chain IDs, forecast selection and checkpoint identity. Repeat the same command with the desired allocation to resume. Completed results are verified and reused.
+
 | Quantity | Per chain | Per model and panel |
 | --- | ---: | ---: |
-| Concurrent chains | 1 | 10 |
-| Warmup sweeps | 3,000 | 30,000 |
-| Retained draws, thin = 1 | 20,000 | 200,000 |
-| Draws used for forecasting | 2,000 | 20,000 |
+| Concurrent chains | 1 | 8 |
+| Warmup sweeps | 3,000 | 24,000 |
+| Retained draws, thin = 1 | 20,000 | 160,000 |
+| Draws used for forecasting | 2,000 | 16,000 |
 
-Each chain has 23,000 sweeps. The ten workers each use one numerical library thread. Scheduled jobs need ten physical cores available. The launcher checks the worker allowance and the ten sampler process IDs. It completes the sampler, diagnostics, rolling prediction and scoring in sequence. Each phase uses at most ten workers. No competitor or other model runs in parallel with a fit.
+Each chain has 23,000 sweeps. There is no thinning.
 
 - The sampler flushes every 100 sweeps. At a flush, the individual states and their packed copy represent at most 200 retained iterations per chain. The fitted object points to disk. Keep the chain files next to it.
 - Rank diagnostics read one checkpoint per chain at a time and transpose scalar quantities to temporary disk files. Each worker reads up to 32 adjacent scalar traces and shares the bulk rank transform between R-hat and ESS. Folded ranks and tail ESS are still computed separately. The full scalar trace is required for rank normalization and ESS. No worker loads the full history of parameter vectors.
-- Forecasting selects positions 5, 15, …, 19,995 in each chain. Each block spans 200 retained iterations per chain and contains 20 selected forecasts per chain. All synchronized counts, rates, NB sizes and draw identifiers are kept. Integrated Gaussian moments are checked before saving their summaries. Each scoring worker reads up to 32 cells of scalar forecast traces. Exact mixture medians and log probabilities combine all blocks, with each NB size checked against the corresponding saved posterior draw.
+- Forecasting selects positions 5, 15, …, 19,995 in each chain. Each block spans 200 retained iterations per chain and contains 20 selected forecasts per chain, giving 100 blocks of 160 forecasts per model. All synchronized counts, rates, NB sizes and draw identifiers are kept. Integrated Gaussian moments are checked before saving their summaries. Each scoring worker reads up to 32 cells of scalar forecast traces. Exact mixture medians and log probabilities combine all blocks, with each NB size checked against the corresponding saved posterior draw.
 - On Divvy the R vector heap limit is at most 2 GiB per process when R provides `mem.maxVSize`. Model matrices, interpreter memory, native allocations and OS caches are separate. When available, the launcher checks the macOS memory pressure percentage or Linux available memory before each heavy phase. Below 15% it stops at a phase boundary. These precautions cannot guarantee a system-wide RAM ceiling.
-- Disk estimates for a fresh queue before compression, including the largest scratch phase, are about 21.2 GiB for the four Divvy fits, 95 GiB for PeMS and 87 GiB for the Chicago NB pair. Allow additional room for the OS and other work. Before each fit the launcher requires the estimated space for that job plus 12 GiB free. When space is tight, the guard credits a completed fit or forecast only after verifying its stage key, manifest and file checksums. It continues to reserve scratch space and the full safety margin. Previous results are never cleared to make room.
+- Disk estimates for a fresh queue before compression, including the largest scratch phase, are about 17.0 GiB for the four Divvy fits, 76.2 GiB for PeMS and 69.6 GiB for the Chicago NB pair. Allow additional room for the OS and other work. Before starting a sampling batch, the launcher requires space for all pending fits in the batch, one post-processing scratch area and a 12 GiB reserve. When space is tight, the guard credits a completed fit or forecast only after verifying its stage key, manifest and file checksums. It continues to reserve scratch space and the full safety margin. Previous results are never cleared to make room.
 
 ## Installation and verification
 
@@ -63,7 +70,7 @@ install.packages(c("posterior","BayesLogit","digest","filelock","curl","data.tab
                    "ggplot2","jsonlite","magrittr","Rcpp","matrixStats"))
 ```
 
-The [engine archive](engine/bdynets-0.3.0.9023.tar.gz) contains the complete R and C++ source, documentation and package tests for bdynets 0.3.0.9023. It matches the package sources in this revision. The .9022 archive is retained for reproducibility. Use the original launchers for older checkpoints, including the pre-upgrade summer workday release at commit `3cbba1a`. Setup verifies the archive and builds a private, versioned library under the output root. No downloads are made. Use `tar -xzf engine/bdynets-0.3.0.9023.tar.gz -C /path/to/empty/folder` to inspect the source and its GLS guide.
+The [engine archive](engine/bdynets-0.3.0.9023.tar.gz) contains the complete R and C++ source, documentation and package tests for bdynets 0.3.0.9023. It matches the package sources in this revision. The .9022 archive is retained for reproducibility. Use the original launchers for older checkpoints, including the ten-chain releases at `834474b` (.9023) and `3cbba1a` (.9022). Setup verifies the archive and builds a private, versioned library under the output root. No downloads are made. Use `tar -xzf engine/bdynets-0.3.0.9023.tar.gz -C /path/to/empty/folder` to inspect the source and its GLS guide.
 
 ```sh
 Rscript --vanilla verify.R --plan-only
@@ -71,7 +78,9 @@ Rscript --vanilla verify.R
 Rscript --vanilla count/check.R
 ```
 
-The first check validates the data, application plans and forecast index schedules. The second also tests all four models with synthetic data and ten short chains, including checkpoint alignment, score calculations, restart and corruption detection. The third checks the count benchmarks. A launcher with `--profile=smoke --action=run` performs a separate short real-data test, with four chains, 16 warmup and 16 retained sweeps and four forecast draws per chain. Smoke results always carry warnings.
+The first check validates the data, application plans and forecast index schedules. The second also tests all four models with synthetic data and eight short chains, including checkpoint alignment, score calculations, restart and corruption detection. The third checks the count benchmarks. A launcher with `--profile=smoke --action=run` performs a separate short real-data test, with four chains, 16 warmup and 16 retained sweeps and four forecast draws per chain. Smoke results always carry warnings.
+
+On a 16-core machine, run `Rscript --vanilla verify-pairs.R` to compare both schedules on simulated data. The check requires identical posterior chunks, forecast files and scores. It also checks the process counts and restarts under both core allocations.
 
 Use `Rscript --vanilla verify-divvy-controls.R counts` and `Rscript --vanilla verify-divvy-controls.R neural` to exercise the competitor pipelines with simulated counts on the summer clock. These tests check the validation rows, forecast dimensions and reuse of results. The neural check runs one seed per architecture.
 
@@ -81,7 +90,7 @@ Run `Rscript --vanilla verify-launcher.R` to test the actual Divvy entry point i
 
 ## Recovering and reviewing results
 
-Repeat the same run command after interruption. A queue lock protects each output root. The launcher verifies completed results and forecast files, resumes matching MCMC checkpoints with their RNG states, and reuses completed diagnostic and prediction blocks. An error stops the queue. Mixing warnings are retained alongside scores. Changes to the fit engine, job controls or data require a fresh output root. The run action can reuse a verified Bayesian fit after changes to just `metrics.R`, `diagnostics.R` or `stream.R`. It moves incompatible outputs into the job’s `history/` folder before recomputing them. Editing a competitor engine leaves the Bayesian signatures unchanged. Avoid simultaneous launches on the same machine.
+Repeat the same run command after interruption. A queue lock protects each output root. The launcher verifies completed results and forecast files, resumes matching MCMC checkpoints with their RNG states, and reuses completed diagnostic and prediction blocks. An error stops the queue. Mixing warnings are retained alongside scores. Changes to the fit engine, job controls or data require a fresh output root. The run action can reuse a verified Bayesian fit after changes to just `metrics.R`, `diagnostics.R` or `stream.R`. It moves incompatible outputs into the job’s `history/` folder before recomputing them. Editing a competitor engine leaves the Bayesian signatures unchanged. Use the built-in pair scheduling for simultaneous fits.
 
 Diagnostics save the selected NB draw IDs and sizes in a checksummed index. Each new or resumed forecast block checks the exact size in draw order. Scoring groups up to 16 adjacent tiles per scratch file. Completed batches in `scores/` are verified against ordered forecast hashes, observations, the scoring mask, and score code. The four-model launcher recomputes missing batches after interruption and rejects altered files.
 
@@ -96,13 +105,13 @@ Check R-hat above 1.01, bulk ESS below 400, tail ESS below 200, undefined diagno
 ## PeMS and Chicago
 
 ```sh
-Rscript --vanilla run-pems.R --action=check
-Rscript --vanilla run-pems.R --action=run
-Rscript --vanilla chicago-nb.R --action=check
-Rscript --vanilla chicago-nb.R --action=run
+Rscript --vanilla run-pems.R --action=check --cores=16
+Rscript --vanilla run-pems.R --action=run --cores=16
+Rscript --vanilla chicago-nb.R --action=check --cores=16
+Rscript --vanilla chicago-nb.R --action=run --cores=16
 ```
 
-PeMS uses all four models on `pemsFull`. Chicago runs only the two NB models on the same 552-site 2017 panel as the original Poisson comparison. Each launcher writes to its own directory under `~/bdynets-four-9023`. Once both Chicago Poisson jobs are complete on .9017 or .9023, use their saved forecasts to apply the same scoring convention as the NB fits. The earlier Chicago report used a different numerical integration scheme for the marginals.
+PeMS uses all four models on `pemsFull`. Chicago runs only the two NB models on the same 552-site 2017 panel as the original Poisson comparison. Their default output directories are `run-pems-8chains` and `chicago-nb-8chains` under `~/bdynets-four-9023`. The separate Chicago Poisson workstation and its scorer retain their original ten-chain design. Once both Chicago Poisson jobs are complete on .9017 or .9023, use their saved forecasts to apply the same scoring convention as the NB fits. The earlier Chicago report used a different numerical integration scheme for the marginals.
 
 ```sh
 Rscript --vanilla score-chicago.R --input=~/bdynets-chicago-9023/one-mac --output=~/chicago-poisson-scores --cores=10

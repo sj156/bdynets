@@ -16,19 +16,25 @@ for(file in c("competitors.R","setup.R","diagnostics.R","metrics.R","stream.R","
 plans <- lapply(study_hosts,function(h)study_plan(root,h,methods=if(h=="run-divvy")study_bayes else "default"))
 all_rows <- do.call(rbind,plans)
 stopifnot(identical(vapply(plans,nrow,1L),c(4L,4L,2L)),!anyDuplicated(all_rows$job),
-          all(all_rows$chains==10L & all_rows$iterations==23000L & all_rows$warmup==3000L),
-          all(all_rows$retained==20000L & all_rows$thin==1L & all_rows$forecasts==20000L),
+          all(all_rows$chains==8L & all_rows$iterations==23000L & all_rows$warmup==3000L),
+          all(all_rows$retained==20000L & all_rows$thin==1L & all_rows$forecasts==16000L),
           all(all_rows$checkpoint==100L),identical(plans[[3L]]$method,c("nb-gls","nb-re")),
           identical(plans[[1L]]$method,study_bayes),all(plans[[1L]]$valid==4032L),all(plans[[2L]]$valid==51544))
 divvy <- study_plan(root,"run-divvy",methods="all")
 stopifnot(identical(divvy,study_plan(root,"run-divvy")),nrow(divvy)==32L,all(divvy$panel=="divvy"),all(divvy$train==344L),
           all(divvy$origins==168L),all(divvy$valid==4032L),
           all(table(divvy$method)[study_neural]==3L))
+for(plan in plans){
+  stopifnot(all(lengths(study_batches(plan,8L))==1L),
+            all(lengths(study_batches(plan,16L))==2L))
+}
+stopifnot(identical(lengths(study_batches(divvy,16L)),c(2L,2L,rep(1L,28L))),
+          identical(lengths(study_batches(divvy[2:5,],16L)),c(2L,1L,1L)))
 for(key in c("winter","may","sep"))
   stopifnot(inherits(try(study_plan(root,"run-divvy",panels=key),silent=TRUE),"try-error"))
 for(i in seq_len(nrow(all_rows))){
-  ids <- matrix(study_forecast_ids(all_rows[i,]),ncol=10L)
-  stopifnot(all(sweep(ids,2,0:9*20000,"-")==seq(5,19995,by=10)))
+  ids <- matrix(study_forecast_ids(all_rows[i,]),ncol=8L)
+  stopifnot(all(sweep(ids,2,0:7*20000,"-")==seq(5,19995,by=10)))
 }
 for(h in study_hosts)for(p in c("smoke","full")){
   a <- study_plan(root,h,p,methods="all")
@@ -62,16 +68,15 @@ input <- file.path(data,"synthetic.rds")
 saveRDS(d,input)
 action <- "run"
 profile <- "smoke"
-cores <- 10L
+cores <- 8L
 for(i in seq_len(4L)){
   a <- plans[[1]][i,]
   a$name <- a$panel <- "synthetic"
   a$sha256 <- sha(input)
-  a$chains <- 10L
   a$profile <- profile
   a$iterations <- 32L
   a$retained <- a$warmup <- 16L
-  a$forecasts <- 40L
+  a$forecasts <- 32L
   a$checkpoint <- 8L
   folder <- tempfile("tiny job ")
   row <- run_one(a,folder)
@@ -79,9 +84,9 @@ for(i in seq_len(4L)){
   p <- obj$prediction
   f <- readRDS(file.path(folder,"fit.rds"))
   workers <- length(unique(vapply(f$chains,"[[",0,"worker_pid")))
-  stopifnot(workers==bdynets:::.agls_worker_count(10L,10L),length(f$chains)==10L,
+  stopifnot(workers==bdynets:::.agls_worker_count(8L,8L),length(f$chains)==8L,
             nrow(obj$distribution$totals)==6L,all(is.finite(obj$distribution$metrics)),
-            row$n==17L,identical(row,run_one(a,folder)),all(lengths(p$chunk_draws)==20L))
+            row$n==17L,identical(row,run_one(a,folder)),all(lengths(p$chunk_draws)==16L))
   ref <- predict(f,rows=d$te,draws=p$draws,seed=a$seed+20000L,max_workers=1L,rate_moments=TRUE)
   stopifnot(isTRUE(all.equal(p$mean,ref$mean,tolerance=1e-10)),
             isTRUE(all.equal(p$rate_moments$max_share,ref$rate_moments$max_share,tolerance=1e-10)))
