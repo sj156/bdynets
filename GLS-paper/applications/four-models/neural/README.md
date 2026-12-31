@@ -14,9 +14,11 @@ Python receives the training outcomes and quality indicators, plus already align
 
 | Application | Lag offsets | Inner validation rows at end of training | Base batch |
 | --- | --- | ---: | ---: |
-| Divvy | 1, 2, 3, 4, 8, 56 physical three-hour intervals | 72 | 32 |
+| Divvy | 1, 2, 3, 4, 8, 56 physical three-hour intervals | 96 (July 16–31, 2026) | 32 |
 | PeMS | 1, 480 workday quarter-hour intervals | 192 | 64 |
 | Chicago | 1, 2 months | 8 | Entire training window |
+
+Divvy uses 248 workday slots through July 15 to select the epoch on the 96 validation slots. It then refits on all 344 June–July workday slots before the 168 August forecasts.
 
 The input for each source and lag is log of one plus its count, centered and scaled using the current fit period and sample standard deviation. Constant columns are zero. Q enters unchanged. The supplied history, where present, is recentered by subtracting its average over the inner fit rows and all receivers during epoch selection. The final fit uses the original training-centered history exactly as supplied. The loss uses all cleaned training cells. The inner validation and final scoring exclude cells flagged by the corresponding quality mask.
 

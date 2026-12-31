@@ -21,7 +21,7 @@ check_count_panel <- function(d, profile = "pilot", seed = 132L) {
               isTRUE(fit$metadata$converged), identical(fit$metadata$method, m))
     md <- fit$metadata
     if (m %in% c("pnar", "ridge", "lasso")) {
-      size <- switch(d$app, divvy = 72L, pems = 192L, chicago = 8L)
+      size <- switch(d$app, divvy = 96L, pems = 192L, chicago = 8L)
       val <- utils::tail(d$tr, size)
       stopifnot(all(md$validation_rows == range(val)),
                 md$validation_n == sum(d$quality[val, , drop = FALSE]),

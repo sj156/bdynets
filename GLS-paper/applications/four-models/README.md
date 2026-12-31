@@ -4,6 +4,8 @@ Run from this folder on macOS or Linux. The default action prints a plan. Only a
 
 ## Divvy on one Mac
 
+The formal queue is restricted to June through August 2026. It runs Poisson GLS (`gls`), Poisson RE-GLS (`re`), negative binomial GLS (`nb-gls`) and negative binomial RE-GLS (`nb-re`), followed by 19 reference and count jobs and nine neural jobs. Each of the three neural methods runs at three fixed seeds. The 32 jobs run sequentially. Install the R dependencies below and set `BDYNETS_PYTHON` to an interpreter with [NumPy and PyTorch](neural/requirements.txt).
+
 ```sh
 Rscript --vanilla run-divvy.R
 Rscript --vanilla run-divvy.R --action=check
@@ -11,9 +13,29 @@ Rscript --vanilla run-divvy.R --action=run --cores=10
 Rscript --vanilla run-divvy.R --action=report
 ```
 
-The full queue fits four models for each of four months, one fit at a time. The monthly order is February, May, August and September 2026. Within a month the order is Poisson GLS (`gls`), Poisson RE-GLS (`re`), negative binomial GLS (`nb-gls`) and negative binomial RE-GLS (`nb-re`). The default output root is `~/bdynets-four-9022/run-divvy`. A different local disk can be selected with `--output=/absolute/path`. Keep the same path for checking, running, resuming and reporting.
+The full Divvy default is `--methods=all`. Use `--methods=gls,re,nb-gls,nb-re` for the four Bayesian fits alone. The smoke profile defaults to those four fits. Only `--panels=divvy` is accepted. The new output root is `~/bdynets-four-9022/divvy-summer-workdays`. Use the same local `--output=/absolute/path` for checking, running, resuming and reporting. Keep the original source with any older outputs because job signatures include the shared launcher code.
 
-Use `--panels=divvy` for August alone. Other identifiers are `winter`, `may` and `sep`. A comma-separated selection such as `--panels=winter,may` or `--methods=nb-gls,nb-re` preserves each job's inputs, seed and identity. Changing the order does not change the draws.
+### Divvy calendar and forecast origins
+
+| Stage | Eligible dates in 2026 | Workdays | Three-hour slots | Route counts |
+| --- | --- | ---: | ---: | ---: |
+| Estimate during tuning | June 1 – July 15 | 31 | 248 | 5,952 |
+| Validate | July 16–31 | 12 | 96 | 2,304 |
+| Final fit | June 1 – July 31 | 43 | 344 | 8,256 |
+| Forecast evaluation | August 3–31 | 21 | 168 | 4,032 |
+
+The [calendar](data/divvy-calendar.csv) marks weekdays, observed holidays and each summer date’s role. Exclude weekends and the eleven recurring U.S. federal holidays observed on a Monday–Friday schedule under [5 USC 6103](https://www.govinfo.gov/content/pkg/USCODE-2023-title5/pdf/USCODE-2023-title5-partIII-subpartE-chap61-subchapI-sec6103.pdf). The summer exclusions are Friday June 19 and Friday July 3, the observed date for July 4. This definition omits municipal and one-off closures. The [annual workday file](data/divvy-workdays.csv) covers November 2025 through October 2026. The other three Divvy panels in the manifest are retained for data audits only.
+
+Use the [manuscript’s late-July validation dates](../divvy/study/DESIGN.md) for PNAR selection, penalized regression and neural epoch selection. Fit transformations on the estimation prefix during tuning. Refit selected models on all June–July workdays. Fixed specifications, including the four Bayesian models, use the entire final fit period directly. Keep model parameters fixed in August. Forecast all 24 routes one step ahead before assimilating each observed slot. This previously inspected evaluation period is retrospective.
+
+Form count lags on the complete calendar before filtering target dates. A Sunday evening, a holiday or a date in late May can provide a previously observed count at the specified offset. For example, Monday midnight uses Sunday 21:00 at lag one. The dynamic state advances per eligible slot. The seasonal reference averages the same slot on the last five eligible workdays.
+
+In a repository checkout, verify the cleaned files against both original archives or rebuild in an unused directory. A standalone bundle needs the path to the original `divvy/workstation` directory as the final argument for these two commands only.
+
+```sh
+Rscript --vanilla verify-workdays.R
+Rscript --vanilla build-workdays.R /path/to/new-directory
+```
 
 ## MCMC and resources
 
@@ -30,7 +52,7 @@ Each chain has 23,000 sweeps. The ten workers each use one numerical library thr
 - Rank diagnostics read one checkpoint per chain at a time and transpose scalar quantities to temporary disk files. Each worker computes diagnostics for a single scalar trace at a time. The full scalar trace is required for rank normalization and ESS. No worker loads the full history of parameter vectors.
 - Forecasting selects positions 5, 15, …, 19,995 in each chain. Each block spans 200 retained iterations per chain and contains 20 selected forecasts per chain. All synchronized counts, rates, NB sizes and draw identifiers are kept. Integrated Gaussian moments are checked before saving their summaries. Each scoring worker reads up to 32 cells of scalar forecast traces. Exact mixture medians and log probabilities combine all blocks, with each NB size checked against the corresponding saved posterior draw.
 - On Divvy the R vector heap limit is at most 2 GiB per process when R provides `mem.maxVSize`. Model matrices, interpreter memory, native allocations and OS caches are separate. When available, the launcher checks the macOS memory pressure percentage or Linux available memory before each heavy phase. Below 15% it stops at a phase boundary. These precautions cannot guarantee a system-wide RAM ceiling.
-- Disk estimates for a fresh queue before compression, including the largest scratch phase, are about 79 GiB for Divvy, 95 GiB for PeMS and 87 GiB for the Chicago NB pair. Allow additional room for the OS and other work. Before each fit the launcher requires the estimated space for that job plus 12 GiB free. An interrupted fit is counted at full size when checking available space again. Previous results are never cleared to make room.
+- Disk estimates for a fresh queue before compression, including the largest scratch phase, are about 21.2 GiB for the four Divvy fits, 95 GiB for PeMS and 87 GiB for the Chicago NB pair. Allow additional room for the OS and other work. Before each fit the launcher requires the estimated space for that job plus 12 GiB free. An interrupted fit is counted at full size when checking available space again. Previous results are never cleared to make room.
 
 ## Installation and verification
 
@@ -50,6 +72,8 @@ Rscript --vanilla count/check.R
 ```
 
 The first check validates the data, application plans and forecast index schedules. The second also tests all four models with synthetic data and ten short chains, including checkpoint alignment, score calculations, restart and corruption detection. The third checks the count benchmarks. A launcher with `--profile=smoke --action=run` performs a separate short real-data test, with four chains, 16 warmup and 16 retained sweeps and four forecast draws per chain. Smoke results always carry warnings.
+
+Use `Rscript --vanilla verify-divvy-controls.R counts` and `Rscript --vanilla verify-divvy-controls.R neural` to exercise the competitor pipelines with simulated counts on the summer clock. These tests check the validation rows, forecast dimensions and reuse of results. The neural check runs one seed per architecture.
 
 Run `Rscript --vanilla verify-launcher.R` to test the actual Divvy entry point in a clean R process with short chains. It checks diagnostic files, scores, forecast hashes and reuse of completed results. The optional first argument selects `run-pems` or `chicago-nb`. The optional second argument selects an existing smoke output root for a restart check. Omit it to exercise every step in a new temporary directory.
 
@@ -86,10 +110,10 @@ The [manifest](data/manifest.csv) identifies every file, checksum, fit period, u
 
 | Panel | Fit and evaluation | Inputs |
 | --- | --- | --- |
-| Divvy | Prior two months, four weekday evaluation months, 24 routes and 16,128 valid cells in total | Three-hour offsets 1, 2, 3, 4, 8 and 56 on the calendar before weekday filtering. Time-of-day and weekday indicators. |
+| Divvy | June–July 2026 fit, August forecasts, 24 routes and 4,032 valid cells | Three-hour offsets 1, 2, 3, 4, 8 and 56 on the calendar before workday filtering. Time-of-day and weekday indicators. |
 | PeMS | June 1–10, 2026 fit, June 11, 12 and 15 updates, June 16–18 forecasts, 184 detectors and 51,544 valid cells | Workday quarter-hour offsets 1 and 480, clock harmonics and a five-workday past mean. |
 | Chicago | 2012–15 fit, 2016 updates, 2017 forecasts and 6,624 cells | Monthly offsets 1 and 2, annual seasonality, trailing 12-month history and trend held at the final training value. |
 
 Divvy and PeMS use adaptive shrinkage toward static lag coefficients and innovation reference 0.95. Chicago retains the original settings with neither option. PeMS uses the supplied processed training values, including seven flagged June training cells and fractional May historical predictors. All 1,448 invalid evaluation cells are excluded consistently. The earlier May substitutions cannot be independently verified from these panels.
 
-The common fit seeds are 830100, 830500, 830200 and 830600 in Divvy month order, 831000 for PeMS and 985000 for Chicago. Forecast seeds add 20000. For separate comparator runs on Divvy or PeMS, use `--methods=counts` for the reference forecasts, all PNAR orders, ridge, lasso and restricted regressions. Use `--methods=neural` for MLP, STGCN and Graph WaveNet at three fixed seeds, or `--methods=all` to include all competitors. Only the neural runs require [Python dependencies](neural/requirements.txt) via `BDYNETS_PYTHON`. See the [count](count/README.md) and [neural](neural/README.md) guides.
+The common fit seeds are 830200 for Divvy, 831000 for PeMS and 985000 for Chicago. Forecast seeds add 20000. For separate comparator runs on Divvy or PeMS, use `--methods=counts` for the reference forecasts, all PNAR orders, ridge, lasso and restricted regressions. Use `--methods=neural` for MLP, STGCN and Graph WaveNet at three fixed seeds, or `--methods=all` to include all competitors. Only the neural runs require [Python dependencies](neural/requirements.txt) via `BDYNETS_PYTHON`. See the [count](count/README.md) and [neural](neural/README.md) guides.

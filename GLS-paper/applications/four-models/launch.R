@@ -4,7 +4,7 @@ hash_text <- function(x) digest::digest(paste(x,collapse="\n"),algo="sha256",ser
 study_bayes <- c("gls","re","nb-gls","nb-re")
 study_hosts <- c("run-divvy","run-pems","chicago-nb")
 study_panels <- function(host,profile) switch(host,
-  "run-divvy"=if(profile=="smoke")"divvy" else c("winter","may","divvy","sep"),
+  "run-divvy"="divvy",
   "run-pems"=if(profile=="smoke")"pems" else "pemsFull",
   "chicago-nb"=if(profile=="smoke")"smoke" else "large",
   stop("Unknown application"))
@@ -67,6 +67,21 @@ validate_panel <- function(a,data) {
   }
   if(!is.null(d$history))stopifnot(identical(dim(d$Y),dim(d$history)),all(is.finite(d$history)),
                                    abs(mean(d$history[d$tr,]))<1e-10)
+  if(a$app=="divvy") {
+    # Only the summer 2026 panel is eligible, including for explicit --panels.
+    dates <- seq(as.Date("2026-06-01"),as.Date("2026-08-31"),by="day")
+    keep <- as.integer(format(dates,"%u"))<=5L &
+            !as.character(dates)%in%c("2026-06-19","2026-07-03")
+    expected <- paste(rep(dates[keep],each=8L),sprintf("%02d:00:00",seq(0,21,3)))
+    month <- substr(expected,1L,7L)
+    stopifnot(d$name=="divvy",identical(d$time,expected),
+              identical(d$tr,which(month<"2026-08")),identical(d$te,which(month=="2026-08")),
+              identical(d$validation,which(expected>="2026-07-16" & month=="2026-07")),
+              identical(d$validation,249:344),
+              k==24L,all(d$quality),length(d$tr)==344L,length(d$te)==168L,sum(d$mask)==4032L)
+    reference <- Reduce("+",lapply(1:5,function(j)d$Y[d$te-8L*j,,drop=FALSE]))/5
+    stopifnot(all(d$seasonal==reference))
+  }
   if(a$app=="chicago") {
     stopifnot(identical(d$time,as.character(seq(as.Date("2012-01-01"),by="month",length.out=72L))),
               identical(d$tr,1:48),identical(d$te,61:72),all(d$mask),
@@ -81,7 +96,7 @@ validate_panel <- function(a,data) {
 study_plan <- function(root,host,profile="full",panels=study_panels(host,profile),methods="default") {
   data <- file.path(root,"data")
   frozen <- file.path(data,"manifest.csv")
-  stopifnot(host%in%study_hosts,sha(frozen)=="d6b8f5ee72f8b7fa17719b3ccc2567d238a0a5a7c68007b5c16f7f64149d7e9b")
+  stopifnot(host%in%study_hosts,sha(frozen)=="e793c2f9ca853a9abb02122030958fe5cfeac497011086d4a60599aea7d5fe6f")
   manifest <- read.csv(frozen,stringsAsFactors=FALSE)
   allowed <- study_panels(host,profile)
   if(!length(panels)||anyDuplicated(panels)||!all(panels%in%allowed))
@@ -95,15 +110,15 @@ study_plan <- function(root,host,profile="full",panels=study_panels(host,profile
     refs <- if(a$app!="chicago")c(study_refs,count_methods(a))
     neural <- if(a$app!="chicago")study_neural
     available <- c(bayes_set,refs,neural)
-    selected <- if(length(methods)>1L)methods else switch(methods,default=bayes_set,
+    default <- if(host=="run-divvy" && profile=="full")available else bayes_set
+    selected <- if(length(methods)>1L)methods else switch(methods,default=default,
                 all=available,counts=refs,neural=neural,methods)
     if(!length(selected)||anyDuplicated(selected)||!all(selected%in%available))
       stop("Choose --methods from ",paste(available,collapse=","))
     do.call(rbind,lapply(selected,function(m){
       bayes <- m%in%study_bayes
       seed <- if(m%in%study_neural)20260911L+seq_len(if(profile=="full")3L else 1L)-1L else
-        switch(panel,smoke=980000L,large=985000L,winter=830100L,may=830500L,divvy=830200L,
-               sep=830600L,pems=830300L,pemsFull=831000L)
+        switch(panel,smoke=980000L,large=985000L,divvy=830200L,pems=830300L,pemsFull=831000L)
       jobs <- paste(panel,m,seed,sep="_")
       signature <- vapply(jobs,function(j)hash_text(c("four-9022",code,profile,j,a$sha256)),"",USE.NAMES=FALSE)
       data.frame(app=a$app,panel,method=m,profile,seed,sha256=a$sha256,job=jobs,
@@ -170,7 +185,8 @@ study_main <- function(host,root,args) {
   stopifnot(action%in%c("plan","check","run","report"),
             is.finite(cores),cores>=1,cores<=limit,cores==as.integer(cores))
   cores <- as.integer(cores)
-  out <- path.expand(getarg("output",file.path("~","bdynets-four-9022",host)))
+  directory <- if(host=="run-divvy")"divvy-summer-workdays" else host
+  out <- path.expand(getarg("output",file.path("~","bdynets-four-9022",directory)))
   data <- file.path(root,"data")
   panels <- strsplit(getarg("panels",paste(study_panels(host,profile),collapse=",")),",",fixed=TRUE)[[1]]
   methods <- strsplit(getarg("methods","default"),",",fixed=TRUE)[[1]]
@@ -179,6 +195,7 @@ study_main <- function(host,root,args) {
   if(action!="report" && profile=="full" && bayesian && cores!=10L)
     stop("Full Bayesian jobs require --cores=10 for ten simultaneous chains.")
   cat(host,profile,nrow(plan),"sequential jobs in",out,"\n")
+  if(host=="run-divvy")cat("Divvy workdays 2026: fit through July 15 (248 slots), validate July 16-31 (96), refit June-July (344), August rolling evaluation (168 slots, 4,032 route counts).\n")
   options(width=max(128L,getOption("width")))
   print(plan[c("panel","sites","method","seed","chains","iterations","warmup","thin","retained","checkpoint","forecasts")],row.names=FALSE)
   cat("Retained draws are per chain. Forecast draws are totals across chains. Build 0.3.0.9022.\n")

@@ -13,13 +13,19 @@ if(any(Sys.getenv(study_thread_vars)!="1")){
 }
 for(file in c("competitors.R","setup.R","diagnostics.R","metrics.R","stream.R","job.R"))
   source(file.path(root,file))
-plans <- lapply(study_hosts,function(h)study_plan(root,h))
+plans <- lapply(study_hosts,function(h)study_plan(root,h,methods=if(h=="run-divvy")study_bayes else "default"))
 all_rows <- do.call(rbind,plans)
-stopifnot(identical(vapply(plans,nrow,1L),c(16L,4L,2L)),!anyDuplicated(all_rows$job),
+stopifnot(identical(vapply(plans,nrow,1L),c(4L,4L,2L)),!anyDuplicated(all_rows$job),
           all(all_rows$chains==10L & all_rows$iterations==23000L & all_rows$warmup==3000L),
           all(all_rows$retained==20000L & all_rows$thin==1L & all_rows$forecasts==20000L),
           all(all_rows$checkpoint==100L),identical(plans[[3L]]$method,c("nb-gls","nb-re")),
-          sum(plans[[1L]]$valid)/4==16128,all(plans[[2L]]$valid==51544))
+          identical(plans[[1L]]$method,study_bayes),all(plans[[1L]]$valid==4032L),all(plans[[2L]]$valid==51544))
+divvy <- study_plan(root,"run-divvy",methods="all")
+stopifnot(identical(divvy,study_plan(root,"run-divvy")),nrow(divvy)==32L,all(divvy$panel=="divvy"),all(divvy$train==344L),
+          all(divvy$origins==168L),all(divvy$valid==4032L),
+          all(table(divvy$method)[study_neural]==3L))
+for(key in c("winter","may","sep"))
+  stopifnot(inherits(try(study_plan(root,"run-divvy",panels=key),silent=TRUE),"try-error"))
 for(i in seq_len(nrow(all_rows))){
   ids <- matrix(study_forecast_ids(all_rows[i,]),ncol=10L)
   stopifnot(all(sweep(ids,2,0:9*20000,"-")==seq(5,19995,by=10)))

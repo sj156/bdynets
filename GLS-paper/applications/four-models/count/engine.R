@@ -263,9 +263,10 @@ run_count <- function(d, method, profile, seed, cores) {
   offsets <- .count_validate(d, method, profile, cores)
   tuned <- method %in% c("pnar", "ridge", "lasso")
   if (tuned) {
-    size <- switch(d$app, divvy = 72L, pems = 192L, chicago = 8L)
-    if (length(d$tr) < size + 2L) stop("Insufficient rows for the inner validation block")
+    size <- switch(d$app, divvy = length(d$validation), pems = 192L, chicago = 8L)
+    if (size < 1L || length(d$tr) < size + 2L) stop("Insufficient rows for the inner validation block")
     val <- d$tr[length(d$tr) + seq_len(size) - size]
+    if (d$app == "divvy") stopifnot(identical(val, d$validation))
     inner <- d$tr[seq_len(length(d$tr) - size)]
     valid <- d$quality[val, , drop = FALSE]
     if (!any(valid)) stop("Inner validation has no quality-approved cells")

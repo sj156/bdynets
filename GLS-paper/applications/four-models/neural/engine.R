@@ -11,7 +11,8 @@ run_neural <- function(d, method, profile, seed, cores, folder, root) {
   stopifnot(method %in% c("gwn", "stgcn", "mlp"), profile %in% c("smoke", "pilot", "full"),
             d$app %in% c("divvy", "pems", "chicago"), length(seed)==1L, is.finite(seed),
             seed>=0, seed<=.Machine$integer.max, seed==as.integer(seed), cores>=1L)
-  nv <- switch(d$app, divvy=72L, pems=192L, chicago=8L)
+  nv <- switch(d$app, divvy=length(d$validation), pems=192L, chicago=8L)
+  if (d$app == "divvy") stopifnot(nv > 0L, identical(tail(d$tr, nv), d$validation))
   nt <- length(d$tr)
   ii <- d$te
   k <- ncol(d$Y)
