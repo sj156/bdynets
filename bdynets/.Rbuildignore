@@ -1,1 +1,4 @@
 ^LICENSE\.md$
+
+^R/gmde_urban_transport[.]cpp$
+^R/README(-urban-mh)?[.]md$

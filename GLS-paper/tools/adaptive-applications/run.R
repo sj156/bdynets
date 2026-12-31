@@ -54,7 +54,7 @@ run_panel <- function(app, mode) {
   ck <- file.path(out, "chains")
   fit <- gls_fit_adaptive(d$Y, d$graph, d$Q, d$tr, pairs = d$pairs,
     lag_counts = d$lag_counts, history = d$history, control = cfg, max_workers = workers,
-    checkpoint_dir = ck, checkpoint_every = 100L, resume = dir.exists(ck))
+    checkpoint_dir = ck, checkpoint_every = 100L, resume = file.exists(file.path(ck, "run.rds")))
   fit_sec <- unname(proc.time()[3] - start)
   save_rds(fit, file.path(out, "fit.rds"))
   dg <- gls_diagnostics(fit)

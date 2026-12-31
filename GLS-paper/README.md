@@ -1,5 +1,31 @@
 # Adaptive global–local shrinkage for dynamic count networks
 
+The [four-model launchers](applications/four-models/README.md) and
+[Chicago workstations](applications/chicago-workstations/README.md) use
+bdynets 0.3.0.9023. Preview the 32-job summer Divvy plan with
+
+```sh
+Rscript --vanilla GLS-paper/applications/four-models/run-divvy.R --action=plan
+```
+
+The formal workday split remains 248 estimation slots and 96 validation
+slots through July 31. After refitting on all 344 slots, score 168 August
+origins. Only the tuning methods perform the inner split.
+
+For an existing job, keep the original output path and use the same package
+and launcher revision as the original run. From the repository root, extract
+the previous workday release to a fresh directory using
+
+```sh
+old=$(mktemp -d)
+git archive 3cbba1a bdynets GLS-paper/applications/chicago-workstations GLS-paper/applications/four-models | tar -xf - -C "$old"
+```
+
+For the immediately preceding Divvy calendar use `cbbbede` in that command.
+The relative package link for Chicago resolves inside the extracted tree.
+Run the original command from the extracted launcher folder. Keep its
+original absolute output path. New runs default to separate versioned roots.
+
 For the [matched Chicago GLS and RE-GLS comparison](applications/chicago-workstations/README.md), run the following command from the repository root to preview ten GLS workers and two concurrent competitor workers. The full profile retains 200,000 posterior draws per model. Use the linked guide for dependencies, free space and the single-Mac or two-host run commands.
 
 ```sh

@@ -1,21 +1,25 @@
 #' Rolling one-step forecasts for adaptive GLS
 #'
 #' Each forecast uses observations through the preceding row. For matched
-#' Poisson GLS and RE-GLS, a Gaussian approximation carries forward the
+#' Poisson or NB GLS and RE-GLS, a Gaussian approximation carries forward the
 #' filtered mean and variance of the dynamic lag factor. Each training
 #' draw supplies its own terminal factor and fixed regression parameters.
 #'
 #' @details
 #' After forecasting a row, GLS uses scalar quadrature over the factor
-#' with the joint Poisson likelihood of all receivers. RE-GLS uses
+#' with the conditional count likelihood of all receivers. RE-GLS uses
 #' expectation propagation with the full covariance of the log rates.
-#' Its Gaussian network innovations are independent across times. The
-#' log-rate correction subtracts half their marginal variance so the
-#' fresh multiplier has mean one. Zero random-effect variance gives the
+#' When AR network effects are enabled, the filter carries forward the full
+#' joint Gaussian moments of the factor and network effects from the stored
+#' terminal state of each draw. The transition uses phi raised to the supplied
+#' step count, assuming one step for a new row beyond the supplied panel.
+#' Subtracting half the stationary log-effect variance preserves the
+#' unconditional multiplier mean. With persistence, its one-step conditional
+#' mean depends on previous counts. Zero random-effect variance gives the
 #' GLS update. Both filters approximate the state distribution and keep
 #' the training draws and their weights fixed.
 #'
-#' Matched negative binomial fits retain the four-state rolling update.
+#' Matched NB fits use the size of each posterior draw in both filter and simulation.
 #' The original adaptive and split models retain their own forecast
 #' routines. The split model refits the total regression on earlier rows
 #' as they arrive and uses the graph and lag factor in the route logits.
@@ -36,14 +40,14 @@
 #' @param max_workers Maximum concurrent chains, defaulting to the cap
 #'   used for fitting. Forecasts process each chain's selected draws in
 #'   order, using the same random streams across worker counts.
-#' @param rate_moments For matched Poisson fits, also return the marginal
+#' @param rate_moments For matched Poisson or NB fits, also return the marginal
 #'   Gaussian log-rate parameters, per-chain mean forecasts and the largest
 #'   draw's share of each predictive mean. Requires additional memory for
 #'   two arrays the size of `lambda`. The default is `FALSE`.
 #' @param ... Reserved for future extensions.
 #' @return A gls_prediction. The matrix mean averages the conditional
 #'   forecast means, integrating over the next Gaussian innovations.
-#'   For matched Poisson fits it also integrates filtered factor
+#'   For matched Poisson or NB fits it also integrates filtered factor
 #'   uncertainty. With the same draws, changing the forecast seed affects
 #'   the simulations and leaves this mean unchanged.
 #'   Split predictions use antithetic innovations for mean allocation,
@@ -69,8 +73,8 @@ predict.gls_adaptive_fit <- function(object, rows = NULL, draws = NULL,
   cfg <- object$control
   if (!is.logical(rate_moments) || length(rate_moments)!=1L ||
       !is.null(dim(rate_moments)) || is.na(rate_moments) ||
-      (rate_moments && (is.null(cfg$matched) || cfg$likelihood!="poisson")))
-    stop("rate_moments must be TRUE or FALSE and requires a matched Poisson fit when enabled.")
+      (rate_moments && is.null(cfg$matched)))
+    stop("rate_moments must be TRUE or FALSE and requires a matched Poisson or NB fit when enabled.")
   first <- max(object$train_rows) + 1L
   last <- nrow(object$Y)
   k <- ncol(object$Y)
@@ -127,7 +131,14 @@ predict.gls_adaptive_fit <- function(object, rows = NULL, draws = NULL,
   if (p) Q <- Q[times, , drop = FALSE]
   if (!is.null(history)) history <- history[times, , drop = FALSE]
   Y <- Y[times, , drop = FALSE]
-  fields <- c("pars", if (is.null(cfg$matched)) c("amps", "last"),
+  ar <- !is.null(cfg[["re_ar"]]) && !isTRUE(cfg[["re_ar"]] == 0)
+  if (ar) {
+    steps <- object[["re_steps"]]
+    if (is.null(steps)) steps <- rep.int(1L, last)
+    if (length(steps) != last) stop("Invalid number of RE transition gaps.")
+    steps <- c(steps, 1L)[times]
+  }
+  fields <- c("pars", if (is.null(cfg$matched)) c("amps", "last") else if (ar) "last",
               "b", "ell", "beta", if (p) "calendar")
   chain_ids <- (draws - 1L) %/% count + 1L
   selected <- unique(chain_ids)
@@ -139,12 +150,16 @@ predict.gls_adaptive_fit <- function(object, rows = NULL, draws = NULL,
     list(chain = chain, draws = ids, local = (ids - 1L) %% count + 1L)
   })
   # Socket workers receive just their assigned chains and the common
-  # forecast inputs. All chains reuse one Cholesky factor and lag design.
-  shared <- list(K = object$graph$K, root = chol(object$graph$K),
+  # forecast inputs. Matched GLS fixes sigma at zero. Keep the normal draws
+  # for stream alignment but omit the unused covariance transform.
+  # AR draws use a separate conditional factor in the native filter.
+  root <- if (!ar && !identical(cfg$matched, "GLS")) chol(object$graph$K)
+  shared <- list(K = object$graph$K, root = root,
                  precision = object$graph$precision, cfg = cfg, fields = fields,
                  path = object$draw_store$path, Y = Y, X = X, layout = layout, history = history,
                  Q = Q, seed = seed, ix = ix, horizon = max(length(times), last - first + 1L),
                  n_draws = length(draws), rate_moments = rate_moments)
+  if (ar) shared$re_steps <- steps
   if (!is.null(object$total)) {
     shared$demand <- .agls_predict_total(object$total, object$Y, object$train_rows, times)
     shared$size <- object$total$size
@@ -198,6 +213,7 @@ predict.gls_adaptive_fit <- function(object, rows = NULL, draws = NULL,
   ix <- shared$ix
   K <- shared$K
   root <- shared$root
+  ar <- !is.null(shared$re_steps)
   horizon <- shared$horizon
   mu <- matrix(0, length(ix), k)
   lambda <- y <- array(0, c(length(ix), k, length(local)))
@@ -230,15 +246,18 @@ predict.gls_adaptive_fit <- function(object, rows = NULL, draws = NULL,
     # Reserve the same streams for a prefix and the full held-out panel.
     stream <- (1e6 + shared$seed + job$draws[j]) %% .Machine$integer.max
     set.seed(stream)
-    noise <- (matrix(rnorm(horizon * k), horizon, k) %*% root)[seq_len(n), , drop = FALSE]
+    noise <- matrix(rnorm(horizon * k), horizon, k)
+    if (!is.null(root)) noise <- noise %*% root
+    noise <- noise[seq_len(n), , drop = FALSE]
     level <- rnorm(horizon)[seq_len(n)]
     factor_noise <- rnorm(horizon)[seq_len(n)]
     set.seed((1e6 + stream) %% .Machine$integer.max)
-    if (!is.null(shared$cfg$matched) && shared$cfg$likelihood == "poisson") {
-      result <- .agls_filterMatched(off, Y, K, noise, level, H,
-        h$beta[r, ncol(h$beta)], W, factor_noise, par[["sigma"]], par[["omega"]])
+    if (ar) {
+      result <- .agls_filterMatchedAR(off, Y, K, noise, H, h$beta[r, ncol(h$beta)],
+        W, factor_noise, par[["sigma"]], par[["omega"]], size, par[["re_phi"]],
+        h$last[r, ], shared$re_steps)
     } else if (!is.null(shared$cfg$matched)) {
-      result <- .agls_rollingMatched(off, Y, shared$precision, noise, level, H,
+      result <- .agls_filterMatched(off, Y, K, noise, level, H,
         h$beta[r, ncol(h$beta)], W, factor_noise, par[["sigma"]], par[["omega"]], size)
     } else if (!is.null(shared$demand)) {
       result <- .agls_rollingSplit(off, Y, shared$precision, noise, h$last[r, ], amp,
@@ -250,9 +269,14 @@ predict.gls_adaptive_fit <- function(object, rows = NULL, draws = NULL,
       matrix(variance, n, k, byrow = TRUE), H, h$beta[r, ncol(h$beta)],
       W, factor_noise, size)
     if (isTRUE(shared$rate_moments)) {
-      s2 <- par[["sigma"]]^2
-      location[,,j] <- (off+H*result$prior_m)[ix,,drop=FALSE]-.5*s2
-      variance_log[,,j] <- (H^2*result$prior_v)[ix,,drop=FALSE]+s2
+      if (ar) {
+        location[,,j] <- result$location[ix,,drop=FALSE]
+        variance_log[,,j] <- result$variance[ix,,drop=FALSE]
+      } else {
+        s2 <- par[["sigma"]]^2
+        location[,,j] <- (off+H*result$prior_m)[ix,,drop=FALSE]-.5*s2
+        variance_log[,,j] <- (H^2*result$prior_v)[ix,,drop=FALSE]+s2
+      }
       peak <- pmax(peak,result$mean[ix,,drop=FALSE])
     }
     lambda[, , j] <- result$rate[ix, , drop = FALSE]

@@ -67,8 +67,9 @@ controls, software environment, chunk size and checkpoint directory.
 The most recent committed iteration is restored separately for each chain.}
 
 \item{max_workers}{Optional positive integer limiting concurrent chains.
-With parallel chains enabled, workers are capped by this value, the chain
-count and the detected physical core count. NULL uses the available cores.
+With parallel chains enabled, the worker count also respects the chain
+count, detected physical cores and scheduler limits. NULL respects the
+mc.cores option when set. Parallel workers request one numerical thread.
 Setting the cap to one runs all chains sequentially.}
 
 \item{lags}{Optional strictly increasing positive integer lags. With

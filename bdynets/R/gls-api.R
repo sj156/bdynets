@@ -790,7 +790,7 @@ gls_diagnostics <- function(object, truth_pairs = NULL,
   }
   if (inherits(object, "gls_general_fit")) {
     control <- .validate_gls_control(control)
-    out <- basic_convergence(.gls_general_diagnostic_view(object), object$signal, control)
+    out <- .gls_general_statistics(object, control)$diagnostics
     out$Converged <- out$PassRhat & out$PassESS
     return(out)
   }

@@ -86,17 +86,17 @@
 }
 
 ensure_study_library <- function(root, output) {
-  # Keep the Chicago 9017 package and its job signatures independent.
-  archive <- file.path(root,"engine","bdynets-0.3.0.9022.tar.gz")
-  stopifnot(digest::digest(file=archive,algo="sha256")=="a2da3dcc51f310c2a560de3844b0c105c5a6056a95319dbfe055b7b857530cfa")
+  # Use the versioned archive even outside a repository checkout.
+  archive <- file.path(root,"engine","bdynets-0.3.0.9023.tar.gz")
+  stopifnot(digest::digest(file=archive,algo="sha256")=="bcd9ef7d9684091a6a62004a6590bf6e8cf573cf043214ac999c7bfb010efcb2")
   staging <- tempfile("study-source-")
   stopifnot(dir.create(staging))
   on.exit(unlink(staging,recursive=TRUE),add=TRUE)
   utils::untar(archive,exdir=staging,tar="internal")
   src <- normalizePath(file.path(staging, "bdynets"), mustWork = TRUE)
   desc <- read.dcf(file.path(src, "DESCRIPTION"))
-  if (nrow(desc) != 1L || desc[1L, "Package"] != "bdynets" || desc[1L, "Version"] != "0.3.0.9022")
-    stop("Expected bdynets 0.3.0.9022 under the workstation root")
+  if (nrow(desc) != 1L || desc[1L, "Package"] != "bdynets" || desc[1L, "Version"] != "0.3.0.9023")
+    stop("Expected bdynets 0.3.0.9023 under the workstation root")
   .study_dependencies(desc)
   key <- list(source = .study_tree_hash(src), version = unname(desc[1L, "Version"]),
               platform = R.version$platform, R = as.character(getRversion()),

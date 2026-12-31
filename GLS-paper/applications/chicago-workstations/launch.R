@@ -27,8 +27,8 @@ study_forecast_ids <- function(a) {
 
 # Use path-independent fingerprints, including all inference code, but excluding
 # logs, compiled objects, reports and third-party output folders.
-study_code <- function(root) {
-  engine <- c("mac-mini.R","linux.R","launch.R","job.R","setup.R","metrics.R","stream.R",
+study_sources <- function(root) {
+  engine <- c("mac-mini.R","linux.R","launch.R","job.R","setup.R","diagnostics.R","metrics.R","stream.R",
     "count/engine.R","neural/engine.R","neural/train.py","neural/architectures.py",
     "neural/gwn.py","bdynets/DESCRIPTION","bdynets/NAMESPACE")
   src <- unlist(lapply(c("bdynets/R","bdynets/src","bdynets/inst"),function(dir) {
@@ -37,8 +37,29 @@ study_code <- function(root) {
     if(length(files))file.path(dir,files)
   }),use.names=FALSE)
   paths <- sort(unique(c(engine,src)),method="radix")
-  hash_text(paste(paths,vapply(file.path(root,paths),sha,"",USE.NAMES=FALSE),sep="\t"))
+  setNames(paste(paths,vapply(file.path(root,paths),sha,"",USE.NAMES=FALSE),sep="\t"),paths)
 }
+
+# Fit keys exclude downstream implementations and unrelated competitors.
+# Stage caches also verify the actual ordered draw or forecast hashes.
+study_keys <- function(sources,m) {
+  bayes <- m%in%study_bayes
+  if(!bayes) {
+    deps <- if(m%in%study_neural)startsWith(names(sources),"neural/") else
+      if(m%in%study_refs)rep(FALSE,length(sources)) else names(sources)=="count/engine.R"
+    code <- hash_text(sources[deps | names(sources)%in%c("launch.R","job.R","metrics.R","competitors.R")])
+    return(list(code=code,fit=NA_character_,diagnostic=NA_character_,forecast=NA_character_,score=NA_character_))
+  }
+  fit <- hash_text(sources[!grepl("^(neural/|count/|competitors[.]|metrics[.]|diagnostics[.]|stream[.])",names(sources))])
+  diagnostic <- hash_text(c(fit,sources[["diagnostics.R"]]))
+  forecast <- hash_text(c(fit,sources[["stream.R"]]))
+  score <- hash_text(c(forecast,sources[["metrics.R"]]))
+  list(code=hash_text(c(fit,diagnostic,forecast,score)),fit=fit,diagnostic=diagnostic,
+       forecast=forecast,score=score)
+}
+study_code <- function(root,method="gls")study_keys(study_sources(root),method)$code
+study_signature <- function(code,profile,job,data_hash)
+  hash_text(c("chicago-9023",code,profile,job,data_hash))
 
 validate_panel <- function(a,data) {
   file <- file.path(data,a$file)
@@ -80,7 +101,7 @@ study_plan <- function(root,profile,panels=study_panels(profile),methods="defaul
   if(!length(methods)||anyDuplicated(methods)||!all(methods%in%available))
     stop("For ",host," choose --methods from ",paste(available,collapse=","))
   stopifnot(!anyDuplicated(manifest$key),all(panels%in%manifest$key))
-  code <- study_code(root)
+  sources <- study_sources(root)
   budget <- study_budget(profile)
   rows <- do.call(rbind,lapply(panels,function(panel) {
     a <- manifest[manifest$key==panel,]
@@ -90,14 +111,18 @@ study_plan <- function(root,profile,panels=study_panels(profile),methods="defaul
       seed <- if(m%in%study_neural)20260911L+seq_len(if(profile=="full")3L else 1L)-1L else
         switch(panel,smoke=980000L,reference=984000L,large=985000L)
       jobs <- paste(panel,m,seed,sep="_")
-      signature <- vapply(jobs,function(j)hash_text(c("chicago-9017",code,profile,j,a$sha256)),"",USE.NAMES=FALSE)
+      keys <- study_keys(sources,m)
+      code <- keys$code
+      signature <- vapply(jobs,function(j)study_signature(code,profile,j,a$sha256),"",USE.NAMES=FALSE)
       data.frame(app="chicago",panel,method=m,profile,seed,sha256=a$sha256,job=jobs,
         name=a$name,sites=a$sites,origins=a$origins,valid=a$valid,terms=a$terms,
         chains=if(bayes)budget$chains else NA_integer_,iterations=if(bayes)budget$iterations else NA_integer_,
         warmup=if(bayes)budget$warmup else NA_integer_,thin=if(bayes)budget$thin else NA_integer_,
         checkpoint=if(bayes)budget$checkpoint else NA_integer_,
         retained=if(bayes)(budget$iterations-budget$warmup)%/%budget$thin else NA_integer_,
-        forecasts=if(bayes)budget$chains*budget$forecasts else NA_integer_,code,signature,stringsAsFactors=FALSE)
+        forecasts=if(bayes)budget$chains*budget$forecasts else NA_integer_,code,signature,
+        fit_key=keys$fit,diagnostic_key=keys$diagnostic,forecast_key=keys$forecast,
+        score_key=keys$score,stringsAsFactors=FALSE)
     }))
   }))
   rownames(rows) <- NULL
@@ -181,7 +206,7 @@ study_main <- function(host,root,args) {
   stopifnot(action%in%c("plan","run","report","collect"),profile%in%c("smoke","pilot","full"),
             is.finite(cores),cores>=1,cores<=limit,cores==as.integer(cores))
   cores <- as.integer(cores)
-  out <- path.expand(getarg("output",file.path("~","bdynets-chicago",host)))
+  out <- path.expand(getarg("output",file.path("~","bdynets-chicago-9023",host)))
   data <- normalizePath(path.expand(getarg("data-root",file.path(root,"data"))),mustWork=TRUE)
   panels <- strsplit(getarg("panels",study_panels(profile)),",",fixed=TRUE)[[1]]
   methods <- strsplit(getarg("methods","default"),",",fixed=TRUE)[[1]]
@@ -190,7 +215,7 @@ study_main <- function(host,root,args) {
     stop("Full Bayesian jobs require --cores=10 for ten simultaneous chains.")
   cat(host,profile,nrow(plan),"jobs in",out,"\n")
   print(plan[c("panel","sites","method","seed","chains","iterations","warmup","thin","retained","checkpoint","forecasts")],row.names=FALSE)
-  cat("Forecasts use all 12 months of 2017. Trend fixed after December 2015. Library build 0.3.0.9017.\n")
+  cat("Forecasts use all 12 months of 2017. Trend fixed after December 2015. Library build 0.3.0.9023.\n")
   cat("Retained draws are per chain. Forecast draws are totals across chains.\n")
   if(action=="plan"){
     cat("Plan only. Input hashes and panel structure verified. No model launched.\n")
@@ -202,13 +227,14 @@ study_main <- function(host,root,args) {
   if(action=="run" && any(plan$method%in%study_bayes)) {
     source(file.path(root,"setup.R"),local=TRUE)
     ensure_study_library(root,out)
-    stopifnot(as.character(packageVersion("bdynets"))=="0.3.0.9017")
+    stopifnot(as.character(packageVersion("bdynets"))=="0.3.0.9023")
   }
   source(file.path(root,"stream.R"),local=environment(read_result))
   source(file.path(root,"metrics.R"),local=TRUE)
   source(file.path(root,"count/engine.R"),local=TRUE)
   source(file.path(root,"neural/engine.R"),local=TRUE)
   source(file.path(root,"job.R"),local=TRUE)
+  source(file.path(root,"diagnostics.R"),local=TRUE)
   records <- lapply(seq_len(nrow(plan)),function(i) {
     a <- plan[i,]; folder <- file.path(out,profile,a$job)
     result <- tryCatch({

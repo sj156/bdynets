@@ -3,6 +3,7 @@
 # Score every candidate with a Gaussian path integral, including its log determinant.
 .agls_training_start <- function(y,X,Q,history,layout,ce,grid,random,id,projected_scale=NULL,innovation_reference=NULL) {
   n <- nrow(y); k <- ncol(y); p <- ncol(Q); m <- layout$m
+  transpose <- .agls_transpose_gram()
   use <- !is.null(history)
   if (!use) history <- matrix(0,n,k)
   Z <- lapply(layout$by_target,function(ix) X[,layout$predictor[ix],drop=FALSE])
@@ -21,7 +22,7 @@
       M <- cbind(N,x,x*v)
       r <- c(.1,rep(1,p),rep(25,ncol(x)),rep(25/ce^2,ncol(x)))
       Xt <- M*w[,j]
-      P <- crossprod(Xt,M)+diag(r)
+      P <- (if (transpose) t(Xt) %*% M else crossprod(Xt,M)) + diag(r)
       G <- crossprod(Xt,cbind(Y[,j],history[,j]))
       # A small loading SD can put otherwise regular equations on
       # widely different scales. Retry in unit-diagonal coordinates.

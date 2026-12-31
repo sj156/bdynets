@@ -7,7 +7,7 @@ The report scores completed jobs offline on one computer. It needs R, the R pack
 The [one-Mac launcher](README.md#formal-comparison-on-one-mac) waits for the selected queues, then produces a report in a new directory on the same computer. Its final line gives the path to `index.html`. To score existing results again with no fitting, use the same output location and profile.
 
 ```sh
-Rscript --vanilla run-mac.R --profile=full --action=report --output=~/bdynets-chicago/one-mac
+Rscript --vanilla run-mac.R --profile=full --action=report --output=~/bdynets-chicago-9023/one-mac
 ```
 
 To set a smaller scoring budget directly, pass the same output root to both `--mac` and `--linux` in the next section. These options identify the two job lists even when both ran on one machine.
@@ -17,8 +17,8 @@ To set a smaller scoring budget directly, pass the same output root to both `--m
 Run each host's collection command after its scheduled jobs have completed. Use the original output root and panel flags for that machine.
 
 ```sh
-Rscript --vanilla mac-mini.R --profile=full --action=collect --output=~/bdynets-chicago/mac-mini
-Rscript --vanilla linux.R --profile=full --action=collect --output=~/bdynets-chicago/linux
+Rscript --vanilla mac-mini.R --profile=full --action=collect --output=~/bdynets-chicago-9023/mac-mini
+Rscript --vanilla linux.R --profile=full --action=collect --output=~/bdynets-chicago-9023/linux
 ```
 
 Keep each machine's complete output folder, including its chain stores, at the original location for resuming fits and later posterior review. Each collect action puts verified result files into `<output>/full/portable/full/<job>/`. Full Bayesian jobs include a `forecast` directory containing every prediction chunk. Copy each complete `portable` folder separately to the reporting machine. The example calls the copies `mac-results` and `linux-results`. Both contain a `full` folder. The original output roots work in place of the copies if both are mounted locally.

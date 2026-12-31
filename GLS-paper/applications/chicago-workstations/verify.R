@@ -3,7 +3,7 @@
 root <- dirname(normalizePath(sub("^--file=","",grep("^--file=",commandArgs(FALSE),value=TRUE)[1L])))
 source(file.path(root,"launch.R"))
 source(file.path(root,"stream.R"))
-stopifnot(read.dcf(file.path(root,"bdynets","DESCRIPTION"))[1L,"Version"]=="0.3.0.9017")
+stopifnot(read.dcf(file.path(root,"bdynets","DESCRIPTION"))[1L,"Version"]=="0.3.0.9023")
 hosts <- c("mac-mini","linux")
 for(prof in c("smoke","full")){
   plan <- do.call(rbind,lapply(hosts,function(h)study_plan(root,prof,host=h)))

@@ -95,6 +95,19 @@ chicago_traces <- function(id,fit,z,folder,settings) {
   list(diagnostics=diag,discount=occupancy)
 }
 
+# The fit fingerprint binds the controls, pair order and chunk index. The
+# caller also verifies each indexed chunk against its original checksum.
+chicago_screen <- function(folder,fit) {
+  saved <- readRDS(file.path(folder,"amplitude-screen.rds"))
+  screen <- saved$screen
+  if (!identical(saved$inputs,file_hash(file.path(folder,"inputs.rds"))) ||
+      !identical(saved$fit,file_hash(file.path(folder,"fit.rds"))) ||
+      !identical(saved$sha256,object_hash(screen)) ||
+      !identical(screen[names(fit$pairs)],fit$pairs))
+    stop("Amplitude screen, fit or configuration mismatch in ",folder)
+  screen
+}
+
 chicago_run <- function(id,data,root,settings,workers,app,study) {
   out <- file.path(fit_path(root,id),"compact")
   dir.create(out,recursive=TRUE,showWarnings=FALSE)
@@ -161,7 +174,7 @@ chicago_run <- function(id,data,root,settings,workers,app,study) {
       checks[[name]] <- chicago_identity(fit,fc[[name]],name,d,data$raw)
     }
   }
-  screen <- if (key$selection=="amplitude") bdynets::gls_screen(fit)
+  screen <- if (key$selection=="amplitude") chicago_screen(folder,fit)
   ans <- list(screen=screen,forecasts=fc,identity=checks,dss=decision,secondary=secondary,draws=draws,
               diagnostics=info$diagnostics,discount=info$discount)
   fp <- file.path(out,"result.rds")

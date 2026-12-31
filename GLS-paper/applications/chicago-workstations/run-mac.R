@@ -13,7 +13,7 @@ arg <- function(key,default) {
 }
 profile <- arg("profile","full")
 action <- arg("action","plan")
-out <- path.expand(arg("output","~/bdynets-chicago/one-mac"))
+out <- path.expand(arg("output","~/bdynets-chicago-9023/one-mac"))
 stopifnot(profile %in% c("smoke","full"),action %in% c("plan","check","run","report"))
 limit <- study_budget(profile)$chains
 cores <- as.numeric(arg("cores",as.character(limit)))
@@ -85,6 +85,10 @@ if(action!="report") {
   cat("Inputs and job assignments verified. Maximum concurrent workers",cores+extra,"\n")
 }
 if(action %in% c("check","run")) {
+  limits <- suppressWarnings(as.integer(Sys.getenv(c("SLURM_CPUS_PER_TASK","NSLOTS",
+                                                      "PBS_NP","LSB_DJOB_NUMPROC"))))
+  if(any(limits>0L & limits<cores+extra,na.rm=TRUE))
+    stop("Scheduler allocation is below the combined chain and competitor worker count.")
   source(file.path(root,"setup.R"))
   .study_dependencies(read.dcf(file.path(root,"bdynets","DESCRIPTION")))
   if(extra && !requireNamespace("processx",quietly=TRUE))stop("Install processx for concurrent competitors.")

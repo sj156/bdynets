@@ -19,7 +19,7 @@
 
 # Hash the identities of the input draws, excluding worker PIDs, elapsed
 # times and other session information that may change when resuming.
-.forecast_block <- function(f,rows,ids,seed,cores,path,key) {
+.forecast_block <- function(f,rows,ids,seed,cores,path,key,expected=NULL) {
   receipt <- paste0(path,".receipt")
   if(file.exists(receipt)){
     r <- readRDS(receipt)
@@ -41,13 +41,8 @@
             all(is.finite(p$lambda)),all(p$lambda>=0),all(is.finite(p$y)),all(p$y>=0),
             all(is.finite(p$mean)),all(p$mean>0))
   if(f$control$likelihood=="nb") {
-    # Check the size against the exact local draw, independent of predict().
-    n <- (f$control$n_iter-f$control$burn_mcmc)%/%f$control$thin
-    expected <- unlist(lapply(seq_len(ch),function(j) {
-      local <- ids[(j-1L)*per+seq_len(per)]-(j-1L)*n
-      h <- bdynets:::.gls_read_disk_draws(f$chains[j],f$draw_store$path,f$control,local,"pars")
-      h$pars[,"nb_size"]
-    }),use.names=FALSE)
+    # Compare both resumed and freshly simulated sizes to the exact
+    # checkpoint values extracted during diagnostics.
     stopifnot(length(expected)==length(ids),all(expected>0),identical(c(p$nb_size),expected))
   } else stopifnot(is.null(p$nb_size))
   u <- p$rate_moments
@@ -78,7 +73,9 @@
        max_variance=u$max_variance,sha256=hash)
 }
 
-predict_study <- function(f,d,ids,seed,cores,folder,block_limit=20L) {
+predict_study <- function(f,d,ids,seed,cores,folder,block_limit=20L,version=NULL) {
+  if(is.null(version) && exists("root") && file.exists(file.path(root,"stream.R")))
+    version <- unname(tools::md5sum(file.path(root,"stream.R")))
   cf <- f$control
   n <- (cf$n_iter-cf$burn_mcmc)%/%cf$thin
   ch <- length(f$chains)
@@ -95,13 +92,14 @@ predict_study <- function(f,d,ids,seed,cores,folder,block_limit=20L) {
   # At full settings one call takes 20 positions per chain out of 200
   # consecutive saved draws. predict() opens one 100-draw chunk at a time.
   # The second limit also bounds tiny tests with denser selection.
+  nb <- if(cf$likelihood=="nb")matrix(.study_nb_lookup(f,folder,ids),ncol=ch)
   group <- (bychain[,1L]-1L)%/%200L
   blocks <- split(seq_len(nrow(bychain)),cumsum(c(TRUE,diff(group)!=0L |
                          seq_len(nrow(bychain)-1L)%%block_limit==0L)))
   chunk_draws <- unname(lapply(blocks,function(ii)as.integer(bychain[ii,,drop=FALSE])))
   paths <- .forecast_names(seq_along(blocks))
   dir.create(file.path(folder,"forecast"),showWarnings=FALSE,recursive=TRUE)
-  key <- digest::digest(list(f$control,lapply(f$chains,"[[","draw_chunks"),
+  key <- digest::digest(list(version,f$control,lapply(f$chains,"[[","draw_chunks"),
       f$graph$K,f$train_rows,f$Y,f$lags$X,f$layout,f$covariates,f$history,
       f$series,d$te,ids,seed,block_limit,as.character(utils::packageVersion("bdynets"))),
       algo="sha256",serializeVersion=2L)
@@ -111,7 +109,8 @@ predict_study <- function(f,d,ids,seed,cores,folder,block_limit=20L) {
   for(i in seq_along(blocks)){
     message("Forecast block ",i," of ",length(blocks))
     take <- chunk_draws[[i]]
-    b <- .forecast_block(f,d$te,take,seed,cores,file.path(folder,paths[i]),key)
+    expected <- if(!is.null(nb))c(nb[blocks[[i]],,drop=FALSE])
+    b <- .forecast_block(f,d$te,take,seed,cores,file.path(folder,paths[i]),key,expected)
     weight <- length(take)/length(ids)
     mu <- if(is.null(mu)) b$mean*weight else mu+b$mean*weight
     per_chain <- if(is.null(per_chain)) b$chain_mean*weight else per_chain+b$chain_mean*weight

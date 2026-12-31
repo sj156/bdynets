@@ -1,10 +1,10 @@
 # Exact rank diagnostics require a scalar trace over all draws. Transpose
 # only one <=100-row checkpoint at a time to small groups on local disk.
 # Each stored group is a sequence of column-major matrices, one per input
-# checkpoint, in chain order. Read one scalar column at a time from a group.
+# checkpoint, in chain order. Read at most 32 adjacent columns at once.
 # Never materialize a chain of coefficient, loading, path, or calendar draws.
 .study_scalar_fields <- function(f) {
-  # Mirror gls_diagnostics() in 0.3.0.9022 for the two matched families.
+  # Mirror gls_diagnostics() for the two matched families.
   # Examine the conditional discount odds separately from sampled grid values.
   cfg <- f$control
   fields <- c("tau","tau_own","chi","tau0","intercept",
@@ -31,7 +31,7 @@
   out
 }
 
-.study_write_trace_groups <- function(f,j,fields,groups,paths) {
+.study_write_trace_groups <- function(f,j,fields,groups,paths,selected=NULL) {
   streams <- list()
   on.exit(for(con in streams)close(con))
   for(i in which(nzchar(paths)))streams[[as.character(i)]] <- file(paths[i],"wb")
@@ -41,6 +41,8 @@
   z <- chain$draw_chunks
   stopifnot(chain$chain_id==j,length(z$files)==length(z$sizes),length(z$hashes)==length(z$sizes))
   last <- 0L
+  nb <- rep(NA_real_,length(selected))
+  lag_paths <- which(nzchar(paths[-1L]))
   for(k in seq_along(z$files)) {
     size <- z$sizes[k]
     path <- file.path(f$draw_store$path,z$files[k])
@@ -53,12 +55,23 @@
     stopifnot(nrow(u$b)==size,nrow(u$ell)==size,nrow(u$beta)==size,nrow(u$pars)==size,
               ncol(u$beta)==length(f$train_rows)+1L,all(idx%in%seq_len(ncol(u$b))),
               ncol(u$ell)==length(idx),all(fields%in%colnames(u$pars)))
-    if(cf$likelihood=="nb")stopifnot(all(u$pars[,"nb_size"]>0))
+    if(cf$likelihood=="nb"){
+      sizes <- u$pars[,"nb_size"]
+      stopifnot(all(is.finite(sizes)),all(sizes>0))
+      if(length(selected)){
+        pos <- which(selected>=rec$first_draw & selected<=last)
+        nb[pos] <- sizes[selected[pos]-rec$first_draw+1L]
+      }
+    }
     if(nzchar(paths[1L]))writeBin(as.double(u$pars[,fields,drop=FALSE]),streams[["1"]])
+    if(!length(lag_paths)){
+      rm(u,rec)
+      next
+    }
     beta <- u$beta[,-1L,drop=FALSE]
     loc <- rowMeans(beta)
     amp <- matrixStats::rowSds(beta)
-    for(i in which(nzchar(paths[-1L]))) {
+    for(i in lag_paths) {
       g <- groups[[i]]
       el <- u$ell[,g,drop=FALSE]
       con <- streams[[as.character(i+1L)]]
@@ -68,8 +81,30 @@
     }
     rm(beta,u,rec)
   }
-  stopifnot(last==z$n_saved)
-  TRUE
+  stopifnot(last==z$n_saved,all(is.finite(nb)))
+  if(is.null(selected))TRUE else nb
+}
+
+# The index comes from the verified checkpoints, independently of predict().
+# Keep the draw schedule and ordered chain metadata in its checksum so a
+# restart can validate the index without decompressing checkpoints again.
+.study_nb_hash <- function(f,ids,size) {
+  chains <- lapply(f$chains,function(x)list(x$chain_id,x$draw_chunks))
+  digest::digest(list("nb-index-v1",f$control,chains,ids,size),
+                 algo="sha256",serializeVersion=2L)
+}
+
+.study_nb_lookup <- function(f,folder,ids) {
+  p <- file.path(folder,"diagnostics","nb-index.rds")
+  index <- readRDS(p)
+  if(!identical(index$hash,.study_nb_hash(f,index$ids,index$size)) ||
+     length(index$size)!=length(index$ids) || any(!is.finite(index$size)) ||
+     any(index$size<=0) || is.unsorted(index$ids,strictly=TRUE))
+    stop("Mismatched or damaged negative-binomial size index ",p)
+  # With the original three-argument diagnostics call all draws are indexed.
+  pos <- match(ids,index$ids)
+  if(anyNA(pos))stop("Forecast draws missing from negative-binomial size index ",p)
+  index$size[pos]
 }
 
 .study_trace_reader <- function(path,width,sizes,n,ch,callback) {
@@ -80,17 +115,32 @@
   offset <- c(0L,head(cumsum(sizes),-1L))
   chains <- offset%/%n+1L
   starts <- offset%%n
-  get <- function(column) {
-    stopifnot(column>=1L,column<=width)
-    x <- numeric(n*ch)
-    pos <- starts*(8*width)+(column-1L)*(8*sizes)
+  # A regular batch holds <= 51.2 MB at 10 x 20,000 draws. Keep the
+  # scalar read path for irregular checkpoints (including a short tail).
+  batch <- if(all(sizes==sizes[1L]))min(width,32L) else 1L
+  load <- function(first) {
+    count <- min(batch,width-first+1L)
+    x <- matrix(NA_real_,n*ch,count)
+    pos <- starts*(8*width)+(first-1L)*(8*sizes)
     for(i in seq_along(sizes)){
       con <- streams[[chains[i]]]
       seek(con,pos[i],origin="start")
-      a <- readBin(con,"double",n=sizes[i])
-      if(length(a)!=sizes[i])stop("Truncated diagnostic scratch file ",path[chains[i]])
-      x[offset[i]+seq_len(sizes[i])] <- a
+      total <- sizes[i]*count
+      a <- readBin(con,"double",n=total)
+      if(length(a)!=total)stop("Truncated diagnostic scratch file ",path[chains[i]])
+      x[offset[i]+seq_len(sizes[i]),] <- a
     }
+    x
+  }
+  first <- 0L
+  buffer <- NULL
+  get <- function(column) {
+    stopifnot(column>=1L,column<=width)
+    if(is.null(buffer) || column<first || column>=first+ncol(buffer)){
+      first <<- column
+      buffer <<- load(first)
+    }
+    x <- buffer[,column-first+1L]
     dim(x) <- c(n,ch)
     stopifnot(all(is.finite(x)))
     x
@@ -98,9 +148,22 @@
   callback(get)
 }
 
-.study_diagnostic <- function(x) {
-  c(Rhat=posterior::rhat(x),bulk=posterior::ess_bulk(x),tail=posterior::ess_tail(x))
-}
+# With an even draw count splitting only reshapes the draws. Rank once
+# before the split, preserving posterior's folded R-hat and tail ESS.
+# Odd chains discard the middle observation during the split. Use the
+# reference calls there and for unverified versions of posterior.
+.study_diagnostic <- local({
+  supported <- NULL
+  function(x) {
+    if(is.null(supported))supported <<- utils::packageVersion("posterior")=="1.7.0"
+    if(!supported || nrow(x)%%2L || !all(is.finite(x)))
+      return(c(Rhat=posterior::rhat(x),bulk=posterior::ess_bulk(x),tail=posterior::ess_tail(x)))
+    z <- posterior::z_scale(x)
+    folded <- posterior::z_scale(abs(x-stats::median(x)))
+    c(Rhat=max(posterior::rhat_basic(z),posterior::rhat_basic(folded)),
+      bulk=posterior::ess_basic(z),tail=posterior::ess_tail(x))
+  }
+})
 
 .study_scalar_checks <- function(get,fields,grid) {
   rows <- list()
@@ -137,11 +200,15 @@
 
 .study_lag_checks <- function(get,g) {
   order <- as.integer(rbind(seq_along(g),seq_along(g)+length(g)))
-  z <- t(vapply(order,function(i).study_diagnostic(get(i)),c(Rhat=0,bulk=0,tail=0)))
+  # Read averages then variations in file order, interleave in the report.
+  z <- t(vapply(seq_along(order),function(i).study_diagnostic(get(i)),c(Rhat=0,bulk=0,tail=0)))
+  z <- z[order,,drop=FALSE]
   data.frame(term=rep(g,each=2L),kind=rep(c("average","variation"),length(g)),z)
 }
 
-check_matched_draws <- function(f,folder,workers) {
+check_matched_draws <- function(f,folder,workers,draw_ids=NULL,version=NULL) {
+  if(is.null(version) && exists("root") && file.exists(file.path(root,"diagnostics.R")))
+    version <- unname(tools::md5sum(file.path(root,"diagnostics.R")))
   cf <- f$control
   n <- (cf$n_iter-cf$burn_mcmc)%/%cf$thin
   ch <- length(f$chains)
@@ -156,12 +223,14 @@ check_matched_draws <- function(f,folder,workers) {
   }),use.names=FALSE)
   fields <- .study_scalar_fields(f)
   ids <- seq_along(f$layout$terms)
-  groups <- unname(split(ids,(ids-1L)%/%128L))
+  # Preserve the number of files but spread a short final group evenly.
+  groups <- unname(split(ids,floor((ids-1)*ceiling(length(ids)/128)/length(ids))))
   widths <- c(length(fields),2L*lengths(groups))
   # Reuse completed groups after interruption only for the same chains.
   cache <- file.path(folder,"diagnostics")
   dir.create(cache,showWarnings=FALSE)
-  key <- digest::digest(list(cf,fields,groups,f$layout$terms,lapply(f$chains,"[[","draw_chunks")),
+  key <- digest::digest(list(version,as.character(utils::packageVersion("posterior")),
+                             cf,fields,groups,f$layout$terms,lapply(f$chains,"[[","draw_chunks")),
                         algo="sha256",serializeVersion=2L)
   files <- file.path(cache,sprintf("summary-%03d.rds",seq_along(widths)))
   done <- file.exists(files)
@@ -171,10 +240,27 @@ check_matched_draws <- function(f,folder,workers) {
     p
   },character(length(widths)))
   on.exit(unlink(paths[nzchar(paths)]))
-  if(any(!done)){
+  build_index <- FALSE
+  if(cf$likelihood=="nb"){
+    if(is.null(draw_ids))draw_ids <- seq_len(n*ch)
+    stopifnot(length(draw_ids)>0L,all(is.finite(draw_ids)),all(draw_ids==floor(draw_ids)),
+              all(draw_ids>=1L & draw_ids<=n*ch),!is.unsorted(draw_ids,strictly=TRUE))
+    draw_ids <- as.integer(draw_ids)
+    index_path <- file.path(cache,"nb-index.rds")
+    build_index <- !file.exists(index_path)
+    if(!build_index).study_nb_lookup(f,folder,draw_ids)
+  }
+  if(any(!done)||build_index){
     message("Preparing diagnostic traces from ",length(sizes)," checkpoints on ",workers," workers")
-    .study_map(seq_len(ch),workers,function(j)
-      .study_write_trace_groups(f,j,fields,groups,paths[,j]))
+    values <- .study_map(seq_len(ch),workers,function(j){
+      selected <- if(build_index)draw_ids[draw_ids>(j-1L)*n & draw_ids<=j*n]-(j-1L)*n
+      .study_write_trace_groups(f,j,fields,groups,paths[,j],selected)
+    })
+    if(build_index){
+      nb <- unlist(values,use.names=FALSE)
+      stopifnot(length(nb)==length(draw_ids),all(is.finite(nb)),all(nb>0))
+      publish(list(ids=draw_ids,size=nb,hash=.study_nb_hash(f,draw_ids,nb)),index_path)
+    }
   }
   # Each worker now evaluates a single scalar quantity at a time across
   # all chains. Only small summaries are returned to the parent process.

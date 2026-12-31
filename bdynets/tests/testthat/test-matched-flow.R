@@ -176,3 +176,36 @@ test_that("static and path transport has the intended metric and is reversible",
     expect_equal(back$ratio,-mv$ratio,tolerance=1e-8)
   }
 })
+
+test_that("AR joint regression uses the dense stationary time precision and reverses",{
+  set.seed(10312)
+  steps <- rep(1L,15); steps[c(3,8,12)] <- c(2L,5L,17L)
+  for(phi in c(-.56,.41)) for(common in c(0,.25)){
+    d <- flow_example(.2,common)
+    d$time_ar <- .agls_ar_time(phi,steps)
+    d$discount <- .agls_dynamics(.95,.35,.95)
+    d$ref <- .agls_ref_path(d$y,d$H,d$off,d$discount)
+    Tinv <- solve(phi^abs(outer(cumsum(steps),cumsum(steps),"-")))
+    a <- do.call(.agls_flow,c(d,list(check=TRUE)))
+    q <- rnorm(a$setup$d,sd=.04)
+    s <- a$fun(q)
+    # The HMC map uses triangular field translations at fixed regression scales.
+    dens <- function(x){
+      eta <- x$off+x$H*d$beta[-1L]+d$b*x$f+common*x$h-.5*(d$b^2+common^2)
+      sum(d$y*eta-exp(eta))-.5*sum(x$f*(Tinv%*%x$f%*%d$precision))-
+        .5*sum(x$h*(Tinv%*%x$h))+.agls_log_ref(d$beta,x$ref)-
+        sum(x$du*(a$setup$U+.5*x$du)*a$setup$inv)
+    }
+    expect_equal(dens(s)-dens(a$init),s$logp-a$init$logp,tolerance=1e-8)
+    v <- rnorm(length(q))
+    eps <- 1e-5
+    expect_equal((a$fun(q+eps*v)$logp-a$fun(q-eps*v)$logp)/(2*eps),sum(s$g*v),tolerance=1e-6)
+    p <- do.call(.agls_flow,c(d,list(momentum=v)))
+    keys <- c("B","L","alpha","gamma","beta","off","H","ref","f","h")
+    z <- d;z[keys] <- p[keys]
+    z$field <- d$b*z$f+common*z$h-.5*(d$b^2+common^2)
+    back <- do.call(.agls_flow,c(z,list(momentum=p$momentum)))
+    expect_equal(back$momentum,v,tolerance=1e-8)
+    expect_equal(back$ratio,-p$ratio,tolerance=1e-8)
+  }
+})

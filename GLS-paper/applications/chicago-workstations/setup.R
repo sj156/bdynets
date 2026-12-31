@@ -88,8 +88,8 @@
 ensure_study_library <- function(root, output) {
   src <- normalizePath(file.path(root, "bdynets"), mustWork = TRUE)
   desc <- read.dcf(file.path(src, "DESCRIPTION"))
-  if (nrow(desc) != 1L || desc[1L, "Package"] != "bdynets" || desc[1L, "Version"] != "0.3.0.9017")
-    stop("Expected bdynets 0.3.0.9017 under the workstation root")
+  if (nrow(desc) != 1L || desc[1L, "Package"] != "bdynets" || desc[1L, "Version"] != "0.3.0.9023")
+    stop("Expected bdynets 0.3.0.9023 under the workstation root")
   .study_dependencies(desc)
   key <- list(source = .study_tree_hash(src), version = unname(desc[1L, "Version"]),
               platform = R.version$platform, R = as.character(getRversion()),

@@ -101,7 +101,7 @@ test_that("calendar and NB draws stay paired through disk and memory workflows",
   d$checkpoint_every <- 4
   disk <- do.call(gls_fit_adaptive, d)
   expect_identical(predict(disk, draws = ids), x)
-  expect_identical(gls_screen(disk), gls_screen(fit))
+  expect_gls_screens_equal(gls_screen(disk), gls_screen(fit))
   expect_identical(gls_diagnostics(disk), gls_diagnostics(fit))
   expect_error(do.call(gls_fit_adaptive, d), "already exists")
   d$resume <- TRUE

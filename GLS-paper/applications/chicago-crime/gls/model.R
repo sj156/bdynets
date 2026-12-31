@@ -43,6 +43,13 @@ if(file.exists(fp)){fit=readRDS(fp)}else{
  stopifnot(all(fit$pairs$predictor==P$source+(P$lag-1L)*k),all(fit$lags==1:2))
  atomic(fit,fp)
 }
-if (cfg$selection=="amplitude") bdynets::bdynets_atomic_write(file.path(dest,"amplitude-screen.csv"),
- function(path) write.csv(bdynets::gls_screen(fit),path,row.names=FALSE))
+if (cfg$selection=="amplitude") {
+ # Keep the exact values for the study. The CSV is only for display.
+ screen=bdynets::gls_screen(fit)
+ atomic(list(inputs=digest(file=ip,algo="sha256"),fit=digest(file=fp,algo="sha256"),
+             sha256=digest(screen,algo="sha256",serializeVersion=2),screen=screen),
+        file.path(dest,"amplitude-screen.rds"))
+ bdynets::bdynets_atomic_write(file.path(dest,"amplitude-screen.csv"),
+  function(path) write.csv(screen,path,row.names=FALSE))
+}
 source(file.path(sdir,"forecast.R"),local=TRUE)

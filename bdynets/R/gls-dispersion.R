@@ -10,7 +10,7 @@
 }
 
 .agls_dispersion_jump <- function(y,field,off,H,beta,ref,discount,pool,alpha,
-                                   history,slope,sigma,volume,prior,step=NULL) {
+                                   history,slope,sigma,volume,prior,step=NULL,log_effect=field) {
   # Increments are jointly symmetric. SD changes are additive in the
   # positive parameters. Keep omega and all standardized innovations fixed.
   if (is.null(step)) {
@@ -28,7 +28,8 @@
   }
   sp <- sigma+dv
   if (!is.finite(sp) || sp<=0 || exp(pool$log_global)+ds<=0) return(NULL)
-  change <- dv*((field+.5*sigma^2)/sigma-sigma-.5*dv)
+  # The NB log exposure is held fixed in this move.
+  change <- dv*((log_effect+.5*sigma^2)/sigma-sigma-.5*dv)
   move <- .agls_int_jump(y,field,off,H,beta,ref,discount,pool,alpha,history,
                           slope,ds,da,change,dm)
   if(is.null(move)) return(NULL)

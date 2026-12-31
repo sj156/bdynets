@@ -2,7 +2,8 @@
 # E_t = H_t beta_t + a h_t 1 + b f_t.  The Poisson likelihood and the
 # lognormal correction cancel.  Each column of Ws has equal prior mass
 # and must be fixed conditional on the regression and other parameters.
-.agls_collapsed_refresh <- function(H, beta, h, f, sigma, omega, precision, Ws, grid_tilt=NULL) {
+.agls_collapsed_refresh <- function(H, beta, h, f, sigma, omega, precision, Ws, grid_tilt=NULL,
+                                    graph_product=NULL) {
   n <- nrow(H)
   if (!is.matrix(Ws) || nrow(Ws) != n || !ncol(Ws) ||
       !all(is.finite(Ws) & Ws > 0) || !is.finite(sigma) || sigma <= 0 ||
@@ -24,7 +25,7 @@
   x <- (H[, 1L]+center)/sd0
   fbar <- c(f %*% q)
   C <- (H0-center)/b
-  CP <- C %*% precision
+  CP <- if (is.null(graph_product)) C %*% precision else graph_product(C)
   J <- rowSums(CP*C)+x^2
   u <- rowSums(CP*(f-fbar))+x*((a*h+b*fbar)/sd0)
 

@@ -111,13 +111,15 @@ dist_scores <- function(y,v,lambda=NULL,size=NULL) {
 # stores the selected cells of y and then lambda for each block, in that
 # block's draw order. Totals are formed before leaving this synchronized
 # block. Nothing below concatenates forecast arrays or MCMC states.
-.score_append <- function(path,x,first) {
+# Store adjacent tiles in one file per shard. Append one synchronized
+# block per file, then seek within each block for a bounded trace read.
+.score_append <- function(path,tiles,first) {
   con <- file(path,if(first)"wb" else "ab")
   on.exit(close(con))
-  writeBin(as.double(x),con)
+  for(x in tiles)writeBin(as.double(x),con)
 }
 
-.score_transpose <- function(i,pr,folder,ok,cells,net,files) {
+.score_transpose <- function(i,pr,folder,ok,cells,net,shards,files) {
   path <- file.path(folder,pr$chunks[i])
   if(!file.exists(path)||!identical(.forecast_sha(path),pr$chunk_sha256[i]))
     stop("Missing or damaged forecast block ",path)
@@ -134,15 +136,16 @@ dist_scores <- function(y,v,lambda=NULL,size=NULL) {
     stopifnot(is.numeric(size),length(size)==B,all(is.finite(size)),all(size>0))
   else stopifnot(is.null(size))
   offsets <- (seq_len(B)-1L)*length(ok)
-  for(k in seq_along(cells)) {
-    idx <- c(outer(cells[[k]],offsets,"+"))
-    .score_append(files[k],c(z$y[idx],z$lambda[idx]),i==1L)
-  }
   totals <- matrix(0,nrow(ok),B)
   for(j in seq_len(B))
     totals[,j] <- rowSums(matrix(z$y[,,j],nrow(ok))*ok)
-  for(k in seq_along(net))
-    .score_append(files[length(cells)+k],totals[net[[k]],,drop=FALSE],i==1L)
+  block <- function(k) {
+    if(k>length(cells))return(totals[net[[k-length(cells)]],,drop=FALSE])
+    idx <- c(outer(cells[[k]],offsets,"+"))
+    c(z$y[idx],z$lambda[idx])
+  }
+  for(j in seq_along(shards))
+    .score_append(files[j],lapply(shards[[j]],block),i==1L)
   size
 }
 
@@ -168,37 +171,83 @@ posterior_scores <- function(d,pr,folder,workers) {
   net <- tile(seq_len(nrow(ok)))
   groups <- c(cells,net)
   ids <- seq_along(groups)
-  # The launcher holds the job lock. "wb" resets these specific scratch
-  # files on restart, including after an interrupted scoring pass.
-  files <- file.path(folder,sprintf(".score-scratch-%05d.bin",ids))
-  on.exit(unlink(files))
-  message("Scoring ",D," forecasts across ",length(B)," blocks")
-  sizes <- vector("list",length(B))
-  for(i in seq_along(B)) {
-    sizes[i] <- list(.score_transpose(i,pr,folder,ok,cells,net,files))
+  width <- as.double(lengths(groups))*(1L+(ids<=length(cells)))
+  # Keep enough independent shards to use the available workers on small panels.
+  span <- min(16L,max(1L,length(ids)%/%10L))
+  shards <- unname(split(ids,(ids-1L)%/%span))
+  index <- seq_along(shards)
+  stride <- vapply(shards,function(ix)sum(width[ix]),0)
+  # The job lock protects scratch and cache publication. Cache identity
+  # includes the *ordered* draw blocks, data, masks and scoring implementation.
+  implementation <- lapply(list(posterior_scores,.score_transpose,.score_append,
+                        dist_scores,mixture_logmass,mixture_median,mixture_cdf),
+                        function(fn)deparse(body(fn)))
+  hash <- function(x)digest::digest(x,algo="sha256")
+  key <- hash(list(implementation,pr$label,pr$likelihood,pr$rows,pr$chunk_draws,
+                   pr$chunk_sha256,ok,obs,shards))
+  cache <- file.path(folder,"scores",key)
+  dir.create(cache,recursive=TRUE,showWarnings=FALSE)
+  paths <- file.path(cache,sprintf("batch-%05d.rds",index))
+  load_batch <- function(j) {
+    if(!file.exists(paths[j]))return(NULL)
+    z <- readRDS(paths[j])
+    if(!identical(z$digest,hash(list(key,j,z$data))) ||
+       !identical(vapply(z$data,nrow,1L),lengths(groups[shards[[j]]])))
+      stop("Damaged score batch ",paths[j])
+    z$data
+  }
+  batches <- lapply(index,load_batch)
+  pending <- which(lengths(batches)==0L)
+  if(!length(pending)) {
+    # A cached score must never mask a missing or modified forecast.
+    verify_chunks(pr,folder)
+  } else {
+    files <- file.path(folder,sprintf(".score-scratch-%05d.bin",index))
+    on.exit(unlink(files))
+    message("Scoring ",D," forecasts across ",length(B)," blocks, ",
+            length(pending),"/",length(index)," batches pending")
+    sizes <- vector("list",length(B))
+    for(i in seq_along(B)) {
+      sizes[i] <- list(.score_transpose(i,pr,folder,ok,cells,net,shards[pending],files[pending]))
+    }
+    size <- unlist(sizes,use.names=FALSE)
+    stopifnot(if(pr$likelihood=="nb")length(size)==D else is.null(size))
+    counts <- rep(rep(c(TRUE,FALSE),length(B)),rep(B,each=2L))
+    stopifnot(all(file.size(files[pending])==8*D*stride[pending]))
+    starts <- c(0,cumsum(as.double(B))[-length(B)])
+    score_shard <- function(j) {
+      con <- file(files[j],"rb")
+      on.exit(close(con))
+      at <- 0
+      result <- vector("list",length(shards[[j]]))
+      for(h in seq_along(shards[[j]])){
+        k <- shards[[j]][h]
+        ix <- groups[[k]]
+        raw <- numeric(D*width[k])
+        for(i in seq_along(B)){
+          n <- B[i]*width[k]
+          seek(con,where=8*(starts[i]*stride[j]+B[i]*at),origin="start")
+          x <- readBin(con,"double",n=n)
+          stopifnot(length(x)==n)
+          raw[starts[i]*width[k]+seq_len(n)] <- x
+        }
+        dim(raw) <- c(length(ix),length(raw)%/%length(ix))
+        result[[h]] <- if(k>length(cells))dist_scores(truth[ix],raw) else
+          dist_scores(obs[ix],raw[,counts,drop=FALSE],raw[,!counts,drop=FALSE],size)
+        at <- at+width[k]
+      }
+      tmp <- tempfile(".batch-",cache)
+      on.exit(unlink(tmp),add=TRUE)
+      saveRDS(list(data=result,digest=hash(list(key,j,result))),tmp)
+      stopifnot(file.rename(tmp,paths[j]))
+      result
+    }
     gc(verbose=FALSE)
+    batches[pending] <- parallel::mclapply(pending,score_shard,mc.cores=min(workers,length(pending)),
+                             mc.set.seed=FALSE,mc.allow.recursive=FALSE)
+    if(any(!vapply(batches,is.list,TRUE)))stop("Scoring failed. Check worker errors and restart.")
   }
-  size <- unlist(sizes,use.names=FALSE)
-  stopifnot(if(pr$likelihood=="nb")length(size)==D else is.null(size))
-  # Within each tile, counts and rates alternate by block, and size follows
-  # this same block order, even when the chain-major draw IDs interleave.
-  counts <- rep(c(TRUE,FALSE),length(B))
-  counts <- rep(counts,rep(B,each=2L))
-  expected <- as.double(lengths(groups))*D*(1L+(ids<=length(cells)))
-  stopifnot(all(file.size(files)==8*expected))
-  score <- function(k) {
-    index <- groups[[k]]
-    raw <- readBin(files[k],"double",n=expected[k])
-    stopifnot(length(raw)==expected[k])
-    dim(raw) <- c(length(index),length(raw)%/%length(index))
-    if(k>length(cells))dist_scores(truth[index],raw) else
-      dist_scores(obs[index],raw[,counts,drop=FALSE],raw[,!counts,drop=FALSE],size)
-  }
-  message("Scoring ",length(groups)," tiles with up to ",workers," workers")
-  res <- parallel::mclapply(ids,score,mc.cores=min(workers,length(ids)),
-                            mc.set.seed=FALSE,mc.allow.recursive=FALSE)
-  failed <- which(!vapply(res,is.data.frame,TRUE))
-  if(length(failed))stop("Scoring failed at tile ",failed[1L],". ",as.character(res[[failed[1L]]]))
+  res <- do.call(c,batches)
   a <- do.call(rbind,res[seq_along(cells)])
   t <- do.call(rbind,res[length(cells)+seq_along(net)])
   stopifnot(nrow(a)==sum(ok),nrow(t)==length(truth))

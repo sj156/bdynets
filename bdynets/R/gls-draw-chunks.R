@@ -20,7 +20,21 @@
   if (!dir.create(path, showWarnings = FALSE)) {
     stop("Could not create GLS draw store: ", path, call. = FALSE)
   }
-  list(path = path, chunk_size = as.integer(chunk_size), version = 1L)
+  list(path = path, chunk_size = as.integer(chunk_size), version = 1L, codec = "gzip")
+}
+
+# Before codec metadata was recorded every draw chunk used gzip.
+.gls_draw_codec <- function(store) {
+  codec <- if (is.null(store$codec)) "gzip" else store$codec
+  if (identical(codec, "gzip")) return(codec)
+  if (!identical(codec, "zstd")) stop("Unknown GLS draw codec.", call. = FALSE)
+  if (!.gls_has_zstd())
+    stop("This GLS draw store requires an R installation with zstd support.", call. = FALSE)
+  codec
+}
+
+.gls_has_zstd <- function() {
+  getRversion() >= "4.5.0" && "zstd" %in% names(extSoftVersion())
 }
 
 .gls_draw_buffer <- function(draw_store, chain_id, n_saved) {
@@ -32,6 +46,7 @@
     stop("Could not create GLS chain directory: ", directory, call. = FALSE)
   }
   list(capacity = min(n_saved, draw_store$chunk_size), directory = directory,
+       codec = .gls_draw_codec(draw_store),
        chain = chain, chain_id = chain_id, files = character(),
        sizes = integer(), hashes = character(), n_saved = 0L, last_iteration = 0L)
 }
@@ -53,7 +68,8 @@
   on.exit(unlink(temp), add = TRUE)
   last_draw <- as.integer(buffer$n_saved + n)
   saveRDS(list(chain_id = buffer$chain_id, first_draw = buffer$n_saved + 1L,
-               last_draw = last_draw, iteration = iteration, draws = draws), temp)
+               last_draw = last_draw, iteration = iteration, draws = draws), temp,
+          compress = buffer$codec)
   hash <- unname(tools::md5sum(temp))
   if (is.na(hash) || file.exists(path) || !file.rename(temp, path)) {
     stop("Could not finalize GLS draw chunk: ", path, call. = FALSE)
@@ -84,6 +100,7 @@
 }
 
 .gls_draw_store_path <- function(fit, draw_dir) {
+  .gls_draw_codec(fit$draw_store)
   path <- if (is.null(draw_dir)) fit$draw_store$path else draw_dir
   if (!identical(fit$draw_store$version, 1L)) {
     stop("Unknown GLS draw store version.", call. = FALSE)
@@ -95,7 +112,10 @@
 }
 
 # ids are ordered, global, one-based retained draw indices across these chains.
-.gls_read_disk_draws <- function(chains, path, control, ids, fields = NULL) {
+# A visitor consumes complete, verified chunks in chain order while the
+# ordinary reader retains only fields requested by the caller. With no ids
+# we visit all chunks and allocate no posterior history.
+.gls_read_disk_draws <- function(chains, path, control, ids, fields = NULL, visit = NULL) {
   count <- floor((control$n_iter - control$burn_mcmc) / control$thin)
   history <- NULL
   offset <- 0L
@@ -108,9 +128,13 @@
     }
 
     ends <- c(0L, cumsum(index$sizes))
-    positions <- findInterval(offset + ends, ids)
-    for (i in which(diff(positions) > 0L)) {
-      rows <- seq.int(positions[i] + 1L, positions[i + 1L])
+    if (is.null(ids)) {
+      selected <- seq_along(index$files)
+    } else {
+      positions <- findInterval(offset + ends, ids)
+      selected <- which(diff(positions) > 0L)
+    }
+    for (i in selected) {
       path_i <- file.path(path, index$files[i])
       if (!file.exists(path_i)) stop("Missing GLS draw chunk: ", path_i, call. = FALSE)
       if (!identical(unname(tools::md5sum(path_i)), index$hashes[i])) {
@@ -122,6 +146,12 @@
           chunk$last_draw != last || chunk$iteration != control$burn_mcmc + last * control$thin) {
         stop("Unexpected draw range in GLS chunk: ", path_i, call. = FALSE)
       }
+      if (!is.null(visit)) visit(chunk$draws, index$sizes[i])
+      if (is.null(ids)) {
+        rm(chunk)
+        next
+      }
+      rows <- seq.int(positions[i] + 1L, positions[i + 1L])
       if (is.null(fields)) fields <- names(chunk$draws)
       missing <- setdiff(fields, names(chunk$draws))
       if (length(missing)) stop("Unavailable draw fields: ", paste(missing, collapse = ", "), call. = FALSE)

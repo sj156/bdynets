@@ -27,6 +27,50 @@ model_control <- function(a) {
          matched=if(a$method%in%c("gls","nb-gls")) "GLS" else "RE-GLS",
          work_prior="adaptive",progress_every=min(a$iterations,500L))
 }
+# Keep a cumulative wall clock for each completed or interrupted attempt.
+# Each chain also records its initialization and sampling times separately.
+timed_phase <- function(folder,name,expr) {
+  path <- file.path(folder,"timing.rds")
+  times <- if(file.exists(path))readRDS(path) else list()
+  start <- proc.time()[[3L]]
+  on.exit({
+    prior <- if(is.null(times[[name]]))0 else times[[name]]
+    times[[name]] <- prior+(proc.time()[[3L]]-start)
+    publish(times,path)
+  })
+  force(expr)
+}
+
+# Called only under the job lock for an explicit run. A change downstream
+# of a signed fit can reuse its checkpoints. Preserve incompatible outputs
+# and publish the replacement configuration last, so a retry is safe.
+prepare_job <- function(a,folder) {
+  cfg <- file.path(folder,"config.rds")
+  current <- list(signature=a$signature,code=a$code,spec=as.list(a))
+  if(file.exists(cfg)) {
+    old <- readRDS(cfg)
+    if(identical(old$signature,a$signature))return(invisible(NULL))
+    prior <- old$spec
+    if(!a$method%in%study_bayes || is.null(prior$fit_key) || !identical(prior$fit_key,a$fit_key) ||
+       !identical(prior$signature,old$signature) || !identical(prior$code,old$code) ||
+       !identical(old$signature,study_signature(old$code,a$profile,a$job,a$sha256)) ||
+       !identical(old$code,hash_text(c(prior$fit_key,prior$diagnostic_key,prior$forecast_key,prior$score_key))))
+      stop("Changed or unverified job, use a new output directory")
+    changed <- c("receipt.rds","result.rds","failure.rds",
+                 if(!identical(prior$diagnostic_key,a$diagnostic_key))"diagnostics",
+                 if(!identical(prior$forecast_key,a$forecast_key))c("forecast","prediction.rds"),
+                 if(!identical(prior$score_key,a$score_key))"scores")
+    history <- tempfile(paste0(substr(old$signature,1,16),"-"),file.path(folder,"history"))
+    stopifnot(dir.create(history,recursive=TRUE),file.copy(cfg,history))
+    for(name in changed) {
+      path <- file.path(folder,name)
+      if(file.exists(path))stopifnot(file.rename(path,file.path(history,name)))
+    }
+    message("Reusing compatible fit. Previous outputs archived in ",history)
+  }
+  publish(current,cfg)
+}
+
 bayes_job <- function(d,a,folder) {
   seed <- a$seed
   cfg <- model_control(a)
@@ -36,22 +80,33 @@ bayes_job <- function(d,a,folder) {
     stop("Ten available workers are required for a full Bayesian job. Check CPU and scheduler limits.")
   memory_check()
   pp <- d$pairs
-  f <- bdynets::gls_fit_adaptive(d$Y,d$graph,d$Q,d$tr,control=cfg,max_workers=workers,
+  f <- timed_phase(folder,"fit",bdynets::gls_fit_adaptive(d$Y,d$graph,d$Q,d$tr,control=cfg,max_workers=workers,
        pairs=pp,lag_counts=d$lag_counts,history=d$history,checkpoint_dir=store,
-       checkpoint_every=a$checkpoint,resume=file.exists(file.path(store,"run.rds")))
+       checkpoint_every=a$checkpoint,resume=file.exists(file.path(store,"run.rds"))))
   publish(f,file.path(folder,"fit.rds"))
+  chain_times <- lapply(f$chains,"[[","timing")
+  states <- file.path(store,sprintf("chain-%04d",seq_len(a$chains)),
+                      sprintf("state-%010d.rds",a$iterations))
+  state_hash <- unname(tools::md5sum(c(file.path(store,"run.rds"),states)))
+  stopifnot(!anyNA(state_hash))
+  publish(list(key=study_signature(a$fit_key,a$profile,a$job,a$sha256),hash=state_hash),
+          file.path(folder,"fit.receipt"))
   if(profile=="full"){
     pids <- vapply(f$chains,"[[",0,"worker_pid")
     stopifnot(f$max_workers==10L,length(unique(pids))==10L)
   }
   memory_check()
-  detail <- check_matched_draws(f,folder,workers)
+  ids <- study_forecast_ids(a)
+  detail <- timed_phase(folder,"diagnostics",check_matched_draws(f,folder,workers,draw_ids=ids))
   dg <- detail$diagnostics
   detail$diagnostics <- NULL
-  ids <- study_forecast_ids(a)
   memory_check()
-  p <- predict_study(f,d,ids,seed+20000L,workers,folder,block_limit=if(profile=="full")20L else 2L)
+  p <- timed_phase(folder,"forecast",predict_study(f,d,ids,seed+20000L,workers,folder,block_limit=if(profile=="full")20L else 2L))
   stopifnot(identical(as.integer(p$draws),ids))
+  ix <- p[c("draws","chunks","chunk_draws","chunk_sha256")]
+  key <- study_signature(a$forecast_key,a$profile,a$job,a$sha256)
+  publish(list(key=key,index=ix,hash=digest::digest(list(key,ix),algo="sha256")),
+          file.path(folder,"prediction.rds"))
   # Check the integrated means before any score that might be insensitive to tails.
   u <- p$rate_moments
   stopifnot(is.finite(u$max_variance),u$max_variance>=0)
@@ -65,16 +120,16 @@ bayes_job <- function(d,a,folder) {
   detail$spread <- diff(range(chain_scores[,"RMSE"]))/max(1e-12,mean_scores(d,p$mean)[["RMSE"]])
   rm(f)
   memory_check()
-  dp <- posterior_scores(d,p,folder,workers)
+  dp <- timed_phase(folder,"scoring",posterior_scores(d,p,folder,workers))
   list(mu=p$mean,metadata=list(control=cfg,draws=ids,diagnostics=dg,detail=detail,
+          wall_seconds=readRDS(file.path(folder,"timing.rds")),chain_seconds=chain_times,
           prediction_seed=seed+20000L),distribution=dp,prediction=p)
 }
 run_one <- function(a,folder) {
   signature <- a$signature; code <- a$code
   path <- file.path(folder,"result.rds")
   rs <- file.path(folder,"receipt.rds")
-  cfgpath <- file.path(folder,"config.rds")
-  if(file.exists(rs)) return(read_result(a,folder)$row)
+  if(action!="run" && file.exists(rs))return(read_result(a,folder)$row)
   if(action!="run") {
     log <- file.path(folder,"failure.rds")
     if(file.exists(log))return(blank(a,"failed",readRDS(log)))
@@ -84,10 +139,9 @@ run_one <- function(a,folder) {
   lock <- filelock::lock(file.path(folder,"job.lock"),timeout=0)
   if(is.null(lock))stop("Job already active in ",folder)
   on.exit(filelock::unlock(lock))
-  if(file.exists(rs))return(read_result(a,folder)$row)
-  if(file.exists(cfgpath)) {
-    if(!identical(readRDS(cfgpath)$signature,signature))stop("Changed job, use a new output directory")
-  } else publish(list(signature=signature,code=code,spec=as.list(a)),cfgpath)
+  if(file.exists(rs) && identical(readRDS(rs)$signature,signature))return(read_result(a,folder)$row)
+  if(file.exists(rs) && !file.exists(file.path(folder,"config.rds")))stop("Missing job configuration")
+  prepare_job(a,folder)
   tryCatch({
     t0 <- proc.time()[3]
     m <- a$method

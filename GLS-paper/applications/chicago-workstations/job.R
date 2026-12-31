@@ -14,6 +14,50 @@ blank <- function(a,status,note=""){
   r$note <- note
   r
 }
+# Keep a cumulative wall clock for each completed or interrupted attempt.
+# Each chain also records its initialization and sampling times separately.
+timed_phase <- function(folder,name,expr) {
+  path <- file.path(folder,"timing.rds")
+  times <- if(file.exists(path))readRDS(path) else list()
+  start <- proc.time()[[3L]]
+  on.exit({
+    prior <- if(is.null(times[[name]]))0 else times[[name]]
+    times[[name]] <- prior+(proc.time()[[3L]]-start)
+    publish(times,path)
+  })
+  force(expr)
+}
+
+# Called only under the job lock for an explicit run. A change downstream
+# of a signed fit can reuse its checkpoints. Preserve incompatible outputs
+# and publish the replacement configuration last, so a retry is safe.
+prepare_job <- function(a,folder) {
+  cfg <- file.path(folder,"config.rds")
+  current <- list(signature=a$signature,code=a$code,spec=as.list(a))
+  if(file.exists(cfg)) {
+    old <- readRDS(cfg)
+    if(identical(old$signature,a$signature))return(invisible(NULL))
+    prior <- old$spec
+    if(!a$method%in%study_bayes || is.null(prior$fit_key) || !identical(prior$fit_key,a$fit_key) ||
+       !identical(prior$signature,old$signature) || !identical(prior$code,old$code) ||
+       !identical(old$signature,study_signature(old$code,a$profile,a$job,a$sha256)) ||
+       !identical(old$code,hash_text(c(prior$fit_key,prior$diagnostic_key,prior$forecast_key,prior$score_key))))
+      stop("Changed or unverified job, use a new output directory")
+    changed <- c("receipt.rds","result.rds","failure.rds",
+                 if(!identical(prior$diagnostic_key,a$diagnostic_key))"diagnostics",
+                 if(!identical(prior$forecast_key,a$forecast_key))c("forecast","prediction.rds"),
+                 if(!identical(prior$score_key,a$score_key))"scores")
+    history <- tempfile(paste0(substr(old$signature,1,16),"-"),file.path(folder,"history"))
+    stopifnot(dir.create(history,recursive=TRUE),file.copy(cfg,history))
+    for(name in changed) {
+      path <- file.path(folder,name)
+      if(file.exists(path))stopifnot(file.rename(path,file.path(history,name)))
+    }
+    message("Reusing compatible fit. Previous outputs archived in ",history)
+  }
+  publish(current,cfg)
+}
+
 bayes_job <- function(d,a,folder) {
   seed <- a$seed; m <- a$method
   N <- a$iterations
@@ -29,20 +73,21 @@ bayes_job <- function(d,a,folder) {
   if(profile=="full" && (workers!=10L || bdynets:::.agls_worker_count(10L,10L)!=10L))
     stop("Ten available workers are required for a full Bayesian job. Check CPU and scheduler limits.")
   pp <- d$pairs
-  f <- bdynets::gls_fit_adaptive(d$Y,d$graph,d$Q,d$tr,control=cfg,max_workers=workers,
+  f <- timed_phase(folder,"fit",bdynets::gls_fit_adaptive(d$Y,d$graph,d$Q,d$tr,control=cfg,max_workers=workers,
        pairs=pp,lag_counts=d$lag_counts,history=d$history,checkpoint_dir=store,
-       checkpoint_every=a$checkpoint,resume=file.exists(file.path(store,"run.rds")))
+       checkpoint_every=a$checkpoint,resume=file.exists(file.path(store,"run.rds"))))
   publish(f,file.path(folder,"fit.rds"))
+  chain_times <- lapply(f$chains,"[[","timing")
   if(profile=="full"){
     pids <- vapply(f$chains,"[[",0,"worker_pid")
     stopifnot(f$max_workers==10L,length(unique(pids))==10L)
   }
-  detail <- check_matched_draws(f,folder,workers)
+  ids <- study_forecast_ids(a)
+  detail <- timed_phase(folder,"diagnostics",check_matched_draws(f,folder,workers,draw_ids=ids))
   dg <- detail$diagnostics
   detail$diagnostics <- NULL
-  ids <- study_forecast_ids(a)
-  p <- if(profile=="full")predict_study(f,d,ids,seed+20000L,workers,folder) else
-    predict(f,rows=d$te,draws=ids,seed=seed+20000L,max_workers=workers,rate_moments=TRUE)
+  p <- timed_phase(folder,"forecast",if(profile=="full")predict_study(f,d,ids,seed+20000L,workers,folder) else
+    predict(f,rows=d$te,draws=ids,seed=seed+20000L,max_workers=workers,rate_moments=TRUE))
   stopifnot(identical(as.integer(p$draws),ids))
   # Check the integrated means before any score that might be insensitive to tails.
   u <- p$rate_moments
@@ -56,16 +101,16 @@ bayes_job <- function(d,a,folder) {
   detail$peak_share <- max(u$max_share[d$mask])
   detail$max_log_variance <- if(length(p$chunks))u$max_variance else max(u$variance)
   detail$spread <- diff(range(chain_scores[,"RMSE"]))/max(1e-12,mean_scores(d,p$mean)[["RMSE"]])
-  dp <- if(!length(p$chunks))posterior_scores(d,p)
+  dp <- if(!length(p$chunks))timed_phase(folder,"scoring",posterior_scores(d,p))
   list(mu=p$mean,metadata=list(control=cfg,draws=ids,diagnostics=dg,detail=detail,
+          wall_seconds=readRDS(file.path(folder,"timing.rds")),chain_seconds=chain_times,
           prediction_seed=seed+20000L),distribution=dp,prediction=p)
 }
 run_one <- function(a,folder) {
   signature <- a$signature; code <- a$code
   path <- file.path(folder,"result.rds")
   rs <- file.path(folder,"receipt.rds")
-  cfgpath <- file.path(folder,"config.rds")
-  if(file.exists(rs)) return(read_result(a,folder)$row)
+  if(action!="run" && file.exists(rs))return(read_result(a,folder)$row)
   if(action!="run") {
     log <- file.path(folder,"failure.rds")
     if(file.exists(log))return(blank(a,"failed",readRDS(log)))
@@ -75,10 +120,9 @@ run_one <- function(a,folder) {
   lock <- filelock::lock(file.path(folder,"job.lock"),timeout=0)
   if(is.null(lock))stop("Job already active in ",folder)
   on.exit(filelock::unlock(lock))
-  if(file.exists(rs))return(read_result(a,folder)$row)
-  if(file.exists(cfgpath)) {
-    if(!identical(readRDS(cfgpath)$signature,signature))stop("Changed job, use a new output directory")
-  } else publish(list(signature=signature,code=code,spec=as.list(a)),cfgpath)
+  if(file.exists(rs) && identical(readRDS(rs)$signature,signature))return(read_result(a,folder)$row)
+  if(file.exists(rs) && !file.exists(file.path(folder,"config.rds")))stop("Missing job configuration")
+  prepare_job(a,folder)
   tryCatch({
     t0 <- proc.time()[3]
     m <- a$method
@@ -153,196 +197,4 @@ run_one <- function(a,folder) {
     publish(conditionMessage(e),file.path(folder,"failure.rds"))
     stop(e)
   })
-}
-
-# Exact rank diagnostics require a scalar trace over all draws. Transpose
-# only one <=100-row checkpoint at a time to small groups on local disk.
-# Each stored group is a sequence of column-major matrices, one per input
-# checkpoint, in chain order. Read one scalar column at a time from a group.
-# Never materialize a chain of coefficient, loading, path, or calendar draws.
-.study_scalar_fields <- function(f) {
-  # Same parameter order as the matched Poisson branch in bdynets 9017.
-  fields <- c("tau","tau_own","chi","tau0","intercept",
-              if(f$control$matched=="RE-GLS")c("common_rms","state_rms"),
-              "network_rms","slope_rms","varying_rms","mean_fraction",
-              "discount","history_slope",
-              if(f$control$matched=="RE-GLS")c("sigma","omega"),
-              "discount_log_odds")
-  if(!any(f$graph$own))fields <- setdiff(fields,"tau_own")
-  if(all(f$graph$own))fields <- setdiff(fields,"tau")
-  if(f$graph$delta==0)fields <- setdiff(fields,"chi")
-  fields
-}
-
-.study_map <- function(ids,cores,task) {
-  if(!length(ids))return(list())
-  out <- parallel::mclapply(ids,task,mc.cores=min(cores,length(ids)),mc.set.seed=FALSE,
-                            mc.allow.recursive=FALSE)
-  failed <- vapply(out,function(x)is.null(x)||inherits(x,"try-error"),TRUE)
-  if(any(failed))stop("Diagnostic worker failed for ",paste(ids[failed],collapse=", "),
-                      ". ",as.character(out[[which(failed)[1L]]]))
-  out
-}
-
-.study_write_trace_groups <- function(f,j,fields,groups,paths) {
-  streams <- list()
-  on.exit(for(con in streams)close(con))
-  for(i in which(nzchar(paths)))streams[[as.character(i)]] <- file(paths[i],"wb")
-  cf <- f$control
-  idx <- f$layout$terms
-  chain <- f$chains[[j]]
-  z <- chain$draw_chunks
-  stopifnot(chain$chain_id==j,length(z$files)==length(z$sizes),length(z$hashes)==length(z$sizes))
-  last <- 0L
-  for(k in seq_along(z$files)) {
-    size <- z$sizes[k]
-    path <- file.path(f$draw_store$path,z$files[k])
-    if(!identical(unname(tools::md5sum(path)),z$hashes[k]))stop("Checksum mismatch in ",path)
-    rec <- readRDS(path)
-    stopifnot(rec$chain_id==j,rec$first_draw==last+1L,rec$last_draw==last+size,
-              rec$iteration==cf$burn_mcmc+(last+size)*cf$thin)
-    last <- last+size
-    u <- rec$draws
-    stopifnot(nrow(u$b)==size,nrow(u$ell)==size,nrow(u$beta)==size,nrow(u$pars)==size,
-              ncol(u$ell)==length(idx),all(fields%in%colnames(u$pars)))
-    if(nzchar(paths[1L]))writeBin(as.double(u$pars[,fields,drop=FALSE]),streams[["1"]])
-    beta <- u$beta[,-1L,drop=FALSE]
-    loc <- rowMeans(beta)
-    amp <- matrixStats::rowSds(beta)
-    for(i in which(nzchar(paths[-1L]))) {
-      g <- groups[[i]]
-      el <- u$ell[,g,drop=FALSE]
-      con <- streams[[as.character(i+1L)]]
-      writeBin(as.double(u$b[,idx[g],drop=FALSE]+el*loc),con)
-      writeBin(as.double(abs(el)*amp),con)
-      rm(el)
-    }
-    rm(beta,u,rec)
-  }
-  TRUE
-}
-
-.study_trace_reader <- function(path,width,sizes,n,ch,callback) {
-  streams <- list()
-  on.exit(for(con in streams)close(con))
-  stopifnot(length(path)==ch,all(file.size(path)==8*width*n))
-  for(j in seq_len(ch))streams[[j]] <- file(path[j],"rb")
-  offset <- c(0L,head(cumsum(sizes),-1L))
-  chains <- offset%/%n+1L
-  starts <- offset%%n
-  get <- function(column) {
-    stopifnot(column>=1L,column<=width)
-    x <- numeric(n*ch)
-    pos <- starts*(8*width)+(column-1L)*(8*sizes)
-    for(i in seq_along(sizes)){
-      con <- streams[[chains[i]]]
-      seek(con,pos[i],origin="start")
-      a <- readBin(con,"double",n=sizes[i])
-      if(length(a)!=sizes[i])stop("Truncated diagnostic scratch file ",path[chains[i]])
-      x[offset[i]+seq_len(sizes[i])] <- a
-    }
-    dim(x) <- c(n,ch)
-    stopifnot(all(is.finite(x)))
-    x
-  }
-  callback(get)
-}
-
-.study_diagnostic <- function(x) {
-  c(Rhat=posterior::rhat(x),bulk=posterior::ess_bulk(x),tail=posterior::ess_tail(x))
-}
-
-.study_scalar_checks <- function(get,fields,grid) {
-  rows <- list()
-  for(i in seq_along(fields)) {
-    key <- fields[i]
-    x <- get(i)
-    if(key=="discount_log_odds"){
-      odds <- .study_diagnostic(x)
-    } else {
-      valid <- ncol(x)>=2L && nrow(x)>=8L && all(apply(x,2L,sd)>0)
-      values <- if(valid).study_diagnostic(x) else rep(NA_real_,3L)
-      rows[[i]] <- data.frame(parameter=key,mean=mean(x),sd=sd(c(x)),Rhat=unname(values[1L]),
-                              ESS_bulk=unname(values[2L]),ESS_tail=unname(values[3L]))
-      if(key=="discount") {
-        stopifnot(all(x%in%grid))
-        counts <- apply(x,2,function(v)tabulate(match(v,grid),nbins=length(grid)))
-        cuts <- do.call(rbind,lapply(head(grid,-1L),function(g) {
-          y <- 1*(x<=g)
-          changes <- apply(y,2,function(v)sum(diff(v)!=0))
-          data.frame(leq=g,proportion=mean(y),minimum_switches=min(changes),
-                     Rhat=if(sd(c(y))>0)posterior::rhat_basic(y) else NA_real_,
-                     ESS=if(sd(c(y))>0)posterior::ess_basic(y) else NA_real_)
-        }))
-      }
-    }
-    rm(x)
-  }
-  list(diagnostics=do.call(rbind,rows),discount_splits=cuts,counts=counts,odds=odds)
-}
-
-.study_lag_checks <- function(get,g) {
-  order <- as.integer(rbind(seq_along(g),seq_along(g)+length(g)))
-  z <- t(vapply(order,function(i).study_diagnostic(get(i)),c(Rhat=0,bulk=0,tail=0)))
-  data.frame(term=rep(g,each=2L),kind=rep(c("average","variation"),length(g)),z)
-}
-
-check_matched_draws <- function(f,folder,workers) {
-  cf <- f$control
-  n <- (cf$n_iter-cf$burn_mcmc)%/%cf$thin
-  ch <- length(f$chains)
-  stopifnot(!is.null(f$draw_store),ch==cf$n_chains,cf$likelihood=="poisson",
-            cf$work_prior=="adaptive",cf$matched%in%c("GLS","RE-GLS"))
-  sizes <- unlist(lapply(f$chains,function(h){
-    x <- h$draw_chunks
-    stopifnot(x$n_saved==n,sum(x$sizes)==n,all(x$sizes>0L),all(x$sizes<=100L))
-    x$sizes
-  }),use.names=FALSE)
-  fields <- .study_scalar_fields(f)
-  ids <- seq_along(f$layout$terms)
-  groups <- unname(split(ids,(ids-1L)%/%128L))
-  widths <- c(length(fields),2L*lengths(groups))
-  # Reuse completed groups after interruption only for the same chains.
-  cache <- file.path(folder,"diagnostics")
-  dir.create(cache,showWarnings=FALSE)
-  key <- digest::digest(list(cf,fields,groups,f$layout$terms,lapply(f$chains,"[[","draw_chunks")),
-                        algo="sha256",serializeVersion=2L)
-  files <- file.path(cache,sprintf("summary-%03d.rds",seq_along(widths)))
-  done <- file.exists(files)
-  paths <- vapply(seq_len(ch),function(j) {
-    p <- file.path(cache,sprintf("scratch-chain-%02d-group-%03d.bin",j,seq_along(widths)))
-    p[done] <- ""
-    p
-  },character(length(widths)))
-  on.exit(unlink(paths[nzchar(paths)]))
-  if(any(!done)){
-    message("Preparing diagnostic traces from ",length(sizes)," checkpoints on ",workers," workers")
-    .study_map(seq_len(ch),workers,function(j)
-      .study_write_trace_groups(f,j,fields,groups,paths[,j]))
-  }
-  # Each worker now evaluates a single scalar quantity at a time across
-  # all chains. Only small summaries are returned to the parent process.
-  summary <- .study_map(seq_along(widths),workers,function(i){
-    if(done[i]){
-      saved <- readRDS(files[i])
-      stopifnot(saved$index==i,identical(saved$key,key),
-                identical(saved$hash,digest::digest(saved$data,algo="sha256",serializeVersion=2L)))
-      saved$data
-    } else {
-      message("Diagnostic group ",i," of ",length(widths))
-      data <- .study_trace_reader(paths[i,],widths[i],sizes,n,ch,function(get) {
-        if(i==1L).study_scalar_checks(get,fields,sort(cf$discount_grid)) else
-          .study_lag_checks(get,groups[[i-1L]])
-      })
-      h <- digest::digest(data,algo="sha256",serializeVersion=2L)
-      publish(list(key=key,index=i,data=data,hash=h),files[i])
-      unlink(paths[i,])
-      data
-    }
-  })
-  out <- summary[[1L]]
-  out$terms <- do.call(rbind,summary[-1L])
-  out$starts <- lapply(f$chains,"[[","initial_summary")
-  out$chunk_sizes <- sizes
-  out
 }

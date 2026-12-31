@@ -47,7 +47,7 @@ adjustment to point forecasts. The adjustment does not modify posterior draws.
 Use `matched` to compare models with the same regression, discount grid,
 graph-informed lag shrinkage, observation family and priors on all shared
 parameters. Both models allow dynamic lag coefficients. Only RE-GLS adds
-a fresh vector of network random effects at each time. Omitting `matched`
+a vector of network random effects at each time. These are independent across times by default. Omitting `matched`
 keeps the original adaptive model with its AR components.
 
 Using the data and graph above, change just the model name between fits.
@@ -66,7 +66,7 @@ predict(re, rows = 17:20)
 
 Let `m[t]` denote the vector of log rates from the baseline and dynamic
 lags. GLS uses `exp(m[t])`. RE-GLS uses
-`exp(m[t] + u[t] - sigma^2 / 2)`, where the independent Gaussian vectors
+`exp(m[t] + u[t] - sigma^2 / 2)`, where the stationary Gaussian vectors
 `u[t]` have mean zero and covariance
 `sigma^2 * (omega * J + (1 - omega) * K)`. Here `J` is the all-ones matrix,
 `S` is the undirected binary adjacency, `D` is its degree matrix and
@@ -75,13 +75,120 @@ a half-normal prior with scale `log(2) / qnorm(.975)`. Independently,
 `omega` is uniform on (0, 1). In GLS both are stored as zero. The graph can
 still guide lag shrinkage in GLS.
 
-The correction preserves each expected rate conditional on the shared
-predictor. Fitting the two models separately can produce different posterior
+The correction preserves each expected rate when integrating the stationary
+Gaussian effect at a fixed shared predictor. Fitting the two models separately can produce different posterior
 estimates of that predictor. By default the discount filter uses only the shared predictor. Rolling forecasts integrate the next innovations
 in `mean` and simulate them jointly in `lambda` and `y`. For totals, sum
 receivers within each draw.
 
-#### Projected lag regularization for the matched Poisson pair
+#### Shrinking the common network effect
+
+Set `common_shrinkage = TRUE` in matched RE-GLS to let the graph
+determine a reference scale for the common variance share. This option
+works for Poisson and negative binomial counts, with independent or
+persistent network effects. It changes one prior. There are no additional
+latent variables, thresholds or tuning parameters.
+
+```r
+cfg <- gls_adaptive_control(
+  matched = "RE-GLS", likelihood = "nb",
+  common_shrinkage = TRUE, re_ar = "learn",
+  n_iter = 160, burn_mcmc = 80, n_chains = 4, seed = 42)
+fit <- gls_fit_adaptive(Y, graph, train_rows = 2:16, control = cfg)
+gls_diagnostics(fit)
+```
+
+For an independent model omit `re_ar`. The short example is for checking
+the interface. For analysis use enough iterations to diagnose mixing.
+Use a fresh checkpoint directory when changing the prior.
+
+Let `a = sigma sqrt(omega)` and `b = sigma sqrt(1 - omega)` be the
+common and graph standard deviations. For graph correlation `K`, put
+`Q = inverse(K)`, `s = sum(Q)` and `w = Q 1 / s`. The average `w' u` of
+the latent network log effects has variance `a^2 + b^2/s`. The common
+fraction of this variance is
+
+```
+q = s omega / (1 - omega + s omega).
+```
+
+The new prior sets `q ~ Beta(1/2, 3)` independently of `sigma` and the
+AR coefficient. Thus the common variance is below the graph contribution
+to this average with about 95 percent prior probability. The prior shrinks
+more strongly on the original share scale when the graph component
+averages out more efficiently. The data update the share continuously.
+The prior has no point mass at zero. The latent average differs from the
+sum of counts used for network-level scoring.
+
+The original uniform prior on `omega` remains the default. Shrinkage
+can be used with the original half-normal scale or with either
+`work_prior = "adaptive"` or `work_prior = "light"`. The graph-only
+option already fixes the common variance at zero. The scale draws
+satisfy `omega = q / (s (1 - q) + q)`. Recover `q` directly from the
+stored `omega` for each draw using `s = sum(fit$graph$precision)`.
+
+The centered and noncentered scale moves use the same transformed density.
+At fixed `sigma` the adjustment to the uniform prior is
+`dbeta(q, .5, 3) * s / (1 - omega + s*omega)^2`. All other priors,
+the stationary covariance, the mean correction and the rolling forecast
+update retain their earlier definitions.
+
+
+#### Persistent network effects
+
+For either matched count likelihood, supply `re_ar = "learn"` to estimate
+one signed AR(1) coefficient for the entire Gaussian network effect.
+Use a scalar strictly between −1 and 1 to fix it, or zero (the default)
+to reproduce the original independent sampler and forecasts.
+The older adaptive model's `level_ar` and `graph_ar` are separate options.
+
+```r
+cfg <- gls_adaptive_control(
+  matched = "RE-GLS", likelihood = "nb", nb_size_prior = "epinow2",
+  re_ar = "learn", re_phi_sd = atanh(.5)/qnorm(.975),
+  n_iter = 160, burn_mcmc = 80, n_chains = 4, seed = 42)
+ar_fit <- gls_fit_adaptive(Y, graph, train_rows = 2:16, control = cfg,
+                           re_steps = rep(1L, nrow(Y)))
+subset(gls_diagnostics(ar_fit), parameter == "re_phi")
+predict(ar_fit, rows = 17:20, rate_moments = TRUE)
+```
+
+The short example exercises the interface. Use longer runs to assess mixing.
+With `z = atanh(phi)`, the prior is centered normal with SD `re_phi_sd`.
+The default assigns 95 percent of probability to `abs(phi) < 0.5`.
+For a desired prior bound `r` and tail mass `p`, use
+`atanh(r)/qnorm(1-p/2)`. This leaves the marginal scale and graph
+correlation priors unchanged.
+
+Write `Sigma` for the covariance above. The first training state is
+`N(0, Sigma)`. For a gap of `g` base intervals, draw the next state with
+mean `phi^g * u_previous` and covariance `(1-phi^(2*g)) * Sigma`.
+The log-rate correction stays `-sigma^2/2`. It preserves the stationary
+marginal mean. The conditional forecast responds to the last inferred
+network state. If supplied, `re_steps` contains a positive integer per
+observation row. The first training entry is ignored. Otherwise all steps
+are one. For example, a Friday 21:00 to Monday 00:00 gap spans 17
+three-hour intervals. The time gaps apply only to the network state.
+Supply actual calendar lags separately. When all observed transitions
+have even gaps, the data cannot identify the sign of phi.
+
+The sampler uses the stationary AR precision for site updates, coefficient
+translations and Hamiltonian proposals. It samples the Fisher transform
+after integrating the common versus graph decomposition, then restores
+that decomposition using the current temporal covariance. The joint path
+and discount update holds the full latent log rate fixed and uses a
+tridiagonal Gaussian solve. The extra marginal Hamiltonian proposal
+for independent effects is disabled in persistent fits. Use a fresh
+checkpoint directory when changing the time model or prior.
+
+In a persistent fit, `pars[, "re_phi"]` and `last` store the coefficient
+and terminal uncorrected network effect for each retained draw. Preserve
+their order with the other parameters. For forecasting beyond the supplied
+panel, the next transition defaults to one interval. To forecast across
+a gap, include the target row, its design and step count in the panel,
+and end `train_rows` before that row.
+
+#### Projected lag regularization for the matched Poisson and NB models
 
 The optional `projected_scale` sets a single common prior for both models.
 Use the same control values in both fits except for `matched`.
@@ -125,7 +232,7 @@ samples their allocation at that grid point. Neither update changes the
 mean-one correction. Use separate checkpoint directories for different
 settings. The default `projected_scale = NULL` retains the earlier model.
 
-With a positive `projected_scale`, both Poisson models optionally accept
+With a positive `projected_scale`, both matched models optionally accept
 `innovation_reference`, a discount strictly between zero and one.
 For example, set it to 0.95 to apply the quartic penalty to
 `H * sqrt(W / W_reference)`. The penalty then stays fixed on a joint
@@ -152,6 +259,28 @@ The Chicago full run uses 100-sweep checkpoints and 20,000 retained
 draws per chain. Its runners calculate diagnostics from disk and forecast
 in batches. These settings do not change the package defaults.
 
+New matched workstation checkpoints use zstd for posterior chunks when
+R supports it. Set `options(bdynets.gls.draw_codec = "gzip")` **before**
+starting a fit for readers without zstd. The saved manifest governs a
+restart. Existing gzip files remain readable. Use the original engine and
+launcher for pre-0.3.0.9023 jobs. Resume checks the package and R versions,
+controls, draw checksums and data.
+
+The matched sampler saves initialization summaries, training scores and
+timing in its checkpoints. See `fit$chains[[1]]$timing` for initialization
+and sampling seconds. A restart can restore a valid state before the
+training search. The transpose optimization is limited to Apple silicon
+using R's reference BLAS and default matrix arithmetic. The independent
+RE filter batches covariance updates from 32 sites onward. AR filtering
+uses the scalar update. Matched GLS retains the same normal draws when
+skipping the unused zero-variance graph transform.
+
+Disk-backed amplitude screens accumulate strict exceedance counts and
+sums one verified chunk at a time. Summing in chunks can affect the last
+decimal places of means. General GLS diagnostics use a temporary file for
+large pair histories, with a 32 MiB target per batch. Allow temporary
+space for three doubles per pair per retained draw across all chains.
+
 Use `rate_moments = TRUE` to inspect per-chain means, the largest
 single-draw share of each mean, and the conditional log-rate moments.
 For each retained draw, `exp(location + variance/2)` gives its integrated
@@ -164,7 +293,23 @@ interweaving and skip initial loading centering. Use separate checkpoint
 directories for distinct models. Check mixing with longer chains before
 drawing conclusions from the short example.
 
-### Sampling with matched Poisson models
+For a matched negative binomial fit use `likelihood = "nb"` with a
+supported `nb_size_prior`. The likelihood given the rate has variance
+`mu + mu^2/r` for size r. The default size prior remains Kowal. The
+PeMS comparison uses `nb_size_prior = "epinow2"`, a half-normal prior
+with SD 0.25 on the extra coefficient of variation. A single size is
+shared by all sites and times within each posterior draw. Keep this
+size paired with the corresponding predicted rates in scoring.
+
+### Sampling with matched Poisson and NB models
+
+For NB the size update integrates over the preceding Gamma exposures.
+The next sampler steps use new independent Gamma exposures with shape
+`y + r` and rate `mu + r`. The history update includes these exposures.
+A move of the network scale keeps the Gamma exposures fixed. Conditional
+on the exposures, the Poisson regression transitions leave the intended
+augmented posterior invariant. The checkpoint format distinguishes the
+new matched NB sampler from previous versions.
 
 With expanded updates, at least one calendar covariate and positive
 training volume, both models use the same training-only initialization
@@ -188,7 +333,7 @@ The same update rules apply across data sets.
 When the design contains such a correlated pair, a preconditioned
 Hamiltonian proposal also moves all receivers together. The force
 includes the derivative of the reference variances. For RE-GLS it
-can redistribute regression changes into the network effects. A
+can redistribute regression changes into the network effects. For independent effects a
 second proposal occasionally conditions on the realized log rates,
 integrates out the Gaussian trajectory and draws the latent variables
 jointly on acceptance. A separate affine move preserves the fitted
@@ -249,10 +394,10 @@ The groups are included in checkpoint matching. Omitting them leaves the
 standard kernel in effect. RE-GLS uses its own joint regression and
 innovation moves. Check several distinct starts and keep failed runs.
 
-### One-step filtering for matched Poisson GLS and RE-GLS
+### One-step filtering for matched GLS and RE-GLS
 
-Set `likelihood = "poisson"` in the matched example above to use this
-filter. It applies to both matched Poisson models regardless of the
+Set `likelihood = "poisson"` or `likelihood = "nb"` for the matched
+filter. It applies to both matched models regardless of the
 sampler settings. Each retained training draw starts with its sampled
 terminal lag factor and zero conditional variance. The spread across
 training draws represents uncertainty at the training cut.
@@ -260,7 +405,7 @@ training draws represents uncertainty at the training cut.
 At each new time, let `b` and `C` be the preceding filtered factor mean
 and variance for one draw. The chosen dynamics supply the predictable
 innovation variance `W`, giving a Gaussian forecast variance `R = C + W`.
-For a receiver with offset `a` and factor loading `H`, its conditional
+For GLS and the independent RE model, with offset `a` and loading `H`, its conditional
 mean count is `exp(a + H * b + H^2 * R / 2)`. The mean-one correction
 for the fresh network effect cancels its contribution to this expectation.
 The fitted parameters and previously filtered states can still differ
@@ -270,30 +415,34 @@ The filter issues the forecast before using the row's counts. It then
 updates the factor for later origins, including at observed times omitted
 from `rows`.
 
-- **GLS** integrates the scalar factor against the full row's Poisson
+- **GLS** integrates the scalar factor against the full row's count
   likelihood by quadrature centered at the posterior mode. The next
   Gaussian approximation matches the resulting mean and variance.
 - **RE-GLS** starts from the joint Gaussian law of the factor and all
   receiver log rates, including the common and graph covariance. It uses
   expectation propagation, updating a Gaussian approximation to each
-  Poisson likelihood term by scalar quadrature. Each pass removes the
-  previous approximation to that term before replacing it. Only the
-  updated factor moments persist across times. At zero or numerically
-  negligible random-effect variance the filter uses the GLS update.
+  count likelihood term by scalar quadrature. Each pass removes the
+  previous approximation to that term before replacing it. In the
+  independent case only the updated factor moments persist across times.
+  With AR effects the joint mean, covariance and cross-covariance of the
+  lag factor and network state persist. A forecast with log-rate mean
+  `location` (including the stationary correction) and marginal variance
+  `variance` uses `exp(location + variance/2)`. Joint draws use the full
+  covariance. At zero network variance the filter uses the GLS update.
 
 `predict(re)$mean` averages the integrated forecasts across the selected
 draws and is independent of the simulation seed for this pair. The
 `lambda` and `y` arrays simulate the full forecast factor uncertainty
 and fresh innovations jointly across receivers, followed by Poisson
-counts. Preserve the draw index when computing network totals. These
+or NB counts. Preserve the draw index when computing network totals. These
 are rolling one-step samples conditional on successive observed histories.
 
 The Gaussian projection can lose skewness and tail information. The
 RE update adds a multivariate approximation and stops with an error
 if the moment iterations fail to converge. Static training draws retain
 their original weights. Check training-chain diagnostics separately
-and assess predictive calibration on held-out origins. Matched negative
-binomial forecasts retain seven sweeps over up to four recent states.
+and assess predictive calibration on held-out origins. For NB the filter uses the exact conditional
+NB likelihood for each projection, integrating out the Gamma exposure.
 The original adaptive, split and general GLS forecast procedures are
 unchanged.
 
@@ -347,9 +496,8 @@ the fitted demand parameters.
 
 ### Application predictors
 
-The [Divvy and PeMS launcher](../GLS-paper/tools/adaptive-applications/README.md)
-builds its panels from archived counts. The [2017 Chicago study](../GLS-paper/applications/chicago-workstations/README.md)
-provides a prepared panel for the matched GLS and RE-GLS comparison. The forecast target is one step ahead.
+The [pilot launcher](../GLS-paper/tools/adaptive-applications/README.md)
+builds each panel from archived counts. The forecast target is one step ahead.
 The clock used to build the predictors can include rows omitted from the
 response panel.
 
@@ -359,10 +507,10 @@ response panel.
 | Orange County PeMS | 1 and 480 workday quarter hours | Mean at that slot over the last five workdays |
 | Chicago burglaries | 1 and 2 months | Mean over the preceding 12 months |
 
-Each application includes own and incoming links at the specified lags. Supply raw
+Each pilot includes own and incoming links at the specified lags. Supply raw
 lagged counts as a named list, one time-by-series matrix per lag. The package
 applies `log1p` and training-only scaling. The optional `history` matrix is
-used as supplied, with a single shared standard normal slope. PeMS and Chicago
+used as supplied, with a single shared standard normal slope. The pilots
 apply `log1p` to their recent means and subtract a training-only grand mean.
 Build all predictors using information available at each forecast origin.
 
@@ -1237,3 +1385,31 @@ Do not infer that a run is reproducible merely because the final CSV was
 copied. The configuration, posterior objects, benchmark inputs, external
 source commits and preprocessing code are all part of the computational
 result.
+
+### Experimental shrinkage toward time-invariant lags
+
+With matched Poisson or NB GLS and RE-GLS, the optional argument
+`dynamic_shrinkage = TRUE` learns a common standard deviation ratio
+for the dynamic loadings. Supply both `projected_scale` and
+`innovation_reference`. A smaller ratio favors time-invariant slopes.
+The rolling lags, calendar, history and RE-GLS innovations keep their
+usual definitions. The default remains `FALSE`.
+
+```r
+control <- gls_adaptive_control(
+  matched = "RE-GLS", likelihood = "poisson", expanded = TRUE,
+  work_prior = "adaptive", projected_scale = log(2) / qnorm(.975),
+  innovation_reference = .95, dynamic_loading_scale = .25,
+  dynamic_shrinkage = TRUE
+)
+```
+
+Write the lag slope as B + L times the state. Conditional on the pair
+scale s, use standard deviations s for B and c times s for L. The base
+prior for c is uniform from zero to `dynamic_loading_scale` before the
+joint design tilt. It has no point mass at zero. The loading update
+conditions on the current local scales. A further joint discount move
+preserves the predictor and the product c times the innovation standard
+deviation. Examine `loading_scale` for c, `innovation_ratio` for that
+product and `varying_rms` for the actual variation in lag slopes. Review
+discount occupancy across chains as well. Use fresh checkpoint paths.

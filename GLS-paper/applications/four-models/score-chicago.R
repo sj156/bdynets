@@ -1,11 +1,11 @@
 #!/usr/bin/env Rscript
-# Re-score the two completed .9017 Chicago Poisson jobs with the same
-# forecast-ensemble conventions used by .9022. No sampling or fitting.
+# Re-score the two completed .9017 or .9023 Chicago Poisson jobs with the same
+# forecast-ensemble conventions used by .9023. No sampling or fitting.
 # A single original output root, or one --input per host/portable root.
 # Rscript --vanilla score-chicago.R --input=~/bdynets-chicago/one-mac \
 #   --output=~/chicago-poisson-scores --cores=10
 # The new directory's parent must exist. Allow 2.2 GB for disposable tiles.
-# Pass --profile=smoke only to verify archived .9017 smoke jobs.
+# Pass --profile=smoke only to verify archived smoke jobs.
 args <- commandArgs(TRUE)
 usage <- paste("Use --input=ORIGINAL_ROOT [--input=OTHER_ROOT] --output=NEW_DIRECTORY",
                "[--cores=1..10] [--profile=full|smoke]")
@@ -51,14 +51,17 @@ read_legacy <- function(m) {
   if(length(from)!=1L)stop("Need exactly one completed ",job," in the input roots.")
   record <- readRDS(file.path(from,"config.rds"))
   receipt <- readRDS(file.path(from,"receipt.rds"))
-  expected <- digest::digest(paste(c("chicago-9017",record$code,profile,job,panel_hash),
+  legacy <- identical(record$code,"fb0870e303c596b1a48056ad9e5530e31d1725310c039fed6f67d17a7971dc9c")
+  if(!legacy && !identical(record$code,"e1f104057b9de7c6138f7587a986132692f5c7d6e7a44bacd8feeeed85f0c88c"))
+    stop("Unrecognized Chicago source fingerprint")
+  version <- if(legacy)"9017" else "9023"
+  expected <- digest::digest(paste(c(paste0("chicago-",version),record$code,profile,job,panel_hash),
                                   collapse="\n"),algo="sha256",serialize=FALSE)
   result <- file.path(from,"result.rds")
-  stopifnot(identical(record$code,"fb0870e303c596b1a48056ad9e5530e31d1725310c039fed6f67d17a7971dc9c"),
-            identical(record$spec$sha256,panel_hash),identical(record$spec$job,job),
+  stopifnot(identical(record$spec$sha256,panel_hash),identical(record$spec$job,job),
             identical(receipt$signature,expected),identical(record$signature,expected),
             identical(receipt$digest,.forecast_sha(result)))
-  if(full)stopifnot(identical(expected,legacy_signatures[[m]]))
+  if(full && legacy)stopifnot(identical(expected,legacy_signatures[[m]]))
   z <- readRDS(result)
   x <- z$result
   p <- x$prediction
@@ -67,7 +70,7 @@ read_legacy <- function(m) {
   stopifnot(identical(z$signature,expected),identical(z$row,receipt$row),
        z$row$method==m,z$row$status%in%c("ok","warning"),z$row$profile==profile,
        z$row$app=="chicago",z$row$panel==panel,z$row$seed==seed,
-       identical(z$session$otherPkgs$bdynets$Version,"0.3.0.9017"),
+       identical(z$session$otherPkgs$bdynets$Version,paste0("0.3.0.",version)),
        identical(z$mask,d$mask),identical(z$observed,d$Y[d$te,,drop=FALSE]),
        identical(z$time_labels,d$time[d$te]),identical(x$mu,p$mean),
        identical(p$draws,ids),identical(x$metadata$draws,ids),

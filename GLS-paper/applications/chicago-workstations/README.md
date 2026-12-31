@@ -2,7 +2,7 @@
 
 ## Formal comparison on one Mac
 
-The full study compares monthly 2017 burglary forecasts across 552 census block groups. Start in a checkout with **bdynets 0.3.0.9017**. The following commands preview the 22 jobs and check the dependencies for a 12-core Mac. Neither starts a fit.
+The full study compares monthly 2017 burglary forecasts across 552 census block groups. Start in a checkout with **bdynets 0.3.0.9023**. The following commands preview the 22 jobs and check the dependencies for a 12-core Mac. Neither starts a fit.
 
 ```sh
 cd GLS-paper/applications/chicago-workstations
@@ -16,7 +16,9 @@ To start or resume, use the same output directory and source revision. Choose a 
 Rscript --vanilla run-mac.R --action=run --profile=full --cores=10 --competitor-cores=2
 ```
 
-The output directory defaults to `~/bdynets-chicago/one-mac`. Use `--output=/absolute/path` to choose another disk. The three queues run concurrently. Each queue runs its own methods in order.
+Existing .9017 checkpoints need the original package and launchers. Both are available at commit `3cbba1a`. Keep the original absolute output directory when resuming. The .9023 launchers validate their own source and data signatures. For a compatible fit, a change to a downstream diagnostics, prediction or scoring file archives the affected outputs under `history/`. Independent count and neural engine changes do not affect a Bayesian fit. Read `result$metadata$wall_seconds` for phase timing and `result$metadata$chain_seconds` for initialization and sampling seconds.
+
+The output directory defaults to `~/bdynets-chicago-9023/one-mac`. Use `--output=/absolute/path` to choose another disk. The three queues run concurrently. Each queue runs its own methods in order.
 
 | Queue | Maximum workers | Jobs | Order |
 |---|---:|---:|---|
@@ -24,7 +26,7 @@ The output directory defaults to `~/bdynets-chicago/one-mac`. Use `--output=/abs
 | Count and neural competitors | 1 | 17 | Two reference forecasts, nine count models, MLP and STGCN |
 | Graph WaveNet | 1 | 3 | One fit for each seed |
 
-Use `--competitor-cores=0` or omit that flag to run the original two batches sequentially with up to ten workers in total. The split schedule requires the R package `processx`. Both schedules use the same model settings and verified checkpoints. The split schedule writes separate logs for each batch.
+Use `--competitor-cores=0` or omit that flag to run the original two batches sequentially with up to ten workers in total. The split schedule requires the R package `processx`. The CPU check counts the chain workers and both competitors against the physical core count and scheduler allocation. Both schedules use the same model settings and verified checkpoints. The split schedule writes separate logs for each batch.
 
 The launcher waits for all queues, then scores the available results. Open the printed `large/index.html` path. If a fit fails, its row in `jobs.csv` records the reason, the report is marked incomplete and the command exits with a nonzero status. Site-specific Poisson regressions can overflow on sparse series. The report excludes a failed model from rankings and keeps all 552 sites for the other models. Review warnings for extreme finite forecasts before comparing methods.
 
@@ -35,7 +37,7 @@ Use `Rscript --vanilla run-mac.R --action=report --cores=10` with the same outpu
 Each Bayesian model uses ten simultaneous chains. Each worker uses one numerical library thread. Sampling, diagnostics and forecasting run in sequence within a model. The integrated scorer uses at most ten workers after fitting finishes. Each neural job uses one CPU thread.
 
 - Save each chain in 100-iteration blocks. At a flush, the individual records and their packed copy together account for at most 200 retained iteration records per chain. Both are released after the write. Current sampler state, model matrices, the R runtime and ordinary working memory are additional.
-- Checkpoints are read one at a time per chain. Exact R-hat and ESS use a single scalar trace across the saved iterations per diagnostic worker. Full posterior states remain on disk. Diagnostics use temporary binary files and save verified summaries by group.
+- Checkpoints are read one at a time per chain. Workers read up to 32 adjacent traces at a time for exact rank diagnostics. Bulk ESS and R-hat reuse the same bulk ranks. New posterior chunks use zstd when R supports it and gzip otherwise. Full posterior states remain on disk. Diagnostics use temporary binary files and save verified summaries by group.
 - Traverse 200 retained positions per chain per forecast batch. Each chain contributes its 20 selected predictions. The integrated scorer reads one such batch at a time, shares it across threads, and accumulates probabilities and group totals. Only scalar summaries, identifiers and aggregate forecasts span batches.
 - For the 552-site panel, allow **about 110 GB free on a single Mac** or about 70 GB per host when split. Each model has about 34.7 GB of raw posterior values before compression, up to 20.7 GB of temporary diagnostic traces and about 4.3 GB of forecast files. A portable collection adds another copy of those forecast files. Extra space is needed for the optional second panel. Full production time and peak resident memory have not been measured.
 

@@ -42,7 +42,7 @@ lag_counts, a named list by lag of raw count vectors in series order.}
 \item{next_history}{Receiver-specific history vector for a new row,
 in series order on the fitted scale.}
 
-\item{rate_moments}{For matched Poisson fits, also return the marginal
+\item{rate_moments}{For matched Poisson or NB fits, also return the marginal
 Gaussian log-rate parameters, per-chain mean forecasts and the largest
 draw's share of each predictive mean. Requires additional memory for
 two arrays the size of \code{lambda}. The default is \code{FALSE}.}
@@ -52,7 +52,7 @@ two arrays the size of \code{lambda}. The default is \code{FALSE}.}
 \value{
 A gls_prediction. The matrix mean averages the conditional
 forecast means, integrating over the next Gaussian innovations.
-For matched Poisson fits it also integrates filtered factor
+For matched Poisson or NB fits it also integrates filtered factor
 uncertainty. With the same draws, changing the forecast seed affects
 the simulations and leaves this mean unchanged.
 Split predictions use antithetic innovations for mean allocation,
@@ -71,21 +71,25 @@ Use \code{\link[=gls_forecast_summary]{gls_forecast_summary()}} to score observe
 }
 \description{
 Each forecast uses observations through the preceding row. For matched
-Poisson GLS and RE-GLS, a Gaussian approximation carries forward the
+Poisson or NB GLS and RE-GLS, a Gaussian approximation carries forward the
 filtered mean and variance of the dynamic lag factor. Each training
 draw supplies its own terminal factor and fixed regression parameters.
 }
 \details{
 After forecasting a row, GLS uses scalar quadrature over the factor
-with the joint Poisson likelihood of all receivers. RE-GLS uses
+with the conditional count likelihood of all receivers. RE-GLS uses
 expectation propagation with the full covariance of the log rates.
-Its Gaussian network innovations are independent across times. The
-log-rate correction subtracts half their marginal variance so the
-fresh multiplier has mean one. Zero random-effect variance gives the
+When AR network effects are enabled, the filter carries forward the full
+joint Gaussian moments of the factor and network effects from the stored
+terminal state of each draw. The transition uses phi raised to the supplied
+step count, assuming one step for a new row beyond the supplied panel.
+Subtracting half the stationary log-effect variance preserves the
+unconditional multiplier mean. With persistence, its one-step conditional
+mean depends on previous counts. Zero random-effect variance gives the
 GLS update. Both filters approximate the state distribution and keep
 the training draws and their weights fixed.
 
-Matched negative binomial fits retain the four-state rolling update.
+Matched NB fits use the size of each posterior draw in both filter and simulation.
 The original adaptive and split models retain their own forecast
 routines. The split model refits the total regression on earlier rows
 as they arrive and uses the graph and lag factor in the route logits.

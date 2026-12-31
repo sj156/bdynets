@@ -201,8 +201,20 @@
     .Call(`_bdynets_ffbs_scalar_cpp`, response, loadings, precision, innovation_variance, transition, initial_mean, initial_variance, jitter)
 }
 
-.agls_filterMatched <- function(off, Y, K, noise, level_noise, H, beta0, W, beta_noise, sigma, omega) {
-    .Call(`_bdynets_agls_filterMatched`, off, Y, K, noise, level_noise, H, beta0, W, beta_noise, sigma, omega)
+.agls_ar_refresh <- function(H, beta, h, f, sigma, omega, precision, Ws, grid_tilt, phi, steps) {
+    .Call(`_bdynets_agls_ar_refresh`, H, beta, h, f, sigma, omega, precision, Ws, grid_tilt, phi, steps)
+}
+
+ar_effects <- function(y, fixed, h, f, precision, sigma, omega, volume, prior, phi, phi_sd, learn, steps, common_shrinkage = FALSE) {
+    .Call(`_bdynets_ar_effects`, y, fixed, h, f, precision, sigma, omega, volume, prior, phi, phi_sd, learn, steps, common_shrinkage)
+}
+
+.agls_filterMatchedImpl <- function(off, Y, K, noise, level_noise, H, beta0, W, beta_noise, sigma, omega, size) {
+    .Call(`_bdynets_agls_filterMatched`, off, Y, K, noise, level_noise, H, beta0, W, beta_noise, sigma, omega, size)
+}
+
+.agls_filterMatchedAR <- function(off, Y, K, noise, H, beta0, W, beta_noise, sigma, omega, size, phi, last, steps) {
+    .Call(`_bdynets_agls_filterMatchedAR`, off, Y, K, noise, H, beta0, W, beta_noise, sigma, omega, size, phi, last, steps)
 }
 
 graph_effects <- function(y, fixed, h, f, precision, sigma, omega, sigma0, volume) {

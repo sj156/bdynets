@@ -24,7 +24,11 @@ gls_adaptive_control(
   matched = NULL,
   work_prior = NULL,
   projected_scale = NULL,
-  innovation_reference = NULL
+  innovation_reference = NULL,
+  dynamic_shrinkage = FALSE,
+  re_ar = 0,
+  re_phi_sd = atanh(0.5)/stats::qnorm(0.975),
+  common_shrinkage = FALSE
 )
 }
 \arguments{
@@ -77,23 +81,17 @@ In split models level_ar is always zero. The common shift used during
 augmentation has no effect on probabilities or the total forecast.}
 
 \item{matched}{Select \code{"GLS"} or \code{"RE-GLS"} for a matched comparison with
-identical regression priors. Both set persistence and \code{center_sweeps}
-to zero and turn off the AR-specific \code{interweave} moves. The default
-\code{NULL} preserves the original adaptive model. See \code{\link[=gls_fit_adaptive]{gls_fit_adaptive()}}.}
+identical regression priors. The default \code{NULL} preserves the original
+adaptive model. See \code{\link[=gls_fit_adaptive]{gls_fit_adaptive()}}.}
 
-\item{work_prior}{Optional workstation sampler for expanded matched Poisson
+\item{work_prior}{Optional workstation sampler for expanded matched Poisson or NB
 fits. Use "adaptive" for the beta-prime variance rule, "graph" for that
 rule with the common variance share fixed to zero, or "light" for the
 half-normal on the square root of relative extra variance. Enables
 finite nonnegative imputed covariates in aligned lag matrices only.
 Observed outcomes must remain integer counts.}
 
-\item{innovation_reference}{Optional reference discount in (0,1) used with
-projected_scale. The joint penalty applies to the dynamic loading times
-the innovation standard deviation, relative to that at the reference
-discount. Base grid weights are equal before this joint prior adjustment.}
-
-\item{projected_scale}{Optional positive log-rate scale for matched Poisson
+\item{projected_scale}{Optional positive log-rate scale for matched Poisson or NB
 dynamics. With this option the factor innovations have variance
 \eqn{(1-\delta)/\delta} for discount \eqn{\delta}, independent of counts.
 The joint training-design prior is multiplied by
@@ -103,6 +101,31 @@ lag loading matrix and \eqn{s} is this scale. For example, use
 covariates or on posterior moments. RE-GLS also refreshes the grid
 index and Gaussian allocation jointly. The default \code{NULL} keeps
 the observation-dependent discount reference.}
+
+\item{innovation_reference}{Optional reference discount in (0,1) used with
+projected_scale. The joint penalty applies to the dynamic loading times
+the innovation standard deviation, relative to that at the reference
+discount. Base grid weights are equal before this joint prior adjustment.}
+
+\item{dynamic_shrinkage}{If TRUE, assign the global loading SD ratio a
+uniform base prior from zero to dynamic_loading_scale before applying
+the joint design tilt. Requires innovation_reference. The default FALSE
+preserves the fixed-scale model.}
+
+\item{re_ar}{For matched RE-GLS, \code{"learn"} estimates a single signed
+stationary AR coefficient for the entire network effect. A scalar
+strictly between -1 and 1 fixes it. The default zero uses the original
+independent model and the same random streams.}
+
+\item{re_phi_sd}{Prior SD for \code{atanh(phi)} under \code{re_ar = "learn"}.
+Its zero-centered normal prior puts 95 percent of its mass between
+-0.5 and 0.5 on the correlation scale by default.}
+
+\item{common_shrinkage}{If TRUE, shrink the common variance share in
+matched RE-GLS using the graph precision. The common fraction of the
+variance of the precision-weighted network average has a Beta(1/2, 3)
+prior. This leaves the marginal scale prior unchanged. The default
+FALSE retains the original model. Incompatible with work_prior = "graph".}
 }
 \value{
 Validated options for \code{\link[=gls_fit_adaptive]{gls_fit_adaptive()}}. The iteration defaults

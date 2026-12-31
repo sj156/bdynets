@@ -65,8 +65,9 @@ gls_all_pairs <- function(graph, control = gls_control(), lags = 1L) {
 #'   controls, software environment, chunk size and checkpoint directory.
 #'   The most recent committed iteration is restored separately for each chain.
 #' @param max_workers Optional positive integer limiting concurrent chains.
-#'   With parallel chains enabled, workers are capped by this value, the chain
-#'   count and the detected physical core count. NULL uses the available cores.
+#'   With parallel chains enabled, the worker count also respects the chain
+#'   count, detected physical cores and scheduler limits. NULL respects the
+#'   mc.cores option when set. Parallel workers request one numerical thread.
 #'   Setting the cap to one runs all chains sequentially.
 #' @param draw_dir Optional parent directory for per-chain draw chunks. Draws
 #'   stay in memory when both this argument and `checkpoint_dir` are NULL.
@@ -290,6 +291,7 @@ print.gls_general_fit <- function(x, ...) {
   invisible(x)
 }
 
+# The archived study1-map experiment explicitly requests this full view.
 .gls_general_diagnostic_view <- function(fit) {
   if (is.null(fit$draw_store)) return(fit)
   fields <- c("B", "discount", "tau", "network_rms", "alpha", "gamma", "amplitude", "theta_average")
@@ -307,20 +309,17 @@ print.gls_general_fit <- function(x, ...) {
 
 #' @export
 summary.gls_general_fit <- function(object, ...) {
-  view <- .gls_general_diagnostic_view(object)
-  diagnostics <- basic_convergence(view, object$signal, object$control)
-  object$amplitude <- view$amplitude
+  result <- .gls_general_statistics(object, object$control, screen = TRUE)
+  diagnostics <- result$diagnostics
   diagnostics$Converged <- diagnostics$PassRhat & diagnostics$PassESS
   structure(list(
     label = object$label, series = ncol(object$Y),
     covariates = ncol(object$covariates),
     training_times = length(object$train_rows),
-    candidate_pairs = nrow(object$pairs), posterior_draws = length(view$chain_id),
+    candidate_pairs = nrow(object$pairs), posterior_draws = .gls_retained_draw_count(object),
     elapsed = object$elapsed,
-    screen = gls_screen(object),
-    posterior_inclusion_probability = colMeans(
-      view$amplitude > object$control$delta_A
-    ),
+    screen = result$screen,
+    posterior_inclusion_probability = result$screen$exceedance_probability,
     all_converged = all(diagnostics$Converged[diagnostics$ParameterType != "tau_fixed"]),
     diagnostics = diagnostics
   ), class = c("summary.gls_general_fit", "list"))

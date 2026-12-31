@@ -21,7 +21,8 @@ gls_fit_adaptive(
   lag_counts = NULL,
   history = NULL,
   total = NULL,
-  mode_groups = NULL
+  mode_groups = NULL,
+  re_steps = NULL
 )
 }
 \arguments{
@@ -44,13 +45,6 @@ training rows unless lag_counts is supplied.}
 favor weaker cross-lag shrinkage. The diagonal is ignored.}
 
 \item{control}{List of options from \code{\link[=gls_adaptive_control]{gls_adaptive_control()}}.}
-
-\item{mode_groups}{Optional list of two frozen pilot groups for an experimental
-bidirectional proposal in expanded matched Poisson GLS with calendar
-and history. Each group supplies the b, ell, calendar and pars matrices
-from training draws in the same order and design. Use independent
-pilot chains. Never estimate these groups from the chain being sampled.
-The default NULL leaves the usual updates unchanged.}
 
 \item{max_workers}{Maximum concurrent chain workers. By default, use up
 to one per chain (four chains by default), respecting detected physical
@@ -90,6 +84,19 @@ decay (weight multiplier per stratum arrival, default 1) and huber
 Huber loss instead of negative binomial likelihood). All strata
 need at least three training rows. Centering and response scaling use
 training rows within strata. See the split-model details below.}
+
+\item{mode_groups}{Optional list of two frozen pilot groups for an experimental
+bidirectional proposal in expanded matched Poisson GLS with calendar
+and history. Each group supplies the b, ell, calendar and pars matrices
+from training draws in the same order and design. Use independent
+pilot chains. Never estimate these groups from the chain being sampled.
+The default NULL leaves the usual updates unchanged.}
+
+\item{re_steps}{Optional vector of positive integer elapsed times, one
+per row of Y. Entry t is the number of base intervals since the previous
+row. The first training entry is ignored. An
+all-even set of observed gaps does not identify the sign of phi. Defaults to unit steps. Only
+the RE-GLS effect uses this clock. The design and lag factor are unchanged.}
 }
 \value{
 A gls_adaptive_fit with graph calibration, preprocessing and
@@ -101,7 +108,10 @@ scalar summaries and terminal states, and amplitude records slope RMS
 over the training rows. Use \code{\link[=gls_screen]{gls_screen()}} for directed links and
 \code{\link[=predict.gls_adaptive_fit]{predict.gls_adaptive_fit()}} for rolling forecasts. Matched fits
 store \code{sigma} and \code{omega} in \code{pars}, both set to zero for GLS.
-They omit the AR-specific \code{amps} and \code{last} blocks.
+For persistent RE-GLS, \code{pars} also stores \code{re_phi}. The \code{last}
+matrix contains the terminal uncorrected log effect by receiver, paired
+with each draw. Independent matched fits omit it. All matched fits
+omit \code{amps}.
 }
 \description{
 By default the model combines a common AR level, a centered graph AR field and a
@@ -113,17 +123,26 @@ extension draws a common size and fresh gamma exposures each sweep.
 \details{
 With \code{matched = "GLS"} the log mean consists of the baseline
 and dynamic lags. With \code{matched = "RE-GLS"} the same predictor receives
-an independent draw at each date from a mean-zero Gaussian vector with
-covariance \code{sigma^2 * (omega + (1 - omega) * K)}, where K is the graph
-correlation. Each log rate includes the correction \code{-sigma^2 / 2}.
-Integrating the new effects therefore preserves the conditional mean.
+a stationary mean-zero Gaussian effect with marginal covariance
+\code{sigma^2 * (omega + (1 - omega) * K)}, where K is the graph correlation.
+Effects are independent over time by default. With \code{re_ar} enabled,
+a gap of g steps multiplies the previous effect by \code{phi^g} and scales
+the innovation covariance by \code{1 - phi^(2*g)}. The stationary initial
+distribution is used at the first training row. The correction
+\code{-sigma^2 / 2} preserves the mean marginally over the stationary effect.
+Conditional forecasts can respond to an inferred previous effect.
 With the default work_prior = NULL, sigma has a half-normal prior with
 scale log(2) / qnorm(.975). Independently, omega is uniform on (0, 1).
-For expanded matched Poisson fits with calendar covariates and positive
+For expanded matched Poisson or NB fits with calendar covariates and positive
 training volume, work_prior = "adaptive" instead sets D = M expm1(sigma^2)
 and gives D/(1+D) a Beta(1/2, 3) distribution. M is the mean training
 total. The "graph" option also fixes omega at zero. The "light" option
 gives sqrt(D) a half-normal distribution with scale 1/qnorm(.975).
+With common_shrinkage = TRUE, the prior on omega is instead induced by
+q = s omega / (1 - omega + s omega) distributed as Beta(1/2, 3), where
+s is the sum of the entries of the inverse graph correlation matrix.
+This is the common share of the variance of the precision-weighted
+network average of the latent log effects. It is independent of sigma.
 These options leave the shared regression priors unchanged.
 Matched fits support Poisson and negative binomial counts. Both use
 the same reference filter based on the shared regression alone.

@@ -615,52 +615,31 @@ fit_general_chain <- function(Y, X, Q, pairs, means, chain_id, signal, cfg = CFG
     .gls_merge_chain_draws(draw_arrays(), metadata)
 }
 
+.gls_general_train_job <- function(id, shared) {
+    shared$fit_chain(shared$Y, shared$X, shared$Q, shared$pairs, shared$means,
+        id, shared$signal, shared$cfg, draw_store = shared$draw_store,
+        affinity_features = shared$affinity_features)
+}
+
+# Archived application scripts call this helper directly and some rebind
+# fit_general_chain in a private environment for their baseline prior.
 fit_general_chains_psock <- function(ids, workers, Y, X, Q, pairs, means, signal, cfg,
     draw_store, affinity_features) {
-    cluster <- parallel::makePSOCKcluster(workers, rscript_args = "--vanilla", outfile = "")
-    on.exit(try(parallel::stopCluster(cluster), silent = TRUE), add = TRUE)
-
-    # Set library paths before workers deserialize the package function.
-    package_path <- normalizePath(getNamespaceInfo(asNamespace("bdynets"), "path"), winslash = "/")
-    initialize <- function(paths, package_path) {
-        .libPaths(paths)
-        installed <- loadNamespace("bdynets")
-        worker_path <- normalizePath(getNamespaceInfo(installed, "path"), winslash = "/")
-        if (!identical(worker_path, package_path)) stop("Worker loaded a different bdynets installation.")
-        NULL
-    }
-    environment(initialize) <- baseenv()
-    parallel::clusterCall(cluster, initialize, unique(c(dirname(package_path), .libPaths())), package_path)
-    # Use argument names distinct from both parLapply() and clusterApply().
-    worker <- function(chain_id, observations, lags, covariates, pairs, means, signal, cfg,
-        draw_store, affinity_features) {
-        fit_general_chain(observations, lags, covariates, pairs, means, chain_id, signal, cfg,
-            draw_store = draw_store, affinity_features = affinity_features)
-    }
-    environment(worker) <- environment(fit_general_chain)
-    parallel::parLapply(cluster, ids, worker,
-        observations = Y, lags = X, covariates = Q, pairs = pairs, means = means,
-        signal = signal, cfg = cfg, draw_store = draw_store, affinity_features = affinity_features)
+    shared <- list(fit_chain = fit_general_chain, Y = Y, X = X, Q = Q, pairs = pairs,
+        means = means, signal = signal, cfg = cfg, draw_store = draw_store,
+        affinity_features = affinity_features)
+    .agls_map(ids, .gls_general_train_job, shared, .agls_worker_count(length(ids), workers),
+        socket = TRUE)
 }
 
 fit_general_gls <- function(Y, X, Q, pairs, means, signal, cfg = CFG, draw_store = NULL,
     affinity_features = NULL, max_workers = NULL) {
     start <- Sys.time()
     ids <- seq_len(cfg$n_chains)
-    worker <- function(ch) fit_general_chain(Y, X, Q, pairs, means, ch, signal, cfg,
-        draw_store = draw_store, affinity_features = affinity_features)
-    cores <- parallel::detectCores(logical = FALSE)
-    if (is.na(cores) || cores < 1L) cores <- 1L
-    if (!is.null(max_workers)) cores <- min(cores, as.integer(max_workers))
-    workers <- if (isTRUE(cfg$parallel_chains)) min(length(ids), cores) else 1L
-    chains <- if (workers == 1L) {
-        lapply(ids, worker)
-    } else if (.Platform$OS.type == "windows") {
-        fit_general_chains_psock(ids, workers, Y, X, Q, pairs, means, signal, cfg,
-            draw_store, affinity_features)
-    } else {
-        parallel::mclapply(ids, worker, mc.cores = workers)
-    }
+    workers <- if (isTRUE(cfg$parallel_chains)) .agls_worker_count(length(ids), max_workers) else 1L
+    shared <- list(fit_chain = fit_general_chain, Y = Y, X = X, Q = Q, pairs = pairs, means = means, signal = signal,
+        cfg = cfg, draw_store = draw_store, affinity_features = affinity_features)
+    chains <- .agls_map(ids, .gls_general_train_job, shared, workers)
     .gls_check_chains(chains, ids)
     if (!is.null(draw_store)) {
         return(list(label = "GLS, all ordered pairs", pairs = pairs, chains = chains,
@@ -895,10 +874,10 @@ run_general_dss <- function(fit, Xtrain, Qtrain, Xall, Qall, Y, validation, sign
         relative_validation_degradation = rel[pick])
 }
 
-basic_convergence <- function(fit, signal, cfg = CFG) {
+basic_convergence <- function(fit, signal, cfg = CFG, pair_batches = NULL) {
     monitor_discount <- !is.null(fit$discount) && all(is.finite(fit$discount))
-    n_parameters <- sum(ncol(fit$baseline_center), ncol(fit$baseline_global_scale), ncol(fit$B), monitor_discount, 2L, !is.null(fit$chi), !is.null(fit$nb_size),
-        ncol(fit$alpha), prod(dim(fit$gamma)[2:3]), ncol(fit$amplitude), ncol(fit$theta_average))
+    n_parameters <- sum(ncol(fit$baseline_center), ncol(fit$baseline_global_scale), monitor_discount, 2L, !is.null(fit$chi), !is.null(fit$nb_size),
+        ncol(fit$alpha), prod(dim(fit$gamma)[2:3]), 3L * nrow(fit$pairs))
     parameters <- types <- character(n_parameters)
     rhats <- esses <- tails <- rep(NA_real_, n_parameters)
     pos <- 0L
@@ -916,7 +895,12 @@ basic_convergence <- function(fit, signal, cfg = CFG) {
         tails[pos] <<- stat[3]
     }
     add_matrix <- function(x, type, labels) for (j in seq_len(ncol(x))) add_vector(labels[j], type, x[, j])
-    if (!is.null(fit$B)) add_matrix(fit$B, "static_propagation", paste0("B[", fit$pairs$pair, "]"))
+    add_pairs <- function(field, type, label) {
+        labels <- paste0(label, "[", fit$pairs$pair, "]")
+        if (is.null(pair_batches)) add_matrix(fit[[field]], type, labels)
+        else pair_batches(field, function(draws, columns) add_matrix(draws, type, labels[columns]))
+    }
+    add_pairs("B", "static_propagation", "B")
     if (monitor_discount) add_vector("discount", "discount", fit$discount)
     add_vector("tau", if (tau_is_fixed) "tau_fixed" else "tau", fit$tau)
     if (!is.null(fit$chi)) add_vector("chi", "chi", fit$chi)
@@ -931,9 +915,8 @@ basic_convergence <- function(fit, signal, cfg = CFG) {
         for (a in seq_len(dim(fit$gamma)[2L])) for (j in seq_len(dim(fit$gamma)[3L])) add_vector(sprintf("gamma[e%d,h%d]",
             a, j), "Fourier_gamma", fit$gamma[, a, j])
     }
-    pair_names <- fit$pairs$pair
-    add_matrix(fit$amplitude, "trajectory_amplitude", paste0("amplitude[", pair_names, "]"))
-    add_matrix(fit$theta_average, "mean_theta", paste0("mean_theta[", pair_names, "]"))
+    add_pairs("amplitude", "trajectory_amplitude", "amplitude")
+    add_pairs("theta_average", "mean_theta", "mean_theta")
     out <- data.frame(signal = signal, ParameterType = types, Parameter = parameters,
         SplitRhat = rhats, ESS = esses, TailESS = tails,
         PassRhat = is.finite(rhats) & rhats <= cfg$mcmc_rhat_threshold,

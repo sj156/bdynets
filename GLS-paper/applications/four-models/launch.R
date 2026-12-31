@@ -23,14 +23,35 @@ study_forecast_ids <- function(a) {
   ids
 }
 
-study_code <- function(root) {
-  files <- c("engine/bdynets-0.3.0.9022.tar.gz","launch.R","setup.R","job.R","stream.R",
+study_sources <- function(root) {
+  files <- c("engine/bdynets-0.3.0.9023.tar.gz","launch.R","setup.R","job.R","stream.R",
              "diagnostics.R","metrics.R","competitors.R","count/engine.R","neural/engine.R",
              "neural/train.py","neural/architectures.py","neural/gwn.py")
   digest <- vapply(file.path(root,files),sha,"",USE.NAMES=FALSE)
-  stopifnot(digest[1L]=="a2da3dcc51f310c2a560de3844b0c105c5a6056a95319dbfe055b7b857530cfa")
-  hash_text(paste(files,digest,sep="\t"))
+  stopifnot(digest[1L]=="bcd9ef7d9684091a6a62004a6590bf6e8cf573cf043214ac999c7bfb010efcb2")
+  setNames(paste(files,digest,sep="\t"),files)
 }
+
+# Fit keys exclude downstream implementations and unrelated competitors.
+# Stage caches also verify the actual ordered draw or forecast hashes.
+study_keys <- function(sources,m) {
+  bayes <- m%in%study_bayes
+  if(!bayes) {
+    deps <- if(m%in%study_neural)startsWith(names(sources),"neural/") else
+      if(m%in%study_refs)rep(FALSE,length(sources)) else names(sources)=="count/engine.R"
+    code <- hash_text(sources[deps | names(sources)%in%c("launch.R","job.R","metrics.R","competitors.R")])
+    return(list(code=code,fit=NA_character_,diagnostic=NA_character_,forecast=NA_character_,score=NA_character_))
+  }
+  fit <- hash_text(sources[!grepl("^(neural/|count/|competitors[.]|metrics[.]|diagnostics[.]|stream[.])",names(sources))])
+  diagnostic <- hash_text(c(fit,sources[["diagnostics.R"]]))
+  forecast <- hash_text(c(fit,sources[["stream.R"]]))
+  score <- hash_text(c(forecast,sources[["metrics.R"]]))
+  list(code=hash_text(c(fit,diagnostic,forecast,score)),fit=fit,diagnostic=diagnostic,
+       forecast=forecast,score=score)
+}
+study_code <- function(root,method="gls")study_keys(study_sources(root),method)$code
+study_signature <- function(code,profile,job,data_hash)
+  hash_text(c("four-9023",code,profile,job,data_hash))
 
 validate_panel <- function(a,data) {
   path <- file.path(data,a$file)
@@ -55,12 +76,16 @@ validate_panel <- function(a,data) {
   stopifnot(nrow(d$pairs)==sum(allowed)*length(offsets),
             all(allowed[cbind(d$pairs$target,d$pairs$source)]),
             !anyDuplicated(d$pairs[c("target","source","lag")]))
+  if(d$app=="divvy"){
+    # Use the full physical clock across overnight and weekend gaps.
+    clock <- as.numeric(as.POSIXct(d$time,tz="UTC"))
+    stopifnot(!anyNA(clock),all(diff(clock)%%10800==0))
+  }
   for(h in offsets) {
     x <- d$lag_counts[[as.character(h)]]
     stopifnot(identical(dim(x),dim(d$Y)),all(is.finite(x)),all(x>=0))
     prior <- if(d$app=="divvy"){
-      t <- as.numeric(as.POSIXct(d$time,tz="UTC"))
-      match(t-h*10800,t)
+      match(clock-h*10800,clock)
     } else seq_len(n)-h
     ii <- which(prior>0L)
     stopifnot(all(prior[ii]<ii),all(x[ii,]==d$Y[prior[ii],]))
@@ -74,7 +99,9 @@ validate_panel <- function(a,data) {
             !as.character(dates)%in%c("2026-06-19","2026-07-03")
     expected <- paste(rep(dates[keep],each=8L),sprintf("%02d:00:00",seq(0,21,3)))
     month <- substr(expected,1L,7L)
-    stopifnot(d$name=="divvy",identical(d$time,expected),
+    stopifnot(a$key=="divvy",d$name=="divvy",identical(d$time,expected),
+              identical(d$tr[!d$tr%in%d$validation],1:248),
+              identical(d$te,345:512),
               identical(d$tr,which(month<"2026-08")),identical(d$te,which(month=="2026-08")),
               identical(d$validation,which(expected>="2026-07-16" & month=="2026-07")),
               identical(d$validation,249:344),
@@ -101,7 +128,7 @@ study_plan <- function(root,host,profile="full",panels=study_panels(host,profile
   allowed <- study_panels(host,profile)
   if(!length(panels)||anyDuplicated(panels)||!all(panels%in%allowed))
     stop("Choose --panels from ",paste(allowed,collapse=","))
-  code <- study_code(root)
+  sources <- study_sources(root)
   budget <- study_budget(profile)
   rows <- do.call(rbind,lapply(panels,function(panel){
     a <- manifest[manifest$key==panel,]
@@ -120,14 +147,18 @@ study_plan <- function(root,host,profile="full",panels=study_panels(host,profile
       seed <- if(m%in%study_neural)20260911L+seq_len(if(profile=="full")3L else 1L)-1L else
         switch(panel,smoke=980000L,large=985000L,divvy=830200L,pems=830300L,pemsFull=831000L)
       jobs <- paste(panel,m,seed,sep="_")
-      signature <- vapply(jobs,function(j)hash_text(c("four-9022",code,profile,j,a$sha256)),"",USE.NAMES=FALSE)
+      keys <- study_keys(sources,m)
+      code <- keys$code
+      signature <- vapply(jobs,function(j)study_signature(code,profile,j,a$sha256),"",USE.NAMES=FALSE)
       data.frame(app=a$app,panel,method=m,profile,seed,sha256=a$sha256,job=jobs,
         name=a$name,sites=a$sites,origins=a$origins,valid=a$valid,terms=a$terms,train=a$train,calendar=a$calendar,
         chains=if(bayes)budget$chains else NA_integer_,iterations=if(bayes)budget$iterations else NA_integer_,
         warmup=if(bayes)budget$warmup else NA_integer_,thin=if(bayes)budget$thin else NA_integer_,
         checkpoint=if(bayes)budget$checkpoint else NA_integer_,
         retained=if(bayes)(budget$iterations-budget$warmup)%/%budget$thin else NA_integer_,
-        forecasts=if(bayes)budget$chains*budget$forecasts else NA_integer_,code,signature,stringsAsFactors=FALSE)
+        forecasts=if(bayes)budget$chains*budget$forecasts else NA_integer_,code,signature,
+        fit_key=keys$fit,diagnostic_key=keys$diagnostic,forecast_key=keys$forecast,
+        score_key=keys$score,stringsAsFactors=FALSE)
     }))
   }))
   rownames(rows) <- NULL
@@ -186,7 +217,7 @@ study_main <- function(host,root,args) {
             is.finite(cores),cores>=1,cores<=limit,cores==as.integer(cores))
   cores <- as.integer(cores)
   directory <- if(host=="run-divvy")"divvy-summer-workdays" else host
-  out <- path.expand(getarg("output",file.path("~","bdynets-four-9022",directory)))
+  out <- path.expand(getarg("output",file.path("~","bdynets-four-9023",directory)))
   data <- file.path(root,"data")
   panels <- strsplit(getarg("panels",paste(study_panels(host,profile),collapse=",")),",",fixed=TRUE)[[1]]
   methods <- strsplit(getarg("methods","default"),",",fixed=TRUE)[[1]]
@@ -198,7 +229,7 @@ study_main <- function(host,root,args) {
   if(host=="run-divvy")cat("Divvy workdays 2026: fit through July 15 (248 slots), validate July 16-31 (96), refit June-July (344), August rolling evaluation (168 slots, 4,032 route counts).\n")
   options(width=max(128L,getOption("width")))
   print(plan[c("panel","sites","method","seed","chains","iterations","warmup","thin","retained","checkpoint","forecasts")],row.names=FALSE)
-  cat("Retained draws are per chain. Forecast draws are totals across chains. Build 0.3.0.9022.\n")
+  cat("Retained draws are per chain. Forecast draws are totals across chains. Build 0.3.0.9023.\n")
   if(action=="plan"){
     cat("Plan only. Source, data checksums, masks and lag alignment verified. No fit started.\n")
     return(invisible(plan))
@@ -244,8 +275,7 @@ study_main <- function(host,root,args) {
   for(i in seq_len(nrow(plan))) {
     a <- plan[i,]; folder <- file.path(out,profile,a$job)
     cat(format(Sys.time()),"Checking",a$job,"\n")
-    if(action=="run" && a$profile=="full" && a$method%in%study_bayes &&
-       !file.exists(file.path(folder,"receipt.rds")))storage_check(a,out)
+    if(action=="run" && a$profile=="full" && a$method%in%study_bayes)storage_check(a,out)
     result <- tryCatch(run_one(a,folder),error=function(e)blank(a,"failed",conditionMessage(e)))
     cat(format(Sys.time()),a$job,result$status,result$note,"\n")
     records[[i]] <- result
@@ -261,23 +291,77 @@ study_main <- function(host,root,args) {
   invisible(df)
 }
 
+# Only run the additional hash pass when the conservative estimate might
+# prevent a restart. Never credit an incomplete or unverified stage.
+stage_credit <- function(a,folder) {
+  zero <- c(fit=FALSE,forecast=FALSE)
+  tryCatch({
+    prior <- readRDS(file.path(folder,"config.rds"))$spec
+    stopifnot(identical(prior$fit_key,a$fit_key),identical(prior$sha256,a$sha256),
+              identical(prior$job,a$job),identical(prior$profile,a$profile))
+    store <- file.path(folder,"chainstore")
+    proof <- readRDS(file.path(folder,"fit.receipt"))
+    states <- file.path(store,sprintf("chain-%04d",seq_len(a$chains)),
+                        sprintf("state-%010d.rds",a$iterations))
+    paths <- c(file.path(store,"run.rds"),states)
+    stopifnot(identical(proof$key,study_signature(a$fit_key,a$profile,a$job,a$sha256)),
+              all(file.exists(paths)),identical(proof$hash,unname(tools::md5sum(paths))))
+    draw_dir <- readRDS(paths[1])$store$path
+    for(j in seq_along(states)){
+      state <- readRDS(states[j])
+      z <- state$index
+      chunks <- file.path(draw_dir,z$files)
+      stopifnot(state$chain_id==j,state$iteration==a$iterations,z$n_saved==a$retained,
+                sum(z$sizes)==a$retained,length(chunks)==length(z$sizes),
+                all(file.exists(chunks)),identical(unname(tools::md5sum(chunks)),z$hashes))
+    }
+    forecast <- tryCatch({
+      info <- readRDS(file.path(folder,"prediction.rds"))
+      p <- info$index
+      stopifnot(identical(info$key,study_signature(a$forecast_key,a$profile,a$job,a$sha256)),
+                identical(info$hash,digest::digest(list(info$key,p),algo="sha256")),
+                identical(p$draws,study_forecast_ids(a)))
+      verify_chunks(p,folder)
+      TRUE
+    },error=function(e)FALSE)
+    c(fit=TRUE,forecast=forecast)
+  },error=function(e)zero)
+}
+
 storage_check <- function(plan,out,check_only=FALSE) {
   # Conservative size before compression. Retain all posterior values,
   # integer counts and double rates. Diagnostic and score scratch do not overlap.
-  plan <- plan[plan$method%in%study_bayes & !file.exists(file.path(out,plan$profile,plan$job,"receipt.rds")),,drop=FALSE]
+  plan <- plan[plan$method%in%study_bayes,,drop=FALSE]
+  complete <- vapply(seq_len(nrow(plan)),function(i){
+    path <- file.path(out,plan$profile[i],plan$job[i],"receipt.rds")
+    file.exists(path) && identical(readRDS(path)$signature,plan$signature[i])
+  },TRUE)
+  plan <- plan[!complete,,drop=FALSE]
   if(!nrow(plan))return(invisible(TRUE))
-  estimate <- with(plan,{
+  bytes <- with(plan,{
     draws <- as.double(chains)*retained
     saved <- 8*draws*(3*terms+sites*(1+calendar)+train+60)
     pred <- 12*as.double(forecasts)*sites*origins+8*ceiling(forecasts/200)*sites*origins*(chains+2)
     scratch <- pmax(8*draws*(2*terms+30),8*as.double(forecasts)*(2*valid+origins))
-    (sum(saved+pred)+max(scratch))/2^30
+    list(saved=saved,pred=pred,scratch=scratch)
   })
+  required <- function() (sum(bytes$saved+bytes$pred)+max(bytes$scratch))/2^30
+  estimate <- required()
   status <- system2("df",c("-Pk",shQuote(out)),stdout=TRUE,env="LC_ALL=C")
   fields <- strsplit(trimws(tail(status,1L)),"[[:space:]]+")[[1]]
   pos <- which(grepl("^[0-9]+%$",fields))[1L]
   free <- as.numeric(fields[pos-1L])/2^20
   if(length(free)!=1L||!is.finite(free))stop("Could not determine available disk space.")
+  if(free<estimate+12) {
+    for(i in seq_len(nrow(plan))){
+      folder <- file.path(out,plan$profile[i],plan$job[i])
+      if(!file.exists(file.path(folder,"fit.receipt")))next
+      credit <- suppressWarnings(stage_credit(plan[i,],folder))
+      if(credit["fit"])bytes$saved[i] <- 0
+      if(credit["forecast"])bytes$pred[i] <- 0
+    }
+    estimate <- required()
+  }
   cat(sprintf("Free %.1f GiB. Estimated %.1f GiB before compression for %d pending fit(s), including scratch.\n",
               free,estimate,nrow(plan)))
   if(check_only){

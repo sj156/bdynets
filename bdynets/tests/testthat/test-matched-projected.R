@@ -1,6 +1,6 @@
 test_that("projected innovation reference is independent of count scale", {
   expect_error(gls_adaptive_control(projected_scale=.3),"matched Poisson")
-  expect_error(gls_adaptive_control(projected_scale=.3,matched="GLS",likelihood="nb"),"matched Poisson")
+  expect_equal(gls_adaptive_control(projected_scale=.3,matched="GLS",likelihood="nb")$projected_scale,.3)
   for(s in list(0,NA,NaN,Inf,-1,numeric(),c(.2,.3),TRUE))
     expect_error(gls_adaptive_control(matched="GLS",projected_scale=s),"finite scale")
   y <- matrix(1:12,4)

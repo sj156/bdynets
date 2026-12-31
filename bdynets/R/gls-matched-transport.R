@@ -44,7 +44,7 @@
     sum(lr) + .5*sum(((alpha-loc)/s)^2 - ((ap-loc-dm)/sp)^2) -
     da*(slope+.5*da) - ds*(s+.5*ds)/.agls_alpha_sd^2
   if (!is.finite(ratio)) return(NULL)
-  refp <- .agls_ref_path(y, H, op, discount)
+  refp <- if (is.list(discount)) ref else .agls_ref_path(y, H, op, discount)
   ratio <- ratio + .agls_log_ref(beta, refp) - .agls_log_ref(beta, ref)
   if (!is.finite(ratio)) return(NULL)
   pool$mean <- loc+dm

@@ -237,7 +237,9 @@ main <- function() {
     if (all(vapply(fit$chains, function(chain) !is.null(chain$worker_pid), logical(1)))) {
       provenance$chain_worker_pids <- vapply(fit$chains, `[[`, integer(1), "worker_pid")
     }
-    screen <- bdynets::gls_screen(fit)
+    # Both outputs use the fitted controls. summary() verifies each posterior
+    # chunk once and shares that read between screening and diagnostics.
+    posterior <- summary(fit)
     dss <- if (control$selection == "dss") bdynets::gls_dss(fit, split$validation)
     forecast <- function(d, label) stats::predict(fit, rows = split$test,
       conditioning_rows = split$validation, d = d, label = label)
@@ -276,8 +278,8 @@ main <- function() {
         level = .95, log_score = if (is.null(b$logprob)) NA_real_ else as.vector(b$logprob))
     }
     list(schema = if (retention == "draws") "GLS-paper-application-v1" else "GLS-paper-application-v2",
-         fit = fit, screen = screen, dss = dss, predictions = predictions, forecast_summary = do.call(rbind, frames),
-         diagnostics = bdynets::gls_diagnostics(fit), control = control, split = split,
+         fit = fit, screen = posterior$screen, dss = dss, predictions = predictions, forecast_summary = do.call(rbind, frames),
+         diagnostics = posterior$diagnostics, control = control, split = split,
          case_id = input$case_id, provenance = provenance)
   }), error = function(e) {
     provenance$status <- "failed"; provenance$error <- conditionMessage(e)

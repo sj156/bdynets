@@ -37,7 +37,7 @@
 
 .agls_re_regression <- function(y, X, Q, layout, regression, pool, sd, ce, alpha,
                                 gamma, B, L, calendar, off, H, beta, f, b,
-                                precision, re_blocks, ref, discount) {
+                                precision, re_blocks, ref, discount, time_ar=NULL) {
   k <- ncol(y)
   p <- ncol(Q)
   cal <- 1L+seq_len(p)
@@ -60,7 +60,14 @@
       cen <- c(alpha[j]-pool$mean,gamma[,j]-pool$calendar_mean,B[m],L[m]/ce)
       nbr <- re_blocks$nbr[[j]]
       corr <- f[,nbr,drop=FALSE] %*% precision[nbr,j]
-      delta <- .agls_re_increment(D,cen,c(scales,v,v),b,corr,precision[j,j])
+      # Whiten both the design and the conditional score. Keep the
+      # untransformed design for the compensating field displacement.
+      design <- D
+      if(!is.null(time_ar)) {
+        design <- .agls_ar_whiten(D,time_ar)
+        corr <- .agls_ar_whiten(corr,time_ar)
+      }
+      delta <- .agls_re_increment(design,cen,c(scales,v,v),b,corr,precision[j,j])
       dp[,j0] <- delta[seq_len(prefix)]
       ids <- prefix+seq_len(nc)
       db[m] <- delta[ids]

@@ -57,6 +57,7 @@
     if (!identical(settings, saved$settings))
       stop("Inputs, controls, storage settings or runtime differ from the checkpoint.", call. = FALSE)
     store <- saved$store
+    store$codec <- .gls_draw_codec(store)
     if (!dir.exists(store$path)) stop("Checkpoint draw directory is missing: ", store$path, call. = FALSE)
     if (!is.null(draw_dir) && !identical(normalizePath(draw_dir, winslash = "/", mustWork = TRUE),
                                          dirname(store$path)))
@@ -67,6 +68,13 @@
     if (length(setdiff(list.files(path), "run.lock")))
       stop("A new checkpoint_dir must be empty.", call. = FALSE)
     store <- .gls_prepare_draw_store(if (is.null(draw_dir)) path else draw_dir, chunk_size)
+    # Only matched workstation fits opt into the faster codec. Readers
+    # detect compression from the file. Resume always honors the manifest.
+    if (!is.null(inputs$control$matched) && !is.null(inputs$control$work_prior)) {
+      codec <- getOption("bdynets.gls.draw_codec", "auto")
+      if (identical(codec, "auto")) codec <- if (.gls_has_zstd()) "zstd" else "gzip"
+      store$codec <- .gls_draw_codec(list(codec = codec))
+    }
     .gls_checkpoint_publish(list(settings = settings, store = store), manifest)
   }
   store$checkpoint_dir <- path

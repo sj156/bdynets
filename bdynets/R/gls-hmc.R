@@ -1,7 +1,29 @@
+# Explicit transpose won a paired benchmark on Apple silicon with the
+# reference R BLAS. Leave other BLAS and nondefault arithmetic untouched.
+.agls_transpose_gram <- function() {
+  identical(Sys.info()[["sysname"]], "Darwin") &&
+    identical(R.version$arch, "aarch64") &&
+    identical(getOption("matprod"), "default") &&
+    isTRUE(grepl("^libRblas([.]|$)", basename(extSoftVersion()["BLAS"])))
+}
+
+# Cache the nonzero structure once per chain. Common-direction corrections
+# to the graph precision are dense and must keep their own matrix products.
+.agls_precision_product <- function(precision) {
+  k <- ncol(precision)
+  active <- precision != 0
+  if (sum(active) > length(active)/2) return(NULL)
+  edge <- which(active, arr.ind = TRUE)
+  from <- unname(edge[, 1L])
+  to <- unname(edge[, 2L])
+  value <- precision[edge]
+  function(x) .gls_multiply(x, from, to, value, k)
+}
+
 # Preconditioned regression dynamics. Hold the scalar path, shrinkage
 # scales and transformed graph innovations fixed for the entire trajectory.
 # The metric uses training counts, not the coefficients being moved.
-.agls_flow_setup <- function(y,X,Q,layout,sd,ce,pool,beta,B,L,alpha,gamma,b=0,precision=NULL,weights=NULL) {
+.agls_flow_setup <- function(y,X,Q,layout,sd,ce,pool,beta,B,L,alpha,gamma,b=0,precision=NULL,weights=NULL,transpose=FALSE) {
   n <- nrow(y); k <- ncol(y); p <- ncol(Q)+1L
   base <- cbind(1,Q)
   path <- beta[-1L]
@@ -28,7 +50,7 @@
     z <- X[,layout$cols[[j]],drop=FALSE]
     D <- cbind(base,z,z*path)
     ix <- (end[j]-ncol(D))+seq_len(ncol(D))
-    J <- crossprod(D,D*w[,j])
+    J <- if (transpose) t(D) %*% (D*w[,j]) else crossprod(D,D*w[,j])
     diag(J) <- diag(J) + inv[ix]
     sc <- 1/sqrt(diag(J))
     T <- tryCatch(sc*.agls_chol_sqrt(J*tcrossprod(sc)),error=function(e)NULL)
@@ -43,7 +65,9 @@
 .agls_flow <- function(y,X,Q,layout,sd,ce,pool,beta,B,L,alpha,gamma,off,H,ref,
                        field,f,b,precision,discount,eps,nsteps,
                        h=numeric(nrow(y)),common=0,momentum=NULL,check=FALSE,
-                       collapse=FALSE,anchor=NULL){
+                       collapse=FALSE,anchor=NULL,time_ar=NULL,
+                       graph_product=NULL,transpose=FALSE){
+  if (collapse && !is.null(time_ar)) stop("The marginal HMC move assumes independent times.")
   guide <- beta
   weights <- NULL
   if (collapse) {
@@ -66,7 +90,7 @@
     weights <- matrix(rep(diag(P),each=n),n,k)
     if(any(!is.finite(weights)) || any(weights<=0))return(list(acc=0,accept=FALSE))
   }
-  a <- .agls_flow_setup(y,X,Q,layout,sd,ce,pool,guide,B,L,alpha,gamma,b,precision,weights)
+  a <- .agls_flow_setup(y,X,Q,layout,sd,ce,pool,guide,B,L,alpha,gamma,b,precision,weights,transpose)
   if(is.null(a))return(list(acc=0,accept=FALSE))
   k <- ncol(y); n <- nrow(y); path <- beta[-1L]
   eta <- off+H*path+field; rates <- exp(eta)
@@ -90,7 +114,7 @@
     for (j in seq_len(k)) {
       z <- a$blocks[[j]]
       D <- cbind(a$base,z$Z,z$Z*path)
-      U[,z$ix] <- crossprod(D0*wt[,j],D)%*%z$T
+      U[,z$ix] <- (if (transpose) t(D0*wt[,j]) %*% D else crossprod(D0*wt[,j],D)) %*% z$T
     }
     # (I-U'U)^(-1/2) = I+U' V diag(1/(r(1+r))) V' U.
     ee <- eigen(tcrossprod(U),symmetric=TRUE)
@@ -150,13 +174,15 @@
       obj <- W-lp+sum(y*change-rates*expm1(change))-sum(du*(a$U+.5*du)*a$inv)
       g <- y-rates*exp(change)
       if(b>0){
-        Fp <- fp%*%precision
+        Fp <- if (is.null(graph_product)) fp %*% precision else graph_product(fp)
+        if(!is.null(time_ar)) Fp <- .agls_ar_prec(Fp,time_ar)
         obj <- obj-.5*sum((fp-f)*(Fp+fQ))
         g <- g*(1-b*a$tilt)+a$tilt*Fp
       }
       if(common>0){
-        obj <- obj - .5*sum((hp-h)*(hp+h))
-        g <- g+M*(hp-common*rowSums(g))
+        hgrad <- if(is.null(time_ar)) hp else .agls_ar_prec(hp,time_ar)
+        obj <- obj - .5*sum((hp-h)*(hgrad+hbase))
+        g <- g+M*(hgrad-common*rowSums(g))
       }
       if(!is.finite(obj))return(NULL)
       gr <- .agls_dynamics_score(y,Hp,op,diff(beta)^2,discount,rp)
@@ -175,8 +201,12 @@
     list(logp=obj,g=grad,du=du,off=op,H=Hp,ref=rp,lp=W,
          f=if (!collapse) fp,h=hp,s=if(collapse)s)
   }
-  if(!collapse && b>0)fQ <- f%*%precision
-  ref <- .agls_ref_path(y,H,off,discount,TRUE)
+  if(!collapse && b>0) {
+    fQ <- if (is.null(graph_product)) f %*% precision else graph_product(f)
+    if(!is.null(time_ar)) fQ <- .agls_ar_prec(fQ,time_ar)
+  }
+  if(adapt) hbase <- if(is.null(time_ar)) h else .agls_ar_prec(h,time_ar)
+  if (!is.list(discount) || is.null(ref)) ref <- .agls_ref_path(y,H,off,discount,TRUE)
   q <- numeric(a$d)
   state <- eval_state(q,TRUE)
   if(is.null(state))return(list(acc=0,accept=FALSE))
