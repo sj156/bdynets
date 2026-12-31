@@ -1,6 +1,6 @@
 # Worked examples
 
-Start with the [synthetic network tutorial](shared-data/) to try the package without downloading observations. For model fitting, see the [prepared study panels](../data/). For provider terms, see the [public dataset index](../dataset-index/).
+Start with the [synthetic network tutorial](shared-data/) to try the package without downloading observations. For model fitting, see the [prepared study panels](../data/). For provider terms, see the [public dataset index](https://github.com/sj156/transAI/blob/main/dataset-index/README.md).
 
 [Local setup](../data/raw/) · [Prepared demos](../data/demo/) · [Copyright and removal requests](../README.md#demo-data-and-removal-requests)
 

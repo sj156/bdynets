@@ -50,7 +50,7 @@ Expect a count of selected relationships and two score rows, GLS and GLSS. The c
 | Run the eight-chain studies | [Divvy](GLS-paper/applications/four-models/DIVVY.md) · [PeMS](GLS-paper/applications/four-models/PEMS.md) · [Chicago negative binomial](GLS-paper/applications/four-models/CHICAGO-NB.md) · [Chicago Poisson](GLS-paper/applications/chicago-workstations/README.md) |
 | Reproduce simulations or earlier applications | [GLS replication guide](GLS-paper/README.md) |
 | Cluster time series or estimate node positions | [graphMoDE](graphMoDE/README.md) · [GP-LPR](GP-LPR/README.md) |
-| Find data or draw maps | [Examples](examples/) · [Prepared inputs](data/) · [Offline OSM graphs](data/demo/#offline-osm-graphs) · [Public sources](dataset-index/) |
+| Find data or draw maps | [Examples](examples/) · [Prepared inputs](data/) · [Offline OSM graphs](data/demo/#offline-osm-graphs) · [Public sources](https://github.com/sj156/transAI/blob/main/dataset-index/README.md) |
 
 <details>
 <summary>Gaussian graphMoDE example</summary>
@@ -102,7 +102,7 @@ sapply(study$cases, function(x) lpr_recovery(x$fits, x$truth)$position_rmse)
 
 ## Find data for an analysis
 
-The [dataset index](dataset-index/README.md) links to external providers. Start with [road traffic](dataset-index/README.md#transportationroad-traffic) for detector counts or [bike share](dataset-index/README.md#transportationbike-share) for trip records.
+The [transAI dataset index](https://github.com/sj156/transAI/blob/main/dataset-index/README.md) links to external providers. Start with [road traffic](https://github.com/sj156/transAI/blob/main/dataset-index/README.md#transportationroad-traffic) for detector counts or [bike share](https://github.com/sj156/transAI/blob/main/dataset-index/README.md#transportationbike-share) for trip records.
 
 For the paper applications, follow the study guides above to match the published preprocessing and forecast windows. The [data guide](data/) distinguishes prepared study inputs from saved visualizations.
 

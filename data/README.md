@@ -1,6 +1,6 @@
 # Demo data and saved maps
 
-Use the study inputs below to fit models. These compact files are replication materials for the papers. See [source attribution and terms](RIGHTS.md) and [separate mapping inputs](raw/). For source downloads and terms, see the [public dataset index](../dataset-index/).
+Use the study inputs below to fit models. These compact files are replication materials for the papers. See [source attribution and terms](RIGHTS.md) and [separate mapping inputs](raw/). For source downloads and terms, see the [public dataset index](https://github.com/sj156/transAI/blob/main/dataset-index/README.md).
 
 [Copyright and removal requests](../README.md#demo-data-and-removal-requests)
 
