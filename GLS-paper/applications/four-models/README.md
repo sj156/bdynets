@@ -51,6 +51,8 @@ Rscript --vanilla count/check.R
 
 The first check validates the data, application plans and forecast index schedules. The second also tests all four models with synthetic data and ten short chains, including checkpoint alignment, score calculations, restart and corruption detection. The third checks the count benchmarks. A launcher with `--profile=smoke --action=run` performs a separate short real-data test, with four chains, 16 warmup and 16 retained sweeps and four forecast draws per chain. Smoke results always carry warnings.
 
+Run `Rscript --vanilla verify-launcher.R` to test the actual Divvy entry point in a clean R process with short chains. It checks diagnostic files, scores, forecast hashes and reuse of completed results. The optional first argument selects `run-pems` or `chicago-nb`. The optional second argument selects an existing smoke output root for a restart check. Omit it to exercise every step in a new temporary directory.
+
 ## Recovering and reviewing results
 
 Repeat the same run command after interruption. A queue lock protects each output root. The launcher verifies completed results and forecast files, resumes matching MCMC checkpoints with their RNG states, and reuses completed diagnostic and prediction blocks. An error stops the queue. Mixing warnings are retained alongside scores. Use a fresh output root for changed code or data. Avoid simultaneous launches on the same machine.
