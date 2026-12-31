@@ -88,8 +88,9 @@ score_one <- function(a,d,folder,target,W) {
     chains <- a$chains
     stopifnot(cfg$n_chains==chains,a$forecasts%%chains==0L)
     if(a$profile=="full")
-      stopifnot(chains==10L,n==20000L,cfg$burn_mcmc==3000L,cfg$thin==1L,
-                a$forecasts==2000L*chains,length(x$prediction$chunks)>0L)
+      stopifnot(chains==study_budget("full")$chains,n==20000L,cfg$burn_mcmc==3000L,cfg$thin==1L,
+                a$forecasts==2000L*chains,length(x$prediction$chunks)==100L,
+                all(lengths(x$prediction$chunk_draws)==20L*chains))
     size <- a$forecasts%/%chains
     pick <- as.integer(ceiling((seq_len(size)-.5)*n/size))
     stopifnot(identical(as.integer(meta$draws),as.integer(outer(pick,(seq_len(chains)-1L)*n,"+"))))

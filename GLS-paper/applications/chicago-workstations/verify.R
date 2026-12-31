@@ -17,9 +17,10 @@ for(prof in c("smoke","full")){
   ids <- study_forecast_ids(b[1L,])
   stopifnot(identical(ids,study_forecast_ids(b[2L,])))
   if(prof=="full") {
-    stopifnot(all(b$chains==10L),all(b$iterations==23000L),all(b$warmup==3000L),
-              all(b$thin==1L),all(b$retained==20000L),all(b$forecasts==20000L),
-              all(b$checkpoint==100L),identical(ids,seq.int(5L,199995L,10L)))
+    stopifnot(all(b$chains==8L),all(b$iterations==23000L),all(b$warmup==3000L),
+              all(b$thin==1L),all(b$retained==20000L),all(b$forecasts==16000L),
+              all(b$checkpoint==100L),identical(ids,seq.int(5L,159995L,10L)),
+              identical(tabulate((ids-1L)%/%20000L+1L,8L),rep(2000L,8L)))
   } else stopifnot(all(b$chains==4L),all(b$warmup*2L==b$iterations),all(b$thin==2L))
   cat(prof,nrow(plan),"distinct jobs,",b$sites[1],"sites,",b$valid[1],"forecast cells\n")
 }

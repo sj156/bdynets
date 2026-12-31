@@ -71,7 +71,7 @@ chicago_scores <- function(d,x,folder,cores=1L) {
   rr <- p$rate_moments
   valid <- which(d$mask)
   y <- d$Y[d$te,,drop=FALSE][valid]
-  stopifnot(ch%in%c(4L,10L),all(tabulate(grp,nbins=ch)==D/ch),all(grp%in%seq_len(ch)),
+  stopifnot(ch%in%c(study_budget("smoke")$chains,study_budget("full")$chains),all(tabulate(grp,nbins=ch)==D/ch),all(grp%in%seq_len(ch)),
     identical(p$draws,x$metadata$draws),identical(x$mu,p$mean),identical(p$label,cfg$matched),
     cfg$likelihood=="poisson",cfg$work_prior=="adaptive",cfg$expanded,
     isTRUE(all.equal(cfg$projected_scale,log(2)/qnorm(.975))),

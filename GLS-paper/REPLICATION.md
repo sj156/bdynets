@@ -1,6 +1,8 @@
 # Reproduce the GLS analyses
 
-For the current paper applications, start with the [shared setup](README.md#install-from-github) and follow the [Divvy](applications/divvy/study/README.md), [Chicago burglary](applications/chicago-crime/study/README.md) or [PeMS](applications/pems/study/README.md) guide. One verified package installation serves all three.
+For the current eight-chain comparisons, use the [application launcher guides](applications/README.md). Each launcher builds its own copy of bdynets.
+
+To reproduce the earlier studies, start with the [shared setup](README.md#install-from-github). Then open the guide for [Divvy](applications/divvy/study/README.md), [Chicago 2015](applications/chicago-crime/study/README.md) or [PeMS](applications/pems/study/README.md).
 
 Run commands from the repository root. The examples use macOS or Linux paths. Keep the same absolute results path when resuming an unfinished job. The application guides specify which profiles can share a results parent.
 

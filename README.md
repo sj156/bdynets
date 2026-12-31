@@ -1,29 +1,15 @@
 # bdynets
 
-`bdynets` is an R package for Bayesian network analysis. Use GLS to forecast counts from past observations across a network, graphMODE to group time series observed on a graph, or LPR to estimate latent node positions from pairwise counts.
+`bdynets` is an R package for forecasting network counts with GLS, clustering time series with graphMoDE and estimating latent node positions with LPR.
 
-[Install](#install) · [Run a GLSS example](#select-lagged-relationships-with-glss) · [Examples](examples/) · [Public sources](dataset-index/)
-
-## Where to start
-
-| Goal | Open |
-| --- | --- |
-| Install or develop the R package | [bdynets](bdynets/) |
-| Try a demo or inspect a map | [Examples by input requirement](examples/) · [Saved maps and data](data/) · [Offline OSM graphs](data/demo/#offline-osm-graphs) |
-| Reproduce a study | [GLS](GLS-paper/) · [graphMoDE](graphMoDE/) · [GP-LPR](GP-LPR/) |
-| Find the original provider | [Public dataset index](dataset-index/) |
-
-The package demo below generates its own data. The compact inputs accompany the papers for replication. [Mapping examples](data/raw/) use separately obtained source records. For a small real-data example, try the [100-station Divvy panel](graphMoDE/applications/divvy/input/).
+**Reproducing the GLS studies?** Start with the [application launcher guides](GLS-paper/applications/README.md). It includes Divvy, PeMS and Chicago. The example below is a short software check for package users.
 
 <a id="install"></a>
+<a id="install-from-github"></a>
 
-## Install from GitHub
+## Step 1. Install the R package
 
-To reproduce the GLS paper, start with the [paper setup](GLS-paper/README.md#install-from-github). It builds the package and installs the analysis dependencies in one step. For interactive use, follow the package installation below.
-
-Source installation requires R 4.1 or later and compilers for C and C++17.
-Run the following in R to install from GitHub. If you already have a checkout,
-use `pak::pak("./bdynets")` from the repository root in place of the GitHub command.
+Use R 4.1 or later with C and C++17 build tools. Run this in R.
 
 ```r
 if (!requireNamespace("pak", quietly = TRUE)) install.packages("pak")
@@ -31,35 +17,43 @@ pak::pak("sj156/bdynets/bdynets")
 library(bdynets)
 ```
 
-## Fit adaptive GLS
+With a local checkout, use `pak::pak("./bdynets")` from the repository root in place of the GitHub installation line.
 
-Use [`gls_fit_adaptive()`](bdynets/GLS.md#adaptive-gls) to separate lagged associations from a common shock and graph-correlated deviations. The model estimates distinct own- and cross-lag scales and a rank-one change in lag coefficients. [Short Poisson pilots](GLS-paper/README.md#adaptive-gls-pilots) cover Studies 1, 3 and 4. The common-reversal forecasts became more stable across seeds, but the latent components still mix poorly.
+<a id="select-lagged-relationships-with-glss"></a>
 
-The earlier specification is **Pooled GLS**, a simplified working model. To reproduce those fits, keep `gls_fit_general()` with `gls_control(baseline_pooling = "adaptive")`. Its historical option and saved labels retain their meaning.
+## Step 2. Run a small GLS example
 
-## Select lagged relationships with GLSS
-
-GLSS is part of `bdynets`. This short example fits GLS to eight simulated road links, selects lagged relationships on a validation window, and forecasts held-out counts.
+This example simulates counts on eight road links. The `selection = "dss"` option also fits GLSS, which selects lagged relationships using validation data.
 
 ```r
-demo <- gls_run_multihop_example("smoke", side = 2L)
-sum(demo$dss$d > 0)  # Number of retained lagged relationships
+cfg <- gls_control("smoke", selection = "dss")
+demo <- gls_run_multihop_example("smoke", side = 2L, control = cfg)
+```
+
+## Step 3. Inspect the forecasts
+
+```r
+sum(demo$dss$d > 0)
 demo$scores[, c("Model", "MAECount", "Coverage95")]
 ```
 
-## Reproduce the GLS experiments and applications
+Expect a count of selected relationships and two score rows, GLS and GLSS. The columns show mean absolute error and empirical coverage of 95% prediction intervals. The short chains are for checking the installation only.
 
-The [GLS replication guide](GLS-paper/README.md) covers setup, study runs and reports. The three historical applications compare GLS, Pooled GLS and GLSS. Each task fits two models and derives GLSS from the vanilla GLS draws.
+<a id="fit-adaptive-gls"></a>
+<a id="reproduce-the-gls-experiments-and-applications"></a>
 
-| Application | Forecast task | Driver |
-| --- | --- | --- |
-| [Chicago Divvy](GLS-paper/applications/divvy/study/README.md) | Smooth a year of counts on 24 bicycle routes and forecast three and 24 hours ahead | [divvy-study.R](GLS-paper/tools/divvy-study.R) |
-| [Chicago burglaries, 2017](GLS-paper/applications/chicago-workstations/README.md) | Compare GLS, RE-GLS and competitors in 552 census block groups | [run-mac.R](GLS-paper/applications/chicago-workstations/run-mac.R) |
-| [Chicago burglaries, 2015](GLS-paper/applications/chicago-crime/study/README.md) | Reproduce the earlier 552-group comparison | [chicago-study.R](GLS-paper/tools/chicago-study.R) |
-| [Bay Area PeMS](GLS-paper/applications/pems/bay-area/README.md) | Forecast 15-minute traffic counts at 225 monitored road groups | [Verify data](GLS-paper/applications/pems/bay-area/verify.R) |
-| [Orange County PeMS](GLS-paper/applications/pems/study/README.md) | Forecast 15-minute traffic counts at 12 pilot detectors or across the full 184-detector network | [pems-study.R](GLS-paper/tools/pems-study.R) |
+## Choose your next task
 
-For simulations, see [Study 1 · Graph error](GLS-paper/study1-README.md), [Study 2 · Directed grid](GLS-paper/study2-README.md), [Study 3 · Upstream surges](GLS-paper/study3-README.md) and [Study 4 · Sign reversal](GLS-paper/study4-README.md). The [one-day walkthroughs](GLS-paper/README.md#cases-for-collaborator-review) use smaller example datasets.
+| Goal | Start here |
+| --- | --- |
+| Fit Adaptive GLS to a count panel | [Worked R example](bdynets/README.md) · [Model and data requirements](bdynets/GLS.md#adaptive-gls) |
+| Run the eight-chain studies | [Divvy](GLS-paper/applications/four-models/DIVVY.md) · [PeMS](GLS-paper/applications/four-models/PEMS.md) · [Chicago negative binomial](GLS-paper/applications/four-models/CHICAGO-NB.md) · [Chicago Poisson](GLS-paper/applications/chicago-workstations/README.md) |
+| Reproduce simulations or earlier applications | [GLS replication guide](GLS-paper/README.md) |
+| Cluster time series or estimate node positions | [graphMoDE](graphMoDE/README.md) · [GP-LPR](GP-LPR/README.md) |
+| Find data or draw maps | [Examples](examples/) · [Prepared inputs](data/) · [Offline OSM graphs](data/demo/#offline-osm-graphs) · [Public sources](dataset-index/) |
+
+<details>
+<summary>Gaussian graphMoDE example</summary>
 
 ## graphMODE
 
@@ -83,7 +77,11 @@ gmde_partition(fit)$psm
 ```
 
 - **Paper simulation.** The dynamic Poisson study compares eight methods on two synthetic road networks using group recovery and 48-step forecasts. [Study scripts, results, and chain diagnostics](graphMoDE/README.md)
-- **Paper application.** TODO — link the real-data application when available.
+
+</details>
+
+<details>
+<summary>Latent position example</summary>
 
 ## LPR
 
@@ -99,7 +97,8 @@ sapply(study$cases, function(x) lpr_recovery(x$fits, x$truth)$position_rmse)
 ```
 
 - **Paper simulation.** The manuscript figure compares position recovery at exposures 1 and 10. The study guide explains how to run the R pilot and how to regenerate the figure from the archived draws. [Study guide](GP-LPR/README.md) · [Manuscript figure](GP-LPR/reports/aligned_positions.pdf)
-- **Paper application.** TODO — link the planned PeMS freeway accident analysis when available.
+
+</details>
 
 ## Find data for an analysis
 

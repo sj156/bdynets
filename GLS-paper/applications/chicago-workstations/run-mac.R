@@ -13,12 +13,12 @@ arg <- function(key,default) {
 }
 profile <- arg("profile","full")
 action <- arg("action","plan")
-out <- path.expand(arg("output","~/bdynets-chicago-9023/one-mac"))
+out <- path.expand(arg("output","~/bdynets-chicago-9023/one-mac-8chains"))
 stopifnot(profile %in% c("smoke","full"),action %in% c("plan","check","run","report"))
 limit <- study_budget(profile)$chains
 cores <- as.numeric(arg("cores",as.character(limit)))
 if(!is.finite(cores)||cores<1L||cores>limit||cores!=as.integer(cores))stop("Invalid number of cores.")
-if(action!="report" && profile=="full" && cores!=10L)stop("Full fits need ten workers.")
+if(action!="report" && profile=="full" && cores!=limit)stop("Full fits need ",limit," workers.")
 cores <- as.integer(cores)
 extra <- arg("competitor-cores","0")
 if(!extra%in%c("0","2"))stop("Use --competitor-cores=0 for serial batches or 2 for two concurrent competitors.")
@@ -82,10 +82,11 @@ if(action!="report") {
   cat("Chicago 2017",profile,"in",out,"\n")
   for(name in names(queues))for(b in queues[[name]])
     cat(name,"| workers",b$workers,"| jobs",length(b$jobs),"|",paste(b$methods,collapse=", "),"\n")
+  cat("Chains per Bayesian model",limit,"\n")
   cat("Inputs and job assignments verified. Maximum concurrent workers",cores+extra,"\n")
 }
 if(action %in% c("check","run")) {
-  limits <- suppressWarnings(as.integer(Sys.getenv(c("SLURM_CPUS_PER_TASK","NSLOTS",
+  limits <- suppressWarnings(as.integer(Sys.getenv(c("SLURM_CPUS_PER_TASK","SLURM_CPUS_ON_NODE","MC_CORES","NSLOTS",
                                                       "PBS_NP","LSB_DJOB_NUMPROC"))))
   if(any(limits>0L & limits<cores+extra,na.rm=TRUE))
     stop("Scheduler allocation is below the combined chain and competitor worker count.")
@@ -107,6 +108,7 @@ if(action%in%c("plan","check")) {
 failed <- character()
 if(action=="run") {
   if(!dir.exists(out))stopifnot(dir.create(out,recursive=TRUE))
+  # Preserve the original lock for callers who explicitly reuse an older output root.
   lock <- filelock::lock(file.path(out,"run-10-2.lock"),timeout=0)
   if(is.null(lock))stop("Another one-Mac run is active in ",out)
   if(extra) {

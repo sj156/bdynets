@@ -1,4 +1,14 @@
-# Chicago Divvy · 24-route formal study
+# Chicago Divvy bike trips
+
+The summer study compares four GLS models and benchmarks on 24 routes during August 2026 workdays.
+
+| Step | Launcher guide |
+| --- | --- |
+| 1 | [Set up the study](../four-models/DIVVY.md#step-1-set-up-the-study) |
+| 2 | [Check the plan](../four-models/DIVVY.md#step-2-check-the-plan) |
+| 3 | [Run and review the forecasts](../four-models/DIVVY.md#step-3-run-and-review-the-forecasts) |
+
+## Earlier annual study
 
 **Included data.** The [annual archive](workstation/divvy-24-od-202511-202610-workdays.zip) contains weekday counts and network files for 24 routes. The [summer archive](workstation/divvy-summer-common-inputs.zip) supplies common benchmark inputs. The [station demo](../../../graphMoDE/applications/divvy/) uses a different panel.
 

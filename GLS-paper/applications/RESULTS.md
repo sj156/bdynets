@@ -1,4 +1,6 @@
-# Application results
+# Earlier application results
+
+For the current eight-chain comparisons, use the [application launcher guides](README.md). Each guide explains where to find its reports.
 
 Use a fresh absolute results parent for new benchmarks. For example, set
 `RESULTS="/Volumes/SSD-1/GLS/runs/replication-01"`. Keep this path unchanged
@@ -8,7 +10,7 @@ them. These commands never require a separate indexing service or symbolic
 links.
 
 These benchmarks compare vanilla GLS with **Pooled GLS**, the simplified working model. The scripts and archived results retain the label `adaptive` for Pooled GLS.
-The [application batches](../README.md#local-checks-and-formal-application-runs) use
+The [application batches](../WORKFLOWS.md#local-checks-and-formal-application-runs) use
 posterior amplitude screening for the network and continuous GLS for
 forecasting. Run these batches for Divvy and Chicago when comparing the
 two parent models. The competitor commands below serve the separate

@@ -13,7 +13,7 @@ audit_fit <- function(meta,stability,profile) {
   grid <- sort(meta$control$discount_grid)
   counts <- d$counts
   chains <- meta$control$n_chains
-  stopifnot(chains==if(profile=="full")10L else 4L,
+  stopifnot(chains==study_budget(profile)$chains,
             nrow(counts)==length(grid),ncol(counts)==chains,
             all(colSums(counts)==(meta$control$n_iter-meta$control$burn_mcmc)%/%meta$control$thin))
   occupancy <- data.frame(chain=rep(seq_len(chains),each=length(grid)),discount=rep(grid,chains),

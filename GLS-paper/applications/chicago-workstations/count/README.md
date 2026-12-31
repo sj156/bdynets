@@ -1,13 +1,52 @@
-# Poisson count benchmarks
+# Chicago count benchmarks
 
-From the workstation directory, source `count/engine.R` and call `run_count(d, method, profile, seed, cores)`. The result contains `mu` (test rows by receivers) and `metadata`. The seed argument is accepted for compatibility. All fits are deterministic. Site fits can use up to `cores` processes on Unix. Set BLAS and OpenMP threads to one per process.
+Follow the [R setup instructions](../REFERENCE.md#install-dependencies), then run these commands from `chicago-workstations/`. These benchmarks use R only.
 
-- `pnar` chooses the pooling rule and order by trailing training-block MAE. For example, `pnar2-site` fits separate Poisson log regressions and `pnar2-pool` fits one common coefficient vector. Fixed orders 1 through the number of supplied offsets can also be run directly.
-- `baseline-pool` uses a pooled intercept, the supplied calendar and receiver history if present. `own-pool` adds all own lags. PNAR starts with this baseline and adds a pair of own and graph-average lags for each of the first j offsets. PeMS order 2 uses 1 and 480. Divvy order 6 uses 1, 2, 3, 4, 8 and 56. Chicago order 2 uses 1 and 2.
-- `ridge` and `lasso` regress each receiving series on its exact admitted source and offset columns, calendar and supplied history. Divide mean negative Poisson log likelihood by the larger of one and the site's training mean, then add the multiplier times half the squared L2 norm or the L1 norm of all slopes. Only the intercept is unpenalized. Select a single multiplier by pooled validation MAE. Use 13 log-spaced values from 1 to 0.0001 in the full profile, three in smoke. The KKT tolerance is 0.0001 and lasso magnitudes below 1e-8 are numerical zeros for the check. All-zero training series use the zero-rate limit.
+## Step 1. Check the code and preview the jobs
 
-Fit all processed training observations. Site and offset specific lag inputs use log of one plus the aligned value, including fractional imputed prehistory. Standardize with the fitting prefix mean and sample SD before applying W (target rows and source columns). Training-constant columns become zero. Inner validation uses the final 72 training rows on Divvy, 192 on PeMS and 8 on Chicago. During tuning, recenter history and estimate lag scales using the earlier training prefix only. Score only validation cells where `d$quality` is true. Refit through the training cut and supply forecasts for every test cell. The caller masks test errors.
+```sh
+Rscript --vanilla count/check.R
+Rscript --vanilla mac-mini.R --profile=full --methods=pnar,ridge,lasso --action=plan
+```
 
-Failed or nonfinite direct fits raise errors. Tuning records such candidates with infinite loss and an explanation. Converged but extreme finite forecasts are kept. IRLS warnings, a boundary solution, numerical zeros or a forecast exceeding 1000 times its site training maximum (floor one) flag possible instability. This diagnostic never changes the fitted rates or the selection score.
+The first command tests a small simulated panel. The second lists the jobs without fitting them.
 
-Run `Rscript --vanilla count/check.R` for small deterministic checks. For a panel-wide check, source `count/engine.R` and `count/tests.R`, then call `check_count_panel(d, profile = "full")`. Inspect any reported site-fit errors.
+## Step 2. Run or resume
+
+```sh
+Rscript --vanilla mac-mini.R --profile=full --methods=pnar,ridge,lasso --action=run
+```
+
+This runs the three tuned models on 552 Chicago block groups. To include all 11 reference and count jobs, use the following value for `--methods` in every command.
+
+`seasonal,persistence,pnar,pnar1-pool,pnar2-pool,pnar1-site,pnar2-site,ridge,lasso,own-pool,baseline-pool`
+
+Repeat the same run command after an interruption. Add `--cores=4` to limit each method to four workers. Only separate site fits run in parallel.
+
+## Step 3. Review the scores
+
+```sh
+Rscript --vanilla mac-mini.R --profile=full --methods=pnar,ridge,lasso --action=report
+```
+
+Open `reports/mac-mini-quick-scores.csv` under `~/bdynets-chicago-9023/mac-mini-8chains/full/`. Check failed jobs and instability warnings before comparing errors. Each completed job saves its predictions and tuning details in `result.rds`.
+
+<details>
+<summary>Models and validation</summary>
+
+- `baseline-pool` shares an intercept, calendar effects and available history across receivers. `own-pool` adds all own lags.
+- `pnar` chooses the lag order and pooling rule by validation MAE. Each offset adds one own lag and one graph average. For example, `pnar2-pool` shares coefficients and `pnar2-site` fits each receiver separately.
+- `ridge` and `lasso` use each receiver’s admitted source and lag columns, calendar and history. Validation MAE selects one penalty across sites.
+- `seasonal` and `persistence` are reference forecasts supplied by the launcher.
+
+Chicago uses one- and two-month lags. Tuning holds out the final eight training months.
+
+The engine standardizes each `log1p` lag using the fitting rows before applying the graph weights. Rows of the graph identify receivers and columns identify sources. During tuning it centers history on the same fitting rows. Only quality-approved cells enter validation and test scores. The selected model refits on all training rows.
+
+The penalty scales the site’s mean negative Poisson log likelihood by dividing by `max(1, mean training count)`. Ridge adds half the squared L2 norm of the slopes times the penalty, and lasso uses the L1 norm. The intercept is unpenalized. Full runs use 13 log-spaced penalties from 1 to 0.0001. Short checks use three. The KKT tolerance is 0.0001, with lasso magnitudes below 1e-8 treated as zero. All-zero series use a zero rate.
+
+Inspect failed PNAR candidates in the tuning table. Numerical warnings and finite forecasts exceeding 1,000 times the site training maximum (floor one) are flagged without clipping the predictions.
+
+For direct use, source [engine.R](engine.R) and call `run_count(d, method, profile, seed, cores)`. Fits are deterministic. The result contains a test-row by receiver matrix `mu` and `metadata`. Source [tests.R](tests.R) as well to run `check_count_panel(d, profile = "full")`.
+
+</details>

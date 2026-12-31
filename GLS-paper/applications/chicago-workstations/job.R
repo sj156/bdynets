@@ -70,8 +70,9 @@ bayes_job <- function(d,a,folder) {
          work_prior="adaptive",progress_every=min(N,800L))
   store <- file.path(folder,"chainstore")
   workers <- min(a$chains,cores)
-  if(profile=="full" && (workers!=10L || bdynets:::.agls_worker_count(10L,10L)!=10L))
-    stop("Ten available workers are required for a full Bayesian job. Check CPU and scheduler limits.")
+  if(profile=="full" && (a$chains!=study_budget(profile)$chains ||
+       bdynets:::.agls_worker_count(a$chains,workers)!=a$chains))
+    stop("A full Bayesian job needs ",a$chains," available workers. Check CPU and scheduler limits.")
   pp <- d$pairs
   f <- timed_phase(folder,"fit",bdynets::gls_fit_adaptive(d$Y,d$graph,d$Q,d$tr,control=cfg,max_workers=workers,
        pairs=pp,lag_counts=d$lag_counts,history=d$history,checkpoint_dir=store,
@@ -80,7 +81,7 @@ bayes_job <- function(d,a,folder) {
   chain_times <- lapply(f$chains,"[[","timing")
   if(profile=="full"){
     pids <- vapply(f$chains,"[[",0,"worker_pid")
-    stopifnot(f$max_workers==10L,length(unique(pids))==10L)
+    stopifnot(f$max_workers==a$chains,length(pids)==a$chains,length(unique(pids))==a$chains)
   }
   ids <- study_forecast_ids(a)
   detail <- timed_phase(folder,"diagnostics",check_matched_draws(f,folder,workers,draw_ids=ids))

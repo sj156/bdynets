@@ -1,6 +1,6 @@
 # Global permutations, even when each chunk contains several chains. Store
-# destinations, not predictions. At 20,000 draws and 552 sites the transient
-# two-byte index files together occupy about 442 MB, shared across months.
+# destinations, not predictions. At 16,000 draws and 552 sites the transient
+# two-byte index files together occupy about 353 MB, shared across months.
 prepare_shuffles <- function(index,D,k,nrep,seed,scratch) {
   stopifnot(D<=32767L,identical(sort(unlist(index,use.names=FALSE)),seq_len(D)))
   paths <- file.path(scratch,paste0("perm-",seq_along(index)))

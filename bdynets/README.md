@@ -1,77 +1,66 @@
-# bdynets: one package, multiple analysis modules
+# bdynets R package
 
-**Demo data.** Run the [simulated GLSS example](../README.md#select-lagged-relationships-with-glss) after installation. For real observations, use a repository checkout and open the [prepared panels](../data/) or [mapping examples](../examples/).
+Use these three steps to fit Adaptive GLS and forecast counts on a small network. For the current studies, go straight to the [application launchers and simulations](../GLS-paper/README.md).
 
-This directory is the installable package. Graph-informed mixtures (graphMoDE),
-structured global-local shrinkage and selection (GLS), historical count
-mixtures, network and traffic interfaces, and shared numerical kernels use one
-namespace and version. Load `library(bdynets)` for all packaged modules. The
-`gmde_*` and `gls_*` functions identify their respective analysis modules.
+<a id="installation"></a>
 
-## Installation
+## Step 1. Install and load the package
 
-To install the published package from GitHub, run in R:
+Use R 4.1 or later with C and C++17 build tools. In a fresh R session, run the following once.
 
 ```r
-install.packages("pak") # only if needed
-pak::pak("sj156/bdynets/bdynets", dependencies = TRUE)
+if (!requireNamespace("pak", quietly = TRUE)) install.packages("pak")
+pak::pak("sj156/bdynets/bdynets")
 library(bdynets)
+packageVersion("bdynets")
 ```
 
-For the local checkout, run `pak::pak("./bdynets", dependencies = TRUE)` from
-the repository root, or `pak::pak(".", dependencies = TRUE)` from this package
-directory. Suggested dependencies are included by `dependencies = TRUE`.
-Source installation requires Rcpp and a working C++17 compiler. GLS and the
-shared kernels are included in this package; no separate installation is needed.
+For a local checkout, replace the GitHub installation line with `pak::pak("./bdynets")` from the repository root or `pak::pak(".")` from this folder. In later sessions, just run `library(bdynets)`.
 
-See the [repository overview](../README.md) for the development workflow and
-the [graphMoDE study](../graphMoDE/README.md) for the current dynamic models and results.
+<a id="gls-count-network-module"></a>
 
-## Gaussian/static graphMoDE example
+## Step 2. Fit a small network
+
+This example simulates 20 observations for each of three sites. Rows are times and columns are sites. Row 1 supplies the first lag. Rows 2–16 are for fitting.
 
 ```r
-ids <- paste0("series", 1:6)
-W <- matrix(0, 6, 6)
-for (i in 1:5) W[i, i + 1] <- W[i + 1, i] <- 1
-graph <- gmde_graph(W, ids, provenance = list(description = "Six-series path"))
-B <- cbind(intercept = 1, contrast = c(1, 1, -1, -1))
-expert <- gmde_expert("gaussian", B, prior = list(
-  m0 = c(0, 0), C0 = diag(c(25, 25)),
-  variance = list(shape = 2, scale = 1)
-))
-Y <- matrix(sin(1:24), 6, 4, dimnames = list(ids, NULL))
-fit <- gmde_fit(Y, graph, K = 2, expert = expert,
-                gate = gmde_gate(), mcmc = gmde_mcmc(seed = 90601))
-partition <- gmde_partition(fit)
-partition$psm
-partition$partition
+set.seed(1)
+Y <- matrix(rpois(60, 3), nrow = 20, ncol = 3)
+A <- matrix(c(0, 1, 0, 0, 0, 1, 0, 0, 0), nrow = 3)
+graph <- gls_graph(data.frame(name = letters[1:3]), A)
+
+cfg <- gls_adaptive_control(n_iter = 160L, burn_mcmc = 80L, n_chains = 4L)
+fit <- gls_fit_adaptive(Y, graph, train_rows = 2:16, control = cfg, max_workers = 4L)
 ```
 
-The default 100 sweeps are smoke-test lengths, not an inferential recommendation.
-One allocation belongs to an entire series. IDs must agree between the graph
-and panel. Coefficient covariance C0 is independent of observation variance;
-the variance prior uses inverse-gamma shape/scale. Raw labels are retained.
+These short chains check that the software works. Set `max_workers = 1L` in both calls to run the same four chains sequentially. For the full applications, use the [eight-chain instructions](../GLS-paper/README.md).
 
-Use `gmde_gate(mode = "fixed", a = 0)` for graph-free logistic-normal utilities,
-or `a = 1` for forced graph guidance. Binary adaptive fits use one shared weight
-and one Beta prior. Multiclass fits default to class-specific weights; use
-`shared = TRUE` to tie them. K=1 omits the gate. Full graph rank is the default;
-truncations expand to complete zero and tied eigenspaces and change the prior.
+## Step 3. Check the fit and forecast
 
-The static Gaussian interface takes complete panels. For dynamic Poisson
-mixtures and forecasting, see `?gmde_dynamic_fit` and the
-[eight-method study](../graphMoDE/README.md).
+```r
+gls_diagnostics(fit)
+gls_screen(fit)
+pred <- predict(fit, rows = 17:20, max_workers = 4L)
+pred$mean
+gls_score(pred, Y)
+```
 
-## GLS count-network module
+`pred$mean` has four rows and three columns. Each row is a one-step forecast made before using that row's counts. For inference, check convergence and effective sample sizes with longer chains.
 
-For [adaptive GLS](GLS.md#adaptive-gls), use `gls_adaptive_control()` and
-`gls_fit_adaptive()`. The model adds common and centered graph random
-effects to a pooled regression with dynamic lag coefficients. Each own
-lag has a separate local scale and shares its global scale with the other
-own lags. Graph scores affect only cross-lag shrinkage. Use
-`gls_diagnostics()`, `gls_screen()` and `predict()` to inspect the fit.
-Fitting and prediction distribute the default four chains across up to
-four worker processes. Use `max_workers = 1L` for serial execution.
+| Next task | Guide |
+| --- | --- |
+| Use your own panel or multiple lags | [Adaptive GLS](GLS.md#adaptive-gls) · [Application predictors](GLS.md#application-predictors) |
+| Compare GLS and RE-GLS | [Matched models](GLS.md#matched-gls-and-re-gls) |
+| Select lagged relationships | [Network summaries](GLS.md#network-summaries) · [GLSS example](../README.md#select-lagged-relationships-with-glss) |
+| Cluster series or map a network | [graphMoDE study](../graphMoDE/README.md) · [Network data](inst/INPUT-FORMAT.md) |
+| Develop the package | [Build and test](#development-and-validation) · [Numerical kernels](CPP-KERNELS.md) |
+
+## Additional examples and reference
+
+Adaptive GLS uses `gls_fit_adaptive()` for common and graph-correlated random effects and graph-informed shrinkage of dynamic lag coefficients. The older `gls_fit_general()` option `baseline_pooling = "adaptive"` reproduces **Pooled GLS**.
+
+<details>
+<summary>Earlier GLS models, multiple lags and sampler options</summary>
 
 ### Earlier working models
 
@@ -105,7 +94,7 @@ and lag has its own static coefficient, loading, local scale and DSS multiplier.
 All lags use the same latent state process. The graph weight is shared across
 lags of the same physical pair. The model imposes no decay by temporal lag.
 
-For a restricted model, keep only the desired rows of the dictionary.
+For your own data, define the count matrix `Y`, graph, covariate matrix `Q`, training row indices `train` and pre-sample counts `history` first. Keep only the desired rows of the dictionary.
 This example includes the two most recent observations of each series
 and of its incoming neighbors. The rows of `history` immediately precede
 `Y`, in chronological order, with at least two rows here.
@@ -157,10 +146,52 @@ control <- gls_control(discount_range = c(0.85, 0.98))
 control <- gls_control(discount_grid = c(0.85, 0.90, 0.97), discount_prior = c(1, 2, 1))
 ```
 
-For Linux installation, a runnable simulation and a prepared-data application,
-see the [GLS paper launchers](../GLS-paper/README.md). That guide also lists
-the external inputs used for the projected Divvy 970-relation analysis. The
-[GLS method guide](GLS.md) gives the model and benchmark settings.
+See the [GLS method guide](GLS.md) for model and benchmark settings.
+
+</details>
+
+<details>
+<summary>Cluster six Gaussian time series with graphMoDE</summary>
+
+## Gaussian/static graphMoDE example
+
+```r
+ids <- paste0("series", 1:6)
+W <- matrix(0, 6, 6)
+for (i in 1:5) W[i, i + 1] <- W[i + 1, i] <- 1
+graph <- gmde_graph(W, ids, provenance = list(description = "Six-series path"))
+B <- cbind(intercept = 1, contrast = c(1, 1, -1, -1))
+expert <- gmde_expert("gaussian", B, prior = list(
+  m0 = c(0, 0), C0 = diag(c(25, 25)),
+  variance = list(shape = 2, scale = 1)
+))
+Y <- matrix(sin(1:24), 6, 4, dimnames = list(ids, NULL))
+fit <- gmde_fit(Y, graph, K = 2, expert = expert,
+                gate = gmde_gate(), mcmc = gmde_mcmc(seed = 90601))
+partition <- gmde_partition(fit)
+partition$psm
+partition$partition
+```
+
+Use the default 100 sweeps only for software checks.
+One allocation belongs to an entire series. IDs must agree between the graph
+and panel. Coefficient covariance C0 is independent of observation variance;
+the variance prior uses inverse-gamma shape/scale. Raw labels are retained.
+
+Use `gmde_gate(mode = "fixed", a = 0)` for graph-free logistic-normal utilities,
+or `a = 1` for forced graph guidance. Binary adaptive fits use one shared weight
+and one Beta prior. Multiclass fits default to class-specific weights; use
+`shared = TRUE` to tie them. K=1 omits the gate. Full graph rank is the default;
+truncations expand to complete zero and tied eigenspaces and change the prior.
+
+The static Gaussian interface takes complete panels. For dynamic Poisson
+mixtures and forecasting, see `?gmde_dynamic_fit` and the
+[eight-method study](../graphMoDE/README.md).
+
+</details>
+
+<details>
+<summary>Use the shared scalar numerical kernels</summary>
 
 ## Shared scalar numerical kernels
 
@@ -197,6 +228,11 @@ See the [kernel guide](CPP-KERNELS.md) for detailed R/C++ contracts and the
 [graphMoDE bridge guide](../graphMoDE/SHARED-KERNELS.md) for compatible scalar
 reuse. For the current dynamic graphMoDE implementation and its multivariate
 state sampler, see the [study guide](../graphMoDE/README.md).
+
+</details>
+
+<details>
+<summary>Find source files and historical samplers</summary>
 
 ## Scripts
 
@@ -240,27 +276,10 @@ integrated code. The historical beep still uses optional beepr; testthat is a
 test dependency. Notebook-only libraries are not attached by loading the package.
 Existing notebooks must explicitly load the libraries their analyses use.
 
-## Development and validation
+</details>
 
-From the repository root, install the suggested packages and run the tests in R.
-
-```r
-if (!requireNamespace("pak", quietly = TRUE)) install.packages("pak")
-pak::pak("./bdynets", dependencies = TRUE)
-testthat::test_local("bdynets")
-```
-
-After editing roxygen comments, run `roxygen2::roxygenise("bdynets")`.
-To build and check the current package version, use the following in a Linux shell.
-
-```sh
-version=$(Rscript --vanilla -e 'cat(read.dcf("bdynets/DESCRIPTION", fields = "Version")[1])') &&
-R CMD build bdynets &&
-R CMD check --no-manual "bdynets_${version}.tar.gz"
-```
-
-Dated test counts and backend comparisons are available in the
-[migration record](../MIGRATION.md).
+<details>
+<summary>Prepare network data and draw traffic maps</summary>
 
 ## Shared network data
 
@@ -340,3 +359,27 @@ For cases with a separate output directory, add `--export` to save the
 prepared series in `output/prepared-data/`
 and copy the report’s map PNGs to `output/maps/`. Use `--output-dir NEW_DIRECTORY`
 with `--export` to use a different destination. See the case README for its available options.
+
+</details>
+
+## Development and validation
+
+From the repository root, install the suggested packages and run the tests in R.
+
+```r
+if (!requireNamespace("pak", quietly = TRUE)) install.packages("pak")
+pak::pak("./bdynets", dependencies = TRUE)
+testthat::test_local("bdynets")
+```
+
+After editing roxygen comments, run `roxygen2::roxygenise("bdynets")`.
+To build and check the current package version, use the following in a Linux shell.
+
+```sh
+version=$(Rscript --vanilla -e 'cat(read.dcf("bdynets/DESCRIPTION", fields = "Version")[1])') &&
+R CMD build bdynets &&
+R CMD check --no-manual "bdynets_${version}.tar.gz"
+```
+
+Dated test counts and backend comparisons are available in the
+[migration record](../MIGRATION.md).

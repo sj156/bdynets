@@ -2,8 +2,8 @@
 # Re-score the two completed .9017 or .9023 Chicago Poisson jobs with the same
 # forecast-ensemble conventions used by .9023. No sampling or fitting.
 # A single original output root, or one --input per host/portable root.
-# Rscript --vanilla score-chicago.R --input=~/bdynets-chicago/one-mac \
-#   --output=~/chicago-poisson-scores --cores=10
+# Rscript --vanilla score-chicago.R --input=~/bdynets-chicago-9023/one-mac-8chains \
+#   --output=~/chicago-poisson-scores --cores=8
 # The new directory's parent must exist. Allow 2.2 GB for disposable tiles.
 # Pass --profile=smoke only to verify archived smoke jobs.
 args <- commandArgs(TRUE)
@@ -20,7 +20,7 @@ arg <- function(key,default=character()) {
 }
 inputs <- arg("input")
 out <- path.expand(arg("output"))
-cores <- as.numeric(arg("cores","10"))
+cores <- as.numeric(arg("cores","8"))
 profile <- arg("profile","full")
 if(!length(inputs)%in%1:2 || length(out)!=1L || length(cores)!=1L ||
     !cores%in%1:10 || length(profile)!=1L || !profile%in%c("full","smoke"))
@@ -52,8 +52,12 @@ read_legacy <- function(m) {
   record <- readRDS(file.path(from,"config.rds"))
   receipt <- readRDS(file.path(from,"receipt.rds"))
   legacy <- identical(record$code,"fb0870e303c596b1a48056ad9e5530e31d1725310c039fed6f67d17a7971dc9c")
-  if(!legacy && !identical(record$code,"e1f104057b9de7c6138f7587a986132692f5c7d6e7a44bacd8feeeed85f0c88c"))
-    stop("Unrecognized Chicago source fingerprint")
+  # The two archived releases used ten chains. Select the expected schedule
+  # from the verified source fingerprint, never from the incoming fit.
+  previous <- identical(record$code,"e1f104057b9de7c6138f7587a986132692f5c7d6e7a44bacd8feeeed85f0c88c")
+  current <- identical(record$code,"c8bdb08d0e00f79b986b2538ee0b8bf910a8047b01899fc0b3525329d915a7b6")
+  if(!legacy && !previous && !current)stop("Unrecognized Chicago source fingerprint")
+  chains <- if(!full)4L else if(current)8L else 10L
   version <- if(legacy)"9017" else "9023"
   expected <- digest::digest(paste(c(paste0("chicago-",version),record$code,profile,job,panel_hash),
                                   collapse="\n"),algo="sha256",serialize=FALSE)
@@ -66,8 +70,10 @@ read_legacy <- function(m) {
   x <- z$result
   p <- x$prediction
   g <- x$metadata$control
-  ids <- if(full)as.integer(outer(seq.int(5L,19995L,10L),20000L*(0:9),"+")) else 1:32
+  ids <- if(full)as.integer(outer(seq.int(5L,19995L,10L),20000L*(seq_len(chains)-1L),"+")) else 1:32
   stopifnot(identical(z$signature,expected),identical(z$row,receipt$row),
+       identical(g$n_chains,chains),identical(record$spec$chains,chains),
+       identical(record$spec$forecasts,length(ids)),
        z$row$method==m,z$row$status%in%c("ok","warning"),z$row$profile==profile,
        z$row$app=="chicago",z$row$panel==panel,z$row$seed==seed,
        identical(z$session$otherPkgs$bdynets$Version,paste0("0.3.0.",version)),
@@ -76,8 +82,12 @@ read_legacy <- function(m) {
        identical(p$draws,ids),identical(x$metadata$draws,ids),
        x$metadata$prediction_seed==seed+20000L,identical(g$matched,models[[m]]),
        identical(p$label,g$matched),g$likelihood=="poisson",g$seed==seed)
-  if(full)stopifnot(g$n_iter==23000L,g$burn_mcmc==3000L,g$thin==1L,
-                    g$n_chains==10L,length(p$chunks)==100L,all(lengths(p$chunk_draws)==200L))
+  if(full) {
+    by_chain <- matrix(ids,ncol=chains)
+    blocks <- lapply(0:99,function(i)as.integer(by_chain[20L*i+seq_len(20L),,drop=FALSE]))
+    stopifnot(g$n_iter==23000L,g$burn_mcmc==3000L,g$thin==1L,
+              length(p$chunks)==100L,identical(p$chunk_draws,blocks))
+  }
   s <- mean_scores(d,x$mu)
   stopifnot(isTRUE(all.equal(unname(s),as.numeric(z$row[1,names(s)]),tolerance=1e-10)))
   list(from=from,row=z$row,prediction=p,receipt=receipt)
@@ -117,6 +127,8 @@ rescore <- function(m,record) {
 }
 
 records <- lapply(names(models),read_legacy)
+if(!identical(records[[1L]]$prediction$draws,records[[2L]]$prediction$draws))
+  stop("GLS and RE-GLS must use the same chain count and forecast draw IDs.")
 if(!dir.create(out))stop("Cannot create ",out)
 rows <- Map(rescore,names(models),records)
 write.csv(do.call(rbind,rows),file.path(out,"chicago-poisson-scores.csv"),row.names=FALSE)

@@ -1,5 +1,13 @@
 # California PeMS
 
+The June 2026 study compares four GLS models on traffic counts from 184 Orange County detectors.
+
+| Step | Launcher guide |
+| --- | --- |
+| 1 | [Set up the study](../four-models/PEMS.md#step-1-set-up-the-study) |
+| 2 | [Check the plan](../four-models/PEMS.md#step-2-check-the-plan) |
+| 3 | [Run and review the forecasts](../four-models/PEMS.md#step-3-run-and-review-the-forecasts) |
+
 **Included data.** The [Orange County archive](workstation/pems-orange-county-workdays.zip) contains prepared counts and adjacency for 184 detectors. The [Bay Area panel](bay-area/network225.rds) covers 225 groups. The [mapping tutorials](../../../data/raw/) require separate local inputs.
 
 The [Bay Area study](bay-area/README.md) uses 225 monitored road groups. Its README documents selection, zero screening, directed interchanges and data checks.
@@ -16,7 +24,6 @@ Use the [three-method study](study/README.md) to forecast 15-minute freeway coun
 | --- | --- |
 | Check the workflow on 12 detectors | [Pilot commands](study/README.md#run-the-pilot) |
 | Fit all 184 detectors | [Full study commands](study/README.md#run-the-full-study) |
-
 | Review the earlier 90% interval analysis | [Archived workstation](workstation/README.md) |
 
 ## Separate comparison with external benchmarks
@@ -26,7 +33,7 @@ The benchmark drivers fit both GLS variants and external competitors on the full
 <details>
 <summary>Benchmark commands, model specification and checks</summary>
 
-Run Rscript GLS-paper/setup_environment.R --neural from the repository root. Use the current bdynets checkout and install posterior for diagnostics.
+From the repository root, run `Rscript GLS-paper/setup_environment.R --neural`. Use the current bdynets checkout and install `posterior` for diagnostics.
 
 Graph WaveNet and STGCN use R torch with float32 on CUDA when available or on CPU. Each uses up to four threads within the core budget.
 
@@ -81,7 +88,7 @@ The separate benchmark panel supplies standard PNAR(1), PNAR(2), sa-PGSS, Graph 
 
 ## Pooled GLS sampling
 
-The [model driver](gls/model.R) uses the same [count model](../../README.md#likelihood-and-chain-schedules) for both GLS models in every profile. The default is negative binomial with Kowal's prior. Set `GLS_COUNT_MODEL=epinow2` to change the size prior or `GLS_COUNT_MODEL=poisson` for Poisson forecasts without size draws. All options retain the Poisson Laplace reference covariance and single-sweep rolling state update.
+The [model driver](gls/model.R) uses the same [count model](../../WORKFLOWS.md#likelihood-and-chain-schedules) for both GLS models in every profile. The default is negative binomial with Kowal's prior. Set `GLS_COUNT_MODEL=epinow2` to change the size prior or `GLS_COUNT_MODEL=poisson` for Poisson forecasts without size draws. All options retain the Poisson Laplace reference covariance and single-sweep rolling state update.
 
 Under NB, each predictive draw uses its own sampled size for state updates and counts. Log scores average predictive masses before taking logs. Integer interval endpoints invert the mixture CDF. The `nb_size` row in `diagnostics.csv` includes posterior quantiles, R-hat and bulk and tail ESS. Read all retained sizes with `bdynets::gls_read_general_draws(fit, "nb_size")`. GLSS inherits the matched size draws from vanilla GLS.
 

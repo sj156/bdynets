@@ -11,7 +11,7 @@ study_panels <- function(profile) switch(profile,smoke="smoke",pilot="reference"
 study_budget <- function(profile) {
   # The number of forecasts in the last column is per chain.
   b <- switch(profile,smoke=c(4L,32L,16L,2L,8L,8L),pilot=c(4L,3200L,1600L,2L,100L,100L),
-              full=c(10L,23000L,3000L,1L,100L,2000L),stop("Unknown profile."))
+              full=c(8L,23000L,3000L,1L,100L,2000L),stop("Unknown profile."))
   as.list(setNames(b,c("chains","iterations","warmup","thin","checkpoint","forecasts")))
 }
 
@@ -206,13 +206,13 @@ study_main <- function(host,root,args) {
   stopifnot(action%in%c("plan","run","report","collect"),profile%in%c("smoke","pilot","full"),
             is.finite(cores),cores>=1,cores<=limit,cores==as.integer(cores))
   cores <- as.integer(cores)
-  out <- path.expand(getarg("output",file.path("~","bdynets-chicago-9023",host)))
+  out <- path.expand(getarg("output",file.path("~","bdynets-chicago-9023",paste0(host,"-8chains"))))
   data <- normalizePath(path.expand(getarg("data-root",file.path(root,"data"))),mustWork=TRUE)
   panels <- strsplit(getarg("panels",study_panels(profile)),",",fixed=TRUE)[[1]]
   methods <- strsplit(getarg("methods","default"),",",fixed=TRUE)[[1]]
   plan <- study_plan(root,profile,panels,methods,host,data)
-  if(profile=="full" && any(plan$method%in%study_bayes) && cores!=10L)
-    stop("Full Bayesian jobs require --cores=10 for ten simultaneous chains.")
+  if(profile=="full" && any(plan$method%in%study_bayes) && cores!=limit)
+    stop("Full Bayesian jobs require --cores=",limit," for one worker per chain.")
   cat(host,profile,nrow(plan),"jobs in",out,"\n")
   print(plan[c("panel","sites","method","seed","chains","iterations","warmup","thin","retained","checkpoint","forecasts")],row.names=FALSE)
   cat("Forecasts use all 12 months of 2017. Trend fixed after December 2015. Library build 0.3.0.9023.\n")

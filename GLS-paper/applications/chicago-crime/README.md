@@ -1,6 +1,16 @@
-# Chicago burglary benchmarks for 2015
+# Chicago burglaries
 
-For the 2017 forecasts, use the [matched GLS and RE-GLS workflow](../chicago-workstations/README.md). The two studies use different panels and evaluation years.
+The 2017 study forecasts monthly burglaries in 552 census block groups. To compare all four models, [use the common scoring rules](../four-models/CHICAGO-NB.md#compare-all-four-chicago-models).
+
+| Step | Poisson and benchmarks | Negative binomial |
+| --- | --- | --- |
+| 1 | [Set up the study](../chicago-workstations/README.md#step-1-set-up-the-study) | [Set up the study](../four-models/CHICAGO-NB.md#step-1-set-up-the-study) |
+| 2 | [Check the plan](../chicago-workstations/README.md#step-2-check-the-plan) | [Check the plan](../four-models/CHICAGO-NB.md#step-2-check-the-plan) |
+| 3 | [Run and review the forecasts](../chicago-workstations/README.md#step-3-run-and-review-the-forecasts) | [Run and review the forecasts](../four-models/CHICAGO-NB.md#step-3-run-and-review-the-forecasts) |
+
+## Earlier benchmarks for 2015
+
+The 2015 study uses a different panel and evaluation year. Keep its results separate from the 2017 forecasts.
 
 **Included data.** The [data directory](data/) includes 72 months of aggregated counts for 552 groups, adjacency matrices and a smaller 144-group panel. See [source and attribution](provenance/source.json).
 
@@ -10,11 +20,14 @@ For the three-method comparison, use the [552-group study](study/README.md) and 
 
 The instructions below reproduce the separate benchmark workflow. It compares two GLS fits with six PNAR specifications, sa-PGSS, Graph WaveNet and STGCN. Its joint report needs both sets of results. Keep these files separate from the [archived manuscript comparison](../../manuscript/README.md).
 
-## Run Chicago
+<a id="run-chicago"></a>
 
-HTML reports require Pandoc. Verify the PNAR data with Rscript GLS-paper/applications/chicago-crime/scripts/verify_bundle.R. The 2015 test year informed earlier development.
+## Run the 2015 benchmarks
+
+HTML reports require Pandoc. From the repository root, verify the PNAR data and prepare the software.
 
 ```sh
+Rscript GLS-paper/applications/chicago-crime/scripts/verify_bundle.R
 Rscript GLS-paper/setup_environment.R --neural
 ```
 
