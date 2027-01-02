@@ -1,6 +1,6 @@
 Package: bdynets
 Title: Bayesian Dynamic Network Analysis
-Version: 0.3.0.9023
+Version: 0.3.0.9025
 Authors@R: 
     c(person("Ying", "Wu", role = "aut"),
       person("Sheng", "Jiang", , "jiangsheng@cuhk.edu.cn", role = c("aut", "cre")))

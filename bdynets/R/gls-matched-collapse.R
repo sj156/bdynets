@@ -1,7 +1,8 @@
 # Exact discrete variance-path and allocation refresh at fixed
 # E_t = H_t beta_t + a h_t 1 + b f_t.  The Poisson likelihood and the
-# lognormal correction cancel.  Each column of Ws has equal prior mass
-# and must be fixed conditional on the regression and other parameters.
+# lognormal correction cancel.  Each column of Ws is fixed given
+# the regression. grid_tilt includes log base probabilities and any
+# discount-dependent design penalty.
 .agls_collapsed_refresh <- function(H, beta, h, f, sigma, omega, precision, Ws, grid_tilt=NULL,
                                     graph_product=NULL) {
   n <- nrow(H)
@@ -34,18 +35,7 @@
   # After marginalizing beta_0 the first variance is 1 + W_1. The score
   # for delta includes -Q_W z. Evaluating at the posterior mode in these
   # shifted coordinates preserves relative weights even for tiny sigma.
-  z <- beta[-1L]
-  dz <- c(z[1L], diff(z))
-  lw <- vapply(seq_len(ncol(Ws)), function(i) {
-    W <- Ws[, i]
-    V <- W
-    V[1L] <- 1+V[1L]
-    r <- dz/V
-    cond <- .agls_smooth_moments(J, u-r+c(r[-1L], 0), W)
-    delta <- cond$mean[-1L]
-    d <- dz+c(delta[1L], diff(delta))
-    -.5*(sum(d^2/V)+sum(delta*(J*delta-2*u))+cond$logdet)
-  }, 0.)
+  lw <- .agls_collapsed_weights(J, u, beta, Ws)
   if (!is.null(grid_tilt)) {
     if(length(grid_tilt)!=length(lw)) stop("Incorrect number of tilt weights.")
     lw <- lw+grid_tilt

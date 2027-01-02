@@ -10,8 +10,10 @@ selective reads from disk-backed draws.
 
 By default, `gls_fit_adaptive()` uses lag one for all ordered pairs, including
 own lags. Supply `lags` for a complete multi-lag design or `pairs` to restrict
-the model to specific receiver, source and lag combinations. Each log mean contains a pooled intercept, optional known calendar
-terms, the lagged predictor, a common AR level, and a centered graph AR field.
+the model to specific receiver, source and lag combinations. For Poisson
+and NB counts the default is RE-GLS. Each log mean contains a pooled
+intercept, optional calendar terms, the lag predictor, a common log
+level and a network shock. Use `matched = "GLS"` to omit that shock.
 Lag coefficients evolve as `B + L * beta[t]`. Standardization of log-count
 lags uses training rows only. A constant training lag stays zero. Supply
 calendar terms on a known scale without an intercept. For ordinary row lags,
@@ -29,12 +31,14 @@ cfg <- gls_adaptive_control(n_iter = 160, burn_mcmc = 80)
 fit <- gls_fit_adaptive(Y, graph, train_rows = 2:16, control = cfg)
 fit$graph[c("contrast", "delta", "rate")]
 gls_diagnostics(fit)
+head(gls_discount_summary(fit, margin = "level"))
 gls_screen(fit)
 pred <- predict(fit, rows = 19:20)  # Automatically assimilates rows 17 and 18
 gls_score(pred, Y)
 ```
 
-The optional `graph_ar` and `level_ar` arguments to `gls_adaptive_control()`
+Use `matched = NULL` to fit the earlier adaptive AR model. Its optional
+`graph_ar` and `level_ar` arguments
 fix the graph and common-level AR coefficients separately. Each defaults to
 `NULL` for estimation. Setting `graph_ar = 0` retains contemporaneous graph
 dependence and removes carryover in that field. Fixed coefficients are
@@ -44,11 +48,11 @@ adjustment to point forecasts. The adjustment does not modify posterior draws.
 
 ### Matched GLS and RE-GLS
 
-Use `matched` to compare models with the same regression, discount grid,
+Use `matched` to compare models with the same regression, discount grids,
 graph-informed lag shrinkage, observation family and priors on all shared
 parameters. Both models allow dynamic lag coefficients. Only RE-GLS adds
-a vector of network random effects at each time. These are independent across times by default. Omitting `matched`
-keeps the original adaptive model with its AR components.
+a vector of network random effects at each time. These are independent
+across times by default.
 
 Using the data and graph above, change just the model name between fits.
 
@@ -64,8 +68,8 @@ gls_diagnostics(re)
 predict(re, rows = 17:20)
 ```
 
-Let `m[t]` denote the vector of log rates from the baseline and dynamic
-lags. GLS uses `exp(m[t])`. RE-GLS uses
+Let `m[t]` denote the vector of log rates from the baseline, shared
+level and dynamic lags. GLS uses `exp(m[t])`. RE-GLS uses
 `exp(m[t] + u[t] - sigma^2 / 2)`, where the stationary Gaussian vectors
 `u[t]` have mean zero and covariance
 `sigma^2 * (omega * J + (1 - omega) * K)`. Here `J` is the all-ones matrix,
@@ -77,9 +81,111 @@ still guide lag shrinkage in GLS.
 
 The correction preserves each expected rate when integrating the stationary
 Gaussian effect at a fixed shared predictor. Fitting the two models separately can produce different posterior
-estimates of that predictor. By default the discount filter uses only the shared predictor. Rolling forecasts integrate the next innovations
+estimates of that predictor. Rolling forecasts integrate the next innovations
 in `mean` and simulate them jointly in `lambda` and `y`. For totals, sum
 receivers within each draw.
+
+#### Learning separate level and lag discounts
+
+As of 0.3.0.9025 both models learn two discounts from the training
+counts. The lag factor uses 10 values from 0.90 through 0.99 and the
+common level uses 20 values from 0.80 through 0.99, both in steps of 0.01.
+The independent base masses are proportional to `d^18`, the Beta(19, 1)
+density evaluated on each grid. Their means are 0.9598 for the lag
+factor and 0.9478 for the level. Both modes are 0.99.
+The design penalty below can change the marginal prior of the lag
+discount when `innovation_reference` is used.
+
+| State | Grid and base weights | Innovation variance |
+| --- | --- | --- |
+| Lag factor | `discount_grid`, `discount_prior` | `(1 - d) / d` |
+| Common log level | `level_discount`, `level_prior` | `level_scale^2 * (1 - d) / d` |
+
+The sampler updates one grid at a time within MCMC. Each forecast
+averages over paired posterior draws of the two discounts. Neither
+discount uses test observations for training. The level starts with
+mean zero and SD `level_initial_sd = 0.10`. The innovation reference SD
+`level_scale = 0.35` gives an increment SD of 0.080 at discount 0.95
+and 0.175 at 0.80. Increasing this scale allows larger updates even when
+the discount stays near one. Smaller level discounts also allow
+larger changes even if lag loadings are negligible. A common network
+shock contributes to uncertainty at its own date. The updated level
+carries forward into the next forecast.
+
+```r
+# The defaults apply to GLS and RE-GLS with Poisson or NB counts.
+cfg <- gls_adaptive_control(matched = "GLS", likelihood = "nb")
+beta_grid <- (90:99)/100
+level_grid <- (80:99)/100
+mass <- function(d) d^18 / sum(d^18)
+stopifnot(identical(cfg$discount_grid, beta_grid),
+          identical(cfg$level_discount, level_grid),
+          identical(cfg$discount_prior, mass(beta_grid)),
+          identical(cfg$level_prior, mass(level_grid)))
+lev <- gls_discount_summary(re, margin = "level")
+lag <- gls_discount_summary(re, margin = "lag", by_chain = TRUE)
+joint <- gls_discount_summary(re)  # all 200 pairs, including unvisited ones
+head(lev[order(-lev$probability), ])
+gls_discount_summary(re, margin = "boundary")
+```
+
+The two lower endpoints are `lag_lower` and `level_lower`. At the end of fitting,
+R warns once if at least 50% of the retained draws for either discount,
+pooled across chains, fall within 0.02 of its lower endpoint. The two
+margins are checked separately. The warning excludes fixed values and
+grids contained entirely in the band. The lag band 0.90–0.92 already
+contains 13.43% of the base prior, compared with 1.46% in the level
+band 0.80–0.82. Compare `probability` with `base_prior` before interpreting
+a flag as evidence for a wider grid. The `boundary_mass` argument adjusts
+the summary threshold only. Check mixing before drawing
+conclusions. If a discount is flagged, lower that bound alone for a
+sensitivity fit and keep other settings unchanged. For example, use
+`gls_adaptive_control(level_lower = .40)` for the level in a default
+Poisson RE-GLS fit. With no flags there is no wider-grid run.
+
+Explicit `discount_grid` and `level_discount` vectors take precedence.
+The regular one-percent grids through 0.99 use the same discrete beta
+rule in two-discount fits. Other supports have uniform base weights
+unless supplied explicitly. Provide positive weights in grid order.
+For a comparison with the same lag prior, projection and no level use
+`gls_adaptive_control(level_discount = NULL, lag_lower = .90, common_loading_penalty = 1, projected_scale = log(2)/qnorm(.975))`.
+
+A scalar grid fixes the corresponding discount. With `level_discount = 1`
+each training draw contains one constant level. Fixed draw weights keep
+that value constant during forecasting. To reproduce the earlier matched
+application fits use `level_discount = NULL`, the original four-point
+uniform lag grid and the original
+`projected_scale = log(2)/qnorm(.975)` and other application controls.
+Omitting both selects the older observation-dependent lag reference.
+For archived workstation launchers pinned to 0.3.0.9023, keep their
+matching package checkout. A new fit needs its own checkpoint directory.
+The original AR, persistent network (`re_ar` nonzero or learned) and
+split-total specifications use their own state dynamics.
+
+The sampler updates the common path and its grid index with a Gaussian
+proposal corrected by the count likelihood. In NB fits this step uses
+the current gamma exposures. RE-GLS can also redistribute the sum of
+the level and common shock by Gaussian smoothing. Each loaded chain
+stores the full `level` path. The `pars` matrix contains `discount`,
+`level_discount`, `level_acc`, `level_last` and `baseline_last`. The
+last quantity combines the pooled intercept and level, which can largely
+offset one another. Check mass at grid boundaries, mixing by chain and
+sensitivity to the support before interpreting a concentrated grid.
+
+After each one-step forecast, the new counts update the joint Gaussian
+moments of the level and lag factor. GLS uses adaptive bivariate
+quadrature and RE-GLS uses expectation propagation. The filtered
+cross-covariance enters both the integrated mean and the joint draws.
+The regression draws and their weights stay fixed.
+
+For each training draw, let `H[i]` be the next lag loading. Holding the
+next predictors and predictive variance fixed, the mean count for
+receiver `i` is multiplied by `exp(change_h + H[i] * change_beta)` after
+the latest observation updates the two state means. A common shift
+can therefore move every forecast even when the lag factor changes
+little. The realized forecast also incorporates the updated lag inputs
+and the new predictive variance. Neither discount is a fixed weight
+on the most recent count.
 
 #### Shrinking the common network effect
 
@@ -190,7 +296,7 @@ and end `train_rows` before that row.
 
 #### Projected lag regularization for the matched Poisson and NB models
 
-The optional `projected_scale` sets a single common prior for both models.
+The default `projected_scale` with a common level is shared by both models.
 Use the same control values in both fits except for `matched`.
 
 ```r
@@ -209,7 +315,15 @@ i, including all selected lags. With a positive scale s the joint
 coefficient and shrinkage prior conditional on the training design gets a
 factor `exp(-0.5 * sum((H/s)^4))`. This is a joint prior tilt with one
 normalizing constant at fixed design and s. It preserves the original
-conditional scale updates. At the example scale, a loading that would
+conditional scale updates. With a level the default
+`common_loading_penalty = 1` adds a second term. Let `g[t]` equal
+`sqrt(k) * rowMeans(H)[t]` for k receivers. The extra log weight is
+`-0.5 * common_loading_penalty * sum((g/s)^4)`, using the same effective
+scale as the individual loadings. This shrinks the part of the lag
+factor that mimics the common level. Loading contrasts with row mean
+zero pay no extra penalty. Setting the weight to zero omits this term.
+
+At the example scale, a loading that would
 double a rate over a 1.96-unit factor displacement pays half a log unit
 per occurrence. The penalty adds over training cells, so repeated large
 exposures cost more. It cannot bound unseen lag combinations or arbitrary
@@ -358,8 +472,9 @@ average and temporal standard deviation of each effective lag
 `B + L * beta[t]` across chains. Raw loading signs can reverse
 jointly with the path.
 
-For the application pilots set `expanded = TRUE`, `likelihood = "poisson"`
-and `work_prior = "adaptive"` on both calls. With M equal to the mean
+For the Chicago pilots set `expanded = TRUE` and `work_prior = "adaptive"`.
+Use `likelihood = "poisson"` or `likelihood = "nb"` with
+`nb_size_prior = "epinow2"` for NB. With M equal to the mean
 training total, the RE prior uses `D = M * expm1(sigma^2)` and
 `D / (1 + D) ~ Beta(1/2, 3)`. This shrinks toward GLS on a common
 relative variance scale. It leaves the shared regression priors intact.

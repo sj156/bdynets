@@ -63,8 +63,11 @@ struct RWGaussian {
 struct RWGuide {
   std::vector<RWGaussian> paths;
   double logZ, logtarget;
+  double score(int j, const Vec &prior) const {
+    return prior.empty() ? paths[j].logmass : paths[j].logmass + prior[j];
+  }
   bool build(NumericMatrix Y, NumericMatrix base, NumericMatrix H, NumericMatrix Ws,
-             NumericVector x, int index) {
+             NumericVector x, int index, const Vec &prior) {
     const int n = Y.nrow(), k = Y.ncol(), m = Ws.ncol();
     Vec D(n + 1), b(n + 1);
     logtarget = -.5 * x[0] * x[0];
@@ -87,34 +90,37 @@ struct RWGuide {
       paths.emplace_back(n + 1);
       if (!paths.back().build(D, b, Ws.begin() + n * j))
         return false;
-      peak = std::max(peak, paths.back().logmass);
+      peak = std::max(peak, score(j, prior));
     }
     double s = 0.;
-    for (const auto &p : paths)
-      s += std::exp(p.logmass - peak);
+    for (int j = 0; j < m; j++)
+      s += std::exp(score(j, prior) - peak);
     logZ = peak + std::log(s);
     return std::isfinite(logZ);
   }
-  int discrete() const {
+  int discrete(const Vec &prior) const {
     double u = unif_rand();
     for (int j = 0; j < int(paths.size()) - 1; j++) {
-      u -= std::exp(paths[j].logmass - logZ);
+      u -= std::exp(score(j, prior) - logZ);
       if (u <= 0.)
         return j;
     }
     return paths.size() - 1;
   }
-  double logq(NumericVector x, int index) const {
+  // The same index-specific prior weight multiplies the target and
+  // proposal. Cancel it analytically, retaining the weighted normalizer.
+  double logq_without_prior(NumericVector x, int index) const {
     const auto &p = paths[index];
     return p.logmass - logZ + p.logpdf(x);
   }
 };
 } // namespace
-// Uniform prior over the supplied discount grid. All W values are fixed
+// Optional log prior masses, uniform by default. All W values are fixed
 // conditional on the current regression parameters and observed history.
 // [[Rcpp::export(name = ".agls_rwMove")]]
 List agls_rwMove(NumericMatrix Y, NumericMatrix base, NumericMatrix H, NumericMatrix Ws,
-                 NumericVector beta, int index) {
+                 NumericVector beta, int index,
+                 Rcpp::Nullable<Rcpp::NumericVector> log_prior = R_NilValue) {
   rwcheck(Y, base, H, beta);
   if (Ws.nrow() != Y.nrow() || index < 1 || index > Ws.ncol())
     stop("rwMove: variance grid or index");
@@ -124,14 +130,23 @@ List agls_rwMove(NumericMatrix Y, NumericMatrix base, NumericMatrix H, NumericMa
   auto ret = [](NumericVector x, int j, int acc) {
     return List::create(_["beta"] = x, _["index"] = j, _["acc"] = acc);
   };
+  Vec prior;
+  if (log_prior.isNotNull()) {
+    const NumericVector lp(log_prior);
+    if (lp.size() != Ws.ncol()) stop("rwMove: log_prior must match the discount grid.");
+    for (double w : lp) if (!std::isfinite(w)) stop("rwMove: log_prior must be finite.");
+    const double shift = *std::max_element(lp.begin(),lp.end());
+    for (double w : lp) prior.push_back(w-shift);
+  }
   RWGuide f, r;
-  if (!f.build(Y, base, H, Ws, beta, index - 1))
+  if (!f.build(Y, base, H, Ws, beta, index - 1, prior))
     return ret(beta, index, 0);
-  const int j = f.discrete();
+  const int j = f.discrete(prior);
   NumericVector prop = f.paths[j].draw();
-  if (!r.build(Y, base, H, Ws, prop, j))
+  if (!r.build(Y, base, H, Ws, prop, j, prior))
     return ret(beta, index, 0);
-  const double lr = (r.logtarget - f.logtarget) + (r.logq(beta, index - 1) - f.logq(prop, j));
+  const double lr = (r.logtarget - f.logtarget) +
+    (r.logq_without_prior(beta, index - 1) - f.logq_without_prior(prop, j));
   if (std::isfinite(lr) && std::log(unif_rand()) < lr)
     return ret(prop, j + 1, 1);
   return ret(beta, index, 0);

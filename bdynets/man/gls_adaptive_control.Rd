@@ -12,7 +12,8 @@ gls_adaptive_control(
   seed = 2026L,
   center_sweeps = min(30L, burn_mcmc\%/\%2L),
   interweave = TRUE,
-  discount_grid = c(0.9, 0.95, 0.98, 0.995),
+  discount_grid = if (!is.null(level_discount) || !missing(lag_lower))
+    .agls_support(lag_lower) else c(0.9, 0.95, 0.98, 0.995),
   dynamic_loading_scale = 0.25,
   graph_weighting = TRUE,
   likelihood = c("poisson", "nb", "split"),
@@ -21,14 +22,24 @@ gls_adaptive_control(
   expanded = NULL,
   graph_ar = NULL,
   level_ar = NULL,
-  matched = NULL,
+  matched = if (likelihood[1L] == "split" || !is.null(graph_ar) || !is.null(level_ar))
+    NULL else "RE-GLS",
   work_prior = NULL,
-  projected_scale = NULL,
+  projected_scale = if (!is.null(level_discount)) log(2)/stats::qnorm(0.975) else NULL,
   innovation_reference = NULL,
   dynamic_shrinkage = FALSE,
   re_ar = 0,
   re_phi_sd = atanh(0.5)/stats::qnorm(0.975),
-  common_shrinkage = FALSE
+  common_shrinkage = FALSE,
+  level_discount = if (!is.null(matched) && isTRUE(re_ar == 0))
+    .agls_support(level_lower) else NULL,
+  level_scale = 0.35,
+  discount_prior = NULL,
+  level_prior = NULL,
+  lag_lower = 0.9,
+  level_lower = 0.8,
+  level_initial_sd = 0.1,
+  common_loading_penalty = if (is.null(level_discount)) 0 else 1
 )
 }
 \arguments{
@@ -49,8 +60,9 @@ single-lag design and cannot extend beyond warm-up.}
 and noncentered level transitions. The common lag shift requires
 a complete single-lag design. Controls for expanded moves are separate.}
 
-\item{discount_grid}{Distinct discounts strictly between zero and one,
-with equal prior mass.}
+\item{discount_grid}{Distinct lag discounts in (0,1), in the order used
+for discount_prior. With the level disabled, the default is the old
+grid (0.90, 0.95, 0.98, 0.995) unless lag_lower is specified.}
 
 \item{dynamic_loading_scale}{Positive prior SD ratio of the loading
 to the static coefficient within a pair.}
@@ -81,8 +93,10 @@ In split models level_ar is always zero. The common shift used during
 augmentation has no effect on probabilities or the total forecast.}
 
 \item{matched}{Select \code{"GLS"} or \code{"RE-GLS"} for a matched comparison with
-identical regression priors. The default \code{NULL} preserves the original
-adaptive model. See \code{\link[=gls_fit_adaptive]{gls_fit_adaptive()}}.}
+identical regression priors. The default is \code{"RE-GLS"} for Poisson
+and NB. Use \code{matched = NULL} for the original adaptive AR model.
+Split counts or supplied graph_ar or level_ar values select the
+original family when matched is omitted. See \code{\link[=gls_fit_adaptive]{gls_fit_adaptive()}}.}
 
 \item{work_prior}{Optional workstation sampler for expanded matched Poisson or NB
 fits. Use "adaptive" for the beta-prime variance rule, "graph" for that
@@ -91,7 +105,7 @@ half-normal on the square root of relative extra variance. Enables
 finite nonnegative imputed covariates in aligned lag matrices only.
 Observed outcomes must remain integer counts.}
 
-\item{projected_scale}{Optional positive log-rate scale for matched Poisson or NB
+\item{projected_scale}{Positive log-rate scale for matched Poisson or NB
 dynamics. With this option the factor innovations have variance
 \eqn{(1-\delta)/\delta} for discount \eqn{\delta}, independent of counts.
 The joint training-design prior is multiplied by
@@ -99,13 +113,14 @@ The joint training-design prior is multiplied by
 lag loading matrix and \eqn{s} is this scale. For example, use
 \code{log(2)/qnorm(.975)}. This soft penalty provides no guarantee on new
 covariates or on posterior moments. RE-GLS also refreshes the grid
-index and Gaussian allocation jointly. The default \code{NULL} keeps
-the observation-dependent discount reference.}
+index and Gaussian allocation jointly. With the common level the default
+is \code{log(2)/qnorm(.975)}. Without it, NULL retains the earlier
+observation-dependent discount reference.}
 
 \item{innovation_reference}{Optional reference discount in (0,1) used with
 projected_scale. The joint penalty applies to the dynamic loading times
 the innovation standard deviation, relative to that at the reference
-discount. Base grid weights are equal before this joint prior adjustment.}
+discount. Grid weights apply before this joint prior adjustment.}
 
 \item{dynamic_shrinkage}{If TRUE, assign the global loading SD ratio a
 uniform base prior from zero to dynamic_loading_scale before applying
@@ -126,6 +141,38 @@ matched RE-GLS using the graph precision. The common fraction of the
 variance of the precision-weighted network average has a Beta(1/2, 3)
 prior. This leaves the marginal scale prior unchanged. The default
 FALSE retains the original model. Incompatible with work_prior = "graph".}
+
+\item{level_discount}{Distinct discounts in (0,1] for a common log level
+in matched Poisson or NB fits. Requires \code{projected_scale} and
+independent network effects (\code{re_ar = 0}). Both matched models
+learn this discount by default. NULL omits the level. A scalar fixes
+the discount. One gives a single static log shift.}
+
+\item{level_scale}{Positive innovation reference SD, default 0.35.
+Increments have variance \code{level_scale^2 * (1 - delta) / delta}.}
+
+\item{discount_prior, level_prior}{Positive base weights in grid order,
+normalised automatically. The generated grids give independent masses
+proportional to \code{d^18}, the Beta(19,1) density at d. The default
+discrete means are 0.9598 for the lag factor and 0.9478 for the
+common level. Both modes are 0.99. Other supports have
+uniform weights unless supplied explicitly. A lag-dependent design
+penalty can change the marginal prior.}
+
+\item{lag_lower, level_lower}{Lower grid endpoints, 0.90 for the lag factor
+and 0.80 for the common level by default.
+The grids end at 0.99 in steps of 0.01. For a sensitivity fit set
+either endpoint to 0.40. Explicit grids take precedence.}
+
+\item{level_initial_sd}{Positive prior SD at the first training row,
+default 0.10. The first level has mean zero.}
+
+\item{common_loading_penalty}{Nonnegative weight on the extra quartic
+penalty for the lag loading in the common direction. For each row
+project the vector H onto the unit vector of ones, divide by the
+effective projected scale and add half this weight times the fourth
+power to the negative log prior. Defaults to 1 with the level, zero
+without. A zero weight retains the receiver-specific penalty only.}
 }
 \value{
 Validated options for \code{\link[=gls_fit_adaptive]{gls_fit_adaptive()}}. The iteration defaults

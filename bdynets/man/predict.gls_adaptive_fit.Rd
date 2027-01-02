@@ -72,13 +72,20 @@ Use \code{\link[=gls_forecast_summary]{gls_forecast_summary()}} to score observe
 \description{
 Each forecast uses observations through the preceding row. For matched
 Poisson or NB GLS and RE-GLS, a Gaussian approximation carries forward the
-filtered mean and variance of the dynamic lag factor. Each training
-draw supplies its own terminal factor and fixed regression parameters.
+filtered moments of the dynamic lag factor and any evolving common
+log level. Each training draw supplies its own terminal state and fixed
+regression parameters.
 }
 \details{
-After forecasting a row, GLS uses scalar quadrature over the factor
-with the conditional count likelihood of all receivers. RE-GLS uses
-expectation propagation with the full covariance of the log rates.
+After forecasting a row, GLS uses quadrature with the conditional
+count likelihood of all receivers. RE-GLS uses expectation propagation
+with the full covariance of the log rates. A level discount below one
+enables a separate random walk for the common log level. In this case
+GLS uses bivariate Gauss-Hermite quadrature and both filters carry
+forward the joint moments of the level and lag factor. Their covariance
+enters the integrated means and joint simulations. With discount one,
+the level stays fixed at its terminal value within each training draw
+and GLS uses its usual scalar quadrature over the factor.
 When AR network effects are enabled, the filter carries forward the full
 joint Gaussian moments of the factor and network effects from the stored
 terminal state of each draw. The transition uses phi raised to the supplied

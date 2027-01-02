@@ -275,8 +275,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // agls_rwMove
-List agls_rwMove(NumericMatrix Y, NumericMatrix base, NumericMatrix H, NumericMatrix Ws, NumericVector beta, int index);
-RcppExport SEXP _bdynets_agls_rwMove(SEXP YSEXP, SEXP baseSEXP, SEXP HSEXP, SEXP WsSEXP, SEXP betaSEXP, SEXP indexSEXP) {
+List agls_rwMove(NumericMatrix Y, NumericMatrix base, NumericMatrix H, NumericMatrix Ws, NumericVector beta, int index, Rcpp::Nullable<Rcpp::NumericVector> log_prior);
+RcppExport SEXP _bdynets_agls_rwMove(SEXP YSEXP, SEXP baseSEXP, SEXP HSEXP, SEXP WsSEXP, SEXP betaSEXP, SEXP indexSEXP, SEXP log_priorSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -286,7 +286,8 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< NumericMatrix >::type Ws(WsSEXP);
     Rcpp::traits::input_parameter< NumericVector >::type beta(betaSEXP);
     Rcpp::traits::input_parameter< int >::type index(indexSEXP);
-    rcpp_result_gen = Rcpp::wrap(agls_rwMove(Y, base, H, Ws, beta, index));
+    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::NumericVector> >::type log_prior(log_priorSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_rwMove(Y, base, H, Ws, beta, index, log_prior));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -438,6 +439,19 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< NumericVector >::type m(mSEXP);
     Rcpp::traits::input_parameter< double >::type C(CSEXP);
     rcpp_result_gen = Rcpp::wrap(agls_ref_score(y, H, offset, step2, discount, W, m, C));
+    return rcpp_result_gen;
+END_RCPP
+}
+// agls_collapsed_weights
+NumericVector agls_collapsed_weights(NumericVector J, NumericVector u, NumericVector beta, NumericMatrix Ws);
+RcppExport SEXP _bdynets_agls_collapsed_weights(SEXP JSEXP, SEXP uSEXP, SEXP betaSEXP, SEXP WsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< NumericVector >::type J(JSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type u(uSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type beta(betaSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type Ws(WsSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_collapsed_weights(J, u, beta, Ws));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -772,6 +786,40 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// agls_levelBlock
+List agls_levelBlock(NumericVector counts, NumericMatrix base, NumericVector path, int index, NumericVector grid, double scale, Rcpp::Nullable<Rcpp::NumericVector> log_prior, double initial_sd);
+RcppExport SEXP _bdynets_agls_levelBlock(SEXP countsSEXP, SEXP baseSEXP, SEXP pathSEXP, SEXP indexSEXP, SEXP gridSEXP, SEXP scaleSEXP, SEXP log_priorSEXP, SEXP initial_sdSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericVector >::type counts(countsSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type base(baseSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type path(pathSEXP);
+    Rcpp::traits::input_parameter< int >::type index(indexSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type grid(gridSEXP);
+    Rcpp::traits::input_parameter< double >::type scale(scaleSEXP);
+    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::NumericVector> >::type log_prior(log_priorSEXP);
+    Rcpp::traits::input_parameter< double >::type initial_sd(initial_sdSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_levelBlock(counts, base, path, index, grid, scale, log_prior, initial_sd));
+    return rcpp_result_gen;
+END_RCPP
+}
+// agls_levelSplit
+List agls_levelSplit(NumericVector total, double noise, NumericVector grid, double scale, Rcpp::Nullable<Rcpp::NumericVector> log_prior, double initial_sd);
+RcppExport SEXP _bdynets_agls_levelSplit(SEXP totalSEXP, SEXP noiseSEXP, SEXP gridSEXP, SEXP scaleSEXP, SEXP log_priorSEXP, SEXP initial_sdSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericVector >::type total(totalSEXP);
+    Rcpp::traits::input_parameter< double >::type noise(noiseSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type grid(gridSEXP);
+    Rcpp::traits::input_parameter< double >::type scale(scaleSEXP);
+    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::NumericVector> >::type log_prior(log_priorSEXP);
+    Rcpp::traits::input_parameter< double >::type initial_sd(initial_sdSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_levelSplit(total, noise, grid, scale, log_prior, initial_sd));
+    return rcpp_result_gen;
+END_RCPP
+}
 // agls_rollingMatched
 List agls_rollingMatched(NumericMatrix off, NumericMatrix Y, NumericMatrix precision, NumericMatrix noise, NumericVector level_noise, NumericMatrix H, double beta0, NumericVector W, NumericVector beta_noise, double sigma, double omega, double size);
 RcppExport SEXP _bdynets_agls_rollingMatched(SEXP offSEXP, SEXP YSEXP, SEXP precisionSEXP, SEXP noiseSEXP, SEXP level_noiseSEXP, SEXP HSEXP, SEXP beta0SEXP, SEXP WSEXP, SEXP beta_noiseSEXP, SEXP sigmaSEXP, SEXP omegaSEXP, SEXP sizeSEXP) {
@@ -920,6 +968,31 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// agls_filterMatchedLevel
+List agls_filterMatchedLevel(NumericMatrix off, NumericMatrix Y, NumericMatrix K, NumericMatrix noise, NumericVector level_noise, NumericMatrix H, double beta0, NumericVector W, NumericVector beta_noise, double sigma, double omega, double size, double alpha0, double Wa, NumericVector alpha_noise);
+RcppExport SEXP _bdynets_agls_filterMatchedLevel(SEXP offSEXP, SEXP YSEXP, SEXP KSEXP, SEXP noiseSEXP, SEXP level_noiseSEXP, SEXP HSEXP, SEXP beta0SEXP, SEXP WSEXP, SEXP beta_noiseSEXP, SEXP sigmaSEXP, SEXP omegaSEXP, SEXP sizeSEXP, SEXP alpha0SEXP, SEXP WaSEXP, SEXP alpha_noiseSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type off(offSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type Y(YSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type K(KSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type noise(noiseSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type level_noise(level_noiseSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type H(HSEXP);
+    Rcpp::traits::input_parameter< double >::type beta0(beta0SEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type W(WSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type beta_noise(beta_noiseSEXP);
+    Rcpp::traits::input_parameter< double >::type sigma(sigmaSEXP);
+    Rcpp::traits::input_parameter< double >::type omega(omegaSEXP);
+    Rcpp::traits::input_parameter< double >::type size(sizeSEXP);
+    Rcpp::traits::input_parameter< double >::type alpha0(alpha0SEXP);
+    Rcpp::traits::input_parameter< double >::type Wa(WaSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type alpha_noise(alpha_noiseSEXP);
+    rcpp_result_gen = Rcpp::wrap(agls_filterMatchedLevel(off, Y, K, noise, level_noise, H, beta0, W, beta_noise, sigma, omega, size, alpha0, Wa, alpha_noise));
+    return rcpp_result_gen;
+END_RCPP
+}
 // graph_effects
 List graph_effects(NumericMatrix y, NumericMatrix fixed, NumericVector h, NumericMatrix f, NumericMatrix precision, double sigma, double omega, double sigma0, double volume);
 RcppExport SEXP _bdynets_graph_effects(SEXP ySEXP, SEXP fixedSEXP, SEXP hSEXP, SEXP fSEXP, SEXP precisionSEXP, SEXP sigmaSEXP, SEXP omegaSEXP, SEXP sigma0SEXP, SEXP volumeSEXP) {
@@ -995,7 +1068,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_bdynets_agls_packed_design", (DL_FUNC) &_bdynets_agls_packed_design, 5},
     {"_bdynets_agls_rollingSplit", (DL_FUNC) &_bdynets_agls_rollingSplit, 13},
     {"_bdynets_agls_splitReference", (DL_FUNC) &_bdynets_agls_splitReference, 5},
-    {"_bdynets_agls_rwMove", (DL_FUNC) &_bdynets_agls_rwMove, 6},
+    {"_bdynets_agls_rwMove", (DL_FUNC) &_bdynets_agls_rwMove, 7},
     {"_bdynets_agls_rwSlice", (DL_FUNC) &_bdynets_agls_rwSlice, 5},
     {"_bdynets_agls_coupledMove", (DL_FUNC) &_bdynets_agls_coupledMove, 9},
     {"_bdynets_agls_levelUpdate", (DL_FUNC) &_bdynets_agls_levelUpdate, 7},
@@ -1005,6 +1078,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_bdynets_count_roll", (DL_FUNC) &_bdynets_count_roll, 10},
     {"_bdynets_count_projection_gram", (DL_FUNC) &_bdynets_count_projection_gram, 12},
     {"_bdynets_agls_ref_score", (DL_FUNC) &_bdynets_agls_ref_score, 8},
+    {"_bdynets_agls_collapsed_weights", (DL_FUNC) &_bdynets_agls_collapsed_weights, 4},
     {"_bdynets_agls_smooth_moments", (DL_FUNC) &_bdynets_agls_smooth_moments, 3},
     {"_bdynets_agls_sample_moments", (DL_FUNC) &_bdynets_agls_sample_moments, 4},
     {"_bdynets_gls_reference_path_native", (DL_FUNC) &_bdynets_gls_reference_path_native, 6},
@@ -1028,6 +1102,8 @@ static const R_CallMethodDef CallEntries[] = {
     {"_bdynets_gmde_potts_scores_cpp", (DL_FUNC) &_bdynets_gmde_potts_scores_cpp, 5},
     {"_bdynets_lpr_sweep", (DL_FUNC) &_bdynets_lpr_sweep, 9},
     {"_bdynets_agls_matched_effects", (DL_FUNC) &_bdynets_agls_matched_effects, 8},
+    {"_bdynets_agls_levelBlock", (DL_FUNC) &_bdynets_agls_levelBlock, 8},
+    {"_bdynets_agls_levelSplit", (DL_FUNC) &_bdynets_agls_levelSplit, 6},
     {"_bdynets_agls_rollingMatched", (DL_FUNC) &_bdynets_agls_rollingMatched, 12},
     {"_bdynets_poisson_reference_cpp", (DL_FUNC) &_bdynets_poisson_reference_cpp, 8},
     {"_bdynets_ffbs_scalar_cpp", (DL_FUNC) &_bdynets_ffbs_scalar_cpp, 8},
@@ -1035,6 +1111,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_bdynets_ar_effects", (DL_FUNC) &_bdynets_ar_effects, 14},
     {"_bdynets_agls_filterMatched", (DL_FUNC) &_bdynets_agls_filterMatched, 12},
     {"_bdynets_agls_filterMatchedAR", (DL_FUNC) &_bdynets_agls_filterMatchedAR, 14},
+    {"_bdynets_agls_filterMatchedLevel", (DL_FUNC) &_bdynets_agls_filterMatchedLevel, 15},
     {"_bdynets_graph_effects", (DL_FUNC) &_bdynets_graph_effects, 9},
     {"_bdynets_agls_path_refresh", (DL_FUNC) &_bdynets_agls_path_refresh, 8},
     {"_bdynets_variance_effects", (DL_FUNC) &_bdynets_variance_effects, 10},

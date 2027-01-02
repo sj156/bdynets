@@ -111,18 +111,23 @@ store \code{sigma} and \code{omega} in \code{pars}, both set to zero for GLS.
 For persistent RE-GLS, \code{pars} also stores \code{re_phi}. The \code{last}
 matrix contains the terminal uncorrected log effect by receiver, paired
 with each draw. Independent matched fits omit it. All matched fits
-omit \code{amps}.
+omit \code{amps}. With a common level, \code{level} has one column per training
+row. The \code{pars} matrix includes \code{level_last}, \code{level_discount},
+\code{level_acc} (count-block acceptance), and \code{baseline_last} (pooled
+intercept plus terminal level, before calendar and lag effects).
 }
 \description{
-By default the model combines a common AR level, a centered graph AR field and a
-single dynamic factor in the lag coefficients. Each admitted source, target and lag has
+The default RE-GLS model learns separate discounts for the common log
+level and the dynamic lag factor. Its contemporaneous network effects
+are independent across rows. Use \code{matched = NULL} in the control for
+the original common and graph AR model. Each admitted source, target and lag has
 a static coefficient B and a loading L, with slope \code{B + L * beta[t]}.
 The Poisson sampler uses the count likelihood directly. The optional NB
 extension draws a common size and fresh gamma exposures each sweep.
 }
 \details{
 With \code{matched = "GLS"} the log mean consists of the baseline
-and dynamic lags. With \code{matched = "RE-GLS"} the same predictor receives
+including the common level if enabled, and dynamic lags. With \code{matched = "RE-GLS"} the same predictor receives
 a stationary mean-zero Gaussian effect with marginal covariance
 \code{sigma^2 * (omega + (1 - omega) * K)}, where K is the graph correlation.
 Effects are independent over time by default. With \code{re_ar} enabled,
@@ -131,6 +136,13 @@ the innovation covariance by \code{1 - phi^(2*g)}. The stationary initial
 distribution is used at the first training row. The correction
 \code{-sigma^2 / 2} preserves the mean marginally over the stationary effect.
 Conditional forecasts can respond to an inferred previous effect.
+With \code{level_discount}, a shared Gaussian log level enters every
+linear predictor with unit loading. Its independent innovations are
+separate from the lag factor and the centered-in-mean network multiplier.
+The level and pooled intercept share an additive direction. Proper
+priors regularize that direction and the sampler updates it jointly.
+Interpret the combined baseline and changes in the level. A static
+level is fixed within each posterior draw during rolling prediction.
 With the default work_prior = NULL, sigma has a half-normal prior with
 scale log(2) / qnorm(.975). Independently, omega is uniform on (0, 1).
 For expanded matched Poisson or NB fits with calendar covariates and positive
@@ -171,6 +183,11 @@ by the softmax of the adaptive GLS predictors. Graph fields and dynamic
 lag terms act on route log odds. A row-common auxiliary shift cancels
 exactly in the probabilities. A discounted multinomial Laplace reference
 determines the lag factor innovation variance using past observations.
+
+With a common level, fitting warns once if at least 50 percent of
+retained draws pooled across chains for either discount lie within
+0.02 of its lower endpoint. Fixed grids and grids entirely in this
+band are excluded. See \code{\link[=gls_discount_summary]{gls_discount_summary()}} for the two margins.
 }
 \examples{
 set.seed(1)
@@ -180,6 +197,7 @@ graph <- gls_graph(data.frame(name = letters[1:3]),
 # Workflow check only. Use longer chains and inspect diagnostics for inference.
 cfg <- gls_adaptive_control(n_iter = 12, burn_mcmc = 6, n_chains = 2)
 fit <- gls_fit_adaptive(Y, graph, train_rows = 2:16, control = cfg)
+head(gls_discount_summary(fit, margin = "level"))
 gls_screen(fit)
 predict(fit, rows = 17:20)$mean
 }

@@ -17,7 +17,7 @@ adaptive_lag_fixture <- function(gaps = TRUE, change = NULL, extra = FALSE) {
   list(Y = raw[rows, ], graph = gls_graph(data.frame(name = letters[1:3]), A),
        covariates = cbind(sin(rows), cos(rows)), history = history,
        train_rows = 1:10, pairs = pairs, lag_counts = list("3" = lagged(3), "1" = lagged(1)),
-       control = gls_adaptive_control(n_iter = 12, burn_mcmc = 6, thin = 2,
+       control = gls_adaptive_control(matched = NULL, n_iter = 12, burn_mcmc = 6, thin = 2,
                                       n_chains = 1, seed = 931, likelihood = "nb"))
 }
 

@@ -4,7 +4,7 @@ adaptive_fixture <- function() {
   A[cbind(2:4, 1:3)] <- 1
   Y <- matrix(rpois(96, 3), 24, 4, dimnames = list(NULL, letters[1:4]))
   list(Y = Y, graph = gls_graph(data.frame(name = colnames(Y)), A),
-       train_rows = 2:17, control = gls_adaptive_control(n_iter = 88, burn_mcmc = 8,
+       train_rows = 2:17, control = gls_adaptive_control(matched = NULL, n_iter = 88, burn_mcmc = 8,
                                                         n_chains = 2, seed = 991))
 }
 
@@ -114,7 +114,7 @@ test_that("calendar and NB draws stay paired through disk and memory workflows",
 
 test_that("validate histories, warm-up and fixed graph designs", {
   d <- adaptive_fixture()
-  expect_error(gls_adaptive_control(n_iter = 6, center_sweeps = 4), "center_sweeps")
+  expect_error(gls_adaptive_control(matched = NULL, n_iter = 6, center_sweeps = 4), "center_sweeps")
   expect_error(gls_adaptive_control(likelihood = "poisson", nb_size_prior = "kowal"), "conflicts")
   expect_error(gls_adaptive_control(discount_grid = 1), "discount_grid")
   expect_error(gls_fit_adaptive(d$Y, d$graph, train_rows = 1:10), "pre_history")

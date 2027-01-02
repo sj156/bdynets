@@ -1,5 +1,5 @@
 test_that("projected innovation reference is independent of count scale", {
-  expect_error(gls_adaptive_control(projected_scale=.3),"matched Poisson")
+  expect_error(gls_adaptive_control(matched=NULL,projected_scale=.3),"matched Poisson")
   expect_equal(gls_adaptive_control(projected_scale=.3,matched="GLS",likelihood="nb")$projected_scale,.3)
   for(s in list(0,NA,NaN,Inf,-1,numeric(),c(.2,.3),TRUE))
     expect_error(gls_adaptive_control(matched="GLS",projected_scale=s),"finite scale")
@@ -42,7 +42,7 @@ test_that("both projected Poisson models restart and forecast with the selected 
   q <- matrix(sin(1:16),16)
   for(m in c("GLS","RE-GLS")){
     cfg <- gls_adaptive_control(n_iter=24L,burn_mcmc=12L,n_chains=1L,
-           matched=m,expanded=TRUE,work_prior="adaptive",projected_scale=.3)
+           matched=m,expanded=TRUE,work_prior="adaptive",projected_scale=.3,level_discount=NULL)
     go <- function(path=NULL,resume=FALSE,control=cfg)
       gls_fit_adaptive(Y,gr,q,2:14,control=control,checkpoint_dir=path,
         checkpoint_every=6L,max_workers=1L,resume=resume)

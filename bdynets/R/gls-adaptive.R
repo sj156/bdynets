@@ -11,8 +11,35 @@
 #' @param interweave Include the joint level and factor, common lag shift
 #'   and noncentered level transitions. The common lag shift requires
 #'   a complete single-lag design. Controls for expanded moves are separate.
-#' @param discount_grid Distinct discounts strictly between zero and one,
-#'   with equal prior mass.
+#' @param lag_lower,level_lower Lower grid endpoints, 0.90 for the lag factor
+#'   and 0.80 for the common level by default.
+#'   The grids end at 0.99 in steps of 0.01. For a sensitivity fit set
+#'   either endpoint to 0.40. Explicit grids take precedence.
+#' @param discount_grid Distinct lag discounts in (0,1), in the order used
+#'   for discount_prior. With the level disabled, the default is the old
+#'   grid (0.90, 0.95, 0.98, 0.995) unless lag_lower is specified.
+#' @param discount_prior,level_prior Positive base weights in grid order,
+#'   normalised automatically. The generated grids give independent masses
+#'   proportional to `d^18`, the Beta(19,1) density at d. The default
+#'   discrete means are 0.9598 for the lag factor and 0.9478 for the
+#'   common level. Both modes are 0.99. Other supports have
+#'   uniform weights unless supplied explicitly. A lag-dependent design
+#'   penalty can change the marginal prior.
+#' @param level_discount Distinct discounts in (0,1] for a common log level
+#'   in matched Poisson or NB fits. Requires `projected_scale` and
+#'   independent network effects (`re_ar = 0`). Both matched models
+#'   learn this discount by default. NULL omits the level. A scalar fixes
+#'   the discount. One gives a single static log shift.
+#' @param level_scale Positive innovation reference SD, default 0.35.
+#'   Increments have variance `level_scale^2 * (1 - delta) / delta`.
+#' @param level_initial_sd Positive prior SD at the first training row,
+#'   default 0.10. The first level has mean zero.
+#' @param common_loading_penalty Nonnegative weight on the extra quartic
+#'   penalty for the lag loading in the common direction. For each row
+#'   project the vector H onto the unit vector of ones, divide by the
+#'   effective projected scale and add half this weight times the fourth
+#'   power to the negative log prior. Defaults to 1 with the level, zero
+#'   without. A zero weight retains the receiver-specific penalty only.
 #' @param dynamic_shrinkage If TRUE, assign the global loading SD ratio a
 #'   uniform base prior from zero to dynamic_loading_scale before applying
 #'   the joint design tilt. Requires innovation_reference. The default FALSE
@@ -46,8 +73,8 @@
 #' @param innovation_reference Optional reference discount in (0,1) used with
 #'   projected_scale. The joint penalty applies to the dynamic loading times
 #'   the innovation standard deviation, relative to that at the reference
-#'   discount. Base grid weights are equal before this joint prior adjustment.
-#' @param projected_scale Optional positive log-rate scale for matched Poisson or NB
+#'   discount. Grid weights apply before this joint prior adjustment.
+#' @param projected_scale Positive log-rate scale for matched Poisson or NB
 #'   dynamics. With this option the factor innovations have variance
 #'   \eqn{(1-\delta)/\delta} for discount \eqn{\delta}, independent of counts.
 #'   The joint training-design prior is multiplied by
@@ -55,11 +82,14 @@
 #'   lag loading matrix and \eqn{s} is this scale. For example, use
 #'   `log(2)/qnorm(.975)`. This soft penalty provides no guarantee on new
 #'   covariates or on posterior moments. RE-GLS also refreshes the grid
-#'   index and Gaussian allocation jointly. The default `NULL` keeps
-#'   the observation-dependent discount reference.
+#'   index and Gaussian allocation jointly. With the common level the default
+#'   is `log(2)/qnorm(.975)`. Without it, NULL retains the earlier
+#'   observation-dependent discount reference.
 #' @param matched Select `"GLS"` or `"RE-GLS"` for a matched comparison with
-#'   identical regression priors. The default `NULL` preserves the original
-#'   adaptive model. See [gls_fit_adaptive()].
+#'   identical regression priors. The default is `"RE-GLS"` for Poisson
+#'   and NB. Use `matched = NULL` for the original adaptive AR model.
+#'   Split counts or supplied graph_ar or level_ar values select the
+#'   original family when matched is omitted. See [gls_fit_adaptive()].
 #' @param common_shrinkage If TRUE, shrink the common variance share in
 #'   matched RE-GLS using the graph precision. The common fraction of the
 #'   variance of the precision-weighted network average has a Beta(1/2, 3)
@@ -79,16 +109,29 @@
 gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
                                  thin = 1L, n_chains = 4L, seed = 2026L,
                                  center_sweeps = min(30L, burn_mcmc %/% 2L),
-                                 interweave = TRUE, discount_grid = c(.90, .95, .98, .995),
+                                 interweave = TRUE,
+                                 discount_grid = if (!is.null(level_discount) || !missing(lag_lower))
+                                   .agls_support(lag_lower) else c(.90, .95, .98, .995),
                                  dynamic_loading_scale = .25, graph_weighting = TRUE,
                                  likelihood = c("poisson", "nb", "split"),
                                  nb_size_prior = if (likelihood == "nb") "kowal" else NULL,
                                  progress_every = 0L, expanded = NULL,
-                                 graph_ar = NULL, level_ar = NULL, matched = NULL, work_prior = NULL,
-                                 projected_scale = NULL, innovation_reference = NULL,
+                                 graph_ar = NULL, level_ar = NULL,
+                                 matched = if (likelihood[1L] == "split" ||
+                                   !is.null(graph_ar) || !is.null(level_ar)) NULL else "RE-GLS",
+                                 work_prior = NULL,
+                                 projected_scale = if (!is.null(level_discount))
+                                   log(2)/stats::qnorm(.975) else NULL,
+                                 innovation_reference = NULL,
                                  dynamic_shrinkage = FALSE, re_ar = 0,
                                  re_phi_sd = atanh(.5)/stats::qnorm(.975),
-                                 common_shrinkage = FALSE) {
+                                 common_shrinkage = FALSE,
+                                 level_discount = if (!is.null(matched) && isTRUE(re_ar == 0))
+                                   .agls_support(level_lower) else NULL,
+                                 level_scale = .35, discount_prior = NULL,
+                                 level_prior = NULL, lag_lower = .90, level_lower = .80,
+                                 level_initial_sd = .10,
+                                 common_loading_penalty = if (is.null(level_discount)) 0 else 1) {
   if (!is.logical(common_shrinkage) || length(common_shrinkage)!=1L ||
       !is.null(dim(common_shrinkage)) || is.na(common_shrinkage))
     stop("common_shrinkage must be TRUE or FALSE.")
@@ -114,12 +157,35 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
       is.null(matched) || !likelihood[1] %in% c("poisson","nb") || !isTRUE(expanded)))
     stop("Workstation settings require an expanded matched Poisson or NB model.")
   likelihood <- match.arg(likelihood)
+  if (!is.null(matched) && likelihood == "split")
+    stop("Matched models require Poisson or NB.")
   if (!is.null(projected_scale) &&
       (is.null(matched) || !likelihood %in% c("poisson","nb") || !is.numeric(projected_scale) ||
        length(projected_scale)!=1L || !is.null(dim(projected_scale)) ||
        !is.finite(projected_scale) || projected_scale<=0 ||
        !is.finite(projected_scale^4) || projected_scale^4==0))
     stop("projected_scale requires a positive finite scale and matched Poisson or NB GLS or RE-GLS.")
+  if (!is.numeric(level_scale) || length(level_scale)!=1L || !is.null(dim(level_scale)) ||
+      !is.finite(level_scale) || level_scale<=0 || !is.finite(level_scale^2) || level_scale^2==0)
+    stop("level_scale must be a positive finite scalar with representable variance.")
+  if (!is.numeric(level_initial_sd) || length(level_initial_sd)!=1L || !is.null(dim(level_initial_sd)) ||
+      !is.finite(level_initial_sd) || level_initial_sd<=0 || !is.finite(level_initial_sd^2) || level_initial_sd^2==0)
+    stop("level_initial_sd must be positive with representable variance.")
+  if (!is.numeric(common_loading_penalty) || length(common_loading_penalty)!=1L ||
+      !is.null(dim(common_loading_penalty)) || !is.finite(common_loading_penalty) ||
+      common_loading_penalty<0)
+    stop("common_loading_penalty must be nonnegative and finite.")
+  if (!is.null(level_discount)) {
+    if (is.null(projected_scale) || use_ar)
+      stop("level_discount requires projected_scale and re_ar = 0 in a matched fit.")
+    u <- level_discount
+    if (!is.numeric(u) || !length(u) || !is.null(dim(u)) || anyDuplicated(u) ||
+        any(!is.finite(u) | u<=0 | u>1))
+      stop("level_discount must contain distinct discounts in (0, 1].")
+    v <- level_scale^2 * ((1-u)/u)
+    if (any(!is.finite(v) | (u<1 & v==0)))
+      stop("Unrepresentable innovation variance for level_discount and level_scale.")
+  }
   if (!is.null(innovation_reference)) {
     z <- innovation_reference
     if (is.null(projected_scale) || !is.numeric(z) || !is.null(dim(z)) ||
@@ -145,7 +211,7 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
     stop("Require center_sweeps <= burn_mcmc and at least one saved draw per chain.")
   if (as.double(seed) + n_chains + 14 > .Machine$integer.max)
     stop("Seed too large for independent chains.")
-  if (!is.numeric(discount_grid) || !length(discount_grid) || anyDuplicated(discount_grid) ||
+  if (!is.numeric(discount_grid) || !is.null(dim(discount_grid)) || !length(discount_grid) || anyDuplicated(discount_grid) ||
       any(!is.finite(discount_grid) | discount_grid <= 0 | discount_grid >= 1))
     stop("discount_grid must contain distinct discounts in (0, 1).")
   if (!is.numeric(dynamic_loading_scale) || length(dynamic_loading_scale) != 1L ||
@@ -180,15 +246,55 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
       for(delta in discount_grid) .agls_dynamics(delta,projected_scale,innovation_reference)
     }
   }
-  c(cfg, if (common_shrinkage) list(common_shrinkage=TRUE),
+  if (common_loading_penalty > 0 && is.null(projected_scale))
+    stop("common_loading_penalty requires projected_scale.")
+  if (common_loading_penalty > 0 || !is.null(level_discount))
+    cfg$common_loading_penalty <- as.numeric(common_loading_penalty)
+  if (is.null(level_discount) && !is.null(level_prior))
+    stop("level_prior requires level_discount.")
+  if (!is.null(level_discount) || !is.null(discount_prior) || !missing(lag_lower))
+    cfg$discount_prior <- .agls_grid_prior(discount_grid, discount_prior, "discount_prior")
+  if (!is.null(level_discount))
+    cfg$level_prior <- .agls_grid_prior(level_discount, level_prior, "level_prior")
+  # Retain explicit opt-outs when a validated list is passed back to do.call().
+  c(cfg, list(level_discount = if (!is.null(level_discount)) as.numeric(level_discount)),
+      if (!is.null(level_discount)) list(level_scale=as.numeric(level_scale),
+                                         level_initial_sd=as.numeric(level_initial_sd)),
+      if (common_shrinkage) list(common_shrinkage=TRUE),
       if (use_ar) list(re_ar=unname(re_ar), re_phi_sd=as.numeric(re_phi_sd)),
-      if (!is.null(work_prior)) list(work_prior=work_prior), if (!is.null(matched)) list(matched = matched),
+      if (!is.null(work_prior)) list(work_prior=work_prior), list(matched = matched),
       if (!is.null(graph_ar)) list(graph_ar = as.numeric(graph_ar)),
       if (!is.null(level_ar)) list(level_ar = as.numeric(level_ar)),
       list(expanded = expanded, interweave = interweave, discount_grid = as.numeric(discount_grid),
               dynamic_loading_scale = unname(dynamic_loading_scale),
               graph_weighting = graph_weighting, likelihood = likelihood,
               nb_size_prior = nb_size_prior))
+}
+
+.agls_support <- function(lower) {
+  if (!is.numeric(lower) || length(lower)!=1L || !is.null(dim(lower)) ||
+      !is.finite(lower) || lower<.01 || lower>.99 || abs(100*lower-round(100*lower))>1e-10)
+    stop("The lower endpoint must be a multiple of 0.01 between 0.01 and 0.99.")
+  seq.int(round(100*lower),99L)/100
+}
+
+.agls_grid_prior <- function(grid, weights, name) {
+  if (is.null(weights)) {
+    # Also recognise seq(lower,.99,by=.01) and reordered supports.
+    if (length(grid)<=99L &&
+        max(abs(sort(grid)-seq.int(100L-length(grid),99L)/100)) < 1e-12) {
+      mass <- as.numeric(grid)^18
+      return(mass/sum(mass))
+    }
+    return(rep(1/length(grid), length(grid)))
+  }
+  if (!is.numeric(weights) || !is.null(dim(weights)) || length(weights)!=length(grid) ||
+      any(!is.finite(weights) | weights <= 0) || !is.finite(sum(weights)))
+    stop(name, " must have one finite positive weight per grid point and a finite sum.")
+  w <- as.numeric(weights)
+  if (abs(sum(w)-1) > 4*.Machine$double.eps) w <- w/sum(w)
+  if (any(w==0)) stop(name, " contains unrepresentable normalised mass.")
+  w
 }
 
 .agls_integer <- function(x, key, lower = 0L) {
@@ -247,14 +353,16 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
 
 #' Fit adaptive GLS to a network of count time series
 #'
-#' By default the model combines a common AR level, a centered graph AR field and a
-#' single dynamic factor in the lag coefficients. Each admitted source, target and lag has
+#' The default RE-GLS model learns separate discounts for the common log
+#' level and the dynamic lag factor. Its contemporaneous network effects
+#' are independent across rows. Use `matched = NULL` in the control for
+#' the original common and graph AR model. Each admitted source, target and lag has
 #' a static coefficient B and a loading L, with slope `B + L * beta[t]`.
 #' The Poisson sampler uses the count likelihood directly. The optional NB
 #' extension draws a common size and fresh gamma exposures each sweep.
 #'
 #' @details With `matched = "GLS"` the log mean consists of the baseline
-#'   and dynamic lags. With `matched = "RE-GLS"` the same predictor receives
+#'   including the common level if enabled, and dynamic lags. With `matched = "RE-GLS"` the same predictor receives
 #'   a stationary mean-zero Gaussian effect with marginal covariance
 #'   `sigma^2 * (omega + (1 - omega) * K)`, where K is the graph correlation.
 #'   Effects are independent over time by default. With `re_ar` enabled,
@@ -263,6 +371,13 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
 #'   distribution is used at the first training row. The correction
 #'   `-sigma^2 / 2` preserves the mean marginally over the stationary effect.
 #'   Conditional forecasts can respond to an inferred previous effect.
+#'   With `level_discount`, a shared Gaussian log level enters every
+#'   linear predictor with unit loading. Its independent innovations are
+#'   separate from the lag factor and the centered-in-mean network multiplier.
+#'   The level and pooled intercept share an additive direction. Proper
+#'   priors regularize that direction and the sampler updates it jointly.
+#'   Interpret the combined baseline and changes in the level. A static
+#'   level is fixed within each posterior draw during rolling prediction.
 #'   With the default work_prior = NULL, sigma has a half-normal prior with
 #'   scale log(2) / qnorm(.975). Independently, omega is uniform on (0, 1).
 #'   For expanded matched Poisson or NB fits with calendar covariates and positive
@@ -332,6 +447,11 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
 #'   lag terms act on route log odds. A row-common auxiliary shift cancels
 #'   exactly in the probabilities. A discounted multinomial Laplace reference
 #'   determines the lag factor innovation variance using past observations.
+#'
+#'   With a common level, fitting warns once if at least 50 percent of
+#'   retained draws pooled across chains for either discount lie within
+#'   0.02 of its lower endpoint. Fixed grids and grids entirely in this
+#'   band are excluded. See [gls_discount_summary()] for the two margins.
 #' @param graph_scores Optional finite target-by-source matrix. Higher scores
 #'   favor weaker cross-lag shrinkage. The diagonal is ignored.
 #' @param control List of options from [gls_adaptive_control()].
@@ -369,7 +489,10 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
 #'   For persistent RE-GLS, `pars` also stores `re_phi`. The `last`
 #'   matrix contains the terminal uncorrected log effect by receiver, paired
 #'   with each draw. Independent matched fits omit it. All matched fits
-#'   omit `amps`.
+#'   omit `amps`. With a common level, `level` has one column per training
+#'   row. The `pars` matrix includes `level_last`, `level_discount`,
+#'   `level_acc` (count-block acceptance), and `baseline_last` (pooled
+#'   intercept plus terminal level, before calendar and lag effects).
 #' @examples
 #' set.seed(1)
 #' Y <- matrix(rpois(60, 3), 20, 3)
@@ -378,6 +501,7 @@ gls_adaptive_control <- function(n_iter = 2000L, burn_mcmc = n_iter %/% 2L,
 #' # Workflow check only. Use longer chains and inspect diagnostics for inference.
 #' cfg <- gls_adaptive_control(n_iter = 12, burn_mcmc = 6, n_chains = 2)
 #' fit <- gls_fit_adaptive(Y, graph, train_rows = 2:16, control = cfg)
+#' head(gls_discount_summary(fit, margin = "level"))
 #' gls_screen(fit)
 #' predict(fit, rows = 17:20)$mean
 #' @export
@@ -471,6 +595,9 @@ gls_fit_adaptive <- function(Y, graph, covariates = NULL, train_rows = NULL,
     lock <- .gls_checkpoint_lock(file.path(path, "run.lock"))
     on.exit(filelock::unlock(lock), add = TRUE)
     inputs <- list(engine = "adaptive-v3", control = cfg, train_rows = tr, data = d)
+    # The old checkpoint keys omitted these entries when disabled.
+    if (is.null(cfg$matched)) inputs$control$matched <- NULL
+    if (is.null(cfg$level_discount)) inputs$control$level_discount <- NULL
     if (!is.null(cfg$matched)) inputs$engine <- "matched-iid-v1"
     if (!is.null(cfg$matched) && cfg$likelihood == "poisson") inputs$engine <- "matched-flow-v10"
     if (!is.null(cfg$projected_scale)) inputs$engine <- "matched-projected-v1"
@@ -482,6 +609,7 @@ gls_fit_adaptive <- function(Y, graph, covariates = NULL, train_rows = NULL,
       inputs$total <- total
     }
     if (!is.null(cfg$re_ar)) inputs$engine <- "matched-stationary-ar-v1"
+    if (!is.null(cfg$level_discount)) inputs$engine <- "matched-level-v1"
     store <- .gls_checkpoint_store(path, NULL, checkpoint_every, checkpoint_every, resume, inputs)
   }
   ids <- seq_len(cfg$n_chains)
@@ -495,13 +623,58 @@ gls_fit_adaptive <- function(Y, graph, covariates = NULL, train_rows = NULL,
   if (!is.null(cfg$re_ar)) fit$re_steps <- re_steps
   if (!is.null(total)) fit$total <- total
   if (is.null(store)) fit$amplitude <- do.call(rbind, lapply(chains, "[[", "amplitude"))
-  structure(fit, class = "gls_adaptive_fit")
+  class(fit) <- "gls_adaptive_fit"
+  if (!is.null(cfg$level_discount)) .agls_warn_boundary(fit)
+  fit
+}
+
+.agls_lower_band <- function(grid) {
+  near <- grid <= min(grid) + .02 + 1e-12
+  if (all(near)) near[] <- FALSE
+  near
+}
+
+.agls_boundary_counts <- function(pars, cfg) {
+  count <- function(x, grid) sum(x %in% grid[.agls_lower_band(grid)])
+  c(lag = count(pars[, "discount"], cfg$discount_grid),
+    level = count(pars[, "level_discount"], cfg$level_discount), n = nrow(pars))
+}
+
+.agls_warn_boundary <- function(fit) {
+  cfg <- fit$control
+  counts <- lapply(fit$chains, function(chain) {
+    if (is.null(fit$draw_store)) .agls_boundary_counts(chain$pars, cfg)
+    else chain$boundary_counts
+  })
+  # Only pre-diagnostic checkpoints lack the running totals.
+  if (any(vapply(counts, is.null, logical(1))))
+    counts <- lapply(.agls_pars(fit), .agls_boundary_counts, cfg = cfg)
+  totals <- Reduce(`+`, counts)
+  mass <- totals[c("lag", "level")] / totals[["n"]]
+  flag <- mass >= .50
+  if (any(flag)) {
+    lower <- c(min(cfg$discount_grid), min(cfg$level_discount))
+    detail <- sprintf("%s %.2f%% within 0.02 of %g", names(mass), 100 * mass, lower)
+    warning("Discount at the lower boundary (pooled posterior mass): ",
+            paste(detail[flag], collapse = ", "),
+            ". Check chain mixing and consider a wider grid.", call. = FALSE)
+  }
+  invisible(NULL)
 }
 
 #' @export
 print.gls_adaptive_fit <- function(x, ...) {
   cat(if (is.null(x$control$matched)) "Adaptive GLS" else x$control$matched, " (", x$control$likelihood, "), ", ncol(x$Y), " series, ",
       length(x$train_rows), " training rows, ", length(x$chains), " chains\n", sep = "")
+  if (!is.null(x$control$level_discount)) {
+    show_grid <- function(key, grid, mass) {
+      if (is.null(mass)) mass <- rep(1/length(grid), length(grid))
+      cat(key, "discounts", length(grid), "values from", min(grid), "to", max(grid),
+          "with base mean", round(sum(grid*mass),4), "\n")
+    }
+    show_grid("Lag",x$control$discount_grid,x$control$discount_prior)
+    show_grid("Level",x$control$level_discount,x$control$level_prior)
+  }
   cat("Cross-lag graph contrast", x$graph$contrast, "\n")
   invisible(x)
 }
@@ -509,18 +682,105 @@ print.gls_adaptive_fit <- function(x, ...) {
 #' @export
 summary.gls_adaptive_fit <- function(object, ...) gls_diagnostics(object)
 
-.agls_diagnostics <- function(object) {
+.agls_pars <- function(object) {
   cfg <- object$control
   count <- (cfg$n_iter - cfg$burn_mcmc) %/% cfg$thin
-  pars <- lapply(object$chains, function(chain) {
+  lapply(object$chains, function(chain) {
     if (is.null(object$draw_store)) return(chain$pars)
     .gls_read_disk_draws(list(chain), object$draw_store$path, cfg, seq_len(count), "pars")$pars
   })
+}
+
+#' Posterior frequencies of the lag and common level discounts
+#'
+#' Tabulate retained draws on the full Cartesian grid, including unvisited
+#' combinations. A fixed discount gives one row or column in the grid.
+#' Counts use training draws only and do not depend on any forecast rows.
+#' Inspect chain-specific frequencies along with [gls_diagnostics()].
+#'
+#' @param object A [gls_fit_adaptive()] fit with a common log level.
+#' @param by_chain If TRUE, tabulate and normalise within each chain.
+#' @param margin Use `"joint"` for all pairs, `"lag"` or `"level"` for the
+#'   corresponding marginal distribution. Use `"boundary"` for a shortlist
+#'   of discounts with substantial mass within 0.02 of their lower bound.
+#'   Fixed discounts and grids entirely within that band are excluded.
+#' @param boundary_mass Minimum posterior fraction in the lower band
+#'   to flag for a wider-grid check. The default includes exactly 50
+#'   percent, matching the warning at fit completion for pooled draws.
+#'   A custom threshold changes this summary only. No refit is automatic.
+#' @return A data frame with the selected grid columns, draws, probability
+#'   and, if requested, chain. The base_prior column gives the corresponding
+#'   mass before any design tilt. Disk-backed fits read one draw chunk
+#'   at a time and retain only scalar summaries. Boundary results give the component,
+#'   lower bound, base and posterior probabilities of its lower band.
+#'   An empty result means neither support was flagged.
+#' @export
+gls_discount_summary <- function(object, by_chain = FALSE,
+                                 margin = c("joint", "lag", "level", "boundary"),
+                                 boundary_mass = .50) {
+  margin <- match.arg(margin)
+  if (!inherits(object,"gls_adaptive_fit") || is.null(object$control$level_discount))
+    stop("Supply a fitted adaptive model with a common level.")
+  if (!is.logical(by_chain) || length(by_chain) != 1L || !is.null(dim(by_chain)) || is.na(by_chain))
+    stop("by_chain must be TRUE or FALSE.")
+  if (!is.numeric(boundary_mass) || length(boundary_mass)!=1L || !is.null(dim(boundary_mass)) ||
+      !is.finite(boundary_mass) || boundary_mass<=0 || boundary_mass>1)
+    stop("boundary_mass must be a single probability in (0,1].")
+  cfg <- object$control
+  grid <- expand.grid(discount = cfg$discount_grid, level_discount = cfg$level_discount,
+                      KEEP.OUT.ATTRS = FALSE)
+  lag_prior <- cfg$discount_prior
+  level_prior <- cfg$level_prior
+  if (is.null(lag_prior)) lag_prior <- rep(1/length(cfg$discount_grid),length(cfg$discount_grid))
+  if (is.null(level_prior)) level_prior <- rep(1/length(cfg$level_discount),length(cfg$level_discount))
+  grid$base_prior <- as.vector(outer(lag_prior,level_prior))
+  pars <- .agls_pars(object)
+  freq <- function(x) {
+    idx <- match(x[,"discount"],cfg$discount_grid) +
+      length(cfg$discount_grid) * (match(x[,"level_discount"],cfg$level_discount)-1L)
+    if (anyNA(idx)) stop("Stored discounts disagree with the fitted grid.")
+    n <- tabulate(idx, nrow(grid))
+    if (margin == "joint") return(data.frame(grid, draws=n, probability=n/sum(n)))
+    cells <- matrix(n, nrow=length(lag_prior))
+    if (margin == "boundary") {
+      band <- function(component, d, prior, draws) {
+        near <- .agls_lower_band(d)
+        mass <- sum(draws[near])/sum(draws)
+        out <- data.frame(component=component, lower=min(d), base_prior=sum(prior[near]),
+                          probability=mass)
+        out[mass>=boundary_mass,,drop=FALSE]
+      }
+      return(rbind(band("lag",cfg$discount_grid,lag_prior,rowSums(cells)),
+                   band("level",cfg$level_discount,level_prior,colSums(cells))))
+    }
+    if (margin == "lag") {
+      n <- rowSums(cells)
+      return(data.frame(discount=cfg$discount_grid, base_prior=lag_prior,
+                        draws=n, probability=n/sum(n)))
+    }
+    n <- colSums(cells)
+    data.frame(level_discount=cfg$level_discount, base_prior=level_prior,
+               draws=n, probability=n/sum(n))
+  }
+  if (!by_chain) return(freq(do.call(rbind,pars)))
+  do.call(rbind,lapply(seq_along(pars), function(i) {
+    z <- freq(pars[[i]])
+    data.frame(chain=rep.int(i,nrow(z)),z)
+  }))
+}
+
+.agls_diagnostics <- function(object) {
+  cfg <- object$control
+  pars <- .agls_pars(object)
   fields <- intersect(c("tau", "tau_own", "chi", "tau_graph", "rho", "phi", "q",
                         "tau0", "intercept", "amp_rms", "common_rms", "state_rms",
                         "network_rms", "slope_rms", "varying_rms", "mean_fraction",
                         "discount", "nb_size", "history_slope", "loading_scale", "innovation_ratio"), colnames(pars[[1L]]))
   if (identical(cfg$matched, "RE-GLS")) fields <- c(fields, "sigma", "omega")
+  if (!is.null(cfg$level_discount)) {
+    fields <- c(fields,"level_last","baseline_last")
+    if (length(cfg$level_discount)>1L) fields <- c(fields,"level_discount")
+  }
   if (identical(cfg$re_ar,"learn")) fields <- c(fields,"re_phi")
   if (identical(cfg$work_prior,"graph")) fields <- setdiff(fields,c("omega","common_rms"))
   if (!is.null(cfg$graph_ar)) fields <- setdiff(fields, "rho")

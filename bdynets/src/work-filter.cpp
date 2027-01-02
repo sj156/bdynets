@@ -2,7 +2,14 @@
 // A draw has one terminal beta and fixed parameters. Within the test panel
 // beta persists together with any AR network effects. Every forecast
 // precedes its own observation.
+#ifndef USE_FC_LEN_T
+#define USE_FC_LEN_T
+#endif
 #include <Rcpp.h>
+#include <R_ext/Lapack.h>
+#ifndef FCONE
+#define FCONE
+#endif
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -94,7 +101,7 @@ Moments project(const double *a, const double *h, const double *y, int k,
   return {b+m,std::min(v,1.)};
 }
 
-// The latent vector is standardized prior log rates plus standardized beta.
+// The latent vector contains standardized prior log rates and state coordinates.
 // Its covariance may be singular (e.g. omega=1); no inverse is needed.
 // Only one triangle of V is stored. A site replaces a scalar marginal and
 // leaves all Gaussian conditionals given that coordinate unchanged.
@@ -103,7 +110,7 @@ struct RowEP {
   std::vector<double> V, m, sd, tau, nu, gain;
   static constexpr int batch=8;
   std::vector<double> G, W;
-  explicit RowEP(int n): k(n),dim(k+1),V(dim*dim),m(dim),sd(k),tau(k),nu(k),gain(dim) {}
+  explicit RowEP(int n, int states=1): k(n),dim(k+states),V(dim*dim),m(dim),sd(k),tau(k),nu(k),gain(dim) {}
 
   Moments update(const std::vector<double>& a, const std::vector<double>& h,
                  const std::vector<double>& y, const NumericMatrix& K,
@@ -129,7 +136,7 @@ struct RowEP {
     return assimilate(a,y,s2,used,size);
   }
 
-  // The AR filter supplies the joint prior correlation of log rates and beta.
+  // AR and level filters supply the joint prior correlation explicitly.
   template<bool batched=false>
   Moments assimilate(const std::vector<double>& a,const std::vector<double>& y,
                      double s2,int& used,double size) {
@@ -372,4 +379,197 @@ List agls_filterMatchedAR(NumericMatrix off, NumericMatrix Y, NumericMatrix K,
   return List::create(_["rate"]=rate,_["mean"]=mean,_["draw"]=draw,
                       _["prior_m"]=prior_m,_["prior_v"]=prior_v,_["sweeps"]=sweeps,
                       _["location"]=location,_["variance"]=variance);
+}
+
+namespace {
+// Whiten each two-state prior. The observation loadings u and v act on
+// independent standard normals, even when level and lag are correlated.
+struct JointMoments { double a,b,aa,ab,bb; };
+
+// Normal-weight Gauss-Hermite rule from the probabilists' Hermite
+// recurrence. Absorb the inverse normal kernel into each log weight to
+// integrate a log density centered and scaled at its mode.
+struct NormalRule {
+  int n;
+  std::vector<double> x, lw;
+  explicit NormalRule(int order): n(order), x(n,0.), lw(n) {
+    std::vector<double> e(n-1), z(n*n), work(2*n);
+    for(int i=1;i<n;++i) e[i-1]=std::sqrt(double(i));
+    int info=0;
+    F77_CALL(dstev)("V",&n,x.data(),e.data(),z.data(),&n,work.data(),&info FCONE);
+    if(info) stop("Could not construct normal quadrature.");
+    for(int i=0;i<n;++i) lw[i]=2.*std::log(std::abs(z[i*n]))+.5*x[i]*x[i];
+  }
+};
+
+JointMoments project_joint(const std::vector<double>& a,const std::vector<double>& u,
+                           const std::vector<double>& v,const std::vector<double>& y,
+                           std::vector<double>& mu,double size) {
+  const int k=a.size();
+  double z1=0.,z2=0.,g1,g2,i11,i12,i22;
+  // Relative log density at a displacement d from the current point.
+  // Using the centered residual keeps high-volume likelihoods stable.
+  auto change=[&](double d1,double d2){
+    double lp=d1*(g1-.5*d1)+d2*(g2-.5*d2);
+    for(int j=0;j<k;++j)
+      lp-=residual(mu[j],y[j],size,u[j]*d1+v[j]*d2);
+    return lp;
+  };
+  for(int it=0; ;++it){
+    if(it>=128) stop("Joint count projection failed to locate the mode.");
+    double q11=1.,q12=0.,q22=1.;
+    g1=-z1; g2=-z2;
+    for(int j=0;j<k;++j) {
+      mu[j]=std::exp(a[j]+u[j]*z1+v[j]*z2);
+      double g=y[j]-mu[j], h=mu[j];
+      if(std::isfinite(size)){
+        const double q=size/(size+mu[j]);
+        g*=q; h=(size+y[j])*(mu[j]/(size+mu[j]))*q;
+      }
+      g1+=u[j]*g; g2+=v[j]*g;
+      q11+=u[j]*u[j]*h; q12+=u[j]*v[j]*h; q22+=v[j]*v[j]*h;
+    }
+    // Q = U' U and i = U^{-1}, so i i' is the inverse local precision.
+    i11=1./std::sqrt(q11);
+    i22=1./std::sqrt(q22-(q12*i11)*(q12*i11));
+    i12=-q12*i11*i11*i22;
+    const double h1=i11*g1,h2=i12*g1+i22*g2;
+    const double d1=i11*h1+i12*h2,d2=i22*h2;
+    const double norm=h1*h1+h2*h2;
+    if(!std::isfinite(norm)) stop("Nonfinite joint count projection.");
+    if(norm<1e-20) break;
+    double step=1.;
+    for(int j=0;j<k;++j) {
+      const double w=std::abs(u[j]*d1+v[j]*d2);
+      if(w*step>2.) step=2./w;
+    }
+    while(change(d1*step,d2*step)<0. && norm*step*step>1e-20) step*=.5;
+    if(z1+step*d1==z1 && z2+step*d2==z2) break;
+    z1+=step*d1; z2+=step*d2;
+  }
+  auto integrate=[&](const NormalRule& rule){
+    double sw=0.,m1=0.,m2=0.,r11=0.,r12=0.,r22=0.;
+    for(int i=0;i<rule.n;++i) for(int j=0;j<rule.n;++j){
+      const double d1=i11*rule.x[i]+i12*rule.x[j],d2=i22*rule.x[j];
+      const double w=std::exp(rule.lw[i]+rule.lw[j]+change(d1,d2));
+      sw+=w; m1+=w*d1; m2+=w*d2;
+      r11+=w*d1*d1; r12+=w*d1*d2; r22+=w*d2*d2;
+    }
+    if(!(sw>0. && std::isfinite(sw))) stop("Invalid joint count weights.");
+    m1/=sw; m2/=sw;
+    return JointMoments{z1+m1,z2+m2,r11/sw-m1*m1,r12/sw-m1*m2,r22/sw-m2*m2};
+  };
+  auto diff=[](JointMoments l,JointMoments r){
+    return std::max({std::abs(l.a-r.a),std::abs(l.b-r.b),std::abs(l.aa-r.aa),
+                     std::abs(l.ab-r.ab),std::abs(l.bb-r.bb)});
+  };
+  // Reuse the small immutable rules across all times and posterior draws.
+  static const NormalRule r9(9),r15(15),r25(25),r41(41),r65(65);
+  JointMoments old=integrate(r9);
+  for(const NormalRule* rule : {&r15,&r25,&r41,&r65}){
+    const JointMoments next=integrate(*rule);
+    if(diff(old,next)<(rule==&r65 ? 1e-5 : 1e-8)) return next;
+    old=next;
+  }
+  stop("Joint count quadrature did not converge.");
+}
+
+JointMoments project_joint_re(RowEP& ep, const NumericMatrix& K,
+                              const std::vector<double>& a,const std::vector<double>& u,
+                              const std::vector<double>& v,const std::vector<double>& y,
+                              double s2,double omega,double size,int& used) {
+  const int k=ep.k,d=ep.dim;
+  std::fill(ep.m.begin(),ep.m.end(),0.);
+  std::fill(ep.tau.begin(),ep.tau.end(),0.);
+  std::fill(ep.nu.begin(),ep.nu.end(),0.);
+  for(int i=0;i<k;++i){
+    ep.sd[i]=std::sqrt(u[i]*u[i]+v[i]*v[i]+s2);
+    for(int j=0;j<i;++j){
+      const double cov=u[i]*u[j]+v[i]*v[j]+s2*(omega+(1.-omega)*K(j,i));
+      ep.V[i*d+j]=cov/(ep.sd[i]*ep.sd[j]);
+    }
+    ep.V[i*d+i]=1.;
+    ep.V[k*d+i]=u[i]/ep.sd[i];
+    ep.V[(k+1)*d+i]=v[i]/ep.sd[i];
+  }
+  ep.V[k*d+k]=ep.V[(k+1)*d+k+1]=1.;
+  ep.V[(k+1)*d+k]=0.;
+  if(k>=32){
+    ep.G.resize(RowEP::batch*d);
+    ep.W.resize(RowEP::batch*d);
+    ep.assimilate<true>(a,y,s2,used,size);
+  } else ep.assimilate(a,y,s2,used,size);
+  return {ep.m[k],ep.m[k+1],ep.V[k*d+k],ep.V[(k+1)*d+k],ep.V[(k+1)*d+k+1]};
+}
+} // namespace
+
+// Conditional on one training draw, both terminal states are known. The
+// time-independent network multiplier has unit mean and contributes only
+// to the log-rate variance and simulations. Its conditional likelihood
+// still enters the EP update of both persistent states.
+// [[Rcpp::export(name = ".agls_filterMatchedLevel")]]
+List agls_filterMatchedLevel(NumericMatrix off, NumericMatrix Y, NumericMatrix K,
+                             NumericMatrix noise, NumericVector level_noise, NumericMatrix H,
+                             double beta0, NumericVector W, NumericVector beta_noise,
+                             double sigma, double omega, double size,
+                             double alpha0, double Wa, NumericVector alpha_noise) {
+  const int n=Y.nrow(),k=Y.ncol();
+  if(!(n>0 && k>0 && size>0. && sigma>=0. && std::isfinite(sigma) &&
+       omega>=0. && omega<=1. && std::isfinite(beta0) && std::isfinite(alpha0) &&
+       Wa>0. && std::isfinite(Wa)) || off.nrow()!=n || off.ncol()!=k ||
+       H.nrow()!=n || H.ncol()!=k || K.nrow()!=k || K.ncol()!=k ||
+       noise.nrow()!=n || noise.ncol()!=k || level_noise.size()!=n || W.size()!=n ||
+       beta_noise.size()!=n || alpha_noise.size()!=n)
+    stop("Invalid joint count filtering inputs.");
+  NumericMatrix mean(n,k), rate(n,k), draw(n,k), location(n,k), variance(n,k);
+  IntegerVector sweeps(n);
+  std::vector<double> a(k),u(k),v(k),y(k),mu(k);
+  RowEP ep(sigma>0. ? k : 0,2);
+  const double s2=sigma*sigma,q=sigma*std::sqrt(omega),s=sigma*std::sqrt(1.-omega);
+  double ma=alpha0,mb=beta0,aa=0.,ab=0.,bb=0.;
+  for(int t=0;t<n;++t){
+    if(t%32==0) checkUserInterrupt();
+    if(!(W[t]>0. && std::isfinite(W[t]))) stop("Invalid lag-factor innovation variance.");
+    // Factor R=C+diag(Wa,W[t])=L L'. The rate loadings are (1,H)L.
+    const double la=std::sqrt(aa+Wa),lab=ab/la,lb=std::sqrt(bb+W[t]-lab*lab);
+    if(!(lb>0. && std::isfinite(lb))) stop("Invalid joint prior covariance.");
+    double total=0.;
+    for(int j=0;j<k;++j){
+      a[j]=off(t,j)+ma+H(t,j)*mb;
+      u[j]=la+H(t,j)*lab;
+      v[j]=H(t,j)*lb;
+      const double state_var=u[j]*u[j]+v[j]*v[j];
+      location(t,j)=a[j]-.5*s2;
+      variance(t,j)=state_var+s2;
+      mean(t,j)=std::exp(a[j]+.5*state_var);
+      rate(t,j)=std::exp(location(t,j)+u[j]*alpha_noise[t]+v[j]*beta_noise[t]+
+                         q*level_noise[t]+s*noise(t,j));
+      if(!(std::isfinite(mean(t,j)) && std::isfinite(rate(t,j))))
+        stop("Invalid joint count forecast rate.");
+      draw(t,j)=std::isfinite(size) ? ::Rf_rnbinom_mu(size,rate(t,j)) : R::rpois(rate(t,j));
+      total+=mean(t,j);
+    }
+    if(t==n-1) break;
+    for(int j=0;j<k;++j){
+      y[j]=Y(t,j);
+      if(!(y[j]>=0. && std::isfinite(y[j]))) stop("Invalid count observation.");
+      total+=y[j];
+    }
+    int used=0;
+    const JointMoments post=s2*(1.+total)<1.e-12 ?
+      project_joint(a,u,v,y,mu,size) :
+      project_joint_re(ep,K,a,u,v,y,s2,omega,size,used);
+    sweeps[t]=used;
+    // Transform the whitened posterior moments back by m + L z.
+    ma+=la*post.a;
+    mb+=lab*post.a+lb*post.b;
+    aa=la*la*post.aa;
+    ab=la*(lab*post.aa+lb*post.ab);
+    bb=lab*lab*post.aa+2.*lab*lb*post.ab+lb*lb*post.bb;
+    if(!(std::isfinite(ma) && std::isfinite(mb) && std::isfinite(aa) &&
+         std::isfinite(bb) && aa>0. && bb>0. && aa*bb>=ab*ab))
+      stop("Invalid joint filtered moments.");
+  }
+  return List::create(_["rate"]=rate,_["mean"]=mean,_["draw"]=draw,
+                      _["location"]=location,_["variance"]=variance,_["sweeps"]=sweeps);
 }

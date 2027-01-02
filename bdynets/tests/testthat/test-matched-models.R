@@ -1,5 +1,5 @@
 test_that("matched controls preserve the shared priors and exclude AR effects", {
-  expect_null(gls_adaptive_control()$matched)
+  expect_null(gls_adaptive_control(matched = NULL)$matched)
   a <- gls_adaptive_control(matched = "GLS", likelihood = "nb")
   b <- gls_adaptive_control(matched = "RE-GLS", likelihood = "nb")
   expect_identical(a[names(a) != "matched"], b[names(b) != "matched"])
@@ -39,7 +39,7 @@ test_that("matched fits share the regression filter and preserve next-step means
   tr <- 3:29
   for (ll in c("poisson", "nb")) for (model in c("GLS", "RE-GLS")) {
     cfg <- gls_adaptive_control(n_iter = 40, burn_mcmc = 20, thin = 2, n_chains = 2,
-                                matched = model, likelihood = ll, seed = 805, expanded = TRUE)
+                                matched = model, likelihood = ll, level_discount = NULL, seed = 805, expanded = TRUE)
     run <- function(...) gls_fit_adaptive(Y, graph, Q, tr, lags = 1:2, history = history,
                                            control = cfg, max_workers = 1, ...)
     fit <- run()

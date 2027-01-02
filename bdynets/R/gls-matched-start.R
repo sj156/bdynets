@@ -1,7 +1,8 @@
 # Training-only search for a warm start in the rank-one working model.
 # Alternating ridge regression and scalar smoothing do not enter the target.
 # Score every candidate with a Gaussian path integral, including its log determinant.
-.agls_training_start <- function(y,X,Q,history,layout,ce,grid,random,id,projected_scale=NULL,innovation_reference=NULL) {
+.agls_training_start <- function(y,X,Q,history,layout,ce,grid,random,id,projected_scale=NULL,innovation_reference=NULL,
+                                 common_loading_penalty=0) {
   n <- nrow(y); k <- ncol(y); p <- ncol(Q); m <- layout$m
   transpose <- .agls_transpose_gram()
   use <- !is.null(history)
@@ -86,7 +87,7 @@
     for(iter in 1:40){
       f <- design(v)
       if(any(!is.finite(f$off))||max(abs(f$off))>30||max(abs(f$H))>10)break
-      rp <- .agls_ref_path(y,f$H,f$off,.agls_dynamics(min(grid),projected_scale,innovation_reference))
+      rp <- .agls_ref_path(y,f$H,f$off,.agls_dynamics(min(grid),projected_scale,innovation_reference,common_loading_penalty))
       W <- rp$W
       H <- f$H
       eta <- f$off+H*v

@@ -6,7 +6,7 @@ test_that("AR controls are opt-in, stationary and calibrated",{
   for (bad in list(-1,1,Inf,NA_real_,TRUE,"bad",numeric(0),c(.3,.5)))
     expect_error(gls_adaptive_control(matched="RE-GLS",re_ar=bad),"re_ar")
   expect_error(gls_adaptive_control(matched="GLS",re_ar="learn"),"re_ar")
-  expect_error(gls_adaptive_control(re_ar=.2),"re_ar")
+  expect_error(gls_adaptive_control(matched=NULL,re_ar=.2),"re_ar")
   expect_error(gls_adaptive_control(matched="RE-GLS",re_ar="learn",re_phi_sd=0),"re_phi_sd")
 })
 

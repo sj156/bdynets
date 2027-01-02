@@ -57,8 +57,8 @@
     .Call(`_bdynets_agls_splitReference`, y, H, off, discount, state)
 }
 
-.agls_rwMove <- function(Y, base, H, Ws, beta, index) {
-    .Call(`_bdynets_agls_rwMove`, Y, base, H, Ws, beta, index)
+.agls_rwMove <- function(Y, base, H, Ws, beta, index, log_prior = NULL) {
+    .Call(`_bdynets_agls_rwMove`, Y, base, H, Ws, beta, index, log_prior)
 }
 
 .agls_rwSlice <- function(Y, base, H, W, beta) {
@@ -95,6 +95,10 @@
 
 .agls_ref_score <- function(y, H, offset, step2, discount, W, m, C) {
     .Call(`_bdynets_agls_ref_score`, y, H, offset, step2, discount, W, m, C)
+}
+
+.agls_collapsed_weights <- function(J, u, beta, Ws) {
+    .Call(`_bdynets_agls_collapsed_weights`, J, u, beta, Ws)
 }
 
 .agls_smooth_moments <- function(d, u, W) {
@@ -189,6 +193,14 @@
     .Call(`_bdynets_agls_matched_effects`, y, fixed, h, f, precision, sigma, omega, sigma0)
 }
 
+.agls_levelBlock <- function(counts, base, path, index, grid, scale, log_prior = NULL, initial_sd = NA_real_) {
+    .Call(`_bdynets_agls_levelBlock`, counts, base, path, index, grid, scale, log_prior, initial_sd)
+}
+
+.agls_levelSplit <- function(total, noise, grid, scale, log_prior = NULL, initial_sd = NA_real_) {
+    .Call(`_bdynets_agls_levelSplit`, total, noise, grid, scale, log_prior, initial_sd)
+}
+
 .agls_rollingMatched <- function(off, Y, precision, noise, level_noise, H, beta0, W, beta_noise, sigma, omega, size) {
     .Call(`_bdynets_agls_rollingMatched`, off, Y, precision, noise, level_noise, H, beta0, W, beta_noise, sigma, omega, size)
 }
@@ -215,6 +227,10 @@ ar_effects <- function(y, fixed, h, f, precision, sigma, omega, volume, prior, p
 
 .agls_filterMatchedAR <- function(off, Y, K, noise, H, beta0, W, beta_noise, sigma, omega, size, phi, last, steps) {
     .Call(`_bdynets_agls_filterMatchedAR`, off, Y, K, noise, H, beta0, W, beta_noise, sigma, omega, size, phi, last, steps)
+}
+
+.agls_filterMatchedLevel <- function(off, Y, K, noise, level_noise, H, beta0, W, beta_noise, sigma, omega, size, alpha0, Wa, alpha_noise) {
+    .Call(`_bdynets_agls_filterMatchedLevel`, off, Y, K, noise, level_noise, H, beta0, W, beta_noise, sigma, omega, size, alpha0, Wa, alpha_noise)
 }
 
 graph_effects <- function(y, fixed, h, f, precision, sigma, omega, sigma0, volume) {

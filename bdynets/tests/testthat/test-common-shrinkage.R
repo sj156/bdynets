@@ -4,7 +4,7 @@ test_that("common shrinkage is optional and restricted to a free RE-GLS share", 
   expect_identical(old, gls_adaptive_control(matched = "RE-GLS", common_shrinkage = FALSE))
   for (bad in list(NA, 1, "yes", c(TRUE, FALSE), logical(0)))
     expect_error(gls_adaptive_control(matched = "RE-GLS", common_shrinkage = bad))
-  expect_error(gls_adaptive_control(common_shrinkage = TRUE))
+  expect_error(gls_adaptive_control(matched = NULL, common_shrinkage = TRUE))
   expect_error(gls_adaptive_control(matched = "GLS", common_shrinkage = TRUE))
   expect_error(gls_adaptive_control(matched = "RE-GLS", expanded = TRUE,
                                     work_prior = "graph", common_shrinkage = TRUE))

@@ -39,6 +39,7 @@ These short chains check that the software works. Set `max_workers = 1L` in both
 
 ```r
 gls_diagnostics(fit)
+head(gls_discount_summary(fit, margin = "level"))
 gls_screen(fit)
 pred <- predict(fit, rows = 17:20, max_workers = 4L)
 pred$mean
@@ -57,7 +58,7 @@ gls_score(pred, Y)
 
 ## Additional examples and reference
 
-Adaptive GLS uses `gls_fit_adaptive()` for common and graph-correlated random effects and graph-informed shrinkage of dynamic lag coefficients. The older `gls_fit_general()` option `baseline_pooling = "adaptive"` reproduces **Pooled GLS**.
+For Poisson and NB counts, `gls_fit_adaptive()` now defaults to RE-GLS and learns [separate level and lag discounts](GLS.md#learning-separate-level-and-lag-discounts). The lag factor defaults to 0.90–0.99 and the common level to 0.80–0.99, both in steps of 0.01. Use `lag_lower` and `level_lower` for separate bounds. Set `matched = "GLS"` to omit the contemporaneous network effects. Both models retain graph-informed shrinkage of dynamic lag coefficients. Use `matched = NULL` for the earlier adaptive AR model. The older `gls_fit_general()` option `baseline_pooling = "adaptive"` reproduces **Pooled GLS**.
 
 <details>
 <summary>Earlier GLS models, multiple lags and sampler options</summary>

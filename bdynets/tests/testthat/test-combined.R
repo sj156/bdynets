@@ -1,5 +1,5 @@
 test_that("combined penalty and transport have consistent scale and gradients", {
-  expect_error(gls_adaptive_control(innovation_reference=.95),"innovation_reference")
+  expect_error(gls_adaptive_control(projected_scale=NULL,level_discount=NULL,innovation_reference=.95),"innovation_reference")
   expect_error(gls_adaptive_control(matched="GLS",projected_scale=.3,innovation_reference=1),"innovation_reference")
   set.seed(135)
   X <- matrix(rnorm(36),6); L <- rnorm(6,sd=.03); B <- rnorm(6); H <- X%*%L

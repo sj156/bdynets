@@ -2,13 +2,20 @@
 #'
 #' Each forecast uses observations through the preceding row. For matched
 #' Poisson or NB GLS and RE-GLS, a Gaussian approximation carries forward the
-#' filtered mean and variance of the dynamic lag factor. Each training
-#' draw supplies its own terminal factor and fixed regression parameters.
+#' filtered moments of the dynamic lag factor and any evolving common
+#' log level. Each training draw supplies its own terminal state and fixed
+#' regression parameters.
 #'
 #' @details
-#' After forecasting a row, GLS uses scalar quadrature over the factor
-#' with the conditional count likelihood of all receivers. RE-GLS uses
-#' expectation propagation with the full covariance of the log rates.
+#' After forecasting a row, GLS uses quadrature with the conditional
+#' count likelihood of all receivers. RE-GLS uses expectation propagation
+#' with the full covariance of the log rates. A level discount below one
+#' enables a separate random walk for the common log level. In this case
+#' GLS uses bivariate Gauss-Hermite quadrature and both filters carry
+#' forward the joint moments of the level and lag factor. Their covariance
+#' enters the integrated means and joint simulations. With discount one,
+#' the level stays fixed at its terminal value within each training draw
+#' and GLS uses its usual scalar quadrature over the factor.
 #' When AR network effects are enabled, the filter carries forward the full
 #' joint Gaussian moments of the factor and network effects from the stored
 #' terminal state of each draw. The transition uses phi raised to the supplied
@@ -214,6 +221,7 @@ predict.gls_adaptive_fit <- function(object, rows = NULL, draws = NULL,
   K <- shared$K
   root <- shared$root
   ar <- !is.null(shared$re_steps)
+  has_level <- !is.null(shared$cfg[["level_discount"]])
   horizon <- shared$horizon
   mu <- matrix(0, length(ix), k)
   lambda <- y <- array(0, c(length(ix), k, length(local)))
@@ -243,6 +251,17 @@ predict.gls_adaptive_fit <- function(object, rows = NULL, draws = NULL,
     } else if (is.null(shared$demand)) {
       .gls_reference(Y, H, off, par[["discount"]], ref, FALSE)$W
     } else .agls_splitReference(Y, H, off, par[["discount"]], ref)$W
+    # A static common level is a fixed offset conditional on the draw.
+    evolve <- FALSE
+    if (has_level) {
+      delta <- par[["level_discount"]]
+      alpha <- par[["level_last"]]
+      if (!is.finite(alpha) || !is.finite(delta) || delta <= 0 || delta > 1)
+        stop("Invalid stored common level or discount.")
+      evolve <- delta < 1
+      if (evolve) Wa <- shared$cfg$level_scale^2 * ((1 - delta) / delta)
+      else off <- off + alpha
+    }
     # Reserve the same streams for a prefix and the full held-out panel.
     stream <- (1e6 + shared$seed + job$draws[j]) %% .Machine$integer.max
     set.seed(stream)
@@ -251,8 +270,14 @@ predict.gls_adaptive_fit <- function(object, rows = NULL, draws = NULL,
     noise <- noise[seq_len(n), , drop = FALSE]
     level <- rnorm(horizon)[seq_len(n)]
     factor_noise <- rnorm(horizon)[seq_len(n)]
+    # The fresh common RE shock and the persistent level are independent.
+    if (evolve) alpha_noise <- rnorm(horizon)[seq_len(n)]
     set.seed((1e6 + stream) %% .Machine$integer.max)
-    if (ar) {
+    if (evolve) {
+      result <- .agls_filterMatchedLevel(off, Y, K, noise, level, H,
+        h$beta[r, ncol(h$beta)], W, factor_noise, par[["sigma"]], par[["omega"]],
+        size, alpha, Wa, alpha_noise)
+    } else if (ar) {
       result <- .agls_filterMatchedAR(off, Y, K, noise, H, h$beta[r, ncol(h$beta)],
         W, factor_noise, par[["sigma"]], par[["omega"]], size, par[["re_phi"]],
         h$last[r, ], shared$re_steps)
@@ -269,7 +294,7 @@ predict.gls_adaptive_fit <- function(object, rows = NULL, draws = NULL,
       matrix(variance, n, k, byrow = TRUE), H, h$beta[r, ncol(h$beta)],
       W, factor_noise, size)
     if (isTRUE(shared$rate_moments)) {
-      if (ar) {
+      if (ar || evolve) {
         location[,,j] <- result$location[ix,,drop=FALSE]
         variance_log[,,j] <- result$variance[ix,,drop=FALSE]
       } else {

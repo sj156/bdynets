@@ -264,6 +264,17 @@
   joint <- cfg$expanded && p > 0L
   if (joint) pos_joint <- .agls_joint_layout(layout, p)
   grid <- cfg$discount_grid
+  # Log masses are constant within a grid cell. Drop an equal weight
+  # vector so that old, uniform-grid runs use exactly the same arithmetic.
+  log_weights <- function(p) if (length(unique(p)) > 1L) log(p) else NULL
+  lag_weight <- log_weights(cfg$discount_prior)
+  level_weight <- log_weights(cfg$level_prior)
+  # Disperse starts over the prior support, including for dense grids.
+  initial_cell <- function(grid, w) {
+    ord <- order(grid)
+    p0 <- (((chain_id-1L) %% 4L)+.5)/4
+    ord[which(cumsum(w[ord]) >= p0)[1L]]
+  }
   projected <- !is.null(cfg$projected_scale)
   # Only the projected reference ignores the offset at fixed H and grid point.
   offset_reference <- function(candidate) {
@@ -275,8 +286,15 @@
     cached
   }
   combined <- !is.null(cfg$innovation_reference)
+  common_penalty <- if (is.null(cfg$common_loading_penalty)) 0 else cfg$common_loading_penalty
   dynamics <- lapply(grid, .agls_dynamics, scale=cfg$projected_scale,
+                     common_loading_penalty=common_penalty,
                      innovation_reference=cfg$innovation_reference)
+  # Projected variance paths are constant throughout the chain. The
+  # optional innovation-scaled design tilt is quartic at every grid point.
+  fixed_W <- if (projected)
+    matrix(rep(vapply(dynamics, "[[", 0., "W"), each=n), nrow=n)
+  if (combined) grid_scales <- vapply(dynamics, "[[", 0., "scale")
   shrink <- isTRUE(cfg$dynamic_shrinkage)
   ce <- cfg$dynamic_loading_scale
   id <- c(1L, 3L, 2L, 4L)[(chain_id - 1L) %% 4L + 1L]
@@ -336,6 +354,15 @@
   f <- dyn <- matrix(0, n, k)
   h <- numeric(n)
   state_names <- .agls_state_names
+  level_grid <- cfg$level_discount
+  with_level <- !is.null(level_grid)
+  if (with_level) {
+    regional <- numeric(n)
+    level_index <- if (is.null(level_weight)) 1L + (chain_id - 1L) %% length(level_grid) else
+      initial_cell(level_grid,cfg$level_prior)
+    totals <- rowSums(y)
+    state_names <- c(state_names,"regional","level_index")
+  }
   if (shrink) state_names <- c(state_names,"ce")
   if (matched) {
     # h and f are standardized innovations. Only the observation layer
@@ -400,11 +427,16 @@
   if (work && !restored) {
     # All starts use only training responses and training-scaled covariates.
     # Each chain has its own random candidates and independently dispersed scales.
-    warm <- if (combined)
-      .agls_training_start(y,X,Q,history,layout,ce,grid,random,id,cfg$projected_scale,cfg$innovation_reference)
+    start_grid <- if (is.null(lag_weight)) grid else
+      grid[which.min(abs(grid-sum(grid*cfg$discount_prior)))]
+    warm <- if (common_penalty>0)
+      .agls_training_start(y,X,Q,history,layout,ce,start_grid,random,id,cfg$projected_scale,
+                           cfg$innovation_reference,common_penalty)
+    else if (combined)
+      .agls_training_start(y,X,Q,history,layout,ce,start_grid,random,id,cfg$projected_scale,cfg$innovation_reference)
     else if (projected)
-      .agls_training_start(y,X,Q,history,layout,ce,grid,random,id,cfg$projected_scale)
-    else .agls_training_start(y,X,Q,history,layout,ce,grid,random,id)
+      .agls_training_start(y,X,Q,history,layout,ce,start_grid,random,id,cfg$projected_scale)
+    else .agls_training_start(y,X,Q,history,layout,ce,start_grid,random,id)
     if(!is.null(warm)){
       index <- warm$index
       alpha <- warm$alpha
@@ -441,6 +473,8 @@
     index <- 1L+(chain_id-1L)%%length(grid)
     proposal_step <- .65
   }
+  if (!restored && !is.null(lag_weight))
+    index <- initial_cell(grid,cfg$discount_prior)
   if (!restored) {
     # Avoid singular initial scale conditionals following a rejected proposal.
     if (work || combined) B <- B + sqrt(.Machine$double.eps)*pmin(1,lambda)
@@ -481,6 +515,10 @@
     # Bound retained doubles to 64 MiB per worker on very wide designs.
     hist_cache <- if (sum(width * (width + 1)) <= 2^23) lapply(seq_len(k), history_terms)
   }
+  # Count retained draws as each chunk is packed, without rereading paths
+  # at fit completion. Older checkpoints use the fallback in .agls_warn_boundary.
+  if (with_level && !is.null(store))
+    boundary_counts <- if (buffer$n_saved == 0L) c(lag=0, level=0, n=0) else previous$boundary_counts
   timing <- previous$timing
   if (is.null(timing)) timing <- c(initialization = 0, sampling = 0)
   previous <- NULL
@@ -526,7 +564,8 @@
       exposure <- .agls_allocation_exposure(y, off + H * beta[-1] + h + .agls_project(A * f))
     }
     if (!is.null(log_size)) {
-      mu <- if (matched) exp(off + H * beta[-1] + log_re()) else
+      mu <- if (with_level) exp(off + H * beta[-1] + log_re() + regional) else
+        if (matched) exp(off + H * beta[-1] + log_re()) else
         exp(off + H * beta[-1] + h + .agls_project(A * f))
       log_size <- .gls_log_size_step(log_size, c(y), c(mu), cfg$nb_size_prior,
                                     width = .2, tail_counts = tail_counts)
@@ -537,6 +576,16 @@
       le <- log(rgamma(length(a), a + small)) - log(c(mu) + size)
       le[small] <- le[small] - rexp(sum(small)) / a[small]
       exposure <- matrix(le, n, k)
+    }
+    if (with_level) {
+      # Conditional on the NB exposures (unity in Poisson), the shared
+      # level has one Poisson sufficient statistic per time point. Keep
+      # it with the fixed log exposure for all subsequent likelihood moves.
+      level_step <- .agls_levelBlock(totals, off + H * beta[-1L] + log_re() + exposure,
+                                    regional, level_index, level_grid, cfg$level_scale, level_weight, cfg$level_initial_sd)
+      regional <- level_step$level
+      level_index <- level_step$index
+      exposure <- exposure + regional
     }
     if(work && !is.null(history)){ mu <- exp(off+H*beta[-1]+log_re()+exposure)
       # All directions depend only on fixed data and unaltered parameters.
@@ -730,6 +779,33 @@
     # A shared displacement of every calendar coefficient and its prior
     # mean can be absorbed in h. All conditional deviations stay fixed.
     if (p) pool <- .gls_calendar_update(pool, t(gamma), 1)
+
+    if (with_level) {
+      # A common regression shift and the opposite level shift preserve
+      # every rate. The prior on the first level fixes the origin. A
+      # static component only admits the intercept direction.
+      delta_h <- level_grid[level_index]
+      vary <- p>0L && delta_h<1
+      M <- if (vary) cbind(1,Q) else matrix(1,n,1)
+      center <- c(pool$mean, if (vary) pool$calendar_mean)
+      qs <- c(cfg$level_initial_sd, rep(if (vary)
+        cfg$level_scale*sqrt((1-delta_h)/delta_h) else 1,n-1L))
+      mv <- .agls_move_center(regional, center, c(pool$prior_mean,rep(0,ncol(M)-1L)),
+                              c(3,rep(1,ncol(M)-1L)), M, 1, qs)
+      delta <- mv$center - center
+      change <- regional - mv$level
+      pool$mean <- mv$center[1L]
+      alpha <- alpha + delta[1L]
+      if (vary) {
+        pool$calendar_mean <- mv$center[-1L]
+        gamma <- gamma + delta[-1L]
+        calendar <- calendar + (change-delta[1L])
+      }
+      regional <- mv$level
+      off <- off + change
+      exposure <- exposure - change
+      field <- field - change
+    }
 
     accepted <- FALSE
     if (work && random && omega > 0) {
@@ -1076,19 +1152,23 @@
       }
     }
     # ref is already current for the sampled discount.
-    refs <- lapply(seq_along(grid), function(j) if (j == index) ref else reference(y, H, off, dynamics[[j]]))
-    Ws <- vapply(refs, "[[", numeric(n), "W")
+    if (!is.null(fixed_W)) {
+      Ws <- fixed_W
+    } else {
+      refs <- lapply(seq_along(grid), function(j) if (j == index) ref else reference(y, H, off, dynamics[[j]]))
+      Ws <- vapply(refs, "[[", numeric(n), "W")
+    }
     active <- off + field
     beta <- .agls_rwSlice(y, active, H, ref$W, beta)
-    # The C++ path kernel assumes equal grid weights. Use it conditional on
-    # the grid and update the grid jointly with the path and loadings below.
+    # The innovation-scaled penalty depends on the index. Keep this step
+    # conditional on it and update the grid with the loadings below.
     if (combined) {
       step <- .agls_rwMove(y, active, H, Ws[,index,drop=FALSE], beta, 1L)
       step$index <- index
-    } else step <- .agls_rwMove(y, active, H, Ws, beta, index)
+    } else step <- .agls_rwMove(y, active, H, Ws, beta, index, lag_weight)
     beta <- step$beta
     index <- step$index
-    ref <- refs[[index]]
+    if (is.null(fixed_W)) ref <- refs[[index]] else ref$W <- Ws[,index]
     if (combined && length(grid)>1L) {
       # Conditional on sqrt(W)*L, beta/sqrt(W) and the other coefficients.
       # The product penalty is identical across this conditional. Marginalize
@@ -1096,6 +1176,7 @@
       gp <- tau[1L+own]*exp(chi*feature)
       scores <- vapply(Ws[1L,],function(w)
         .agls_grid_transport(B,L,beta,ref,gp,ce,w,TRUE)$log_ratio,0.)
+      if (!is.null(lag_weight)) scores <- scores + lag_weight
       if(!all(is.finite(scores))) stop("Invalid rescaling probabilities.")
       alt <- sample.int(length(grid),1L,prob=exp(scores-max(scores)))
       if(alt!=index) {
@@ -1104,8 +1185,7 @@
         L <- L/r
         H <- H/r
         index <- alt
-        refs <- lapply(dynamics,function(z)reference(y,H,off,z))
-        ref <- refs[[index]]
+        ref <- reference(y,H,off,dynamics[[index]])
       }
       lambda <- .agls_local_refresh(.5*((B/gp)^2+(L/(ce*gp))^2))
       if (is.null(lambda)) stop("Invalid local scale after joint refresh.")
@@ -1114,6 +1194,8 @@
       if (alt>=index) alt <- alt+1L
       gp <- tau[1L+own]*exp(chi*feature)
       tilt <- .agls_grid_transport(B,L,beta,ref,gp,ce,Ws[1L,alt])
+      if (!is.null(lag_weight))
+        tilt$log_ratio <- tilt$log_ratio + (lag_weight[alt]-lag_weight[index])
       if (is.finite(tilt$log_ratio) && tilt$log_ratio > -rexp(1)) {
         cand <- L/tilt$r
         local <- .agls_local_refresh(.5*((B/gp)^2+(cand/(ce*gp))^2))
@@ -1129,20 +1211,26 @@
     if(matched && random) {
       # Joint conditional given the unshifted log rate. Change neither its
       # realized value nor the reference, which excludes these innovations.
+      grid_tilt <- if (projected) lag_weight else NULL
+      if (combined) {
+        penalty <- .agls_grid_penalties(ref,grid_scales,index)
+        grid_tilt <- if (is.null(grid_tilt)) penalty else grid_tilt + penalty
+      }
       if (persistent) {
         mv <- .agls_ar_refresh(H,beta,h,f,sigma,omega,precision,
                  if(projected) Ws else matrix(ref$W,ncol=1L),
-                 if(combined) vapply(refs,.agls_penalty,0.) else NULL, re_phi, d$re_steps)
-        if(projected) {
-          index <- mv$index
-          ref <- reference(y,H,off,dynamics[[index]])
-        }
+                 grid_tilt, re_phi, d$re_steps)
       } else if (projected) {
         mv <- .agls_collapsed_refresh(H,beta,h,f,sigma,omega,precision,Ws,
-          if (combined) vapply(refs,.agls_penalty,0.) else NULL, graph_product=graph_product)
-        index <- mv$index
-        ref <- reference(y,H,off,dynamics[[index]])
+          grid_tilt, graph_product=graph_product)
       } else mv <- .agls_path_refresh(H,beta,h,f,sigma,omega,precision,ref$W)
+      if (projected) {
+        # The allocation changes the states but leaves H unchanged.
+        index <- mv$index
+        ref$W <- Ws[,index]
+        ref$m <- 0
+        if (combined) ref$penalty <- penalty[index]
+      }
       beta <- mv$beta
       h <- mv$h
       f <- mv$f
@@ -1153,15 +1241,25 @@
       ce <- .agls_draw_loading_scale(L,gp*lambda,cfg$dynamic_loading_scale,ce)
       if (length(grid)>1L) {
         z <- .agls_shrink_grid(beta[1L],ce,cfg$dynamic_loading_scale,Ws[1L,],index)
+        if (!is.null(lag_weight)) z$logp <- z$logp + lag_weight
         alt <- sample.int(length(grid),1L,prob=exp(z$logp-max(z$logp)))
         if (alt!=index) {
           r <- z$r[alt]
           beta <- beta*r; ce <- ce/r; L <- L/r; H <- H/r
           index <- alt
-          refs <- lapply(dynamics,function(z)reference(y,H,off,z))
-          ref <- refs[[index]]
+          ref <- reference(y,H,off,dynamics[[index]])
         }
       }
+    }
+    if (with_level && random && omega>0 && sigma>0) {
+      # Hold the sum of the persistent level and the fresh common shock
+      # fixed. No count term or graph-field term changes in this Gibbs step.
+      noise_sd <- sigma*sqrt(omega)
+      total_common <- regional + noise_sd*h
+      split_level <- .agls_levelSplit(total_common,noise_sd,level_grid,cfg$level_scale,level_weight,cfg$level_initial_sd)
+      regional <- split_level$level
+      level_index <- split_level$index
+      h <- (total_common-regional)/noise_sd
     }
     if(work && runif(1)<.5){
       # Sample the exact sign symmetry jointly, including the final reference.
@@ -1218,6 +1316,9 @@
       if (random) output <- c(output, common_rms = sigma*sqrt(omega)*.agls_rms(h),
                               state_rms = sigma*sqrt(1-omega)*.agls_rms(f))
     }
+    if (with_level) output <- c(output,level_last=regional[n],
+      baseline_last=pool$mean+regional[n],level_discount=level_grid[level_index],
+      level_acc=level_step$acc)
     if (shrink) output <- c(output, loading_scale=ce,innovation_ratio=ce*sqrt(ref$W[1L]))
     if (work) output <- c(output, proposal_step=proposal_step, history_move = accept0, calendar_move = as.numeric(accepted))
     output <- setNames(as.numeric(output), sub("[.].*$", "", names(output)))
@@ -1227,11 +1328,19 @@
              flow_eps=flow_eps, regression_sweep=as.numeric(standard))
     if (transport) output <- c(output,path_step=as.numeric(it%%2L==0L),
       path_accept=as.numeric(it%%2L==0L && !is.null(tr) && tr$accept))
-    if (work && length(grid)>1L) {
-      # Exact conditional log odds at fixed beta and regression, for
-      # diagnosing grid concentration without changing the discount prior.
-      lw <- vapply(refs,function(z) .agls_log_W(beta,z$W),0.)
-      if(combined) lw <- lw+vapply(refs,.agls_penalty,0.)
+    keep_draw <- it > burn && (it - burn) %% cfg$thin == 0L
+    if (keep_draw && work && length(grid)>1L) {
+      # These conditional log odds are diagnostic only. For a constant
+      # innovation variance the squared increments are sufficient. Keep
+      # the original summation order for legacy runs without a level.
+      if (with_level) {
+        w <- Ws[1L,]
+        lw <- -.5*(n*log(w)+sum(diff(beta)^2)/w)
+      } else {
+        lw <- vapply(seq_along(grid),function(j) .agls_log_W(beta,Ws[,j]),0.)
+      }
+      if (combined) lw <- lw+.agls_grid_penalties(ref,grid_scales,index)
+      if (!is.null(lag_weight)) lw <- lw + lag_weight
       output <- c(output, discount_log_odds=lw[which.min(grid)]-max(lw[-which.min(grid)]))
     }
     if (cfg$interweave) output <- c(output, joint_acc = coupled$acc)
@@ -1239,11 +1348,12 @@
     if (!is.null(history)) output <- c(output, history_slope = history_slope)
 
     if (!is.null(log_size)) output <- c(output, nb_size = size)
-    if (it > burn && (it - burn) %% cfg$thin == 0L) {
+    if (keep_draw) {
       pos <- pos + 1L
       saved[[pos]] <- list(b = prepend(alpha, B, layout$intercept), ell = c(L), beta = beta,
           amps = if (!matched) amp, last = if (!matched) f[n,], pars = output, amplitude = c(amplitude))
       if (matched) saved[[pos]][c("amps", "last")] <- NULL
+      if (with_level) saved[[pos]]$level <- regional
       if (persistent) saved[[pos]]$last <- sigma*(sqrt(omega)*h[n]+sqrt(1-omega)*f[n,])
       if (p) saved[[pos]]$calendar <- c(gamma)
     }
@@ -1252,6 +1362,8 @@
     if (!is.null(store) && (it %% store$checkpoint_every == 0L || it == N)) {
       if (pos > 0L) {
         draws <- .agls_bind(saved[seq_len(pos)])
+        if (with_level && !is.null(boundary_counts))
+          boundary_counts <- boundary_counts + .agls_boundary_counts(draws$pars, cfg)
         # Release the individual states as soon as the batch is packed.
         saved <- vector("list", buffer$capacity)
         buffer <- .gls_write_draw_chunk(buffer, draws, pos,
@@ -1264,6 +1376,7 @@
                      timing = c(initialization = timing[["initialization"]], sampling = sampling_seconds()),
                      state = mget(state_names, envir = environment()),
                      rng = get(".Random.seed", envir = .GlobalEnv))
+      if (with_level) record$boundary_counts <- boundary_counts
       .gls_commit_chain(record, directory)
       # Report the same clock on fresh runs and on completed restarts.
       # The launcher's phase clock also includes publishing this last state.
@@ -1279,6 +1392,7 @@
     chain$initial_scores <- initial$scores
   }
   if (is.null(store)) return(c(chain, .agls_bind(saved)))
+  if (with_level) chain$boundary_counts <- boundary_counts
   chain$draw_chunks <- .gls_draw_chunks(buffer)
   chain
 }
