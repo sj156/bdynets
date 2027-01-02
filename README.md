@@ -47,7 +47,8 @@ Expect a count of selected relationships and two score rows, GLS and GLSS. The c
 | Goal | Start here |
 | --- | --- |
 | Fit Adaptive GLS to a count panel | [Worked R example](bdynets/README.md) · [Model and data requirements](bdynets/GLS.md#adaptive-gls) |
-| Run the eight-chain studies | [Divvy](GLS-paper/applications/four-models/DIVVY.md) · [PeMS](GLS-paper/applications/four-models/PEMS.md) · [Chicago negative binomial](GLS-paper/applications/four-models/CHICAGO-NB.md) · [Chicago Poisson](GLS-paper/applications/chicago-workstations/README.md) |
+| Run the two-discount studies | [Chicago, annual Divvy and PeMS](GLS-paper/applications/two-discounts/README.md) · Eight parallel chains per model |
+| Reproduce the earlier eight-chain studies | [Divvy](GLS-paper/applications/four-models/DIVVY.md) · [PeMS](GLS-paper/applications/four-models/PEMS.md) · [Chicago negative binomial](GLS-paper/applications/four-models/CHICAGO-NB.md) · [Chicago Poisson](GLS-paper/applications/chicago-workstations/README.md) |
 | Reproduce simulations or earlier applications | [GLS replication guide](GLS-paper/README.md) |
 | Cluster time series or estimate node positions | [graphMoDE](graphMoDE/README.md) · [GP-LPR](GP-LPR/README.md) |
 | Find data or draw maps | [Examples](examples/) · [Prepared inputs](data/) · [Offline OSM graphs](data/demo/#offline-osm-graphs) · [Public sources](https://github.com/sj156/transAI/blob/main/dataset-index/README.md) |

@@ -1,6 +1,12 @@
 # GLS application launchers
 
-## Step 1. Choose an application
+## Two-discount reruns
+
+Use the [two-discount launcher](two-discounts/README.md) for Chicago, annual Divvy and PeMS with bdynets 0.3.0.9025. Each full model runs eight parallel chains with 300 warmup sweeps and 20,000 retained draws per chain. One command runs both Poisson and negative binomial GLS and RE-GLS.
+
+## Earlier single-discount studies
+
+### Step 1. Choose an application
 
 Each guide gives the commands for one study, the output folder and the number of forecasts to expect.
 
@@ -12,13 +18,13 @@ Each guide gives the commands for one study, the output folder and the number of
 
 For **all four Chicago models**, run both studies in separate folders. Then [score the saved Poisson forecasts](four-models/CHICAGO-NB.md#compare-all-four-chicago-models) using the same rules as the negative binomial forecasts.
 
-## Step 2. Check the study before fitting
+### Step 2. Check the study before fitting
 
 Open the guide in the table. Install the dependencies, then run its `plan` and `check` commands. Verify the jobs, output folder and available disk space. Both commands stop before fitting.
 
 Each full Bayesian fit runs **eight chains**. Each chain has 3,000 warmup sweeps and 20,000 retained draws. Each model uses 16,000 draws for prediction.
 
-## Step 3. Run and review
+### Step 3. Run and review
 
 Use the guide's `run` command. To resume, repeat it with the same code and output folder. To read saved results without fitting, use `report`. Inspect failed jobs and convergence warnings before comparing forecasts.
 

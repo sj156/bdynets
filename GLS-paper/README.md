@@ -1,8 +1,14 @@
 # Run the GLS applications
 
+## Two-discount reruns
+
+Use the [two-discount launcher](applications/two-discounts/README.md) for Chicago, annual Divvy and PeMS with bdynets 0.3.0.9025. Each full model runs eight parallel chains with 300 warmup sweeps and 20,000 retained draws per chain. One command runs both Poisson and negative binomial GLS and RE-GLS.
+
+## Earlier single-discount studies
+
 The [application guides](applications/README.md) cover three datasets and four launchers. Each full Bayesian model uses **eight chains**.
 
-## Step 1. Choose a launcher
+### Step 1. Choose a launcher
 
 | Guide | Forecast target | Default comparison |
 | --- | --- | --- |
@@ -11,7 +17,7 @@ The [application guides](applications/README.md) cover three datasets and four l
 | [Chicago Poisson](applications/chicago-workstations/README.md) | 2017 monthly burglaries in 552 census block groups | Two Poisson models and benchmarks |
 | [Chicago negative binomial](applications/four-models/CHICAGO-NB.md) | Same sites and months | Two negative binomial models |
 
-## Step 2. Preview the schedule
+### Step 2. Preview the schedule
 
 Start in the repository root, the folder containing `GLS-paper/` and `bdynets/`. If you extracted a standalone ZIP, start with the README in that folder.
 
@@ -31,7 +37,7 @@ Rscript --vanilla GLS-paper/applications/four-models/chicago-nb.R --action=plan
 Rscript --vanilla GLS-paper/applications/chicago-workstations/run-mac.R --action=plan
 ```
 
-## Step 3. Run and review
+### Step 3. Run and review
 
 Follow the guide in Step 1 to install dependencies, check the machine and start the full run. Repeat the run command to resume. The report command reads saved results without refitting.
 
@@ -49,7 +55,7 @@ For [all four Chicago models](applications/four-models/CHICAGO-NB.md#compare-all
 
 ### Set up the shared package for simulations and earlier studies
 
-If you already have a checkout, skip the first two lines. Run setup once on each machine. The current application launchers above build private libraries.
+If you already have a checkout, skip the first two lines. Run setup once on each machine. The application launchers above build private libraries.
 
 ```sh
 git -c core.autocrlf=false clone https://github.com/sj156/bdynets.git
